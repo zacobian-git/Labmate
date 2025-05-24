@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% block title %}New Item Request{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8 col-md-10">
+            <div class="card shadow-lg border-0">
+                <div class="card-header bg-primary text-white text-center">
+                    <h3 class="mb-0">New Item Request</h3>
+                </div>
+                <div class="card-body p-4">
+                    <form method="POST" novalidate autocomplete="off">
+                        {{ form.hidden_tag() }}
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    {{ form.item_name.label(class="form-label fw-bold") }}
+                                    {{ form.item_name(class="form-control form-control-lg", placeholder="Enter item name", required=True) }}
+                                    {% for error in form.item_name.errors %}
+                                        <div class="text-danger small">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    {{ form.catalog_number.label(class="form-label fw-bold") }}
+                                    {{ form.catalog_number(class="form-control form-control-lg", placeholder="Catalog #") }}
+                                    {% for error in form.catalog_number.errors %}
+                                        <div class="text-danger small">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    {{ form.category_id.label(class="form-label fw-bold") }}
+                                    {{ form.category_id(class="form-select form-select-lg", required=True) }}
+                                    {% for error in form.category_id.errors %}
+                                        <div class="text-danger small">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    {{ form.vendor_id.label(class="form-label fw-bold") }}
+                                    {{ form.vendor_id(class="form-select form-select-lg", required=True) }}
+                                    {% for error in form.vendor_id.errors %}
+                                        <div class="text-danger small">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group mb-3">
+                                    {{ form.quantity.label(class="form-label fw-bold") }}
+                                    {{ form.quantity(class="form-control form-control-lg", min="0.1", step="0.01", required=True, placeholder="Quantity") }}
+                                    {% for error in form.quantity.errors %}
+                                        <div class="text-danger small">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group mb-3">
+                                    {{ form.unit_price.label(class="form-label fw-bold") }}
+                                    {{ form.unit_price(class="form-control form-control-lg", min="0", step="0.01", placeholder="Unit Price (₹)") }}
+                                    {% for error in form.unit_price.errors %}
+                                        <div class="text-danger small">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group mb-3">
+                                    {{ form.tax.label(class="form-label fw-bold") }}
+                                    {{ form.tax(class="form-control form-control-lg", min="0", max="100", step="0.01", placeholder="Tax (%)") }}
+                                    {% for error in form.tax.errors %}
+                                        <div class="text-danger small">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    {{ form.urgency.label(class="form-label fw-bold") }}
+                                    {{ form.urgency(class="form-select form-select-lg", required=True) }}
+                                    {% for error in form.urgency.errors %}
+                                        <div class="text-danger small">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    {{ form.specifications.label(class="form-label fw-bold") }}
+                                    {{ form.specifications(class="form-control form-control-lg", rows=2, placeholder="Item specifications (optional)") }}
+                                    {% for error in form.specifications.errors %}
+                                        <div class="text-danger small">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-group mb-3">
+                                    {{ form.reason.label(class="form-label fw-bold") }}
+                                    {{ form.reason(class="form-control form-control-lg", rows=2, required=True, placeholder="Reason for request") }}
+                                    {% for error in form.reason.errors %}
+                                        <div class="text-danger small">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-grid mt-4">
+                            <button type="submit" class="btn btn-success btn-lg shadow-sm"><i class="fas fa-paper-plane me-2"></i>Submit Request</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Optionally add real-time calculation or validation JS here -->
+{% endblock %}

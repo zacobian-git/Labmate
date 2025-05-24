@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}Inventory Management - Lab Inventory System{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12 d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2 gap-md-0">
+        <h2>Inventory Management</h2>
+        <div class="d-flex flex-column flex-sm-row gap-2">
+            <a href="{{ url_for('add_inventory') }}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Add New Item
+            </a>
+            <a href="{{ url_for('categories') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-tags"></i> Categories
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Search and Filter -->
+<div class="card shadow mb-4">
+    <div class="card-body">
+        <div class="row g-2">
+            <div class="col-12 col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    <input type="text" id="search-input" class="form-control" placeholder="Search items...">
+                </div>
+            </div>
+            <div class="col-12 col-md-3">
+                <select id="category-filter" class="form-select mt-2 mt-md-0">
+                    <option value="">All Categories</option>
+                    {% for category in categories %}
+                    <option value="{{ category.id }}">{{ category.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-3">
+                <select id="stock-filter" class="form-select mt-2 mt-md-0">
+                    <option value="all">All Items</option>
+                    <option value="low">Low Stock</option>
+                    <option value="out">Out of Stock</option>
+                    <option value="expiring">Expiring Soon</option>
+                </select>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Inventory Table -->
+<div class="table-responsive">
+    <div class="card shadow">
+        <div class="card-body">
+            {% if inventory_items %}
+            <div class="table-responsive">
+                <table class="table table-hover searchable-table filterable-table align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Item Name</th>
+                            <th>Category</th>
+                            <th>Catalog #</th>
+                            <th>Vendor</th>
+                            <th>Quantity</th>
+                            <th>Location</th>
+                            <th>Unit Price</th>
+                            <th>Expiry Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in inventory_items %}
+                        <tr data-category="{{ item.category_id }}">
+                            <td>{{ item.id }}</td>
+                            <td>{{ item.item_name }}</td>
+                            <td>{{ item.category.name }}</td>
+                            <td>{{ item.catalog_number }}</td>
+                            <td>{{ item.vendor.name }}</td>
+                            <td>
+                                {% if item.quantity_in_stock <= item.min_stock_alert %}
+                                <span class="text-danger fw-bold">{{ item.quantity_in_stock }}</span>
+                                {% else %}
+                                {{ item.quantity_in_stock }}
+                                {% endif %}
+                                {{ item.pack_size }}
+                            </td>
+                            <td>{{ item.location }}</td>
+                            <td>{{ "%.2f"|format(item.unit_price) }}</td>
+                            <td>
+                                {% if item.expiry_date %}
+                                    {% if item.expiry_date < today %}
+                                    <span class="text-danger">{{ item.expiry_date.strftime('%Y-%m-%d') }}</span>
+                                    {% elif (item.expiry_date - today).days < 30 %}
+                                    <span class="text-warning">{{ item.expiry_date.strftime('%Y-%m-%d') }}</span>
+                                    {% else %}
+                                    {{ item.expiry_date.strftime('%Y-%m-%d') }}
+                                    {% endif %}
+                                {% else %}
+                                N/A
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{{ url_for('view_inventory', item_id=item.id) }}" class="btn btn-outline-primary" data-bs-toggle="tooltip" title="View Details">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    <a href="{{ url_for('edit_inventory', item_id=item.id) }}" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Edit Item">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+
+                                    <a href="{{ url_for('delete_inventory', item_id=item.id) }}" class="btn btn-outline-danger delete-confirm" data-bs-toggle="tooltip" title="Delete Item">
+                                        <i class="fas fa-trash"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
+                <h4 class="text-muted">No inventory items found</h4>
+                <p>Start by adding your first inventory item</p>
+                <a href="{{ url_for('add_inventory') }}" class="btn btn-primary mt-2">
+                    <i class="fas fa-plus"></i> Add New Item
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Stock filter functionality
+        const stockFilter = document.getElementById('stock-filter');
+        if (stockFilter) {
+            stockFilter.addEventListener('change', function() {
+                const filterValue = this.value;
+                const tableRows = document.querySelectorAll('.filterable-table tbody tr');
+                
+                tableRows.forEach(row => {
+                    const quantityCell = row.querySelector('td:nth-child(6)');
+                    const expiryCell = row.querySelector('td:nth-child(9)');
+                    
+                    if (filterValue === 'all') {
+                        row.style.display = '';
+                    } else if (filterValue === 'low' && quantityCell.querySelector('.text-danger')) {
+                        row.style.display = '';
+                    } else if (filterValue === 'out' && quantityCell.textContent.trim().startsWith('0')) {
+                        row.style.display = '';
+                    } else if (filterValue === 'expiring' && expiryCell.querySelector('.text-warning, .text-danger')) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+            });
+        }
+
+        // Add keyboard accessibility for filters
+        document.querySelectorAll('.form-select').forEach(el => {
+            el.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') this.blur();
+            });
+        });
+    });
+</script>
+{% endblock %}

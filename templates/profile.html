@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Profile - Lab Inventory Management System{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2 class="mb-2">User Profile</h2>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb small">
+                    <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
+                    <li class="breadcrumb-item active">Profile</li>
+                </ol>
+            </nav>
+        </div>
+    </div>
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+            <div class="card shadow-lg border-0">
+                <div class="card-body p-4">
+                    <div class="d-flex flex-column align-items-center mb-4">
+                        <div class="position-relative">
+                            {% if user.profile_picture %}
+                            <img src="{{ url_for('static', filename='profile_pics/' + user.profile_picture) }}" class="rounded-circle border border-3 border-primary shadow" width="120" height="120" style="object-fit:cover;">
+                            {% else %}
+                            <img src="{{ url_for('static', filename='default_profile.png') }}" class="rounded-circle border border-3 border-secondary shadow" width="120" height="120" style="object-fit:cover;">
+                            {% endif %}
+                        </div>
+                        <form method="POST" action="{{ url_for('profile') }}" enctype="multipart/form-data" class="w-100 mt-3">
+                            <div class="mb-3 text-center">
+                                <label for="profile_picture" class="form-label fw-semibold">Change Profile Picture</label>
+                                <input type="file" class="form-control" name="profile_picture" id="profile_picture" accept="image/*">
+                            </div>
+                            <div class="row g-3 mb-3">
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label">Name</label>
+                                    <input type="text" class="form-control" name="name" value="{{ user.name }}" required>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label">Email</label>
+                                    <input type="email" class="form-control" name="email" value="{{ user.email }}" required>
+                                </div>
+                            </div>
+                            <div class="row g-3 mb-3">
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label">Phone Number</label>
+                                    <input type="text" class="form-control" name="phone" value="{{ user.phone if user.phone else '' }}" placeholder="Enter phone number">
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label">Department</label>
+                                    <input type="text" class="form-control" name="department" value="{{ user.department if user.department else '' }}" placeholder="Department/Team">
+                                </div>
+                            </div>
+                            <div class="row g-3 mb-3">
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label">Designation</label>
+                                    <input type="text" class="form-control" name="designation" value="{{ user.designation if user.designation else '' }}" placeholder="Designation (e.g. Lab Manager)">
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">About / Bio</label>
+                                <textarea class="form-control" name="bio" rows="3" placeholder="Tell us something about yourself...">{{ user.bio if user.bio else '' }}</textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Role</label>
+                                <input type="text" class="form-control" value="{{ user.role|capitalize }}" readonly>
+                            </div>
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
+                                <button type="submit" class="btn btn-primary px-4">Update Profile</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

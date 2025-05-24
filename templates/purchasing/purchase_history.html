@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+
+{% block title %}Purchase History - Lab Inventory System{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2>Purchase History</h2>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('purchase_orders') }}">Purchase Orders</a></li>
+                <li class="breadcrumb-item active">Purchase History</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<!-- Filter Controls -->
+<div class="card shadow mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="card-title mb-0">Filter Purchase History</h5>
+    </div>
+    <div class="card-body">
+        <form id="purchase-filter-form">
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <label for="date-range" class="form-label">Date Range</label>
+                    <select id="date-range" class="form-select">
+                        <option value="30">Last 30 Days</option>
+                        <option value="90">Last 90 Days</option>
+                        <option value="180">Last 6 Months</option>
+                        <option value="365">Last Year</option>
+                        <option value="all" selected>All Time</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="vendor-filter" class="form-label">Vendor</label>
+                    <select id="vendor-filter" class="form-select">
+                        <option value="all">All Vendors</option>
+                        <!-- This would be populated dynamically -->
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="status-filter" class="form-label">Status</label>
+                    <select id="status-filter" class="form-select">
+                        <option value="all">All Status</option>
+                        <option value="draft">Draft</option>
+                        <option value="sent">Sent</option>
+                        <option value="received">Received</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3 d-flex align-items-end">
+                    <button type="button" id="apply-filter" class="btn btn-primary w-100">
+                        <i class="fas fa-filter"></i> Apply Filters
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Purchase History Table -->
+<div class="card shadow">
+    <div class="card-header bg-primary text-white">
+        <h5 class="card-title mb-0">Purchase Orders</h5>
+    </div>
+    <div class="card-body">
+        {% if purchases %}
+        <div class="table-responsive">
+            <table class="table table-hover" id="purchase-table">
+                <thead>
+                    <tr>
+                        <th>PO Number</th>
+                        <th>Date</th>
+                        <th>Vendor</th>
+                        <th>Project</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for po in purchases %}
+                    <tr>
+                        <td>{{ po.po_number }}</td>
+                        <td>{{ po.date.strftime('%Y-%m-%d') }}</td>
+                        <td>{{ po.vendor.name }}</td>
+                        <td>{{ po.project_name or 'N/A' }}</td>
+                        <td>₹{{ "%.2f"|format(po.total) }}</td>
+                        <td>
+                            <span class="badge {% if po.status == 'draft' %}bg-secondary{% elif po.status == 'sent' %}bg-primary{% elif po.status == 'received' %}bg-success{% else %}bg-danger{% endif %}">
+                                {{ po.status|capitalize }}
+                            </span>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('view_purchase_order', po_id=po.id) }}" class="btn btn-sm btn-primary">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                            <a href="{{ url_for('download_po_pdf', po_id=po.id) }}" class="btn btn-sm btn-info">
+                                <i class="fas fa-download"></i>
+                            </a>
+                            {% if po.status == 'sent' %}
+                            <a href="{{ url_for('mark_po_received', po_id=po.id) }}" class="btn btn-sm btn-success">
+                                <i class="fas fa-check"></i> Received
+                            </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle"></i> No purchase orders found.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Purchase Summary -->
+<div class="row mt-4">
+    <div class="col-md-6 mb-4">
+        <div class="card shadow h-100">
+            <div class="card-header bg-primary text-white">
+                <h5 class="card-title mb-0">Monthly Purchase Trend</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="purchaseTrendChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 mb-4">
+        <div class="card shadow h-100">
+            <div class="card-header bg-primary text-white">
+                <h5 class="card-title mb-0">Purchase by Vendor</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="vendorPurchaseChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Monthly Purchase Trend Chart
+        const trendCtx = document.getElementById('purchaseTrendChart').getContext('2d');
+        
+        // This would be populated with real data from the server
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const purchaseData = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        
+        {% for po in purchases %}
+            const poMonth = new Date("{{ po.date }}").getMonth();
+            purchaseData[poMonth] += {{ po.total }};
+        {% endfor %}
+        
+        const trendChart = new Chart(trendCtx, {
+            type: 'line',
+            data: {
+                labels: months,
+                datasets: [{
+                    label: 'Purchase Amount (₹)',
+                    data: purchaseData,
+                    borderColor: '#007bff',
+                    backgroundColor: 'rgba(0, 123, 255, 0.1)',
+                    borderWidth: 2,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return '₹' + value;
+                            }
+                        }
+                    }
+                },
+                plugins: {
+                    title: {
+                        display: true,
+                        text: 'Monthly Purchase Trend'
+                    }
+                }
+            }
+        });
+        
+        // Vendor Purchase Chart
+        const vendorCtx = document.getElementById('vendorPurchaseChart').getContext('2d');
+        
+        // Process data for vendor chart
+        const vendorPurchases = {};
+        
+        {% for po in purchases %}
+            const vendorName = "{{ po.vendor.name }}";
+            if (!vendorPurchases[vendorName]) {
+                vendorPurchases[vendorName] = 0;
+            }
+            vendorPurchases[vendorName] += {{ po.total }};
+        {% endfor %}
+        
+        const vendorNames = Object.keys(vendorPurchases);
+        const vendorAmounts = Object.values(vendorPurchases);
+        
+        const vendorChart = new Chart(vendorCtx, {
+            type: 'pie',
+            data: {
+                labels: vendorNames,
+                datasets: [{
+                    data: vendorAmounts,
+                    backgroundColor: [
+                        '#007bff', '#28a745', '#ffc107', '#dc3545', '#6c757d',
+                        '#17a2b8', '#f8f9fa', '#343a40', '#6610f2', '#fd7e14'
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                    },
+                    title: {
+                        display: true,
+                        text: 'Purchase Amount by Vendor'
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const label = context.label || '';
+                                const value = context.raw || 0;
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = Math.round((value / total) * 100);
+                                return `${label}: ₹${value.toFixed(2)} (${percentage}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Filter functionality
+        document.getElementById('apply-filter').addEventListener('click', function() {
+            // This would typically make an AJAX request to get filtered data
+            // For now, we'll just reload the page
+            window.location.reload();
+        });
+    });
+</script>
+{% endblock %}

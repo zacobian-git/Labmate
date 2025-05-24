@@ -1,0 +1,263 @@
+from reportlab.pdfgen import canvas
+from reportlab.lib.pagesizes import letter
+from reportlab.lib import colors
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import inch
+from io import BytesIO
+from datetime import datetime, timedelta
+import os
+from reportlab.pdfbase.pdfmetrics import stringWidth
+
+def generate_enhanced_po_pdf(po, settings, return_data=False):
+    """
+    Generate an enhanced purchase order PDF with shipping/billing details and terms
+    
+    Args:
+        po: The purchase order object
+        settings: The system settings object containing organization and address details
+        return_data: If True, returns the PDF data instead of a response object
+        
+    Returns:
+        BytesIO buffer containing the PDF data or Flask response
+    """
+    # Create PDF with reduced margins
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter, topMargin=0.3*inch, bottomMargin=0.3*inch, leftMargin=0.3*inch, rightMargin=0.3*inch)
+    styles = getSampleStyleSheet()
+    elements = []
+    # Add custom styles
+    styles.add(ParagraphStyle(
+        name='RightAlign',
+        parent=styles['Normal'],
+        alignment=2,  # 2 is right alignment
+    ))
+
+    # Items table with serial numbers
+    items = []
+    if po.items_json:
+        import json
+        items = json.loads(po.items_json)
+
+    logo_path = getattr(settings, 'logo_path', None)
+    logo_img_inserted = False
+    if logo_path:
+        possible_paths = []
+        if os.path.isabs(logo_path):
+            possible_paths.append(logo_path)
+        else:
+            # Try the path as given (relative to cwd)
+            possible_paths.append(os.path.join(os.getcwd(), logo_path))
+            # Try uploads/logos/<filename> (relative to cwd)
+            possible_paths.append(os.path.join(os.getcwd(), 'uploads', 'logos', os.path.basename(logo_path)))
+            # Try static/logos/<filename> (relative to cwd)
+            possible_paths.append(os.path.join(os.getcwd(), 'static', 'logos', os.path.basename(logo_path)))
+            # Try uploads/logos/logo.png as a fallback
+            possible_paths.append(os.path.join(os.getcwd(), 'uploads', 'logos', 'logo.png'))
+        for path in possible_paths:
+            if os.path.isfile(path):
+                try:
+                    logo_img = Image(path, width=1.2*inch, height=1.2*inch)
+                    logo_img.hAlign = 'LEFT'
+                    elements.insert(0, logo_img)
+                    elements.insert(1, Spacer(1, 0.05*inch))
+                    logo_img_inserted = True
+                    break
+                except Exception as e:
+                    print(f"Error loading image from {path}: {e}")
+    if not logo_img_inserted:
+        elements.insert(0, Spacer(1, 1.25*inch))  # Reserve space
+        elements.insert(1, Spacer(1, 0.05*inch))
+
+        # --- Modernized Header Section ---
+        styles.add(ParagraphStyle(name='GrayHeader', fontSize=22, alignment=1, textColor=colors.HexColor('#424242'), spaceAfter=12, fontName='Helvetica-Bold'))
+        elements.insert(2, Paragraph("PURCHASE ORDER", styles['GrayHeader']))
+        elements.insert(3, Spacer(1, 0.1*inch))
+
+    # --- Vendor Information Section (Arranged, Clean) ---
+    vendor_info_data = [
+        [Paragraph(f'<b>Supplier Name:</b> {getattr(po.vendor, "name", "")}', styles['Normal'])],
+        [Paragraph(f'<b>Supplier Code:</b> {getattr(po.vendor, "code", "")}', styles['Normal'])],
+        [Paragraph(f'<b>Address:</b> {getattr(po.vendor, "address", "")}', styles['Normal'])],
+        [Paragraph(f'<b>GSTIN:</b> {getattr(po.vendor, "gstin", "")}', styles['Normal'])],
+        [Paragraph(f'<b>Contact:</b> {getattr(po.vendor, "phone", "")}', styles['Normal'])],
+        [Paragraph(f'<b>Email:</b> {getattr(po.vendor, "email", "")}', styles['Normal'])],
+    ]
+    vendor_info_table = Table(vendor_info_data, colWidths=[7.0*inch])
+    vendor_info_table.setStyle(TableStyle([
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+    ]))
+    elements.append(vendor_info_table)
+    elements.append(Spacer(1, 0.18*inch))
+
+    # --- PO Info Table (PO No, PO Date) ---
+    po_info_data = [
+        [
+            Paragraph(f'<b>PO No:</b> {po.po_number}', styles['Normal']),
+            Paragraph(f'<b>PO Date:</b> {po.date.strftime("%d-%m-%Y")}', styles['Normal'])
+        ]
+    ]
+    po_info_table = Table(po_info_data, colWidths=[3.5*inch, 3.5*inch])
+    po_info_table.setStyle(TableStyle([
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+    ]))
+    elements.append(po_info_table)
+    elements.append(Spacer(1, 0.18*inch))
+
+    # --- Bill To / Ship To Section ---
+    bill_to = [
+        Paragraph('<b>Bill To:</b>', styles['Normal']),
+        Paragraph(f"{getattr(settings, 'organization_name', '')}", styles['Normal']),
+        Paragraph(f"{getattr(settings, 'shipping_address', '')}", styles['Normal']),
+        Paragraph(f"GSTIN: {getattr(settings, 'shipping_gst', '')}", styles['Normal']),
+        Paragraph(f"Contact: {getattr(settings, 'shipping_phone', '')}", styles['Normal']),
+        Paragraph(f"Email: {getattr(settings, 'shipping_contact', '')}", styles['Normal'])
+    ]
+    ship_to = [
+        Paragraph('<b>Ship To:</b>', styles['Normal']),
+        Paragraph(f"{getattr(settings, 'organization_name', '')}", styles['Normal']),
+        Paragraph(f"{getattr(settings, 'shipping_address', '')}", styles['Normal']),
+        Paragraph(f"GSTIN: {getattr(settings, 'shipping_gst', '')}", styles['Normal']),
+        Paragraph(f"Contact: {getattr(settings, 'shipping_phone', '')}", styles['Normal']),
+        Paragraph(f"Email: {getattr(settings, 'shipping_contact', '')}", styles['Normal'])
+    ]
+    bill_ship_table = Table([
+        [bill_to, ship_to]
+    ], colWidths=[3.5*inch, 3.5*inch])
+    bill_ship_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (1, 0), colors.HexColor('#e0e0e0')),
+        ('TEXTCOLOR', (0, 0), (1, 0), colors.black),
+        ('FONTSIZE', (0, 0), (1, 0), 10),
+        ('ALIGN', (0, 0), (1, 0), 'LEFT'),
+        ('VALIGN', (0, 0), (1, 0), 'TOP'),
+        ('LEFTPADDING', (0, 0), (1, 0), 8),
+        ('RIGHTPADDING', (0, 0), (1, 0), 8),
+        ('TOPPADDING', (0, 0), (1, 0), 6),
+        ('BOTTOMPADDING', (0, 0), (1, 0), 6),
+    ]))
+    elements.append(bill_ship_table)
+    elements.append(Spacer(1, 0.18*inch))
+
+    # --- Items Table Modernized ---
+    items_data = [
+        ['S.No', 'Product Code', 'Product Name', 'Quantity', 'Rate', 'Tax', 'Amount']
+    ]
+    for idx, item in enumerate(items, 1):
+        items_data.append([
+            str(idx),
+            item.get('catalog_number', ''),
+            item.get('item_name', ''),
+            str(item.get('quantity', '')),
+            f"{item.get('unit_price', 0):.2f}",
+            f"{item.get('tax', 0):.2f}%",
+            f"{(item.get('unit_price', 0) * item.get('quantity', 0) * (1 + item.get('tax', 0)/100)):.2f}"
+        ])
+    # Adjusted side margins for items table
+    item_col_widths = [0.5*inch, 1.0*inch, 2.2*inch, 0.9*inch, 1.0*inch, 0.8*inch, 1.1*inch]
+    items_table = Table(items_data, colWidths=item_col_widths, hAlign='LEFT')
+    items_table.setStyle(TableStyle([
+        ('LEFTPADDING', (0, 0), (-1, -1), 18),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 18),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e0e0e0')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.black),
+        ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 9),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#b0bec5')),
+        ('ALIGN', (0, 1), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 1), (-1, -1), 9),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+    ]))
+    elements.append(items_table)
+    elements.append(Spacer(1, 0.1*inch))
+
+    # --- Totals and Summary Box ---
+    subtotal = sum(item.get('unit_price', 0) * item.get('quantity', 0) for item in items)
+    tax_total = sum((item.get('unit_price', 0) * item.get('quantity', 0) * item.get('tax', 0)) / 100 for item in items)
+    discounts = getattr(po, 'discounts', 0) or 0
+    shipping = po.shipping
+    round_off = getattr(po, 'round_off', 0) if hasattr(po, 'round_off') else 0
+    total = subtotal + tax_total + shipping - discounts + round_off
+    summary_data = [
+        ['', '', '', '', '', 'Subtotal', f"{subtotal:.2f}"],
+        ['', '', '', '', '', 'Total Tax', f"{tax_total:.2f}"],
+        ['', '', '', '', '', 'Shipping', f"{shipping:.2f}"],
+    ]
+    if round_off:
+        summary_data.append(['', '', '', '', '', 'Round Off', f"{round_off:.2f}"])
+    summary_data.append(['', '', '', '', '', 'Grand Total', f"{total:.2f}"])
+    summary_table = Table(summary_data, colWidths=item_col_widths)
+    summary_table.setStyle(TableStyle([
+        ('ALIGN', (-2, 0), (-1, -1), 'RIGHT'),
+        ('FONTNAME', (-2, -1), (-1, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (-2, -1), (-1, -1), 10),
+        ('LINEABOVE', (-2, -1), (-1, -1), 1, colors.HexColor('#757575')),
+    ]))
+    elements.append(summary_table)
+    elements.append(Spacer(1, 0.1*inch))
+
+    # --- Terms and Conditions ---
+    terms_text = getattr(settings, 'terms_and_conditions', None)
+    if terms_text:
+        elements.append(Paragraph('<b>Terms and conditions:</b>', styles['Normal']))
+        # Split on both newlines and numbered points for flexibility
+        import re
+        terms_lines = re.split(r'\n|(?<=\.)\s+(?=\d+\.)', terms_text)
+        for line in terms_lines:
+            if line.strip():
+                elements.append(Paragraph(line.strip(), styles['Normal']))
+    else:
+        elements.append(Paragraph('<b>Terms and conditions:</b>', styles['Normal']))
+        default_terms = [
+            '1. We deserve the right to cancel the purchase order anytime before product shipment.',
+            '2. Invoice raised to us should contain the details of purchase order with date mentioned.',
+            '3. Adherence to agreed product specifications is a must. Any deviation during delivery will result in cancellation of PO.',
+            '4. Packing and shipping charges are to be borne by supplier.',
+            '5. Delivery should be strictly done within 5 days from the date of purchase order.'
+        ]
+        for t in default_terms:
+            elements.append(Paragraph(t, styles['Normal']))
+    elements.append(Spacer(1, 0.15*inch))
+
+    # --- Signature Box ---
+    # Remove the institute name from the signature box
+    sign_table = Table([
+        ['', '', '', '', '', '', '', '']
+    ], colWidths=item_col_widths)
+    sign_table.setStyle(TableStyle([
+        ('ALIGN', (-1, 0), (-1, 0), 'RIGHT'),
+        ('FONTNAME', (-1, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (-1, 0), (-1, 0), 11),
+        ('TOPPADDING', (0, 0), (-1, 0), 18),
+    ]))
+    elements.append(sign_table)
+    elements.append(Spacer(1, 0.1*inch))
+
+    # Build PDF with custom footer for 'Generated on'
+    def footer(canvas, doc):
+        canvas.saveState()
+        footer_text = f"Generated on: {datetime.now().strftime('%Y-%m-%d')}"
+        canvas.setFont('Helvetica-Bold', 8)
+        width, height = doc.pagesize
+        canvas.drawCentredString(width / 2.0, 0.45 * inch, footer_text)
+        canvas.restoreState()
+
+    doc.build(elements, onFirstPage=footer, onLaterPages=footer)
+    buffer.seek(0)
+    
+    if return_data:
+        return buffer
+    else:
+        # For Flask response
+        from flask import send_file
+        return send_file(buffer, as_attachment=True, download_name=f"purchase_order_{po.po_number}.pdf", mimetype="application/pdf")

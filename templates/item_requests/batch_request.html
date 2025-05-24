@@ -1,0 +1,298 @@
+{% extends 'base.html' %}
+{% block title %}Batch Item Request{% endblock %}
+
+{% block extra_css %}
+<style>
+    .item-row {
+        background-color: #f8f9fa;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 15px;
+        position: relative;
+        transition: all 0.3s ease;
+    }
+    .item-row:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    .remove-item {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        cursor: pointer;
+        color: #dc3545;
+    }
+    .add-item-btn {
+        transition: all 0.2s ease;
+    }
+    .add-item-btn:hover {
+        transform: translateY(-2px);
+    }
+    .item-counter {
+        background-color: #007bff;
+        color: white;
+        border-radius: 50%;
+        width: 24px;
+        height: 24px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 10px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>Batch Item Request</h2>
+    <p class="text-muted">Request multiple items at once to be added to the inventory</p>
+    
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="POST" id="batchRequestForm">
+                {{ form.hidden_tag() }}
+                
+                <div id="itemsContainer">
+                    <div class="item-row" id="item-row-1">
+                        <div class="d-flex align-items-center mb-3">
+                            <span class="item-counter">1</span>
+                            <h5 class="mb-0">Item #1</h5>
+                            <span class="remove-item" onclick="removeItem(1)" style="display: none;">
+                                <i class="fas fa-times-circle"></i>
+                            </span>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label>Item Name</label>
+                                    <input type="text" class="form-control" name="item_name_1" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label>Catalog Number</label>
+                                    <input type="text" class="form-control" name="catalog_number_1">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label>Category</label>
+                                    <select class="form-control" name="category_id_1" required>
+                                        {% for id, name in form.category_id.choices %}
+                                        <option value="{{ id }}">{{ name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label>Vendor</label>
+                                    <select class="form-control" name="vendor_id_1" required>
+                                        {% for id, name in form.vendor_id.choices %}
+                                        <option value="{{ id }}">{{ name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="form-group mb-3">
+                                    <label>Quantity</label>
+                                    <input type="number" class="form-control" name="quantity_1" step="0.01" min="0.01" required>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group mb-3">
+                                    <label>Estimated Unit Price</label>
+                                    <input type="number" class="form-control" name="unit_price_1" step="0.01" min="0">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group mb-3">
+                                    <label>Estimated Tax (%)</label>
+                                    <input type="number" class="form-control" name="tax_1" step="0.01" min="0" max="100" value="0">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group mb-3">
+                                    <label>Urgency</label>
+                                    <select class="form-control" name="urgency_1">
+                                        <option value="low">Low - Not urgent</option>
+                                        <option value="normal" selected>Normal - Within a month</option>
+                                        <option value="high">High - Within a week</option>
+                                        <option value="critical">Critical - ASAP</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label>Reason for Request</label>
+                                    <textarea class="form-control" name="reason_1" rows="2" required></textarea>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label>Item Specifications</label>
+                                    <textarea class="form-control" name="specifications_1" rows="2"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="text-center mb-4">
+                    <button type="button" class="btn btn-outline-primary add-item-btn" id="addItemBtn" onclick="addItem()">
+                        <i class="fas fa-plus-circle"></i> Add Another Item
+                    </button>
+                </div>
+                
+                <input type="hidden" id="itemCount" name="item_count" value="1">
+                
+                <div class="form-group mt-4 d-flex justify-content-between">
+                    <a href="{{ url_for('new_item_requests') }}" class="btn btn-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">Submit All Requests</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+    window.itemCount = 1;
+    window.nextItemIndex = 2; // Always increment for new items
+
+    function addItem() {
+        const container = document.getElementById('itemsContainer');
+        const categoryOptions = document.querySelector('select[name="category_id_1"]').innerHTML;
+        const vendorOptions = document.querySelector('select[name="vendor_id_1"]').innerHTML;
+        const idx = window.nextItemIndex;
+
+        const newRow = document.createElement('div');
+        newRow.className = 'item-row';
+        newRow.id = `item-row-${idx}`;
+        newRow.innerHTML = `
+            <div class="d-flex align-items-center mb-3">
+                <span class="item-counter">${container.children.length + 1}</span>
+                <h5 class="mb-0">Item #${container.children.length + 1}</h5>
+                <span class="remove-item" onclick="removeItem(${idx})">
+                    <i class="fas fa-times-circle"></i>
+                </span>
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label>Item Name</label>
+                        <input type="text" class="form-control" name="item_name_${idx}" required>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label>Catalog Number</label>
+                        <input type="text" class="form-control" name="catalog_number_${idx}">
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label>Category</label>
+                        <select class="form-control" name="category_id_${idx}" required>
+                            ${categoryOptions}
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label>Vendor</label>
+                        <select class="form-control" name="vendor_id_${idx}" required>
+                            ${vendorOptions}
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="form-group mb-3">
+                        <label>Quantity</label>
+                        <input type="number" class="form-control" name="quantity_${idx}" step="0.01" min="0.01" required>
+                    </div>
+                </div>                            <div class="col-md-3">
+                                <div class="form-group mb-3">
+                                    <label>Estimated Unit Price</label>
+                                    <input type="number" class="form-control" name="unit_price_${idx}" step="0.01" min="0">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group mb-3">
+                                    <label>Estimated Tax (%)</label>
+                                    <input type="number" class="form-control" name="tax_${idx}" step="0.01" min="0" max="100" value="0">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group mb-3">
+                                    <label>Urgency</label>
+                        <select class="form-control" name="urgency_${idx}">
+                            <option value="low">Low - Not urgent</option>
+                            <option value="normal" selected>Normal - Within a month</option>
+                            <option value="high">High - Within a week</option>
+                            <option value="critical">Critical - ASAP</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label>Reason for Request</label>
+                        <textarea class="form-control" name="reason_${idx}" rows="2" required></textarea>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label>Item Specifications</label>
+                        <textarea class="form-control" name="specifications_${idx}" rows="2"></textarea>
+                    </div>
+                </div>
+            </div>
+        `;
+        container.appendChild(newRow);
+        window.itemCount = container.children.length;
+        document.getElementById('itemCount').value = window.itemCount;
+        window.nextItemIndex++;
+        if (window.itemCount > 1) {
+            document.querySelector('#item-row-1 .remove-item').style.display = 'block';
+        }
+    }
+
+    function removeItem(id) {
+        const itemRow = document.getElementById(`item-row-${id}`);
+        if (!itemRow) return;
+        itemRow.remove();
+        // Renumber visible counters and titles only
+        const itemRows = document.querySelectorAll('.item-row');
+        itemRows.forEach((row, index) => {
+            const counter = row.querySelector('.item-counter');
+            if (counter) counter.textContent = index + 1;
+            const title = row.querySelector('h5');
+            if (title) title.textContent = `Item #${index + 1}`;
+        });
+        window.itemCount = itemRows.length;
+        document.getElementById('itemCount').value = window.itemCount;
+        if (window.itemCount === 1) {
+            document.querySelector('#item-row-1 .remove-item').style.display = 'none';
+        }
+    }
+</script>
+{% endblock %}

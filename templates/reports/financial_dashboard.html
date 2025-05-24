@@ -1,0 +1,416 @@
+{% extends "base.html" %}
+
+{% block title %}Financial Reports - Lab Inventory System{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2>Financial Reports & Analytics</h2>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item active">Financial Reports</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+<!-- Filter Controls -->
+<div class="card shadow mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="card-title mb-0">Report Filters</h5>
+    </div>
+    <div class="card-body">
+        <form id="report-filter-form">
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <label for="date-range" class="form-label">Date Range</label>
+                    <select id="date-range" class="form-select">
+                        <option value="30">Last 30 Days</option>
+                        <option value="90">Last 90 Days</option>
+                        <option value="180">Last 6 Months</option>
+                        <option value="365">Last Year</option>
+                        <option value="custom">Custom Range</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="vendor-filter" class="form-label">Vendor</label>
+                    <select id="vendor-filter" class="form-select">
+                        <option value="all">All Vendors</option>
+                        {% for vendor in vendors %}
+                        <option value="{{ vendor.id }}">{{ vendor.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="payment-status" class="form-label">Payment Status</label>
+                    <select id="payment-status" class="form-select">
+                        <option value="all">All Status</option>
+                        <option value="pending">Pending</option>
+                        <option value="paid">Paid</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-filter"></i> Apply Filters
+                    </button>
+                </div>
+            </div>
+            <div class="row custom-date-range" style="display: none;">
+                <div class="col-md-3 mb-3">
+                    <label for="start-date" class="form-label">Start Date</label>
+                    <input type="date" id="start-date" class="form-control">
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="end-date" class="form-label">End Date</label>
+                    <input type="date" id="end-date" class="form-control">
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<!-- Summary Cards -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-4">
+        <div class="card border-left-primary shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Total Expenses</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">${{ "%.2f"|format(total_expenses) }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-dollar-sign fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-4">
+        <div class="card border-left-success shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Paid Bills</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">${{ "%.2f"|format(paid_amount) }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-check-circle fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-4">
+        <div class="card border-left-warning shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Pending Bills</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">${{ "%.2f"|format(pending_amount) }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-clock fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-4">
+        <div class="card border-left-info shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Payment Rate</div>
+                        <div class="row no-gutters align-items-center">
+                            <div class="col-auto">
+                                <div class="h5 mb-0 mr-3 font-weight-bold text-gray-800">{{ payment_rate }}%</div>
+                            </div>
+                            <div class="col">
+                                <div class="progress progress-sm mr-2">
+                                    <div class="progress-bar bg-info" role="progressbar" style="width: {{ payment_rate }}%" aria-valuenow="{{ payment_rate }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-percentage fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Charts Row -->
+<div class="row">
+    <!-- Monthly Expenses Chart -->
+    <div class="col-md-8 mb-4">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h6 class="m-0 font-weight-bold">Monthly Expenses</h6>
+                <div>
+                    <button class="btn btn-outline-light btn-sm me-1" onclick="downloadChart('monthlyExpensesChart', 'png')"><i class="fas fa-download"></i> PNG</button>
+                    <button class="btn btn-outline-light btn-sm me-1" onclick="downloadChart('monthlyExpensesChart', 'pdf')"><i class="fas fa-file-pdf"></i> PDF</button>
+                    <button class="btn btn-outline-light btn-sm" onclick="downloadCSV('monthly')"><i class="fas fa-file-csv"></i> CSV</button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="chart-area">
+                    <canvas id="monthlyExpensesChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Payment Status Chart -->
+    <div class="col-md-4 mb-4">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h6 class="m-0 font-weight-bold">Payment Status</h6>
+                <div>
+                    <button class="btn btn-outline-light btn-sm me-1" onclick="downloadChart('paymentStatusChart', 'png')"><i class="fas fa-download"></i> PNG</button>
+                    <button class="btn btn-outline-light btn-sm me-1" onclick="downloadChart('paymentStatusChart', 'pdf')"><i class="fas fa-file-pdf"></i> PDF</button>
+                    <button class="btn btn-outline-light btn-sm" onclick="downloadCSV('status')"><i class="fas fa-file-csv"></i> CSV</button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="chart-pie pt-4 pb-2">
+                    <canvas id="paymentStatusChart"></canvas>
+                </div>
+                <div class="mt-4 text-center small">
+                    <span class="mr-2">
+                        <i class="fas fa-circle text-success"></i> Paid
+                    </span>
+                    <span class="mr-2">
+                        <i class="fas fa-circle text-warning"></i> Pending
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Vendor Expenses Chart -->
+<div class="row">
+    <div class="col-md-12 mb-4">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h6 class="m-0 font-weight-bold">Expenses by Vendor</h6>
+                <div>
+                    <button class="btn btn-outline-light btn-sm me-1" onclick="downloadChart('vendorExpensesChart', 'png')"><i class="fas fa-download"></i> PNG</button>
+                    <button class="btn btn-outline-light btn-sm me-1" onclick="downloadChart('vendorExpensesChart', 'pdf')"><i class="fas fa-file-pdf"></i> PDF</button>
+                    <button class="btn btn-outline-light btn-sm" onclick="downloadCSV('vendor')"><i class="fas fa-file-csv"></i> CSV</button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="chart-bar">
+                    <canvas id="vendorExpensesChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+// Chart data variables (Jinja to JS)
+var months = {{ months|tojson|safe }};
+var monthlyExpenses = {{ monthly_expenses|tojson|safe }};
+var paidCount = {{ paid_count|tojson|safe }};
+var pendingCount = {{ pending_count|tojson|safe }};
+var vendorNames = {{ vendor_names|tojson|safe }};
+var vendorExpenses = {{ vendor_expenses|tojson|safe }};
+</script>
+<script>
+$(document).ready(function() {
+    // Show/hide custom date range based on selection
+    $('#date-range').change(function() {
+        if ($(this).val() === 'custom') {
+            $('.custom-date-range').show();
+        } else {
+            $('.custom-date-range').hide();
+        }
+    });
+    // Monthly Expenses Chart
+    var monthlyCtx = document.getElementById('monthlyExpensesChart').getContext('2d');
+    var monthlyChart = new Chart(monthlyCtx, {
+        type: 'line',
+        data: {
+            labels: months,
+            datasets: [{
+                label: 'Monthly Expenses',
+                lineTension: 0.3,
+                backgroundColor: 'rgba(78, 115, 223, 0.05)',
+                borderColor: 'rgba(78, 115, 223, 1)',
+                pointRadius: 3,
+                pointBackgroundColor: 'rgba(78, 115, 223, 1)',
+                pointBorderColor: 'rgba(78, 115, 223, 1)',
+                pointHoverRadius: 3,
+                pointHoverBackgroundColor: 'rgba(78, 115, 223, 1)',
+                pointHoverBorderColor: 'rgba(78, 115, 223, 1)',
+                pointHitRadius: 10,
+                pointBorderWidth: 2,
+                data: monthlyExpenses
+            }]
+        },
+        options: {
+            maintainAspectRatio: false,
+            layout: { padding: { left: 10, right: 25, top: 25, bottom: 0 } },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: 'rgb(255, 255, 255)',
+                    bodyColor: '#858796',
+                    titleMarginBottom: 10,
+                    titleColor: '#6e707e',
+                    titleFont: { size: 14 },
+                    borderColor: '#dddfeb',
+                    borderWidth: 1,
+                    padding: 15,
+                    displayColors: false,
+                    intersect: false,
+                    mode: 'index',
+                    caretPadding: 10,
+                    callbacks: {
+                        label: function(context) {
+                            var label = context.dataset.label || '';
+                            if (label) label += ': ';
+                            if (context.parsed.y !== null) label += '$' + context.parsed.y.toFixed(2);
+                            return label;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { display: false, drawBorder: false }, ticks: { maxTicksLimit: 7 } },
+                y: { ticks: { maxTicksLimit: 5, padding: 10, callback: function(value) { return '$' + value; } }, grid: { color: 'rgb(234, 236, 244)', zeroLineColor: 'rgb(234, 236, 244)', drawBorder: false, borderDash: [2], zeroLineBorderDash: [2] } }
+            }
+        }
+    });
+    // Payment Status Chart
+    var statusCtx = document.getElementById('paymentStatusChart').getContext('2d');
+    var statusChart = new Chart(statusCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Paid', 'Pending'],
+            datasets: [{
+                data: [paidCount, pendingCount],
+                backgroundColor: ['#1cc88a', '#f6c23e'],
+                hoverBackgroundColor: ['#17a673', '#f4b619'],
+                hoverBorderColor: 'rgba(234, 236, 244, 1)'
+            }]
+        },
+        options: {
+            maintainAspectRatio: false,
+            cutout: '70%',
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: 'rgb(255, 255, 255)',
+                    bodyColor: '#858796',
+                    borderColor: '#dddfeb',
+                    borderWidth: 1,
+                    padding: 15,
+                    displayColors: false,
+                    caretPadding: 10
+                }
+            }
+        }
+    });
+    // Vendor Expenses Chart
+    var vendorCtx = document.getElementById('vendorExpensesChart').getContext('2d');
+    var vendorChart = new Chart(vendorCtx, {
+        type: 'bar',
+        data: {
+            labels: vendorNames,
+            datasets: [{
+                label: 'Amount',
+                backgroundColor: 'rgba(78, 115, 223, 0.8)',
+                hoverBackgroundColor: 'rgba(78, 115, 223, 1)',
+                borderColor: 'rgba(78, 115, 223, 1)',
+                data: vendorExpenses
+            }]
+        },
+        options: {
+            maintainAspectRatio: false,
+            layout: { padding: { left: 10, right: 25, top: 25, bottom: 0 } },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: 'rgb(255, 255, 255)',
+                    bodyColor: '#858796',
+                    titleMarginBottom: 10,
+                    titleColor: '#6e707e',
+                    titleFont: { size: 14 },
+                    borderColor: '#dddfeb',
+                    borderWidth: 1,
+                    padding: 15,
+                    displayColors: false,
+                    caretPadding: 10,
+                    callbacks: {
+                        label: function(context) {
+                            var label = context.dataset.label || '';
+                            if (label) label += ': ';
+                            if (context.parsed.y !== null) label += '$' + context.parsed.y.toFixed(2);
+                            return label;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { display: false, drawBorder: false }, ticks: { maxTicksLimit: 10 } },
+                y: { ticks: { min: 0, maxTicksLimit: 5, padding: 10, callback: function(value) { return '$' + value; } }, grid: { color: 'rgb(234, 236, 244)', zeroLineColor: 'rgb(234, 236, 244)', drawBorder: false, borderDash: [2], zeroLineBorderDash: [2] } }
+            }
+        }
+    });
+    // Handle filter form submission
+    $('#report-filter-form').submit(function(e) {
+        e.preventDefault();
+        // In a real application, this would make an AJAX request to update the charts
+        alert('Filters applied! In a real application, this would update the charts with filtered data.');
+    });
+});
+// Download chart as PNG or PDF
+function downloadChart(chartId, type) {
+    var canvas = document.getElementById(chartId);
+    if (type === 'png') {
+        var link = document.createElement('a');
+        link.href = canvas.toDataURL('image/png');
+        link.download = chartId + '.png';
+        link.click();
+    } else if (type === 'pdf') {
+        var imgData = canvas.toDataURL('image/png');
+        var pdf = new window.jspdf.jsPDF({orientation: 'landscape'});
+        var width = pdf.internal.pageSize.getWidth();
+        var height = pdf.internal.pageSize.getHeight();
+        pdf.addImage(imgData, 'PNG', 10, 10, width - 20, height - 20);
+        pdf.save(chartId + '.pdf');
+    }
+}
+// Download chart data as CSV
+function downloadCSV(type) {
+    let csv = '';
+    if (type === 'monthly') {
+        csv += 'Month,Expenses\n';
+        for (let i = 0; i < months.length; i++) {
+            csv += `${months[i]},${monthlyExpenses[i]}\n`;
+        }
+    } else if (type === 'status') {
+        csv += 'Status,Count\n';
+        csv += `Paid,${paidCount}\n`;
+        csv += `Pending,${pendingCount}\n`;
+    } else if (type === 'vendor') {
+        csv += 'Vendor,Amount\n';
+        for (let i = 0; i < vendorNames.length; i++) {
+            csv += `${vendorNames[i]},${vendorExpenses[i]}\n`;
+        }
+    }
+    var blob = new Blob([csv], { type: 'text/csv' });
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = type + '_report.csv';
+    link.click();
+}
+</script>
+{% endblock %}

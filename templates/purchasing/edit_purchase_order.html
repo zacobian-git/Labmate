@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Purchase Order - Lab Inventory System{% endblock %}
+
+{% block extra_css %}
+<style>
+    .autocomplete-item { cursor: pointer; transition: background-color 0.2s; }
+    .autocomplete-item:hover, .autocomplete-item.active { background-color: #f8f9fa; }
+    .autocomplete-results { border: 1px solid #ced4da; border-radius: 0 0 0.25rem 0.25rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    .form-control:focus { transform: scale(1.01); transition: all 0.2s ease; }
+    .btn-submit { transition: all 0.2s ease; }
+    .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.08); }
+    .card { border-radius: 10px; }
+    .form-label { font-weight: 500; }
+    .input-group-text { font-weight: 500; }
+    .table th, .table td { vertical-align: middle; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2>Edit Purchase Order #{{ po.po_number }}</h2>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('purchase_orders') }}">Purchase Orders</a></li>
+                <li class="breadcrumb-item active">Edit PO</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<form method="POST" action="{{ url_for('edit_purchase_order', po_id=po.id) }}" enctype="multipart/form-data">
+    {{ form.hidden_tag() }}
+    
+    <div class="row">
+        <!-- Logo Upload -->
+        <div class="col-md-12 mb-4">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="card-title mb-0">Company Logo</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="logo" class="form-label">Upload Logo</label>
+                        <input type="file" class="form-control" id="logo" name="logo" accept="image/*">
+                        <small class="form-text text-muted">Upload your company logo (PNG, JPG, SVG)</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- PO Header Information -->
+        <div class="col-md-12 mb-4">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="card-title mb-0">Purchase Order Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label for="po_number" class="form-label">PO Number</label>
+                            {{ form.po_number(class="form-control", readonly=true) }}
+                            <small class="form-text text-muted">Auto-generated</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="vendor_id" class="form-label">Vendor</label>
+                            {{ form.vendor_id(class="form-select") }}
+                            {% if form.vendor_id.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.vendor_id.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4">
+                            <label for="date" class="form-label">Date</label>
+                            {{ form.date(class="form-control datepicker") }}
+                            {% if form.date.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.date.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="project_name" class="form-label">Project/Department</label>
+                            {{ form.project_name(class="form-control", placeholder="Enter project or department name") }}
+                            {% if form.project_name.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.project_name.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="status" class="form-label">Status</label>
+                            {{ form.status(class="form-select") }}
+                            {% if form.status.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.status.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- PO Items -->
+        <div class="col-md-12 mb-4">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">Order Items</h5>
+                    <button type="button" id="add-item-row" class="btn btn-light btn-sm">
+                        <i class="fas fa-plus"></i> Add Item
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div id="po-items-container">
+                        {% set items = po.get_items() %}
+                        {% for item in items %}
+                        <div class="row item-row mb-3">
+                            <div class="col-md-3">
+                                <div class="autocomplete-wrapper position-relative">
+                                    <input type="text" name="items[{{ loop.index0 }}][item_name]" class="form-control item-name-input" placeholder="Search item name..." autocomplete="off" value="{{ item.item_name }}">
+                                    <input type="hidden" name="items[{{ loop.index0 }}][item_id]" class="item-id-input" value="{{ item.item_id }}">
+                                    <div class="autocomplete-results d-none position-absolute w-100 bg-white shadow-sm border rounded" style="z-index: 1000; max-height: 200px; overflow-y: auto;"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <input type="text" name="items[{{ loop.index0 }}][catalog_number]" class="form-control item-catalog" placeholder="Catalog #" autocomplete="off" value="{{ item.catalog_number }}">
+                            </div>
+                            <div class="col-md-2">
+                                <input type="number" name="items[{{ loop.index0 }}][quantity]" class="form-control item-quantity" placeholder="Qty" min="1" required value="{{ item.quantity }}">
+                            </div>
+                            <div class="col-md-2">
+                                <input type="number" name="items[{{ loop.index0 }}][unit_price]" class="form-control item-price" placeholder="Price" step="0.01" min="0" required value="{{ item.unit_price }}">
+                            </div>
+                            <div class="col-md-1">
+                                <input type="number" name="items[{{ loop.index0 }}][tax]" class="form-control item-tax" placeholder="Tax %" step="0.01" min="0" value="{{ item.tax }}">
+                            </div>
+                            <div class="col-md-2">
+                                <div class="input-group">
+                                    <input type="text" name="items[{{ loop.index0 }}][total]" class="form-control item-total" placeholder="Total" readonly value="{{ item.total }}">
+                                    <button type="button" class="btn btn-outline-danger remove-item-row">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- PO Totals -->
+        <div class="col-md-12 mb-4">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="card-title mb-0">Order Summary</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="notes" class="form-label">Notes</label>
+                                {{ form.notes(class="form-control", rows=4, placeholder="Enter any additional notes or instructions") }}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between">
+                                    <label for="subtotal" class="form-label">Subtotal</label>
+                                    <div class="input-group mb-2" style="max-width: 200px;">
+                                        <span class="input-group-text">₹</span>
+                                        {{ form.subtotal(class="form-control text-end", id="order-subtotal", readonly=true) }}
+                                    </div>
+                                </div>
+                                
+                                <div class="d-flex justify-content-between mb-2">
+                                    <label for="shipping" class="form-label">Shipping</label>
+                                    <div class="input-group" style="max-width: 200px;">
+                                        <span class="input-group-text">₹</span>
+                                        {{ form.shipping(class="form-control text-end", id="order-shipping") }}
+                                    </div>
+                                </div>
+                                <hr>
+                                <div class="d-flex justify-content-between">
+                                    <label for="total" class="form-label fw-bold">Grand Total</label>
+                                    <div class="input-group" style="max-width: 200px;">
+                                        <span class="input-group-text">₹</span>
+                                        {{ form.total(class="form-control text-end", id="order-total", readonly=true) }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-12">
+            <div class="d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary me-2 btn-submit" name="save">
+                    <i class="fas fa-save me-1"></i> Save Changes
+                </button>
+                {% if po.status == 'draft' %}
+                <button type="submit" class="btn btn-success btn-submit" name="save_send">
+                    <i class="fas fa-paper-plane me-1"></i> Save & Send
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</form>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Initialize autocomplete for item search
+    $(document).ready(function() {
+        // ... existing autocomplete and calculation code ...
+        
+        // Initialize form with existing values
+        $('#order-subtotal').val('{{ po.subtotal }}');
+        $('#order-shipping').val('{{ po.shipping }}');
+        $('#order-total').val('{{ po.total }}');
+        
+        // Add calculation functions
+        function roundOff(value) {
+            return Math.round(value * 100) / 100;
+        }
+        
+        function calculateItemTotal(row) {
+            const quantity = parseFloat($(row).find('.item-quantity').val()) || 0;
+            const price = parseFloat($(row).find('.item-price').val()) || 0;
+            const tax = parseFloat($(row).find('.item-tax').val()) || 0;
+            
+            const itemSubtotal = quantity * price;
+            const itemTax = itemSubtotal * (tax / 100);
+            const total = roundOff(itemSubtotal + itemTax);
+            
+            $(row).find('.item-total').val(total.toFixed(2));
+            return { subtotal: itemSubtotal, tax: itemTax };
+        }
+        
+        function calculateOrderTotal() {
+            let subtotal = 0;
+            let taxTotal = 0;
+            
+            // Calculate subtotal and tax from items
+            $('.item-row').each(function() {
+                const result = calculateItemTotal(this);
+                subtotal += result.subtotal;
+                taxTotal += result.tax;
+            });
+            
+            const shipping = parseFloat($('#order-shipping').val()) || 0;
+            const total = roundOff(subtotal + taxTotal + shipping);
+            
+            // Update all displayed values
+            $('#order-subtotal').val(roundOff(subtotal).toFixed(2));
+            $('#order-total').val(total.toFixed(2));
+        }
+        
+        // Recalculate when item values change
+        $(document).on('input', '.item-quantity, .item-price, .item-tax', function() {
+            calculateItemTotal($(this).closest('.item-row'));
+            calculateOrderTotal();
+        });
+        
+        // Recalculate when shipping changes
+        $('#order-shipping').on('input', function() {
+            calculateOrderTotal();
+        });
+        
+        // Add item row button
+        $('#add-item-row').on('click', function() {
+            const index = $('.item-row').length;
+            const newRow = `
+            <div class="row item-row mb-3">
+                <div class="col-md-3">
+                    <div class="autocomplete-wrapper position-relative">
+                        <input type="text" name="items[${index}][item_name]" class="form-control item-name-input" placeholder="Search item name..." autocomplete="off">
+                        <input type="hidden" name="items[${index}][item_id]" class="item-id-input">
+                        <div class="autocomplete-results d-none position-absolute w-100 bg-white shadow-sm border rounded" style="z-index: 1000; max-height: 200px; overflow-y: auto;"></div>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <input type="text" name="items[${index}][catalog_number]" class="form-control item-catalog" placeholder="Catalog #" autocomplete="off">
+                </div>
+                <div class="col-md-2">
+                    <input type="number" name="items[${index}][quantity]" class="form-control item-quantity" placeholder="Qty" min="1" required value="1">
+                </div>
+                <div class="col-md-2">
+                    <input type="number" name="items[${index}][unit_price]" class="form-control item-price" placeholder="Price" step="0.01" min="0" required value="0">
+                </div>
+                <div class="col-md-1">
+                    <input type="number" name="items[${index}][tax]" class="form-control item-tax" placeholder="Tax %" step="0.01" min="0" value="0">
+                </div>
+                <div class="col-md-2">
+                    <div class="input-group">
+                        <input type="text" name="items[${index}][total]" class="form-control item-total" placeholder="Total" readonly value="0">
+                        <button type="button" class="btn btn-outline-danger remove-item-row">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>`;
+            $('#po-items-container').append(newRow);
+            calculateOrderTotal();
+        });
+        
+        // Remove item row
+        $(document).on('click', '.remove-item-row', function() {
+            $(this).closest('.item-row').remove();
+            calculateOrderTotal();
+        });
+        
+        // Initial calculation
+        calculateOrderTotal();
+    });
+</script>
+{% endblock %}

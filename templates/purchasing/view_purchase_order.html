@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+
+{% block title %}Purchase Order Details - Lab Inventory System{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2>Purchase Order: {{ po.po_number }}</h2>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('purchase_orders') }}">Purchase Orders</a></li>
+                <li class="breadcrumb-item active">{{ po.po_number }}</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<!-- PO Status Card -->
+<div class="card shadow mb-4 animate__animated animate__fadeIn" style="animation-delay: 0.1s;">
+    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">Purchase Order Status</h5>
+        <div>
+            <a href="{{ url_for('download_po_pdf', po_id=po.id) }}" class="btn btn-light btn-sm">
+                <i class="fas fa-download"></i> Download PDF
+            </a>
+            {% if po.status == 'sent' %}
+            <a href="{{ url_for('mark_po_received', po_id=po.id) }}" class="btn btn-success btn-sm">
+                <i class="fas fa-check"></i> Mark as Received
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <p><strong>PO Number:</strong> {{ po.po_number }}</p>
+                <p><strong>Vendor:</strong> {{ po.vendor.name }}</p>
+                <p><strong>Project/Department:</strong> {{ po.project_name or 'Not specified' }}</p>
+                <p><strong>Date:</strong> {{ po.date.strftime('%Y-%m-%d') }}</p>
+            </div>
+            <div class="col-md-6">
+                <p>
+                    <strong>Status:</strong>
+                    <span class="badge {% if po.status == 'draft' %}bg-secondary{% elif po.status == 'sent' %}bg-primary{% elif po.status == 'received' %}bg-success{% else %}bg-danger{% endif %}">
+                        {{ po.status|capitalize }}
+                    </span>
+                </p>
+                <p><strong>Approved By:</strong> {{ po.approved_by.name if po.approved_by else 'Not approved yet' }}</p>
+                <p><strong>Currency:</strong> {{ po.currency }}</p>
+                <p><strong>Total Amount:</strong> ₹{{ "%.2f"|format(po.total) }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- PO Items -->
+<div class="card shadow mb-4 animate__animated animate__fadeIn" style="animation-delay: 0.2s;">
+    <div class="card-header bg-primary text-white">
+        <h5 class="card-title mb-0">Order Items</h5>
+    </div>
+    <div class="card-body">
+        {% if items %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Item Name</th>
+                        <th>Catalog #</th>
+                        <th>Quantity</th>
+                        <th>Unit Price</th>
+                        <th>Tax</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td>{{ item.item_name }}</td>
+                        <td>{{ item.catalog_number }}</td>
+                        <td>{{ item.quantity }}</td>
+                        <td>₹{{ "%.2f"|format(item.unit_price) }}</td>
+                        <td>{{ "%.2f"|format(item.tax) }}%</td>
+                        <td>₹{{ "%.2f"|format(item.total) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="4"></td>
+                        <td><strong>Subtotal:</strong></td>
+                        <td>₹{{ "%.2f"|format(po.subtotal) }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="4"></td>
+                        <td><strong>Total Tax:</strong></td>
+                        <td>₹{{ "%.2f"|format(po.tax) }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="4"></td>
+                        <td><strong>Shipping:</strong></td>
+                        <td>₹{{ "%.2f"|format(po.shipping) }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="4"></td>
+                        <td><strong>Grand Total:</strong></td>
+                        <td>₹{{ "%.2f"|format(po.total) }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle"></i> No items in this purchase order.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Notes -->
+{% if po.notes %}
+<div class="card shadow mb-4 animate__animated animate__fadeIn" style="animation-delay: 0.3s;">
+    <div class="card-header bg-primary text-white">
+        <h5 class="card-title mb-0">Notes</h5>
+    </div>
+    <div class="card-body">
+        <p>{{ po.notes }}</p>
+    </div>
+</div>
+{% endif %}
+
+<!-- Related Bills -->
+<div class="card shadow">
+    <div class="card-header bg-primary text-white">
+        <h5 class="card-title mb-0">Related Bills</h5>
+    </div>
+    <div class="card-body">
+        {% if po.bills %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Bill Number</th>
+                        <th>Date</th>
+                        <th>Amount</th>
+                        <th>Payment Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for bill in po.bills %}
+                    <tr>
+                        <td>{{ bill.bill_number }}</td>
+                        <td>{{ bill.date.strftime('%Y-%m-%d') }}</td>
+                        <td>₹{{ "%.2f"|format(bill.total_amount) }}</td>
+                        <td>
+                            <span class="badge {% if bill.payment_status == 'pending' %}bg-warning{% else %}bg-success{% endif %}">
+                                {{ bill.payment_status|capitalize }}
+                            </span>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('view_bill', bill_id=bill.id) }}" class="btn btn-sm btn-primary">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle"></i> No bills associated with this purchase order yet.
+        </div>
+        <a href="{{ url_for('add_bill') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Add Bill for this PO
+        </a>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

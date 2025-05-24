@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Item Usage Report{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row justify-content-center mb-4">
+        <div class="col-lg-8 col-md-10">
+            <div class="card shadow-lg border-0">
+                <div class="card-header bg-primary text-white text-center">
+                    <h3 class="mb-0"><i class="fas fa-clipboard-list me-2"></i>Item Usage Report</h3>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row mb-3">
+                        <div class="col-6 text-center">
+                            <div class="h5 mb-0">Total Usages</div>
+                            <div class="display-6 fw-bold text-success">{{ usage_data|length }}</div>
+                        </div>
+                        <div class="col-6 text-center">
+                            <div class="h5 mb-0">Total Quantity Used</div>
+                            <div class="display-6 fw-bold text-danger">
+                                {{ usage_data | sum(attribute='quantity') }}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-striped align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th><i class="fas fa-box"></i> Item Name</th>
+                                    <th><i class="fas fa-balance-scale"></i> Quantity Used</th>
+                                    <th><i class="fas fa-calendar-alt"></i> Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for movement in usage_data %}
+                                <tr>
+                                    <td>{{ movement.item.item_name }}</td>
+                                    <td><span class="badge bg-info fs-6">{{ movement.quantity }}</span></td>
+                                    <td>{{ movement.date.strftime('%Y-%m-%d') }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

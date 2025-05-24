@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Low Stock Items</h2>
+<table class="table">
+    <thead>
+        <tr>
+            <th>Item Name</th>
+            <th>Current Quantity</th>
+            <th>Minimum Quantity</th>
+            <th>Location</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in items %}
+        <tr>
+            <td>{{ item.item_name }}</td>
+            <td>{{ item.quantity_in_stock }}</td>
+            <td>{{ item.min_stock_alert }}</td>
+            <td>{{ item.location }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

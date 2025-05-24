@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+{% block title %}Create Purchase Orders from Approved Requests{% endblock %}
+
+{% block extra_css %}
+<style>
+    .vendor-card {
+        border-radius: 8px;
+        transition: all 0.3s ease;
+        margin-bottom: 20px;
+    }
+    .vendor-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+    }
+    .request-row {
+        transition: background-color 0.2s ease;
+    }
+    .request-row:hover {
+        background-color: #f8f9fa;
+    }
+    .select-all-label {
+        cursor: pointer;
+        user-select: none;
+    }
+    .urgency-badge {
+        transition: all 0.2s ease;
+    }
+    .urgency-badge:hover {
+        transform: scale(1.1);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Create Purchase Orders from Approved Requests</h2>
+        <a href="{{ url_for('new_item_requests') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Requests
+        </a>
+    </div>
+    
+    {% if not approved_requests %}
+    <div class="alert alert-info">
+        <i class="fas fa-info-circle"></i> There are no approved requests available to create purchase orders.
+    </div>
+    {% else %}
+    <div class="alert alert-info">
+        <i class="fas fa-info-circle"></i> Select the approved requests you want to include in purchase orders. 
+        Requests will be automatically grouped by vendor when creating purchase orders.
+    </div>
+    
+    <form method="POST" action="{{ url_for('create_purchase_order_from_multiple_requests') }}">
+        <div class="d-flex justify-content-between mb-3">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="selectAll" onchange="toggleAllRequests()">
+                <label class="form-check-label select-all-label" for="selectAll">
+                    <strong>Select All Requests</strong>
+                </label>
+            </div>
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-file-invoice"></i> Create Purchase Orders
+            </button>
+        </div>
+        
+        {% for vendor_id, vendor_data in vendors.items() %}
+        <div class="card vendor-card shadow-sm">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-building"></i> {{ vendor_data.name }}
+                    <span class="badge bg-primary ms-2">{{ vendor_data.requests|length }} items</span>
+                </h5>
+                <div class="form-check">
+                    <input class="form-check-input vendor-checkbox" type="checkbox" 
+                           id="vendor-{{ vendor_id }}" 
+                           onchange="toggleVendorRequests({{ vendor_id }})">
+                    <label class="form-check-label select-all-label" for="vendor-{{ vendor_id }}">
+                        Select All
+                    </label>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th style="width: 50px;"></th>
+                                <th>Item</th>
+                                <th>Catalog #</th>
+                                <th>Quantity</th>
+                                <th>Unit Price</th>
+                                <th>Total</th>
+                                <th>Urgency</th>
+                                <th>Requested By</th>
+                                <th>Date Approved</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for request in vendor_data.requests %}
+                            <tr class="request-row" data-vendor-id="{{ vendor_id }}">
+                                <td>
+                                    <div class="form-check">
+                                        <input class="form-check-input request-checkbox vendor-{{ vendor_id }}-checkbox" 
+                                               type="checkbox" 
+                                               name="request_ids" 
+                                               value="{{ request.id }}" 
+                                               id="request-{{ request.id }}">
+                                    </div>
+                                </td>
+                                <td>{{ request.item_name }}</td>
+                                <td>{{ request.catalog_number or '-' }}</td>
+                                <td>{{ request.quantity }}</td>
+                                <td>{{ '₹%.2f'|format(request.unit_price) if request.unit_price else '-' }}</td>
+                                <td>{{ '₹%.2f'|format(request.unit_price * request.quantity) if request.unit_price else '-' }}</td>
+                                <td>
+                                    <span class="badge urgency-badge bg-{{ request.urgency_color }}">{{ request.urgency }}</span>
+                                </td>
+                                <td>{{ request.requester.name }}</td>
+                                <td>{{ request.date_approved.strftime('%Y-%m-%d') }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        
+        <div class="d-flex justify-content-end mt-4 mb-5">
+            <button type="submit" class="btn btn-primary btn-lg">
+                <i class="fas fa-file-invoice"></i> Create Purchase Orders
+            </button>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function toggleAllRequests() {
+        const selectAll = document.getElementById('selectAll');
+        const checkboxes = document.querySelectorAll('.request-checkbox');
+        const vendorCheckboxes = document.querySelectorAll('.vendor-checkbox');
+        
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = selectAll.checked;
+        });
+        
+        vendorCheckboxes.forEach(checkbox => {
+            checkbox.checked = selectAll.checked;
+        });
+    }
+    
+    function toggleVendorRequests(vendorId) {
+        const vendorCheckbox = document.getElementById(`vendor-${vendorId}`);
+        const requestCheckboxes = document.querySelectorAll(`.vendor-${vendorId}-checkbox`);
+        
+        requestCheckboxes.forEach(checkbox => {
+            checkbox.checked = vendorCheckbox.checked;
+        });
+        
+        // Update select all checkbox
+        updateSelectAllCheckbox();
+    }
+    
+    function updateSelectAllCheckbox() {
+        const selectAll = document.getElementById('selectAll');
+        const allCheckboxes = document.querySelectorAll('.request-checkbox');
+        const checkedCheckboxes = document.querySelectorAll('.request-checkbox:checked');
+        
+        selectAll.checked = allCheckboxes.length === checkedCheckboxes.length && allCheckboxes.length > 0;
+    }
+    
+    // Add event listeners to request checkboxes
+    document.addEventListener('DOMContentLoaded', function() {
+        const requestCheckboxes = document.querySelectorAll('.request-checkbox');
+        
+        requestCheckboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                // Update vendor checkbox
+                const vendorId = this.closest('tr').dataset.vendorId;
+                const vendorCheckbox = document.getElementById(`vendor-${vendorId}`);
+                const vendorCheckboxes = document.querySelectorAll(`.vendor-${vendorId}-checkbox`);
+                const checkedVendorCheckboxes = document.querySelectorAll(`.vendor-${vendorId}-checkbox:checked`);
+                
+                vendorCheckbox.checked = vendorCheckboxes.length === checkedVendorCheckboxes.length;
+                
+                // Update select all checkbox
+                updateSelectAllCheckbox();
+            });
+        });
+    });
+</script>
+{% endblock %}

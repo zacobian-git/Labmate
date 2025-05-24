@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Confirm Receive Item{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Confirm Receive Item</h2>
+        <a href="{{ url_for('view_new_item_request', request_id=request.id) }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Request
+        </a>
+    </div>
+    
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i> You are about to mark this item as received. Please confirm if you want to add it to inventory.
+            </div>
+            
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <h5>Request Information</h5>
+                    <table class="table table-sm">
+                        <tr>
+                            <th style="width: 40%">Item Name:</th>
+                            <td>{{ request.item_name }}</td>
+                        </tr>
+                        <tr>
+                            <th>Catalog Number:</th>
+                            <td>{{ request.catalog_number }}</td>
+                        </tr>
+                        <tr>
+                            <th>Quantity:</th>
+                            <td>{{ request.quantity }}</td>
+                        </tr>
+                        <tr>
+                            <th>Vendor:</th>
+                            <td>{{ request.vendor.name if request.vendor else 'Not specified' }}</td>
+                        </tr>
+                    </table>
+                </div>
+                
+                <div class="col-md-6">
+                    <h5>Inventory Status</h5>
+                    {% if existing_item %}
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle"></i> This item already exists in inventory with quantity: <strong>{{ existing_item.quantity_in_stock }}</strong>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-primary">
+                        <i class="fas fa-info-circle"></i> This item does not exist in inventory yet.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <form method="POST" action="{{ url_for('mark_request_received', request_id=request.id) }}">
+                <div class="form-group mb-4">
+                    <label class="form-label">Add to Inventory?</label>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="add_to_inventory" id="add_yes" value="yes" checked>
+                        <label class="form-check-label" for="add_yes">
+                            Yes, add to inventory {% if existing_item %}(will increase quantity){% endif %}
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="add_to_inventory" id="add_no" value="no">
+                        <label class="form-check-label" for="add_no">
+                            No, just mark as received (don't add to inventory)
+                        </label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success">Confirm</button>
+                <a href="{{ url_for('view_new_item_request', request_id=request.id) }}" class="btn btn-secondary">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

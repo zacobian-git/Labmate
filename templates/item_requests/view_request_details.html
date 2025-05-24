@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+{% block title %}Request Details{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>New Item Request Details</h2>
+        <a href="{{ url_for('new_item_requests') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Requests
+        </a>
+    </div>
+    
+    <div class="card">
+        <div class="card-header bg-light">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Request #{{ request.id }}</h5>
+                <span class="badge badge-{{ request.status_color }} p-2">{{ request.status }}</span>
+            </div>
+        </div>
+        
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <h6 class="text-muted">Request Information</h6>
+                    <table class="table table-sm">
+                        <tr>
+                            <th style="width: 40%">Item Name:</th>
+                            <td>{{ request.item_name }}</td>
+                        </tr>
+                        <tr>
+                            <th>Catalog Number:</th>
+                            <td>{{ request.catalog_number }}</td>
+                        </tr>
+                        <tr>
+                            <th>Category:</th>
+                            <td>{{ request.category.name if request.category else 'Not specified' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Vendor:</th>
+                            <td>{{ request.vendor.name if request.vendor else 'Not specified' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Quantity:</th>
+                            <td>{{ request.quantity }}</td>
+                        </tr>
+                        <tr>
+                            <th>Unit Price:</th>
+                            <td>{{ request.unit_price }}</td>
+                        </tr>
+                        <tr>
+                            <th>Tax (%):</th>
+                            <td>{{ request.tax }}</td>
+                        </tr>
+                        <tr>
+                            <th>Urgency:</th>
+                            <td><span class="badge badge-{{ request.urgency_color }}">{{ request.urgency }}</span></td>
+                        </tr>
+                    </table>
+                </div>
+                
+                <div class="col-md-6">
+                    <h6 class="text-muted">Request Status</h6>
+                    <table class="table table-sm">
+                        <tr>
+                            <th style="width: 40%">Requested By:</th>
+                            <td>{{ request.requester.name }}</td>
+                        </tr>
+                        <tr>
+                            <th>Date Requested:</th>
+                            <td>{{ request.date_requested.strftime('%Y-%m-%d %H:%M') }}</td>
+                        </tr>
+                        {% if request.status != 'new' %}
+                        <tr>
+                            <th>Reviewed By:</th>
+                            <td>{{ request.approved_by.name if request.approved_by else 'Not reviewed yet' }}</td>
+                        </tr>
+                        <tr>
+                            <th>Date Reviewed:</th>
+                            <td>{{ request.date_approved.strftime('%Y-%m-%d %H:%M') if request.date_approved else 'Not reviewed yet' }}</td>
+                        </tr>
+                        {% endif %}
+                        {% if request.status == 'ordered' %}
+                        <tr>
+                            <th>Purchase Order:</th>
+                            <td>
+                                {% if request.purchase_order_id %}
+                                <a href="{{ url_for('view_purchase_order', po_id=request.purchase_order_id) }}">
+                                    {{ request.purchase_order.po_number }}
+                                </a>
+                                {% else %}
+                                Not linked to a PO
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% if request.status == 'received' %}
+                        <tr>
+                            <th>Date Received:</th>
+                            <td>{{ request.date_received.strftime('%Y-%m-%d') if request.date_received else 'Not specified' }}</td>
+                        </tr>
+                        {% endif %}
+                    </table>
+                </div>
+            </div>
+            
+            <div class="row mt-3">
+                <div class="col-md-12">
+                    <h6 class="text-muted">Reason for Request</h6>
+                    <div class="p-3 bg-light rounded">
+                        {{ request.reason|nl2br }}
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row mt-3">
+                <div class="col-md-12">
+                    <h6 class="text-muted">Specifications</h6>
+                    <div class="p-3 bg-light rounded">
+                        {{ request.specifications|nl2br }}
+                    </div>
+                </div>
+            </div>
+            
+            {% if request.status == 'new' and (current_user.role == 'admin' or current_user.id == request.approved_by_id) %}
+            <div class="row mt-4">
+                <div class="col-md-12">
+                    <div class="d-flex justify-content-end">
+                        <form action="{{ url_for('approve_new_item_request', request_id=request.id) }}" method="POST" class="mr-2">
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-check"></i> Approve
+                            </button>
+                        </form>
+                        <form action="{{ url_for('deny_new_item_request', request_id=request.id) }}" method="POST">
+                            <button type="submit" class="btn btn-danger">
+                                <i class="fas fa-times"></i> Deny
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            
+            {% if request.status == 'approved' and current_user.role in ['admin', 'purchase_manager'] %}
+            <div class="row mt-4">
+                <div class="col-md-12">
+                    <div class="d-flex justify-content-end">
+                        <a href="{{ url_for('create_purchase_order_from_request', request_id=request.id) }}" class="btn btn-primary">
+                            <i class="fas fa-shopping-cart"></i> Create Purchase Order
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            
+            {% if request.status == 'ordered' and current_user.role in ['admin', 'purchase_manager'] %}
+            <div class="row mt-4">
+                <div class="col-md-12">
+                    <div class="d-flex justify-content-end">
+                        <a href="{{ url_for('mark_request_received', request_id=request.id) }}" class="btn btn-success">
+                            <i class="fas fa-check-circle"></i> Mark as Received
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

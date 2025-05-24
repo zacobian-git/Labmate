@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}View Bill - Lab Inventory System{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2>Bill Details</h2>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('bills') }}">Bills</a></li>
+                <li class="breadcrumb-item active">View Bill</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Bill Information -->
+    <div class="col-md-8">
+        <div class="card shadow mb-4">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">Bill #{{ bill.bill_number }}</h5>
+                <div>
+                    <a href="{{ url_for('edit_bill', bill_id=bill.id) }}" class="btn btn-light btn-sm">
+                        <i class="fas fa-edit"></i> Edit
+                    </a>
+                    {% if bill.payment_status == 'pending' %}
+                    <a href="{{ url_for('mark_bill_paid', bill_id=bill.id) }}" class="btn btn-success btn-sm">
+                        <i class="fas fa-check"></i> Mark as Paid
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <h6 class="text-muted">Vendor</h6>
+                        <p class="mb-0">{{ bill.vendor.name }}</p>
+                        {% if bill.vendor.contact_person %}
+                        <small>Contact: {{ bill.vendor.contact_person }}</small>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-muted">Bill Date</h6>
+                        <p>{{ bill.date.strftime('%Y-%m-%d') }}</p>
+                    </div>
+                </div>
+                
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <h6 class="text-muted">Payment Status</h6>
+                        <p>
+                            {% if bill.payment_status == 'pending' %}
+                            <span class="badge bg-warning">Pending</span>
+                            {% elif bill.payment_status == 'paid' %}
+                            <span class="badge bg-success">Paid</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-muted">Related Purchase Order</h6>
+                        <p>
+                            {% if bill.purchase_order %}
+                            <a href="{{ url_for('view_purchase_order', po_id=bill.po_id) }}">
+                                {{ bill.purchase_order.po_number }}
+                            </a>
+                            {% else %}
+                            N/A
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <h6 class="text-muted">Total Amount</h6>
+                        <p class="text-primary fw-bold">₹{{ "%.2f"|format(bill.total_amount) }}</p>
+                    </div>
+                    <div class="col-md-4">
+                        <h6 class="text-muted">Tax</h6>
+                        <p>₹{{ "%.2f"|format(bill.tax) }}</p>
+                    </div>
+                    <div class="col-md-4">
+                        <h6 class="text-muted">Shipping</h6>
+                        <p>₹{{ "%.2f"|format(bill.shipping) }}</p>
+                    </div>
+                </div>
+                
+                {% if bill.payment_status == 'paid' %}
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <h6 class="text-muted">Payment Method</h6>
+                        <p>{{ bill.payment_method or 'N/A' }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-muted">Payment Date</h6>
+                        <p>{{ bill.payment_date.strftime('%Y-%m-%d') if bill.payment_date else 'N/A' }}</p>
+                    </div>
+                </div>
+                {% endif %}
+                
+                {% if bill.notes %}
+                <div class="row mb-3">
+                    <div class="col-md-12">
+                        <h6 class="text-muted">Notes</h6>
+                        <p>{{ bill.notes }}</p>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Sidebar -->
+    <div class="col-md-4">
+        <!-- Bill File -->
+        {% if bill.file_path %}
+        <div class="card shadow mb-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="card-title mb-0">Bill Document</h5>
+            </div>
+            <div class="card-body text-center">
+                {% if bill.file_path.endswith('.pdf') %}
+                <i class="fas fa-file-pdf fa-5x text-danger mb-3"></i>
+                {% elif bill.file_path.endswith('.jpg') or bill.file_path.endswith('.jpeg') or bill.file_path.endswith('.png') %}
+                <img src="{{ url_for('bill_file', filename=bill.file_path.split('/')[-1]) }}" class="img-fluid mb-3" alt="Bill Image">
+                {% else %}
+                <i class="fas fa-file fa-5x text-secondary mb-3"></i>
+                {% endif %}
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('download_bill_file', bill_id=bill.id) }}" class="btn btn-primary">
+                        <i class="fas fa-download"></i> Download File
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Payment Information -->
+        <div class="card shadow mb-4">
+            <div class="card-header bg-success text-white">
+                <h5 class="card-title mb-0">Payment Information</h5>
+            </div>
+            <div class="card-body">
+                {% if bill.payment_status == 'paid' %}
+                <div class="alert alert-success">
+                    <i class="fas fa-check-circle"></i> This bill has been paid.
+                </div>
+                <p><strong>Payment Method:</strong> {{ bill.payment_method or 'N/A' }}</p>
+                <p><strong>Payment Date:</strong> {{ bill.payment_date.strftime('%Y-%m-%d') if bill.payment_date else 'N/A' }}</p>
+                {% else %}
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-circle"></i> This bill is pending payment.
+                </div>
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('mark_bill_paid', bill_id=bill.id) }}" class="btn btn-success">
+                        <i class="fas fa-check"></i> Mark as Paid
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Vendor Information -->
+        <div class="card shadow">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="card-title mb-0">Vendor Information</h5>
+            </div>
+            <div class="card-body">
+                <p><strong>{{ bill.vendor.name }}</strong></p>
+                {% if bill.vendor.contact_person %}
+                <p><i class="fas fa-user"></i> {{ bill.vendor.contact_person }}</p>
+                {% endif %}
+                {% if bill.vendor.email %}
+                <p><i class="fas fa-envelope"></i> {{ bill.vendor.email }}</p>
+                {% endif %}
+                {% if bill.vendor.phone %}
+                <p><i class="fas fa-phone"></i> {{ bill.vendor.phone }}</p>
+                {% endif %}
+                {% if bill.vendor.address %}
+                <p><i class="fas fa-map-marker-alt"></i> {{ bill.vendor.address }}</p>
+                {% endif %}
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('view_vendor', vendor_id=bill.vendor.id) }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-external-link-alt"></i> View Vendor
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
