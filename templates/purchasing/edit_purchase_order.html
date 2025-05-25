@@ -35,22 +35,6 @@
     {{ form.hidden_tag() }}
     
     <div class="row">
-        <!-- Logo Upload -->
-        <div class="col-md-12 mb-4">
-            <div class="card shadow">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="card-title mb-0">Company Logo</h5>
-                </div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <label for="logo" class="form-label">Upload Logo</label>
-                        <input type="file" class="form-control" id="logo" name="logo" accept="image/*">
-                        <small class="form-text text-muted">Upload your company logo (PNG, JPG, SVG)</small>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
         <!-- PO Header Information -->
         <div class="col-md-12 mb-4">
             <div class="card shadow">
@@ -230,7 +214,46 @@
 <script>
     // Initialize autocomplete for item search
     $(document).ready(function() {
-        // ... existing autocomplete and calculation code ...
+        // Enhanced autocomplete for item name
+        $(document).on('input', '.item-name-input', function() {
+            var $input = $(this);
+            var searchTerm = $input.val().trim();
+            var $row = $input.closest('.item-row');
+            var $results = $row.find('.autocomplete-results');
+            if (searchTerm.length < 2) {
+                $results.addClass('d-none');
+                return;
+            }
+            $.getJSON('/search_inventory_items', { term: searchTerm }, function(data) {
+                $results.empty();
+                if (data.length === 0) {
+                    $results.addClass('d-none');
+                    return;
+                }
+                data.forEach(function(item) {
+                    var $div = $('<div class="autocomplete-item p-2 border-bottom"></div>');
+                    $div.text(item.name + (item.catalog_number ? ' (' + item.catalog_number + ')' : ''));
+                    $div.data('item', item);
+                    $div.on('click', function() {
+                        $input.val(item.name);
+                        $row.find('.item-id-input').val(item.id);
+                        $row.find('.item-catalog').val(item.catalog_number || '');
+                        $row.find('.item-price').val(item.price || '');
+                        // Fetch tax and project details if needed
+                        $.getJSON('/get_inventory_item_details', { id: item.id }, function(details) {
+                            if (details.tax !== undefined) {
+                                $row.find('.item-tax').val(details.tax);
+                            }
+                            // If you want to auto-fill project, add here
+                            // if (details.project_id) { ... }
+                        });
+                        $results.addClass('d-none');
+                    });
+                    $results.append($div);
+                });
+                $results.removeClass('d-none');
+            });
+        });
         
         // Initialize form with existing values
         $('#order-subtotal').val('{{ po.subtotal }}');

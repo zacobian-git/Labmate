@@ -20,6 +20,7 @@ from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, 
 from reportlab.lib.styles import getSampleStyleSheet
 from io import BytesIO
 from flask_migrate import Migrate
+import pandas as pd
 
 # App Configuration
 app = Flask(__name__)
@@ -36,8 +37,8 @@ def nl2br_filter(s):
 @login_required
 def low_stock():
     # Query for items below minimum stock level
-    low_stock_items = Inventory.query.filter(Inventory.quantity_in_stock <= Inventory.min_stock_alert).all()
-    return render_template('inventory/low_stock.html', items=low_stock_items)
+    inventory_items = Inventory.query.filter(Inventory.quantity_in_stock <= Inventory.min_stock_alert).all()
+    return render_template('inventory/low_stock.html', inventory_items=inventory_items)
 
 # Request usage and approve request routes removed
 
@@ -103,6 +104,7 @@ def create_new_item_request():
     form = NewItemRequestForm()
     form.category_id.choices = [(c.id, c.name) for c in Category.query.all()]
     form.vendor_id.choices = [(v.id, v.name) for v in Vendor.query.all()]
+    form.project_id.choices = [(p.id, p.name) for p in Project.query.order_by(Project.name).all()]
     
     if form.validate_on_submit():
         new_request = NewItemRequest(
@@ -117,7 +119,8 @@ def create_new_item_request():
             reason=form.reason.data,
             specifications=form.specifications.data,
             requester_id=current_user.id,
-            status='new'
+            status='new',
+            project_id=form.project_id.data if form.project_id.data else None
         )
         
         db.session.add(new_request)
@@ -159,6 +162,7 @@ def create_batch_item_request():
     form = NewItemRequestForm()
     form.category_id.choices = [(c.id, c.name) for c in Category.query.all()]
     form.vendor_id.choices = [(v.id, v.name) for v in Vendor.query.all()]
+    form.project_id.choices = [(p.id, p.name) for p in Project.query.order_by(Project.name).all()]
     
     if request.method == 'POST':
         # Get the number of items in the batch
@@ -177,6 +181,7 @@ def create_batch_item_request():
             urgency = request.form.get(f'urgency_{i}')
             reason = request.form.get(f'reason_{i}')
             specifications = request.form.get(f'specifications_{i}')
+            project_id = request.form.get('project_id')
             
             # Skip if required fields are missing
             if not item_name or not category_id or not vendor_id or not quantity or not reason:
@@ -195,7 +200,8 @@ def create_batch_item_request():
                 reason=reason,
                 specifications=specifications,
                 requester_id=current_user.id,
-                status='new'
+                status='new',
+                project_id=int(project_id) if project_id else None
             )
             
             db.session.add(new_request)
@@ -558,6 +564,7 @@ def edit_new_item_request(request_id):
     form = NewItemRequestForm(obj=request)
     form.category_id.choices = [(c.id, c.name) for c in Category.query.all()]
     form.vendor_id.choices = [(v.id, v.name) for v in Vendor.query.all()]
+    form.project_id.choices = [(p.id, p.name) for p in Project.query.order_by(Project.name).all()]
     
     if form.validate_on_submit():
         request.item_name = form.item_name.data
@@ -570,6 +577,7 @@ def edit_new_item_request(request_id):
         request.urgency = form.urgency.data
         request.reason = form.reason.data
         request.specifications = form.specifications.data
+        request.project_id = form.project_id.data  # <-- Save project ID when editing
         
         db.session.commit()
         flash('Request updated successfully', 'success')
@@ -1101,6 +1109,7 @@ class Inventory(db.Model):
     min_stock_alert = db.Column(db.Float, default=5)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    notes = db.Column(db.Text)  # New notes field
     
     # Relationships
     stock_movements = db.relationship('StockMovement', backref='item', lazy=True)
@@ -1156,12 +1165,14 @@ class NewItemRequest(db.Model):
     date_received = db.Column(db.DateTime)
     purchase_order_id = db.Column(db.Integer, db.ForeignKey('purchase_order.id'))
     tax = db.Column(db.Float, default=0)  # Added tax field
+    project_id = db.Column(db.Integer, db.ForeignKey('project.id'))  # Added project ID field
 
     # Relationships
     requester = db.relationship('User', foreign_keys=[requester_id], backref='new_item_requests')
     approved_by = db.relationship('User', foreign_keys=[approved_by_id])
     purchase_order = db.relationship('PurchaseOrder', foreign_keys=[purchase_order_id])
     vendor = db.relationship('Vendor', foreign_keys=[vendor_id])
+    project = db.relationship('Project', foreign_keys=[project_id])
     
     @property
     def status_color(self):
@@ -1274,6 +1285,16 @@ class SystemSettings(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
+# --- Project Model ---
+class Project(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), unique=True, nullable=False)
+    description = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def __repr__(self):
+        return f"<Project {self.name}>"
+
 # User loader for Flask-Login
 @login_manager.user_loader
 def load_user(user_id):
@@ -1357,6 +1378,7 @@ class NewItemRequestForm(FlaskForm):
     ], default='normal')
     reason = TextAreaField('Reason for Request', validators=[DataRequired()])
     specifications = TextAreaField('Item Specifications')
+    project_id = SelectField('Project', coerce=int, validators=[Optional()])
     submit = SubmitField('Submit Request')
 
 class BillForm(FlaskForm):
@@ -1373,6 +1395,11 @@ class BillForm(FlaskForm):
     notes = TextAreaField('Notes')
     bill_file = FileField('Upload Bill', validators=[FileAllowed(['pdf', 'jpg', 'png'], 'PDF, JPG or PNG files only')])
     submit = SubmitField('Save Bill')
+
+class ProjectForm(FlaskForm):
+    name = StringField('Project Name', validators=[DataRequired()])
+    description = TextAreaField('Description')
+    submit = SubmitField('Add Project')
 
 # Routes
 @app.route('/')
@@ -1499,6 +1526,30 @@ def add_user():
         return redirect(url_for('users'))
     
     return render_template('add_user.html', form=form)
+
+# --- User Management: Edit User ---
+@app.route('/users/edit/<int:user_id>', methods=['GET', 'POST'])
+@login_required
+def edit_user(user_id):
+    if current_user.role != 'admin':
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('users'))
+    user = User.query.get_or_404(user_id)
+    form = UserForm(obj=user)
+    # Remove password requirement for editing
+    form.password.validators = []
+    form.confirm_password.validators = []
+    if form.validate_on_submit():
+        user.name = form.name.data
+        user.email = form.email.data
+        user.role = form.role.data
+        # Only update password if provided
+        if form.password.data:
+            user.set_password(form.password.data)
+        db.session.commit()
+        flash('User updated successfully', 'success')
+        return redirect(url_for('users'))
+    return render_template('add_user.html', form=form, edit_mode=True, user=user)
 
 # Inventory Management Routes
 @app.route('/inventory/add', methods=['GET', 'POST'])
@@ -1765,6 +1816,8 @@ def delete_vendor(vendor_id):
     if current_user.role not in ['admin', 'purchase_manager']:
         flash('You do not have permission to delete vendors', 'danger')
         return redirect(url_for('vendors'))
+   
+   
     vendor = Vendor.query.get_or_404(vendor_id)
     db.session.delete(vendor)
     db.session.commit()
@@ -2396,5 +2449,202 @@ class StorageLocation(db.Model):
     name = db.Column(db.String(100), unique=True, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+# --- Project Management Routes ---
+@app.route('/projects', methods=['GET'])
+@login_required
+def projects():
+    projects = Project.query.order_by(Project.name).all()
+    return jsonify([{'id': p.id, 'name': p.name} for p in projects])
+
+@app.route('/projects/add', methods=['POST'])
+@login_required
+def add_project():
+    name = request.form.get('name')
+    description = request.form.get('description', '')
+    if not name:
+        return jsonify({'success': False, 'message': 'Project name required'}), 400
+    if Project.query.filter_by(name=name).first():
+        return jsonify({'success': False, 'message': 'Project already exists'}), 400
+    project = Project(name=name, description=description)
+    db.session.add(project)
+    db.session.commit()
+    return jsonify({'success': True, 'id': project.id, 'name': project.name})
+
+@app.route('/get_projects')
+@login_required
+def get_projects():
+    projects = Project.query.order_by(Project.name).all()
+    return jsonify([{'id': p.id, 'name': p.name} for p in projects])
+
+@app.route('/get_inventory_item_details')
+@login_required
+def get_inventory_item_details():
+    item_id = request.args.get('id', type=int)
+    item = Inventory.query.get(item_id)
+    if not item:
+        return jsonify({}), 404
+    # Example: Assume tax is stored in item.unit_price or another field, adjust as needed
+    return jsonify({
+        'catalog_number': item.catalog_number,
+        'tax': getattr(item, 'tax', 0),
+        'project_id': getattr(item, 'project_id', None)
+    })
+
+# --- Import Log Model (Optional) ---
+class ImportLog(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'))
+    filename = db.Column(db.String(255))
+    added = db.Column(db.Integer)
+    skipped = db.Column(db.Integer)
+    overwritten = db.Column(db.Integer)
+    details = db.Column(db.Text)  # JSON string of row-level results
+    user = db.relationship('User', backref='import_logs')
+
+# --- Inventory Import Route ---
+@app.route('/import-inventory', methods=['GET', 'POST'])
+@login_required
+
+def import_inventory_new():
+    if request.method == 'POST':
+        file = request.files.get('file')
+        overwrite = request.form.get('overwrite') == 'on'
+        if not file or not file.filename.endswith('.xlsx'):
+            return render_template('inventory/import_result.html', error='Please upload a valid .xlsx file.')
+        try:
+            df = pd.read_excel(file)
+            # Get required fields from Inventory model columns
+            required_fields = ['item_name', 'catalog_number', 'category', 'vendor', 'quantity_in_stock', 'unit_price']
+            for field in required_fields:
+                if field not in df.columns:
+                    return render_template('inventory/import_result.html', error=f"Missing required column: {field}")
+            added, skipped, overwritten = 0, 0, 0
+            details = []
+            for idx, row in df.iterrows():
+                # Validate required fields
+                if pd.isna(row['item_name']) or pd.isna(row['category']) or pd.isna(row['vendor']):
+                    skipped += 1
+                    details.append({'row': idx+2, 'action': 'skipped', 'reason': 'Missing required fields'})
+                    continue
+                # Check for duplicates by item_name and catalog_number
+                existing = Inventory.query.filter_by(item_name=row['item_name'], catalog_number=row['catalog_number']).first()
+                # Get or create category
+                category = Category.query.filter_by(name=row['category']).first()
+                if not category:
+                    category = Category(name=row['category'])
+                    db.session.add(category)
+                    db.session.flush()
+                # Get or create vendor
+                vendor = Vendor.query.filter_by(name=row['vendor']).first()
+                if not vendor:
+                    vendor = Vendor(name=row['vendor'])
+                    db.session.add(vendor)
+                    db.session.flush()
+                if existing:
+                    if overwrite:
+                        # Overwrite existing item
+                        existing.category_id = category.id
+                        existing.vendor_id = vendor.id
+                        existing.quantity_in_stock = float(row['quantity_in_stock'])
+                        existing.unit_price = float(row['unit_price'])
+                        existing.pack_size = row.get('pack_size', '')
+                        existing.location = row.get('location', '')
+                        existing.expiry_date = pd.to_datetime(row['expiry_date']).date() if 'expiry_date' in row and not pd.isna(row['expiry_date']) else None
+                        existing.min_stock_alert = float(row['min_stock_alert']) if 'min_stock_alert' in row and not pd.isna(row['min_stock_alert']) else 5
+                        existing.notes = row.get('notes', '')
+                        overwritten += 1
+                        details.append({'row': idx+2, 'action': 'overwritten'})
+                    else:
+                        skipped += 1
+                        details.append({'row': idx+2, 'action': 'skipped', 'reason': 'Duplicate'})
+                    continue
+                try:
+                    item = Inventory(
+                        item_name=row['item_name'],
+                        catalog_number=row['catalog_number'],
+                        category_id=category.id,
+                        vendor_id=vendor.id,
+                        quantity_in_stock=float(row['quantity_in_stock']),
+                        unit_price=float(row['unit_price']),
+                        pack_size=row.get('pack_size', ''),
+                        location=row.get('location', ''),
+                        expiry_date=pd.to_datetime(row['expiry_date']).date() if 'expiry_date' in row and not pd.isna(row['expiry_date']) else None,
+                        min_stock_alert=float(row['min_stock_alert']) if 'min_stock_alert' in row and not pd.isna(row['min_stock_alert']) else 5,
+                        notes=row.get('notes', '')
+                    )
+                    db.session.add(item)
+                    added += 1
+                    details.append({'row': idx+2, 'action': 'added'})
+                except Exception as e:
+                    skipped += 1
+                    details.append({'row': idx+2, 'action': 'skipped', 'reason': str(e)})
+            db.session.commit()
+            # Optional: Log import
+            log = ImportLog(user_id=current_user.id, filename=file.filename, added=added, skipped=skipped, overwritten=overwritten, details=json.dumps(details))
+            db.session.add(log)
+            db.session.commit()
+            return render_template('inventory/import_result.html', added=added, skipped=skipped, overwritten=overwritten, details=details)
+        except Exception as e:
+            return render_template('inventory/import_result.html', error=f'Error processing file: {str(e)}')
+    # GET: show upload form
+    return render_template('inventory/import_inventory.html')
+
+# --- Inventory Export Route ---
+@app.route('/export-inventory')
+@login_required
+def export_inventory_new():
+    items = Inventory.query.all()
+    if not items:
+        return render_template('inventory/import_result.html', error='No inventory data to export.')
+    data = []
+    for item in items:
+        data.append({
+            'item_name': item.item_name,
+            'catalog_number': item.catalog_number,
+            'category': item.category.name if item.category else '',
+            'vendor': item.vendor.name if item.vendor else '',
+            'quantity_in_stock': item.quantity_in_stock,
+            'unit_price': item.unit_price,
+            'pack_size': item.pack_size,
+            'location': item.location,
+            'expiry_date': item.expiry_date,
+            'min_stock_alert': item.min_stock_alert,
+            'notes': getattr(item, 'notes', '')
+        })
+    df = pd.DataFrame(data)
+    output = BytesIO()
+    df.to_excel(output, index=False)
+    output.seek(0)
+    return send_file(output, as_attachment=True, download_name='inventory_export.xlsx', mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+@app.route('/request_low_stock_item/<int:item_id>', methods=['POST'])
+@login_required
+def request_low_stock_item(item_id):
+    item = Inventory.query.get_or_404(item_id)
+    item_name = request.form.get('item_name')
+    catalog_number = request.form.get('catalog_number')
+    quantity = request.form.get('quantity', type=float)
+    reason = request.form.get('reason')
+    # Use item's category and vendor
+    category_id = item.category_id
+    vendor_id = item.vendor_id
+    # Create a new item request
+    new_request = NewItemRequest(
+        item_name=item_name,
+        catalog_number=catalog_number,
+        category_id=category_id,
+        vendor_id=vendor_id,
+        quantity=quantity,
+        reason=reason,
+        requester_id=current_user.id,
+        status='new',
+        date_requested=datetime.utcnow()
+    )
+    db.session.add(new_request)
+    db.session.commit()
+    flash('Item request submitted successfully!', 'success')
+    return redirect(url_for('low_stock'))
+
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(host='0.0.0.0', port=5000, debug=True)

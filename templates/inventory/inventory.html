@@ -17,6 +17,30 @@
     </div>
 </div>
 
+<!-- Import and Export Buttons -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Inventory</h2>
+    <div>
+        <a href="{{ url_for('import_inventory_new') }}" class="btn btn-outline-primary me-2">
+            <i class="fas fa-file-import"></i> Import Inventory
+        </a>
+        <a href="{{ url_for('export_inventory_new') }}" class="btn btn-outline-success">
+            <i class="fas fa-file-export"></i> Export Inventory
+        </a>
+    </div>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+        {{ message|safe }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
 <!-- Search and Filter -->
 <div class="card shadow mb-4">
     <div class="card-body">

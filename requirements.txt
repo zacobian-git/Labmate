@@ -13,3 +13,5 @@ python-dotenv==1.0.0
 passlib==1.7.4
 flask-migrate==4.0.4
 flask-bootstrap4==4.0.2
+pandas
+openpyxl

@@ -87,6 +87,24 @@
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
+                                    <label for="project_id" class="form-label fw-bold">Project Details</label>
+                                    <select id="project_id" name="project_id" class="form-select form-select-lg" data-live-search="true" required>
+                                        <option value="">Select or type to search...</option>
+                                        {% for id, name in form.project_id.choices %}
+                                        <option value="{{ id }}">{{ name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button type="button" class="btn btn-link p-0 ms-2" id="add-project-btn">+ Add Project</button>
+                                    <div id="add-project-modal" class="modal" tabindex="-1" style="display:none;">
+                                        <!-- Modal content for adding new project (to be implemented) -->
+                                    </div>
+                                    {% for error in form.project_id.errors %}
+                                        <div class="text-danger small">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
                                     {{ form.specifications.label(class="form-label fw-bold") }}
                                     {{ form.specifications(class="form-control form-control-lg", rows=2, placeholder="Item specifications (optional)") }}
                                     {% for error in form.specifications.errors %}
@@ -116,5 +134,44 @@
 {% endblock %}
 
 {% block scripts %}
-<!-- Optionally add real-time calculation or validation JS here -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+$(document).ready(function() {
+    // Fetch and populate project dropdown with search
+    function loadProjects(selectedId) {
+        $.getJSON('/projects', function(data) {
+            var $dropdown = $('#project_id');
+            $dropdown.empty();
+            $dropdown.append('<option value="">Select or type to search...</option>');
+            $.each(data, function(i, project) {
+                $dropdown.append('<option value="' + project.id + '"' + (selectedId == project.id ? ' selected' : '') + '>' + project.name + '</option>');
+            });
+        });
+    }
+    loadProjects();
+
+    // Add project modal (simple prompt for now)
+    $('#add-project-btn').on('click', function() {
+        var name = prompt('Enter new project name:');
+        if (name) {
+            $.post('/projects/add', {name: name}, function(resp) {
+                if (resp.success) {
+                    loadProjects(resp.id);
+                } else {
+                    alert(resp.message || 'Failed to add project');
+                }
+            }).fail(function(xhr) {
+                alert(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Failed to add project');
+            });
+        }
+    });
+
+    // Enable search in dropdown
+    $('#project_id').select2({
+        theme: 'bootstrap-5',
+        width: '100%',
+        placeholder: 'Select or type to search...'
+    });
+});
+</script>
 {% endblock %}
