@@ -85,6 +85,7 @@
                             <th>Category</th>
                             <th>Catalog #</th>
                             <th>Vendor</th>
+                            <th>Company</th>
                             <th>Quantity</th>
                             <th>Location</th>
                             <th>Unit Price</th>
@@ -100,6 +101,7 @@
                             <td>{{ item.category.name }}</td>
                             <td>{{ item.catalog_number }}</td>
                             <td>{{ item.vendor.name }}</td>
+                            <td>{{ item.company or 'N/A' }}</td>
                             <td>
                                 {% if item.quantity_in_stock <= item.min_stock_alert %}
                                 <span class="text-danger fw-bold">{{ item.quantity_in_stock }}</span>

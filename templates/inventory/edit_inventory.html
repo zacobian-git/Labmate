@@ -149,6 +149,20 @@
                         </div>
                     </div>
                     
+                    <div class="row mb-3">
+                        <div class="col-md-12">
+                            <label for="company" class="form-label">Company</label>
+                            {{ form.company(class="form-control", placeholder="Enter company name", value=item.company) }}
+                            {% if form.company.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.company.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
                     <div class="mb-3">
                         <label for="notes" class="form-label">Notes</label>
                         {{ form.notes(class="form-control", rows=3, placeholder="Enter any additional notes about this item", value=item.notes) }}
