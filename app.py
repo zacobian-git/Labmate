@@ -64,73 +64,7 @@ def new_item_requests():
                           pending_requests=pending_requests,
                           all_requests=all_requests)
 
-@app.route('/mark_multiple_requests_received_page')
-@login_required
-def mark_multiple_requests_received_page():
-    # Only admin and purchase manager can mark requests as received
-    if current_user.role not in ['admin', 'purchase_manager']:
-        flash('Access denied. Admin or purchase manager privileges required.', 'danger')
-        return redirect(url_for('new_item_requests'))
-    
-    # Get all ordered requests
-    ordered_requests = NewItemRequest.query.filter_by(status='ordered').order_by(NewItemRequest.date_approved.desc()).all()
-    
-    # Group by purchase order
-    purchase_orders = {}
-    for req in ordered_requests:
-        if req.purchase_order_id:
-            po_id = req.purchase_order_id
-            if po_id not in purchase_orders:
-                po = PurchaseOrder.query.get(po_id)
-                purchase_orders[po_id] = {
-                    'po_number': po.po_number if po else f'PO-{po_id}',
-                    'requests': []
-                }
-            purchase_orders[po_id]['requests'].append(req)
-    
-    return render_template('item_requests/mark_multiple_received.html',
-                          ordered_requests=ordered_requests,
-                          purchase_orders=purchase_orders)
-
-@app.route('/create_new_item_request', methods=['GET', 'POST'])
-@login_required
-def create_new_item_request():
-    # Only admin and staff can create new item requests
-    if current_user.role not in ['admin', 'staff']:
-        flash('Access denied. Admin or staff privileges required.', 'danger')
-        return redirect(url_for('index'))
-    
-    form = NewItemRequestForm()
-    form.category_id.choices = [(c.id, c.name) for c in Category.query.all()]
-    form.vendor_id.choices = [(v.id, v.name) for v in Vendor.query.all()]
-    form.project_id.choices = [(p.id, p.name) for p in Project.query.all()]
-    
-    if form.validate_on_submit():
-        new_request = NewItemRequest(
-            item_name=form.item_name.data,
-            catalog_number=form.catalog_number.data,
-            category_id=form.category_id.data,
-            vendor_id=form.vendor_id.data,
-            quantity=form.quantity.data,
-            unit_price=form.unit_price.data,
-            tax=form.tax.data,  # <-- Save tax from form
-            urgency=form.urgency.data,
-            reason=form.reason.data,
-            specifications=form.specifications.data,
-            project_id=form.project_id.data,
-            company=form.company.data,
-            requester_id=current_user.id,
-            status='new'
-        )
-        db.session.add(new_request)
-        db.session.commit()
-        db.session.refresh(new_request)
-        flash('New item request submitted successfully', 'success')
-        return redirect(url_for('new_item_requests'))
-    
-    return render_template('item_requests/new_request.html', form=form)
-
-@app.route('/create_batch_item_request', methods=['GET', 'POST'])
+@app.route('/create_request', methods=['GET', 'POST'])
 @login_required
 def create_batch_item_request():
     # Only admin and staff can create new item requests
@@ -144,54 +78,62 @@ def create_batch_item_request():
     form.project_id.choices = [(p.id, p.name) for p in Project.query.all()]
     
     if request.method == 'POST':
-        # Get the number of items in the batch
-        item_count = int(request.form.get('item_count', 1))
-        
-        # Process each item in the batch
+        try:
+            item_count = int(request.form.get('item_count', 1))
+        except ValueError:
+            flash('Invalid number of items', 'danger')
+            return redirect(url_for('create_batch_item_request'))
+
         requests_created = 0
+        
         for i in range(1, item_count + 1):
-            # Extract form data for this item
             item_name = request.form.get(f'item_name_{i}')
             catalog_number = request.form.get(f'catalog_number_{i}')
             category_id = request.form.get(f'category_id_{i}')
             vendor_id = request.form.get(f'vendor_id_{i}')
             quantity = request.form.get(f'quantity_{i}')
             unit_price = request.form.get(f'unit_price_{i}')
+            tax = request.form.get(f'tax_{i}', 0)
             urgency = request.form.get(f'urgency_{i}')
             reason = request.form.get(f'reason_{i}')
             specifications = request.form.get(f'specifications_{i}')
+            project_id = request.form.get(f'project_id_{i}')
+            company = request.form.get(f'company_{i}')
             
             # Skip if required fields are missing
             if not item_name or not category_id or not vendor_id or not quantity or not reason:
                 continue
             
-            # Create new request
-            new_request = NewItemRequest(
-                item_name=item_name,
-                catalog_number=catalog_number,
-                category_id=int(category_id),
-                vendor_id=int(vendor_id),
-                quantity=float(quantity),
-                unit_price=float(unit_price) if unit_price else None,
-                tax=float(request.form.get(f'tax_{i}', 0)),  # <-- Save tax from batch form
-                urgency=urgency,
-                reason=reason,
-                specifications=specifications,
-                company=request.form.get('company'),
-                requester_id=current_user.id,
-                status='new'
-            )
-            
-            db.session.add(new_request)
-            requests_created += 1
-        
-        # Commit all requests to the database
+            try:
+                new_request = NewItemRequest(
+                    item_name=item_name,
+                    catalog_number=catalog_number,
+                    category_id=int(category_id),
+                    vendor_id=int(vendor_id),
+                    quantity=float(quantity),
+                    unit_price=float(unit_price) if unit_price else None,
+                    tax=float(tax),
+                    urgency=urgency,
+                    reason=reason,
+                    specifications=specifications,
+                    project_id=int(project_id) if project_id else None,
+                    company=company,
+                    requester_id=current_user.id,
+                    status='new'
+                )
+                db.session.add(new_request)
+                requests_created += 1
+            except Exception as e:
+                # Log or handle the error gracefully
+                print(f"Error adding request #{i}: {e}")
+                continue
+
         db.session.commit()
-        
-        flash(f'{requests_created} item requests submitted successfully', 'success')
+        flash(f'{requests_created} item request(s) submitted successfully.', 'success')
         return redirect(url_for('new_item_requests'))
-    
+
     return render_template('item_requests/batch_request.html', form=form)
+
 
 @app.route('/view_new_item_request/<int:request_id>')
 @login_required
@@ -341,117 +283,6 @@ def create_purchase_order_from_request(request_id):
         flash('An error occurred while creating the purchase order.', 'danger')
         return redirect(url_for('new_item_requests'))
 
-@app.route('/create_purchase_order_from_multiple_requests', methods=['GET', 'POST'])
-@login_required
-def create_purchase_order_from_multiple_requests():
-    if current_user.role not in ['admin', 'purchase_manager']:
-        flash('Access denied. Admin or purchase manager privileges required.', 'danger')
-        return redirect(url_for('new_item_requests'))
-    if request.method == 'POST':
-        request_ids = request.form.getlist('request_ids')
-        if not request_ids:
-            flash('No requests selected', 'warning')
-            return redirect(url_for('new_item_requests'))
-        selected_requests = NewItemRequest.query.filter(NewItemRequest.id.in_(request_ids), NewItemRequest.status == 'approved').all()
-        if not selected_requests:
-            flash('No approved requests found among selected items', 'warning')
-            return redirect(url_for('new_item_requests'))
-        requests_by_vendor = {}
-        for req in selected_requests:
-            if req.vendor_id not in requests_by_vendor:
-                requests_by_vendor[req.vendor_id] = []
-            requests_by_vendor[req.vendor_id].append(req)
-        pos_created = 0
-        try:
-            for vendor_id, vendor_requests in requests_by_vendor.items():
-                po_count = PurchaseOrder.query.count() + pos_created
-                po_number = f'PO-{date.today().strftime("%Y%m")}-{po_count + 1:04d}'
-                items_json = []
-                subtotal = 0
-                tax_total = 0
-                for req in vendor_requests:
-                    unit_price = req.unit_price if req.unit_price is not None else 0
-                    tax = req.tax if req.tax is not None else 0
-                    subtotal += unit_price * req.quantity
-                    tax_total += (unit_price * req.quantity) * (tax / 100)
-                    items_json.append(build_po_item_json(
-                        req.item_name,
-                        req.catalog_number,
-                        req.quantity,
-                        unit_price,
-                        tax
-                    ))
-                total = subtotal + tax_total
-                # Use company from the first request in this vendor group
-                company = vendor_requests[0].company if vendor_requests else None
-                
-                po = PurchaseOrder(
-                    po_number=po_number,
-                    vendor_id=vendor_id,
-                    date=date.today(),
-                    status='draft',
-                    subtotal=subtotal,
-                    tax=tax_total,
-                    total=total,
-                    company=company,
-                    items_json=json.dumps(items_json)
-                )
-                db.session.add(po)
-                db.session.flush()
-                for req in vendor_requests:
-                    req.status = 'ordered'
-                    req.purchase_order_id = po.id
-                    existing_item = Inventory.query.filter_by(item_name=req.item_name).first()
-                    if not existing_item:
-                        new_item = Inventory(
-                            item_name=req.item_name,
-                            catalog_number=req.catalog_number,
-                            category_id=req.category_id,
-                            vendor_id=req.vendor_id,
-                            quantity_in_stock=0,
-                            unit_price=req.unit_price if req.unit_price is not None else 0
-                        )
-                        db.session.add(new_item)
-                        db.session.flush()
-                        item_id = new_item.id
-                    else:
-                        item_id = existing_item.id
-                    po_item = PurchaseOrderItem(
-                        po_id=po.id,
-                        item_id=item_id,
-                        item_name=req.item_name,
-                        quantity=req.quantity,
-                        unit_price=req.unit_price if req.unit_price is not None else 0,
-                        total_price=(req.unit_price if req.unit_price is not None else 0) * req.quantity,
-                        notes=f'From item request #{req.id}'
-                    )
-                    db.session.add(po_item)
-                pos_created += 1
-            db.session.commit()
-            if pos_created == 1:
-                flash(f'1 purchase order created successfully', 'success')
-            else:
-                flash(f'{pos_created} purchase orders created successfully (grouped by vendor)', 'success')
-            return redirect(url_for('purchase_orders'))
-        except Exception as e:
-            db.session.rollback()
-            app.logger.error(f'Error creating POs from multiple requests: {str(e)}')
-            flash('An error occurred while creating purchase orders.', 'danger')
-            return redirect(url_for('new_item_requests'))
-    # GET request - show form with approved requests
-    approved_requests = NewItemRequest.query.filter_by(status='approved').order_by(NewItemRequest.date_approved.desc()).all()
-    vendors = {}
-    for req in approved_requests:
-        if req.vendor_id not in vendors:
-            vendors[req.vendor_id] = {
-                'name': req.vendor.name,
-                'requests': []
-            }
-        vendors[req.vendor_id]['requests'].append(req)
-    return render_template('item_requests/create_po_from_multiple.html', 
-                          vendors=vendors,
-                          approved_requests=approved_requests)
-
 @app.route('/edit_new_item_request/<int:request_id>', methods=['GET', 'POST'])
 @login_required
 def edit_new_item_request(request_id):
@@ -500,8 +331,8 @@ def delete_new_item_request(request_id):
         return redirect(url_for('new_item_requests'))
     
     # Check if request is in deletable state
-    if request.status != 'new':
-        flash('Only new requests can be deleted', 'warning')
+    if request.status not in ['new', 'approved']:
+        flash('Are you sure you want to delete this request?', 'warning')
         return redirect(url_for('view_new_item_request', request_id=request_id))
     
     db.session.delete(request)
@@ -575,77 +406,6 @@ def mark_request_received(request_id):
     
     flash('Request marked as received and item added to inventory', 'success')
     return redirect(url_for('view_new_item_request', request_id=request_id))
-
-@app.route('/mark_multiple_requests_received', methods=['POST'])
-@login_required
-def mark_multiple_requests_received():
-    # Only admin and purchase manager can mark requests as received
-    if current_user.role not in ['admin', 'purchase_manager']:
-        flash('Access denied. Admin or purchase manager privileges required.', 'danger')
-        return redirect(url_for('new_item_requests'))
-    
-    # Get selected request IDs
-    request_ids = request.form.getlist('request_ids')
-    
-    if not request_ids:
-        flash('No requests selected', 'warning')
-        return redirect(url_for('new_item_requests'))
-    
-    # Get the selected requests
-    selected_requests = NewItemRequest.query.filter(NewItemRequest.id.in_(request_ids), 
-                                                  NewItemRequest.status == 'ordered').all()
-    
-    if not selected_requests:
-        flash('No ordered requests found among selected items', 'warning')
-        return redirect(url_for('new_item_requests'))
-    
-    # Process each request
-    received_count = 0
-    for req in selected_requests:
-        # Update request status
-        req.status = 'received'
-        req.date_received = datetime.utcnow()
-        
-        # Add the item to inventory if it doesn't exist
-        existing_item = Inventory.query.filter_by(item_name=req.item_name).first()
-        
-        if existing_item:
-            # Update existing item quantity
-            existing_item.quantity_in_stock += req.quantity
-            item_id = existing_item.id
-        else:
-            # Create new inventory item
-            new_item = Inventory(
-                item_name=req.item_name,
-                catalog_number=req.catalog_number,
-                category_id=req.category_id,
-                vendor_id=req.vendor_id,
-                quantity_in_stock=req.quantity,
-                unit_price=req.unit_price
-            )
-            db.session.add(new_item)
-            db.session.flush()  # Get the new item ID
-            item_id = new_item.id
-        
-        # Record stock movement
-        movement = StockMovement(
-            item_id=item_id,
-            change_type='add',
-            quantity=req.quantity,
-            user_id=current_user.id,
-            reason=f'Received from new item request #{req.id}',
-            approved=True,
-            approved_by_id=current_user.id
-        )
-        
-        db.session.add(movement)
-        
-        received_count += 1
-    
-    db.session.commit()
-    
-    flash(f'{received_count} requests marked as received and added to inventory', 'success')
-    return redirect(url_for('new_item_requests'))
 
 @app.route('/inventory')
 @login_required
@@ -1117,6 +877,7 @@ class PurchaseOrder(db.Model):
     vendor_id = db.Column(db.Integer, db.ForeignKey('vendor.id'), nullable=False)
     project_id = db.Column(db.Integer, db.ForeignKey('project.id'))
     project_name = db.Column(db.String(100))
+    company = db.Column(db.String(100))  # Added company field
     date = db.Column(db.DateTime, default=datetime.utcnow)
     approved_by_id = db.Column(db.Integer, db.ForeignKey('user.id'))
     items_json = db.Column(db.Text)  # JSON string of items
@@ -2001,6 +1762,8 @@ Thank you,
         pdf_buffer = download_po_pdf(po.id, return_data=True)
         pdf_buffer.seek(0)
 
+       
+
         msg = Message(subject, recipients=[vendor.email])
         msg.body = body
         msg.attach("purchase_order.pdf", "application/pdf", pdf_buffer.getvalue())
@@ -2482,5 +2245,50 @@ def export_inventory():
     output.seek(0)
     return send_file(output, download_name='inventory_export.xlsx', as_attachment=True)
 
+@app.route('/purchase_order_request')
+@login_required
+def purchase_order_request():
+    """
+    Route to handle creation of a purchase order from one or more item requests.
+    Expects a query parameter 'request_ids' (comma-separated list of NewItemRequest IDs).
+    Renders the purchase_order_request.html template.
+    """
+    request_ids = request.args.get('request_ids', '')
+    if not request_ids:
+        flash('No item requests selected.', 'warning')
+        return redirect(url_for('new_item_requests'))
+    try:
+        ids = [int(rid) for rid in request_ids.split(',') if rid.strip().isdigit()]
+    except Exception:
+        flash('Invalid request IDs.', 'danger')
+        return redirect(url_for('new_item_requests'))
+    item_requests = NewItemRequest.query.filter(NewItemRequest.id.in_(ids)).all()
+    if not item_requests:
+        flash('No valid item requests found.', 'warning')
+        return redirect(url_for('new_item_requests'))
+    # Prepare the PurchaseOrderForm
+    form = PurchaseOrderForm()
+    form.vendor_id.choices = [(v.id, v.name) for v in Vendor.query.all()]
+    form.project_id.choices = [(0, 'Select Project')] + [(p.id, p.name) for p in Project.query.all()]
+    # Generate PO number
+    if not form.po_number.data:
+        year = datetime.now().strftime('%Y')
+        month = datetime.now().strftime('%m')
+        count = PurchaseOrder.query.count() + 1
+        form.po_number.data = f'PO-{year}{month}-{count:04d}'
+    
+    # Preselect vendor and project if all item requests have the same vendor/project
+    if item_requests:
+        # Preselect vendor if all items have the same vendor_id
+        vendor_ids = set([item.vendor_id for item in item_requests if item.vendor_id])
+        if len(vendor_ids) == 1:
+            form.vendor_id.data = list(vendor_ids)[0]
+        # Preselect project if all items have the same project_id
+        project_ids = set([item.project_id for item in item_requests if item.project_id])
+        if len(project_ids) == 1:
+            form.project_id.data = list(project_ids)[0]
+    
+    return render_template('item_requests/purchase_order_request.html', item_requests=item_requests, form=form)
+    
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    app.run(debug=True, host='0.0.0.0', port=5000)

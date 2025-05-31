@@ -187,12 +187,12 @@
         </div>
     </div>
 </div>
-<!-- Vendor Expenses Chart -->
+<!-- Vendor-wise Expenses Chart -->
 <div class="row">
     <div class="col-md-12 mb-4">
         <div class="card shadow">
             <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-                <h6 class="m-0 font-weight-bold">Expenses by Vendor</h6>
+                <h6 class="m-0 font-weight-bold">Vendor-wise Expenses</h6>
                 <div>
                     <button class="btn btn-outline-light btn-sm me-1" onclick="downloadChart('vendorExpensesChart', 'png')"><i class="fas fa-download"></i> PNG</button>
                     <button class="btn btn-outline-light btn-sm me-1" onclick="downloadChart('vendorExpensesChart', 'pdf')"><i class="fas fa-file-pdf"></i> PDF</button>
@@ -318,49 +318,35 @@ $(document).ready(function() {
             }
         }
     });
-    // Vendor Expenses Chart
+    // Vendor-wise Expenses Chart
     var vendorCtx = document.getElementById('vendorExpensesChart').getContext('2d');
     var vendorChart = new Chart(vendorCtx, {
         type: 'bar',
         data: {
             labels: vendorNames,
             datasets: [{
-                label: 'Amount',
-                backgroundColor: 'rgba(78, 115, 223, 0.8)',
-                hoverBackgroundColor: 'rgba(78, 115, 223, 1)',
-                borderColor: 'rgba(78, 115, 223, 1)',
+                label: 'Total Expense',
+                backgroundColor: 'rgba(54, 185, 204, 0.7)',
+                borderColor: 'rgba(54, 185, 204, 1)',
+                borderWidth: 1,
                 data: vendorExpenses
             }]
         },
         options: {
             maintainAspectRatio: false,
-            layout: { padding: { left: 10, right: 25, top: 25, bottom: 0 } },
             plugins: {
                 legend: { display: false },
                 tooltip: {
-                    backgroundColor: 'rgb(255, 255, 255)',
-                    bodyColor: '#858796',
-                    titleMarginBottom: 10,
-                    titleColor: '#6e707e',
-                    titleFont: { size: 14 },
-                    borderColor: '#dddfeb',
-                    borderWidth: 1,
-                    padding: 15,
-                    displayColors: false,
-                    caretPadding: 10,
                     callbacks: {
                         label: function(context) {
-                            var label = context.dataset.label || '';
-                            if (label) label += ': ';
-                            if (context.parsed.y !== null) label += '₹' + context.parsed.y.toFixed(2);
-                            return label;
+                            return '₹' + context.parsed.y.toFixed(2);
                         }
                     }
                 }
             },
             scales: {
-                x: { grid: { display: false, drawBorder: false }, ticks: { maxTicksLimit: 10 } },
-                y: { ticks: { min: 0, maxTicksLimit: 5, padding: 10, callback: function(value) { return '₹' + value; } }, grid: { color: 'rgb(234, 236, 244)', zeroLineColor: 'rgb(234, 236, 244)', drawBorder: false, borderDash: [2], zeroLineBorderDash: [2] } }
+                x: { grid: { display: false }, title: { display: true, text: 'Vendor' } },
+                y: { beginAtZero: true, title: { display: true, text: 'Expense (₹)' }, ticks: { callback: function(value) { return '₹' + value; } } }
             }
         }
     });
@@ -401,7 +387,7 @@ function downloadCSV(type) {
         csv += `Paid,${paidCount}` + '\n';
         csv += `Pending,${pendingCount}` + '\n';
     } else if (type === 'vendor') {
-        csv += 'Vendor,Amount\n';
+        csv += 'Vendor,Expense\n';
         for (let i = 0; i < vendorNames.length; i++) {
             csv += `${vendorNames[i]},${vendorExpenses[i]}` + '\n';
         }

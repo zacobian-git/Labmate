@@ -53,11 +53,19 @@
                         </tr>
                         <tr>
                             <th>Urgency:</th>
-                            <td><span class="badge badge-{{ request.urgency_color }}">{{ request.urgency }}</span></td>
+                            <td>
+                                <span class="badge bg-{{ request.urgency_color }} text-capitalize">
+                                    {{ request.urgency.replace('_', ' ') }}
+                                </span>
+                            </td>
                         </tr>
                         <tr>
                             <th>Company:</th>
-                            <td>{{ request.company if request.company else 'Not specified' }}</td>
+                            <td>{{request.company }}</td
+                        </tr>
+                        <tr>
+                            <th>Project:</th>
+                            <td>{{ request.project.name if request.project else 'Not specified' }}</td>
                         </tr>
                     </table>
                 </div>
@@ -148,9 +156,7 @@
             <div class="row mt-4">
                 <div class="col-md-12">
                     <div class="d-flex justify-content-end">
-                        <a href="{{ url_for('create_purchase_order_from_request', request_id=request.id) }}" class="btn btn-primary">
-                            <i class="fas fa-shopping-cart"></i> Create Purchase Order
-                        </a>
+                        <!-- Removed Create Purchase Order button -->
                     </div>
                 </div>
             </div>
@@ -160,9 +166,7 @@
             <div class="row mt-4">
                 <div class="col-md-12">
                     <div class="d-flex justify-content-end">
-                        <a href="{{ url_for('mark_request_received', request_id=request.id) }}" class="btn btn-success">
-                            <i class="fas fa-check-circle"></i> Mark as Received
-                        </a>
+                        <!-- Removed Mark as Received button -->
                     </div>
                 </div>
             </div>

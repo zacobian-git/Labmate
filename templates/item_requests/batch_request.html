@@ -44,40 +44,13 @@
 
 {% block content %}
 <div class="container mt-4">
-    <h2>Batch Item Request</h2>
+    <h2>Create Request</h2>
     <p class="text-muted">Request multiple items at once to be added to the inventory</p>
     
     <div class="card shadow-sm mb-4">
         <div class="card-body">
             <form method="POST" id="batchRequestForm">
                 {{ form.hidden_tag() }}
-                
-                <div class="row mb-3">
-                    <div class="col-md-6">
-                        <div class="form-group mb-3">
-                            <label for="project_id" class="form-label fw-bold">Project Details</label>
-                            <select id="project_id" name="project_id" class="form-select form-select-lg" data-live-search="true" required>
-                                <option value="">Select or type to search...</option>
-                                {% for id, name in form.project_id.choices %}
-                                <option value="{{ id }}">{{ name }}</option>
-                                {% endfor %}
-                            </select>
-                            <button type="button" class="btn btn-link p-0 ms-2" id="add-project-btn">+ Add Project</button>
-                            <div id="add-project-modal" class="modal" tabindex="-1" style="display:none;">
-                                <!-- Modal content for adding new project (to be implemented) -->
-                            </div>
-                            {% for error in form.project_id.errors %}
-                                <div class="text-danger small">{{ error }}</div>
-                            {% endfor %}
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="form-group mb-3">
-                            <label for="company" class="form-label fw-bold">Company</label>
-                            <input type="text" class="form-control form-control-lg" id="company" name="company" placeholder="Company name">
-                        </div>
-                    </div>
-                </div>
                 
                 <div id="itemsContainer">
                     <div class="item-row" id="item-row-1">
@@ -87,6 +60,27 @@
                             <span class="remove-item" onclick="removeItem(1)" style="display: none;">
                                 <i class="fas fa-times-circle"></i>
                             </span>
+                        </div>
+                        <div class="row mb-2">
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label for="project_id_1" class="form-label fw-bold">Project Details</label>
+                                    <select id="project_id_1" name="project_id_1" class="form-select form-select-lg" data-live-search="true" required>
+                                        <option value="">Select or type to search...</option>
+                                        {% for id, name in form.project_id.choices %}
+                                        <option value="{{ id }}">{{ name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button type="button" class="btn btn-link p-0 ms-2 add-project-btn" data-item="1">+ Add Project</button>
+                                    <div class="add-project-modal modal" tabindex="-1" style="display:none;"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label for="company_1" class="form-label fw-bold">Company</label>
+                                    <input type="text" class="form-control form-control-lg" id="company_1" name="company_1" placeholder="Company name">
+                                </div>
+                            </div>
                         </div>
                         
                         <div class="row">
@@ -198,41 +192,9 @@
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
 $(document).ready(function() {
-    // Fetch and populate project dropdown with search
-    function loadProjects(selectedId) {
-        $.getJSON('/projects', function(data) {
-            var $dropdown = $('#project_id');
-            $dropdown.empty();
-            $dropdown.append('<option value="">Select or type to search...</option>');
-            $.each(data, function(i, project) {
-                $dropdown.append('<option value="' + project.id + '"' + (selectedId == project.id ? ' selected' : '') + '>' + project.name + '</option>');
-            });
-        });
-    }
-    loadProjects();
-
-    // Add project modal (simple prompt for now)
-    $('#add-project-btn').on('click', function() {
-        var name = prompt('Enter new project name:');
-        if (name) {
-            $.post('/projects/add', {name: name}, function(resp) {
-                if (resp.success) {
-                    loadProjects(resp.id);
-                } else {
-                    alert(resp.message || 'Failed to add project');
-                }
-            }).fail(function(xhr) {
-                alert(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Failed to add project');
-            });
-        }
-    });
-
-    // Enable search in dropdown
-    $('#project_id').select2({
-        theme: 'bootstrap-5',
-        width: '100%',
-        placeholder: 'Select or type to search...'
-    });
+    // Remove global project dropdown logic
+    // Remove global add-project-btn logic
+    // Remove global select2 initialization
 });
 
     window.itemCount = 1;
@@ -254,6 +216,27 @@ $(document).ready(function() {
                 <span class="remove-item" onclick="removeItem(${idx})">
                     <i class="fas fa-times-circle"></i>
                 </span>
+            </div>
+            <div class="row mb-2">
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label for="project_id_${idx}" class="form-label fw-bold">Project Details</label>
+                        <select id="project_id_${idx}" name="project_id_${idx}" class="form-select form-select-lg" data-live-search="true" required>
+                            <option value="">Select or type to search...</option>
+                            {% for id, name in form.project_id.choices %}
+                            <option value="{{ id }}">{{ name }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="button" class="btn btn-link p-0 ms-2 add-project-btn" data-item="${idx}">+ Add Project</button>
+                        <div class="add-project-modal modal" tabindex="-1" style="display:none;"></div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label for="company_${idx}" class="form-label fw-bold">Company</label>
+                        <input type="text" class="form-control form-control-lg" id="company_${idx}" name="company_${idx}" placeholder="Company name">
+                    </div>
+                </div>
             </div>
             <div class="row">
                 <div class="col-md-6">

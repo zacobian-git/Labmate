@@ -1,7 +1,7 @@
 from flask import render_template
 from flask_login import login_required
 from app import db, app
-from models import Bill, Vendor
+from models import Bill
 from datetime import datetime, timedelta
 
 # Financial Reports and Analytics Routes
@@ -36,13 +36,16 @@ def financial_dashboard():
         month_sum = db.session.query(func.coalesce(func.sum(Bill.total_amount), 0)).filter(Bill.date >= month_start.date(), Bill.date <= month_end.date()).scalar()
         monthly_expenses.append(month_sum)
 
-    # Expenses by vendor
-    vendors = Vendor.query.all()
-    vendor_names = [vendor.name for vendor in vendors]
+    # Vendor-wise expenses (from PurchaseOrder table, not Bill)
+    from models import Vendor, PurchaseOrder
+    all_vendors = Vendor.query.order_by(Vendor.name).all()
+    vendor_names = []
     vendor_expenses = []
-    for vendor in vendors:
-        vendor_total = db.session.query(func.coalesce(func.sum(Bill.total_amount), 0)).filter(Bill.vendor_id == vendor.id).scalar()
-        vendor_expenses.append(vendor_total)
+    for vendor in all_vendors:
+        # Only sum for purchase orders that are not cancelled
+        total = db.session.query(func.coalesce(func.sum(PurchaseOrder.total), 0)).filter(PurchaseOrder.vendor_id == vendor.id, PurchaseOrder.status != 'cancelled').scalar()
+        vendor_names.append(vendor.name)
+        vendor_expenses.append(float(total) if total else 0)
 
     # Recent bills
     recent_bills = Bill.query.order_by(Bill.date.desc()).limit(10).all()
@@ -56,7 +59,7 @@ def financial_dashboard():
                           pending_count=pending_count,
                           months=months,
                           monthly_expenses=monthly_expenses,
+                          recent_bills=recent_bills,
                           vendor_names=vendor_names,
                           vendor_expenses=vendor_expenses,
-                          recent_bills=recent_bills,
-                          vendors=vendors)
+                          vendors=all_vendors)
