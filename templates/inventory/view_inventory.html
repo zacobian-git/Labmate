@@ -91,8 +91,10 @@
                     <div class="col-md-8">{{ item.updated_at.strftime('%Y-%m-%d') }}</div>
                 </div>
                 <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Company:</div>
-                    <div class="col-md-8">{{ item.company or 'N/A' }}</div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Company:</label>
+                        <div>{{ item.company or 'N/A' }}</div>
+                    </div>
                 </div>
                 <div class="row mb-3">
                     <div class="col-md-4 fw-bold">Notes:</div>

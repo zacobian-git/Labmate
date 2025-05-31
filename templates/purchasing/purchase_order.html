@@ -67,7 +67,7 @@
                         <td>{{ po.po_number }}</td>
                         <td>{{ po.vendor.name }}</td>
                         <td>{{ po.date.strftime('%Y-%m-%d') }}</td>
-                        <td>{{ po.project_name }}</td>
+                        <td>{{ po.project.name if po.project else 'Not specified' }}</td>
                         <td>₹{{ "%.2f"|format(po.total) }}</td>
                         <td>
                             {% if po.status == 'draft' %}

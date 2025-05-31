@@ -79,7 +79,9 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for po in vendor.purchase_orders|sort(attribute='date', reverse=True)|slice(0, 5) %}
+                    {% set po_count = 0 %}
+                    {% for po in vendor.purchase_orders|sort(attribute='date', reverse=True) %}
+                    {% if po_count < 5 %}
                     <tr>
                         <td>{{ po.po_number }}</td>
                         <td>{{ po.date.strftime('%Y-%m-%d') }}</td>
@@ -98,6 +100,8 @@
                             </a>
                         </td>
                     </tr>
+                    {% set po_count = po_count + 1 %}
+                    {% endif %}
                     {% endfor %}
                 </tbody>
             </table>
@@ -129,7 +133,9 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for bill in vendor.bills|sort(attribute='date', reverse=True)|slice(0, 5) %}
+                    {% set bill_count = 0 %}
+                    {% for bill in vendor.bills|sort(attribute='date', reverse=True) %}
+                    {% if bill_count < 5 %}
                     <tr>
                         <td>{{ bill.bill_number }}</td>
                         <td>{{ bill.date.strftime('%Y-%m-%d') }}</td>
@@ -150,6 +156,8 @@
                             {% endif %}
                         </td>
                     </tr>
+                    {% set bill_count = bill_count + 1 %}
+                    {% endif %}
                     {% endfor %}
                 </tbody>
             </table>

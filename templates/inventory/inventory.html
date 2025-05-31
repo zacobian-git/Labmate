@@ -21,10 +21,10 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2>Inventory</h2>
     <div>
-        <a href="{{ url_for('import_inventory_new') }}" class="btn btn-outline-primary me-2">
+        <a href="{{ url_for('import_inventory') }}" class="btn btn-outline-primary me-2">
             <i class="fas fa-file-import"></i> Import Inventory
         </a>
-        <a href="{{ url_for('export_inventory_new') }}" class="btn btn-outline-success">
+        <a href="{{ url_for('export_inventory') }}" class="btn btn-outline-success">
             <i class="fas fa-file-export"></i> Export Inventory
         </a>
     </div>
@@ -82,58 +82,42 @@
                         <tr>
                             <th>ID</th>
                             <th>Item Name</th>
+                            <th>Catalog Number</th>
                             <th>Category</th>
-                            <th>Catalog #</th>
                             <th>Vendor</th>
-                            <th>Company</th>
                             <th>Quantity</th>
+                            <th>Pack Size</th>
                             <th>Location</th>
-                            <th>Unit Price</th>
+                            <th>Unit Price (₹)</th>
                             <th>Expiry Date</th>
+                            <th>Min Stock Alert</th>
+                            <th>Company</th> <!-- Add company column header -->
                             <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for item in inventory_items %}
-                        <tr data-category="{{ item.category_id }}">
+                        <tr>
                             <td>{{ item.id }}</td>
                             <td>{{ item.item_name }}</td>
-                            <td>{{ item.category.name }}</td>
-                            <td>{{ item.catalog_number }}</td>
-                            <td>{{ item.vendor.name }}</td>
-                            <td>{{ item.company or 'N/A' }}</td>
-                            <td>
-                                {% if item.quantity_in_stock <= item.min_stock_alert %}
-                                <span class="text-danger fw-bold">{{ item.quantity_in_stock }}</span>
-                                {% else %}
-                                {{ item.quantity_in_stock }}
-                                {% endif %}
-                                {{ item.pack_size }}
-                            </td>
-                            <td>{{ item.location }}</td>
-                            <td>{{ "%.2f"|format(item.unit_price) }}</td>
-                            <td>
-                                {% if item.expiry_date %}
-                                    {% if item.expiry_date < today %}
-                                    <span class="text-danger">{{ item.expiry_date.strftime('%Y-%m-%d') }}</span>
-                                    {% elif (item.expiry_date - today).days < 30 %}
-                                    <span class="text-warning">{{ item.expiry_date.strftime('%Y-%m-%d') }}</span>
-                                    {% else %}
-                                    {{ item.expiry_date.strftime('%Y-%m-%d') }}
-                                    {% endif %}
-                                {% else %}
-                                N/A
-                                {% endif %}
-                            </td>
+                            <td>{{ item.catalog_number or 'N/A' }}</td>
+                            <td>{{ item.category.name if item.category else 'N/A' }}</td>
+                            <td>{{ item.vendor.name if item.vendor else 'N/A' }}</td>
+                            <td>{{ item.quantity_in_stock }}</td>
+                            <td>{{ item.pack_size or 'N/A' }}</td>
+                            <td>{{ item.location or 'N/A' }}</td>
+                            <td>{{ item.unit_price or 'N/A' }}</td>
+                            <td>{{ item.expiry_date.strftime('%Y-%m-%d') if item.expiry_date else 'N/A' }}</td>
+                            <td>{{ item.min_stock_alert }}</td>
+                            <td>{{ item.company or 'N/A' }}</td> <!-- Show company name -->
                             <td>
                                 <div class="btn-group btn-group-sm">
-                                    <a href="{{ url_for('view_inventory', item_id=item.id) }}" class="btn btn-outline-primary" data-bs-toggle="tooltip" title="View Details">
+                                    <a href="{{ url_for('view_inventory', item_id=item.id) }}" class="btn btn-outline-primary" data-bs-toggle="tooltip" title="View Item">
                                         <i class="fas fa-eye"></i>
                                     </a>
                                     <a href="{{ url_for('edit_inventory', item_id=item.id) }}" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Edit Item">
                                         <i class="fas fa-edit"></i>
                                     </a>
-
                                     <a href="{{ url_for('delete_inventory', item_id=item.id) }}" class="btn btn-outline-danger delete-confirm" data-bs-toggle="tooltip" title="Delete Item">
                                         <i class="fas fa-trash"></i>
                                     </a>

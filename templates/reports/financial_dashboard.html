@@ -76,7 +76,7 @@
                 <div class="row no-gutters align-items-center">
                     <div class="col mr-2">
                         <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Total Expenses</div>
-                        <div class="h5 mb-0 font-weight-bold text-gray-800">${{ "%.2f"|format(total_expenses) }}</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">₹{{ "%.2f"|format(total_expenses) }}</div>
                     </div>
                     <div class="col-auto">
                         <i class="fas fa-dollar-sign fa-2x text-gray-300"></i>
@@ -91,7 +91,7 @@
                 <div class="row no-gutters align-items-center">
                     <div class="col mr-2">
                         <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Paid Bills</div>
-                        <div class="h5 mb-0 font-weight-bold text-gray-800">${{ "%.2f"|format(paid_amount) }}</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">₹{{ "%.2f"|format(paid_amount) }}</div>
                     </div>
                     <div class="col-auto">
                         <i class="fas fa-check-circle fa-2x text-gray-300"></i>
@@ -106,7 +106,7 @@
                 <div class="row no-gutters align-items-center">
                     <div class="col mr-2">
                         <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Pending Bills</div>
-                        <div class="h5 mb-0 font-weight-bold text-gray-800">${{ "%.2f"|format(pending_amount) }}</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">₹{{ "%.2f"|format(pending_amount) }}</div>
                     </div>
                     <div class="col-auto">
                         <i class="fas fa-clock fa-2x text-gray-300"></i>
@@ -276,7 +276,7 @@ $(document).ready(function() {
                         label: function(context) {
                             var label = context.dataset.label || '';
                             if (label) label += ': ';
-                            if (context.parsed.y !== null) label += '$' + context.parsed.y.toFixed(2);
+                            if (context.parsed.y !== null) label += '₹' + context.parsed.y.toFixed(2);
                             return label;
                         }
                     }
@@ -284,7 +284,7 @@ $(document).ready(function() {
             },
             scales: {
                 x: { grid: { display: false, drawBorder: false }, ticks: { maxTicksLimit: 7 } },
-                y: { ticks: { maxTicksLimit: 5, padding: 10, callback: function(value) { return '$' + value; } }, grid: { color: 'rgb(234, 236, 244)', zeroLineColor: 'rgb(234, 236, 244)', drawBorder: false, borderDash: [2], zeroLineBorderDash: [2] } }
+                y: { ticks: { maxTicksLimit: 5, padding: 10, callback: function(value) { return '₹' + value; } }, grid: { color: 'rgb(234, 236, 244)', zeroLineColor: 'rgb(234, 236, 244)', drawBorder: false, borderDash: [2], zeroLineBorderDash: [2] } }
             }
         }
     });
@@ -352,7 +352,7 @@ $(document).ready(function() {
                         label: function(context) {
                             var label = context.dataset.label || '';
                             if (label) label += ': ';
-                            if (context.parsed.y !== null) label += '$' + context.parsed.y.toFixed(2);
+                            if (context.parsed.y !== null) label += '₹' + context.parsed.y.toFixed(2);
                             return label;
                         }
                     }
@@ -360,7 +360,7 @@ $(document).ready(function() {
             },
             scales: {
                 x: { grid: { display: false, drawBorder: false }, ticks: { maxTicksLimit: 10 } },
-                y: { ticks: { min: 0, maxTicksLimit: 5, padding: 10, callback: function(value) { return '$' + value; } }, grid: { color: 'rgb(234, 236, 244)', zeroLineColor: 'rgb(234, 236, 244)', drawBorder: false, borderDash: [2], zeroLineBorderDash: [2] } }
+                y: { ticks: { min: 0, maxTicksLimit: 5, padding: 10, callback: function(value) { return '₹' + value; } }, grid: { color: 'rgb(234, 236, 244)', zeroLineColor: 'rgb(234, 236, 244)', drawBorder: false, borderDash: [2], zeroLineBorderDash: [2] } }
             }
         }
     });
@@ -394,16 +394,16 @@ function downloadCSV(type) {
     if (type === 'monthly') {
         csv += 'Month,Expenses\n';
         for (let i = 0; i < months.length; i++) {
-            csv += `${months[i]},${monthlyExpenses[i]}\n`;
+            csv += `${months[i]},${monthlyExpenses[i]}` + '\n';
         }
     } else if (type === 'status') {
         csv += 'Status,Count\n';
-        csv += `Paid,${paidCount}\n`;
-        csv += `Pending,${pendingCount}\n`;
+        csv += `Paid,${paidCount}` + '\n';
+        csv += `Pending,${pendingCount}` + '\n';
     } else if (type === 'vendor') {
         csv += 'Vendor,Amount\n';
         for (let i = 0; i < vendorNames.length; i++) {
-            csv += `${vendorNames[i]},${vendorExpenses[i]}\n`;
+            csv += `${vendorNames[i]},${vendorExpenses[i]}` + '\n';
         }
     }
     var blob = new Blob([csv], { type: 'text/csv' });

@@ -38,6 +38,17 @@
             {{ form.urgency(class="form-select") }}
         </div>
         <div class="mb-3">
+            {{ form.company.label(class="form-label") }}
+            {{ form.company(class="form-control") }}
+            {% if form.company.errors %}
+                <div class="text-danger">
+                    {% for error in form.company.errors %}
+                        {{ error }}
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+        <div class="mb-3">
             {{ form.reason.label(class="form-label") }}
             {{ form.reason(class="form-control", rows=2) }}
         </div>

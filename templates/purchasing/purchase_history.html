@@ -87,7 +87,7 @@
                         <td>{{ po.po_number }}</td>
                         <td>{{ po.date.strftime('%Y-%m-%d') }}</td>
                         <td>{{ po.vendor.name }}</td>
-                        <td>{{ po.project_name or 'N/A' }}</td>
+                        <td>{{ po.project.name if po.project else 'N/A' }}</td>
                         <td>₹{{ "%.2f"|format(po.total) }}</td>
                         <td>
                             <span class="badge {% if po.status == 'draft' %}bg-secondary{% elif po.status == 'sent' %}bg-primary{% elif po.status == 'received' %}bg-success{% else %}bg-danger{% endif %}">

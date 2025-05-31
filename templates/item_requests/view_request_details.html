@@ -55,6 +55,10 @@
                             <th>Urgency:</th>
                             <td><span class="badge badge-{{ request.urgency_color }}">{{ request.urgency }}</span></td>
                         </tr>
+                        <tr>
+                            <th>Company:</th>
+                            <td>{{ request.company if request.company else 'Not specified' }}</td>
+                        </tr>
                     </table>
                 </div>
                 

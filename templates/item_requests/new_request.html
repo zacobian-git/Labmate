@@ -105,6 +105,15 @@
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
+                                    {{ form.company.label(class="form-label fw-bold") }}
+                                    {{ form.company(class="form-control form-control-lg", placeholder="Company name") }}
+                                    {% for error in form.company.errors %}
+                                        <div class="text-danger small">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
                                     {{ form.specifications.label(class="form-label fw-bold") }}
                                     {{ form.specifications(class="form-control form-control-lg", rows=2, placeholder="Item specifications (optional)") }}
                                     {% for error in form.specifications.errors %}

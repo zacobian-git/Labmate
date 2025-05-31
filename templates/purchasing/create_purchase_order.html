@@ -113,18 +113,18 @@
                         </div>
                     </div>
                     <div class="row mb-3">
-                        <div class="col-md-6">
-                            <label for="project_name" class="form-label">Project/Department</label>
-                            {{ form.project_name(class="form-control", placeholder="Enter project or department name") }}
-                            {% if form.project_name.errors %}
+                        <div class="col-md-4">
+                            <label for="project_id" class="form-label">Project/Department</label>
+                            {{ form.project_id(class="form-select") }}
+                            {% if form.project_id.errors %}
                                 <div class="text-danger">
-                                    {% for error in form.project_name.errors %}
+                                    {% for error in form.project_id.errors %}
                                         {{ error }}
                                     {% endfor %}
                                 </div>
                             {% endif %}
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <label for="status" class="form-label">Status</label>
                             {{ form.status(class="form-select") }}
                             {% if form.status.errors %}
@@ -152,25 +152,28 @@
                 <div class="card-body">
                     <div id="po-items-container">
                         <!-- Initial item row -->
-                        <div class="row item-row mb-3">
+                        <div class="row item-row mb-3 g-2 align-items-center">
                             <div class="col-md-3">
                                 <div class="autocomplete-wrapper position-relative">
-                                    <input type="text" name="items[0][item_name]" class="form-control item-name-input" placeholder="Search item name..." autocomplete="off">
+                                    <input type="text" name="items[0][item_name]" class="form-control item-name-input" placeholder="Search item name..." autocomplete="off" required>
                                     <input type="hidden" name="items[0][item_id]" class="item-id-input">
                                     <div class="autocomplete-results d-none position-absolute w-100 bg-white shadow-sm border rounded" style="z-index: 1000; max-height: 200px; overflow-y: auto;"></div>
                                 </div>
                             </div>
                             <div class="col-md-2">
-                                <input type="text" name="items[0][catalog_number]" class="form-control item-catalog" placeholder="Catalog #" autocomplete="off">
+                                <input type="text" name="items[0][catalog_number]" class="form-control item-catalog" placeholder="Catalog #" autocomplete="off" required>
                             </div>
                             <div class="col-md-2">
+                                <input type="text" name="items[0][company]" class="form-control item-company" placeholder="Company" required>
+                            </div>
+                            <div class="col-md-1">
                                 <input type="number" name="items[0][quantity]" class="form-control item-quantity" placeholder="Qty" min="1" required>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-md-1">
                                 <input type="number" name="items[0][unit_price]" class="form-control item-price" placeholder="Price" step="0.01" min="0" required>
                             </div>
                             <div class="col-md-1">
-                                <input type="number" name="items[0][tax]" class="form-control item-tax" placeholder="Tax %" step="0.01" min="0" value="0">
+                                <input type="number" name="items[0][tax]" class="form-control item-tax" placeholder="Tax %" step="0.01" min="0" required>
                             </div>
                             <div class="col-md-2">
                                 <div class="input-group">
@@ -209,7 +212,13 @@
                                         {{ form.subtotal(class="form-control text-end", id="order-subtotal", readonly=true) }}
                                     </div>
                                 </div>
-                                
+                                <div class="d-flex justify-content-between mb-2">
+                                    <label for="total_tax" class="form-label">Total Tax</label>
+                                    <div class="input-group" style="max-width: 200px;">
+                                        <span class="input-group-text">₹</span>
+                                        <input type="text" id="order-total-tax" class="form-control text-end" value="0.00" readonly>
+                                    </div>
+                                </div>
                                 <div class="d-flex justify-content-between mb-2">
                                     <label for="shipping" class="form-label">Shipping</label>
                                     <div class="input-group" style="max-width: 200px;">
@@ -218,10 +227,10 @@
                                     </div>
                                 </div>
                                 <div class="d-flex justify-content-between mb-2">
-                                    <label for="tax" class="form-label">Tax</label>
+                                    <label for="round_off" class="form-label">Round Off</label>
                                     <div class="input-group" style="max-width: 200px;">
                                         <span class="input-group-text">₹</span>
-                                        {{ form.tax(class="form-control text-end", id="order-tax") }}
+                                        <input type="number" step="0.01" name="round_off" id="order-roundoff" class="form-control text-end" value="0" placeholder="0.00">
                                     </div>
                                 </div>
                                 <hr>
@@ -465,34 +474,50 @@
             return Math.round(value * 100) / 100;
         }
         
+        // Listen for round off changes
+        document.getElementById('order-roundoff').addEventListener('input', function() {
+            calculateOrderTotal();
+        });
+        
         function calculateOrderTotal() {
             let subtotal = 0;
             let taxTotal = 0;
-            
+
             // Calculate subtotal and tax from items
             document.querySelectorAll('.item-row').forEach(row => {
                 const quantity = parseFloat(row.querySelector('.item-quantity').value) || 0;
                 const price = parseFloat(row.querySelector('.item-price').value) || 0;
                 const tax = parseFloat(row.querySelector('.item-tax').value) || 0;
-                
+
                 const itemSubtotal = quantity * price;
                 const itemTax = itemSubtotal * (tax / 100);
-                
+
                 subtotal += itemSubtotal;
                 taxTotal += itemTax;
+                calculateItemTotal(row); // Ensure each row's total is updated
             });
-            
-            const shipping = parseFloat(document.getElementById('order-shipping').value) || 0;
-            const additionalTax = parseFloat(document.getElementById('order-tax').value) || 0;
-            const total = roundOff(subtotal + taxTotal + shipping + additionalTax);
-            
-            // Update all displayed values
-            document.getElementById('order-subtotal').value = roundOff(subtotal).toFixed(2);
-            document.getElementById('order-total').value = total.toFixed(2);
-            
-            // Set the hidden tax field value to include both item taxes and additional tax
-            const totalTax = roundOff(taxTotal + additionalTax);
-            document.getElementById('order-tax').value = additionalTax.toFixed(2);
+
+            // Shipping is only added to grand total, not shown as a separate row
+            const shipping = parseFloat(document.getElementById('order-shipping') ? document.getElementById('order-shipping').value : 0) || 0;
+            const additionalTax = parseFloat(document.getElementById('order-tax') ? document.getElementById('order-tax').value : 0) || 0;
+            const roundOff = parseFloat(document.getElementById('order-roundoff') ? document.getElementById('order-roundoff').value : 0) || 0;
+
+            // Only show subtotal in the summary, not total tax
+            // Grand total includes subtotal, tax, additional tax, shipping, and round off
+            let grandTotal = subtotal + taxTotal + additionalTax + shipping + roundOff; // Add/subtract round off directly
+            grandTotal = roundOffValue(grandTotal);
+
+            // Update values on UI (handle both input and span for flexibility)
+            const subtotalField = document.getElementById('order-subtotal');
+            if (subtotalField) subtotalField.value = roundOffValue(subtotal).toFixed(2);
+            const totalTaxField = document.getElementById('order-total-tax');
+            if (totalTaxField) totalTaxField.value = roundOffValue(taxTotal).toFixed(2);
+            const totalField = document.getElementById('order-total');
+            if (totalField) totalField.value = grandTotal.toFixed(2);
+        }
+        
+        function roundOffValue(value) {
+            return Math.round(value * 100) / 100;
         }
     });
 </script>

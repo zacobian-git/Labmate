@@ -9,10 +9,10 @@ from wtforms import StringField, PasswordField, SubmitField, SelectField, Intege
 from wtforms.validators import DataRequired, Email, EqualTo, Length, ValidationError, Optional, NumberRange
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
+import pandas as pd
 from datetime import datetime, date, timedelta
 import json
 import uuid
-from flask_mail import Mail, Message
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
@@ -25,15 +25,6 @@ from flask_migrate import Migrate
 app = Flask(__name__)
 
 # Utility Functions
-def send_notification_email(subject, recipients, body):
-    """Centralized function to send notification emails with error handling."""
-    try:
-        msg = Message(subject=subject, recipients=recipients, body=body)
-        mail.send(msg)
-        app.logger.info(f"Notification email sent to {recipients}")
-    except Exception as e:
-        app.logger.error(f"Failed to send email to {recipients}: {str(e)}")
-
 @app.template_filter('nl2br')
 def nl2br_filter(s):
     if s is None:
@@ -112,6 +103,7 @@ def create_new_item_request():
     form = NewItemRequestForm()
     form.category_id.choices = [(c.id, c.name) for c in Category.query.all()]
     form.vendor_id.choices = [(v.id, v.name) for v in Vendor.query.all()]
+    form.project_id.choices = [(p.id, p.name) for p in Project.query.all()]
     
     if form.validate_on_submit():
         new_request = NewItemRequest(
@@ -125,29 +117,14 @@ def create_new_item_request():
             urgency=form.urgency.data,
             reason=form.reason.data,
             specifications=form.specifications.data,
+            project_id=form.project_id.data,
+            company=form.company.data,
             requester_id=current_user.id,
             status='new'
         )
-        
         db.session.add(new_request)
         db.session.commit()
-        
-        # Check if email notifications are enabled
-        settings = SystemSettings.query.first()
-        if settings and settings.notify_admins_on_new_request:
-            # Send email notification to admins
-            admins = User.query.filter_by(role='admin').all()
-            for admin in admins:
-                if admin.email:
-                    send_notification_email(
-                        subject='New Item Request Requires Approval',
-                        recipients=[admin.email],
-                        body=f'A new item request has been submitted by {current_user.name} and requires your approval.\n\n'
-                             f'Item: {new_request.item_name}\n'
-                             f'Urgency: {new_request.urgency}\n\n'
-                             f'Please log in to the system to review this request.'
-                    )
-        
+        db.session.refresh(new_request)
         flash('New item request submitted successfully', 'success')
         return redirect(url_for('new_item_requests'))
     
@@ -164,6 +141,7 @@ def create_batch_item_request():
     form = NewItemRequestForm()
     form.category_id.choices = [(c.id, c.name) for c in Category.query.all()]
     form.vendor_id.choices = [(v.id, v.name) for v in Vendor.query.all()]
+    form.project_id.choices = [(p.id, p.name) for p in Project.query.all()]
     
     if request.method == 'POST':
         # Get the number of items in the batch
@@ -199,6 +177,7 @@ def create_batch_item_request():
                 urgency=urgency,
                 reason=reason,
                 specifications=specifications,
+                company=request.form.get('company'),
                 requester_id=current_user.id,
                 status='new'
             )
@@ -209,25 +188,7 @@ def create_batch_item_request():
         # Commit all requests to the database
         db.session.commit()
         
-        # Send email notifications if enabled
-        if requests_created > 0:
-            settings = SystemSettings.query.first()
-            if settings and settings.notify_admins_on_new_request:
-                # Send email notification to admins
-                admins = User.query.filter_by(role='admin').all()
-                for admin in admins:
-                    if admin.email:
-                        send_notification_email(
-                            subject=f'{requests_created} New Item Requests Require Approval',
-                            recipients=[admin.email],
-                            body=f'{requests_created} new item requests have been submitted by {current_user.name} and require your approval.\n\n'
-                                 f'Please log in to the system to review these requests.'
-                        )
-            
-            flash(f'{requests_created} item requests submitted successfully', 'success')
-        else:
-            flash('No valid item requests were submitted', 'warning')
-            
+        flash(f'{requests_created} item requests submitted successfully', 'success')
         return redirect(url_for('new_item_requests'))
     
     return render_template('item_requests/batch_request.html', form=form)
@@ -265,18 +226,6 @@ def approve_new_item_request(request_id):
     
     db.session.commit()
     
-    # Check if email notifications are enabled
-    settings = SystemSettings.query.first()
-    if settings and settings.notify_requesters_on_status_change:
-        # Send email notification to requester
-        if request.requester.email:
-            send_notification_email(
-                subject='Your Item Request Has Been Approved',
-                recipients=[request.requester.email],
-                body=f'Your request for {request.item_name} has been approved by {current_user.name}.\n\n'
-                     f'The item will now be processed for ordering.'
-            )
-    
     flash('Request approved successfully', 'success')
     return redirect(url_for('view_new_item_request', request_id=request_id))
 
@@ -300,18 +249,6 @@ def deny_new_item_request(request_id):
     request.date_approved = datetime.utcnow()
     
     db.session.commit()
-    
-    # Check if email notifications are enabled
-    settings = SystemSettings.query.first()
-    if settings and settings.notify_requesters_on_status_change:
-        # Send email notification to requester
-        if request.requester.email:
-            send_notification_email(
-                subject='Your Item Request Has Been Denied',
-                recipients=[request.requester.email],
-                body=f'Your request for {request.item_name} has been denied by {current_user.name}.\n\n'
-                     f'Please contact the administrator for more information.'
-            )
     
     flash('Request denied', 'success')
     return redirect(url_for('view_new_item_request', request_id=request_id))
@@ -354,7 +291,8 @@ def create_purchase_order_from_request(request_id):
             status='draft',
             subtotal=subtotal,
             tax=tax,
-            total=total
+            total=total,
+            company=request_obj.company
         )
         db.session.add(po)
         db.session.flush()
@@ -395,14 +333,6 @@ def create_purchase_order_from_request(request_id):
         )]
         po.items_json = json.dumps(item_json)
         db.session.commit()
-        # Email notification
-        settings = SystemSettings.query.first()
-        if settings and settings.notify_requesters_on_status_change and request_obj.requester.email:
-            send_notification_email(
-                subject='Your Item Request Has Been Ordered',
-                recipients=[request_obj.requester.email],
-                body=f'Your request for {request_obj.item_name} has been ordered.\n\nPurchase Order: {po.po_number}\nYou will be notified when the item is received.'
-            )
         flash('Purchase order created successfully from request', 'success')
         return redirect(url_for('view_purchase_order', po_id=po.id))
     except Exception as e:
@@ -452,6 +382,9 @@ def create_purchase_order_from_multiple_requests():
                         tax
                     ))
                 total = subtotal + tax_total
+                # Use company from the first request in this vendor group
+                company = vendor_requests[0].company if vendor_requests else None
+                
                 po = PurchaseOrder(
                     po_number=po_number,
                     vendor_id=vendor_id,
@@ -460,6 +393,7 @@ def create_purchase_order_from_multiple_requests():
                     subtotal=subtotal,
                     tax=tax_total,
                     total=total,
+                    company=company,
                     items_json=json.dumps(items_json)
                 )
                 db.session.add(po)
@@ -492,13 +426,6 @@ def create_purchase_order_from_multiple_requests():
                         notes=f'From item request #{req.id}'
                     )
                     db.session.add(po_item)
-                    settings = SystemSettings.query.first()
-                    if settings and settings.notify_requesters_on_status_change and req.requester.email:
-                        send_notification_email(
-                            subject='Your Item Request Has Been Ordered',
-                            recipients=[req.requester.email],
-                            body=f'Your request for {req.item_name} has been ordered.\n\nPurchase Order: {po.po_number}\nYou will be notified when the item is received.'
-                        )
                 pos_created += 1
             db.session.commit()
             if pos_created == 1:
@@ -646,19 +573,6 @@ def mark_request_received(request_id):
     
     db.session.commit()
     
-    # Check if email notifications are enabled
-    settings = SystemSettings.query.first()
-    if settings and settings.notify_requesters_on_status_change:
-        # Send email notification to requester
-        if item_request.requester.email:
-            send_notification_email(
-                subject='Your Requested Item Has Been Received',
-                recipients=[item_request.requester.email],
-                body=f'Your request for {item_request.item_name} has been received and added to inventory.\n\n'
-                     f'Quantity: {item_request.quantity}\n'
-                     f'The item is now available for use.'
-            )
-    
     flash('Request marked as received and item added to inventory', 'success')
     return redirect(url_for('view_new_item_request', request_id=request_id))
 
@@ -725,17 +639,6 @@ def mark_multiple_requests_received():
         )
         
         db.session.add(movement)
-        
-        # Send email notification if enabled
-        settings = SystemSettings.query.first()
-        if settings and settings.notify_requesters_on_status_change and req.requester.email:
-            send_notification_email(
-                subject='Your Requested Item Has Been Received',
-                recipients=[req.requester.email],
-                body=f'Your request for {req.item_name} has been received and added to inventory.\n\n'
-                     f'Quantity: {req.quantity}\n'
-                     f'The item is now available for use.'
-            )
         
         received_count += 1
     
@@ -843,11 +746,22 @@ def edit_purchase_order(po_id):
     
     form = PurchaseOrderForm(obj=po)
     form.vendor_id.choices = [(v.id, v.name) for v in Vendor.query.all()]
+    form.project_id.choices = [(0, 'Select Project')] + [(p.id, p.name) for p in Project.query.all()]
+
+    # Load items from PO for GET request
+    po_items = []
+    if po.items_json:
+        try:
+            po_items = json.loads(po.items_json)
+        except Exception:
+            po_items = []
     
     if form.validate_on_submit():
         # Update PO with form data
         po.vendor_id = form.vendor_id.data
+        po.project_id = form.project_id.data if form.project_id.data != 0 else None
         po.project_name = form.project_name.data
+        po.company = form.company.data
         po.date = form.date.data
         po.subtotal = form.subtotal.data
         po.tax = form.tax.data
@@ -857,11 +771,50 @@ def edit_purchase_order(po_id):
         po.status = form.status.data
         po.notes = form.notes.data
         
+        # Update items from form data
+        items_data = []
+        total_subtotal = 0
+        total_tax = 0
+        for key, value in request.form.items():
+            if key.startswith('items[') and key.endswith('][item_id]'):
+                index = key.split('[')[1].split(']')[0]
+                item_id = request.form.get(f'items[{index}][item_id]')
+                item_name = request.form.get(f'items[{index}][item_name]')
+                catalog_number = request.form.get(f'items[{index}][catalog_number]')
+                company = request.form.get(f'items[{index}][company]')
+                quantity = float(request.form.get(f'items[{index}][quantity]'))
+                unit_price = float(request.form.get(f'items[{index}][unit_price]'))
+                tax_rate = float(request.form.get(f'items[{index}][tax]', 0))
+                # Calculate per item
+                item_subtotal = quantity * unit_price
+                item_tax = item_subtotal * (tax_rate / 100)
+                item_total = item_subtotal + item_tax
+                total_subtotal += item_subtotal
+                total_tax += item_tax
+                items_data.append({
+                    'item_id': item_id,
+                    'item_name': item_name,
+                    'catalog_number': catalog_number,
+                    'company': company,
+                    'quantity': quantity,
+                    'unit_price': unit_price,
+                    'tax': tax_rate,
+                    'total': item_total
+                })
+        shipping = float(form.shipping.data or 0)
+        round_off = float(request.form.get('round_off', 0) or 0)
+        grand_total = total_subtotal + total_tax + shipping + round_off
+        # Update PO with recalculated values
+        po.items_json = json.dumps(items_data)
+        po.subtotal = total_subtotal
+        po.tax = total_tax
+        po.total = grand_total
         db.session.commit()
         flash('Purchase order updated successfully', 'success')
         return redirect(url_for('view_purchase_order', po_id=po_id))
     
-    return render_template('purchasing/edit_purchase_order.html', form=form, po=po)
+    # Render the edit form with all current values and items
+    return render_template('purchasing/edit_purchase_order.html', form=form, po=po, po_items=po_items)
 
 @app.route('/purchase-orders/<int:po_id>/delete', methods=['POST'])
 @login_required
@@ -1013,15 +966,6 @@ login_manager.login_view = 'login'
 # Add Flask-Migrate initialization
 migrate = Migrate(app, db)
 
-# Configure mail settings
-app.config['MAIL_SERVER'] = 'smtp.example.com'  # Replace with actual mail server
-app.config['MAIL_PORT'] = 587
-app.config['MAIL_USE_TLS'] = True
-app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME', '')
-app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD', '')
-app.config['MAIL_DEFAULT_SENDER'] = os.environ.get('MAIL_DEFAULT_SENDER', '')
-mail = Mail(app)
-
 # Database Models
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -1082,6 +1026,7 @@ class Inventory(db.Model):
     
     # Relationships
     stock_movements = db.relationship('StockMovement', backref='item', lazy=True)
+    company = db.Column(db.String(100))  # Added company field
 
 class StockMovement(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -1135,6 +1080,7 @@ class NewItemRequest(db.Model):
     purchase_order_id = db.Column(db.Integer, db.ForeignKey('purchase_order.id'))
     tax = db.Column(db.Float, default=0)  # Added tax field
     project_id = db.Column(db.Integer, db.ForeignKey('project.id'))  # Added project ID field
+    company = db.Column(db.String(100))  # Added company field
 
     # Relationships
     requester = db.relationship('User', foreign_keys=[requester_id], backref='new_item_requests')
@@ -1142,6 +1088,7 @@ class NewItemRequest(db.Model):
     purchase_order = db.relationship('PurchaseOrder', foreign_keys=[purchase_order_id])
     vendor = db.relationship('Vendor', foreign_keys=[vendor_id])
     project = db.relationship('Project', foreign_keys=[project_id])
+    category = db.relationship('Category', foreign_keys=[category_id])
     
     @property
     def status_color(self):
@@ -1168,6 +1115,7 @@ class PurchaseOrder(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     po_number = db.Column(db.String(20), unique=True, nullable=False)
     vendor_id = db.Column(db.Integer, db.ForeignKey('vendor.id'), nullable=False)
+    project_id = db.Column(db.Integer, db.ForeignKey('project.id'))
     project_name = db.Column(db.String(100))
     date = db.Column(db.DateTime, default=datetime.utcnow)
     approved_by_id = db.Column(db.Integer, db.ForeignKey('user.id'))
@@ -1181,12 +1129,16 @@ class PurchaseOrder(db.Model):
     notes = db.Column(db.Text)
     received_date = db.Column(db.DateTime)
     received_by_id = db.Column(db.Integer, db.ForeignKey('user.id'))
+    catalog_number = db.Column(db.String(50))
+    round_off = db.Column(db.Float, default=0)  # Added round off field
+
     
     # Relationships
     approved_by = db.relationship('User', foreign_keys=[approved_by_id], backref='approved_purchase_orders')
     received_by = db.relationship('User', foreign_keys=[received_by_id], backref='received_purchase_orders')
     bills = db.relationship('Bill', backref='purchase_order', lazy=True)
     items = db.relationship('PurchaseOrderItem', backref='purchase_order', lazy=True)
+    project = db.relationship('Project', foreign_keys=[project_id])
     
     def get_items(self):
         """Return all items associated with this purchase order"""
@@ -1301,6 +1253,7 @@ class InventoryForm(FlaskForm):
     expiry_date = DateField('Expiry Date', format='%Y-%m-%d', validators=[Optional()])
     min_stock_alert = FloatField('Minimum Stock Alert', default=5)
     notes = TextAreaField('Notes')
+    company = StringField('Company', validators=[Optional()])
     submit = SubmitField('Save Item')
 
 class StockMovementForm(FlaskForm):
@@ -1321,7 +1274,9 @@ class PurchaseOrderForm(FlaskForm):
     po_number = StringField('PO Number', render_kw={'readonly': True})
     vendor_id = SelectField('Vendor', coerce=int, validators=[DataRequired()])
     date = DateField('Date', format='%Y-%m-%d', default=date.today)
+    project_id = SelectField('Project', coerce=int, validators=[Optional()])
     project_name = StringField('Project/Department')
+    company = StringField('Company')
     status = SelectField('Status', choices=[('draft', 'Draft'), ('sent', 'Sent'), ('received', 'Received'), ('cancelled', 'Cancelled')], default='draft')
     subtotal = FloatField('Subtotal (₹)', default=0)
     tax = FloatField('Tax (₹)', default=0)
@@ -1329,6 +1284,7 @@ class PurchaseOrderForm(FlaskForm):
     total = FloatField('Total (₹)', default=0)
     currency = SelectField('Currency', choices=[('INR', 'Indian Rupees')], default='INR')
     notes = TextAreaField('Notes')
+    catalog_number = StringField('Catalog Number')
     submit = SubmitField('Save Purchase Order')
     
 class NewItemRequestForm(FlaskForm):
@@ -1348,6 +1304,7 @@ class NewItemRequestForm(FlaskForm):
     reason = TextAreaField('Reason for Request', validators=[DataRequired()])
     specifications = TextAreaField('Item Specifications')
     project_id = SelectField('Project', coerce=int, validators=[Optional()])
+    company = StringField('Company')
     submit = SubmitField('Submit Request')
 
 class BillForm(FlaskForm):
@@ -1549,7 +1506,8 @@ def add_inventory():
             location=form.location.data,
             unit_price=form.unit_price.data,
             expiry_date=form.expiry_date.data,
-            min_stock_alert=form.min_stock_alert.data
+            min_stock_alert=form.min_stock_alert.data,
+            company=form.company.data  # Save company field
         )
         db.session.add(item)
         # Save new storage location if not already present and not empty
@@ -1580,7 +1538,7 @@ def edit_inventory(item_id):
     form = InventoryForm(obj=item)
     form.category_id.choices = [(c.id, c.name) for c in Category.query.all()]
     form.vendor_id.choices = [(v.id, v.name) for v in Vendor.query.all()]
-    
+
     if form.validate_on_submit():
         old_quantity = item.quantity_in_stock
         item.item_name = form.item_name.data
@@ -1593,9 +1551,10 @@ def edit_inventory(item_id):
         item.unit_price = form.unit_price.data
         item.expiry_date = form.expiry_date.data
         item.min_stock_alert = form.min_stock_alert.data
+        item.company = form.company.data  # Save company field
         item.updated_at = datetime.utcnow()
         db.session.commit()
-        
+
         # Record stock movement if quantity changed
         quantity_change = form.quantity_in_stock.data - old_quantity
         if quantity_change != 0:
@@ -1610,10 +1569,8 @@ def edit_inventory(item_id):
             )
             db.session.add(movement)
             db.session.commit()
-        
         flash('Inventory item updated successfully', 'success')
         return redirect(url_for('inventory'))
-    
     return render_template('inventory/edit_inventory.html', form=form, item=item)
 
 @app.route('/inventory/view/<int:item_id>')
@@ -1848,85 +1805,88 @@ def create_po(vendor_id):
 @login_required
 def create_purchase_order(vendor_id=None):
     if current_user.role not in ['admin', 'purchase_manager']:
-       
         flash('You do not have permission to create purchase orders', 'danger')
         return redirect(url_for('purchase_orders'))
-    
     form = PurchaseOrderForm()
     if vendor_id:
         vendor = Vendor.query.get_or_404(vendor_id)
         form.vendor_id.choices = [(vendor.id, vendor.name)]
         form.vendor_id.data = vendor.id
+
+
+
+
+
+
     else:
         form.vendor_id.choices = [(v.id, v.name) for v in Vendor.query.all()]
-    
+    # Add project choices
+    form.project_id.choices = [(0, 'Select Project')] + [(p.id, p.name) for p in Project.query.all()]
     # Generate PO number
     if not form.po_number.data:
         year = datetime.now().strftime('%Y')
         month = datetime.now().strftime('%m')
         count = PurchaseOrder.query.count() + 1
         form.po_number.data = f'PO-{year}{month}-{count:04d}'
-    
-
-
     if form.validate_on_submit():
         # Get items from form data
         items_data = []
+        total_subtotal = 0
+        total_tax = 0
+        # When parsing items from the form, also get the company field for each item
         for key, value in request.form.items():
             if key.startswith('items[') and key.endswith('][item_id]'):
                 index = key.split('[')[1].split(']')[0]
                 item_id = request.form.get(f'items[{index}][item_id]')
+                item_name = request.form.get(f'items[{index}][item_name]')
+                catalog_number = request.form.get(f'items[{index}][catalog_number]')
                 quantity = float(request.form.get(f'items[{index}][quantity]'))
                 unit_price = float(request.form.get(f'items[{index}][unit_price]'))
-                tax = float(request.form.get(f'items[{index}][tax]', 0))
-                total = float(request.form.get(f'items[{index}][total]', 0))
-                
-                item = Inventory.query.get(item_id)
-                if item:
-                    items_data.append({
-                        'item_id': item_id,
-                        'item_name': item.item_name,
-                        'catalog_number': item.catalog_number,
-                        'quantity': quantity,
-                        'unit_price': unit_price,
-                        'tax': tax,
-                        'total': total
-                    })
-        
+                tax_rate = float(request.form.get(f'items[{index}][tax]', 0))
+                company = request.form.get(f'items[{index}][company]', '')
+                # Calculate per item
+                item_subtotal = quantity * unit_price
+                item_tax = item_subtotal * (tax_rate / 100)
+                item_total = item_subtotal + item_tax
+                total_subtotal += item_subtotal
+                total_tax += item_tax
+                items_data.append({
+                    'item_id': item_id,
+                    'item_name': item_name,
+                    'catalog_number': catalog_number,
+                    'company': company,
+                    'quantity': quantity,
+                    'unit_price': unit_price,
+                    'tax': tax_rate,
+                    'total': item_total
+                })
+        shipping = float(form.shipping.data or 0)
+        round_off = float(request.form.get('round_off', 0))
+        grand_total = total_subtotal + total_tax + shipping + round_off
         # Create PO
         po = PurchaseOrder(
             po_number=form.po_number.data,
             vendor_id=form.vendor_id.data,
+            project_id=form.project_id.data if form.project_id.data != 0 else None,
             project_name=form.project_name.data,
+            company=form.company.data,
             date=form.date.data,
             approved_by_id=current_user.id,
             items_json=json.dumps(items_data),
-            subtotal=form.subtotal.data,
-            tax=form.tax.data,
-            shipping=form.shipping.data,
-            total=form.total.data,
+            subtotal=total_subtotal,
+            tax=total_tax,
+            shipping=shipping,
+            total=grand_total,
+            round_off=round_off,  # Save round off value
             status=form.status.data,
-            notes=form.notes.data
+            notes=form.notes.data,
+            catalog_number=form.catalog_number.data
         )
         db.session.add(po)
         db.session.commit()
         
-        if 'save_send' in request.form:
-            # Send email to vendor
-            try:
-                vendor = Vendor.query.get(form.vendor_id.data)
-                if vendor.email:
-                    send_po_email(po, vendor)
-                    flash('Purchase order created and sent to vendor', 'success')
-                else:
-                    flash('Purchase order created but not sent (vendor has no email)', 'warning')
-            except Exception as e:
-                flash(f'Purchase order created but email failed: {str(e)}', 'warning')
-        else:
-            flash('Purchase order saved as draft', 'success')
-        
-        return redirect(url_for('purchase_orders'))
-    
+        flash('Purchase order created successfully from request', 'success')
+        return redirect(url_for('view_purchase_order', po_id=po.id))
     inventory_items = Inventory.query.all()
     return render_template('purchasing/create_purchase_order.html', form=form, inventory_items=inventory_items)
 
@@ -2129,7 +2089,6 @@ def edit_bill(bill_id):
     bill = Bill.query.get_or_404(bill_id)
     form = BillForm(obj=bill)
     form.vendor_id.choices = [(v.id, v.name) for v in Vendor.query.all()]
-    form.po_id = SelectField('Purchase Order', coerce=int, validators=[Optional()], choices=[])
     form.po_id.choices = [(0, 'None')] + [(po.id, f"PO-{po.po_number} ({po.date.strftime('%Y-%m-%d')})") for po in PurchaseOrder.query.order_by(PurchaseOrder.date.desc()).all()]
     
     if form.validate_on_submit():
@@ -2165,39 +2124,32 @@ def edit_bill(bill_id):
         flash('Bill updated successfully', 'success')
         return redirect(url_for('bills'))
     
-    return render_template('purchasing/add_bill.html', form=form, bill=bill)
+    return render_template('purchasing/edit_bill.html', form=form, bill=bill)
 
-@app.route('/bills/delete/<int:bill_id>')
+@app.route('/bills/delete/<int:bill_id>', methods=['POST'])
 @login_required
 def delete_bill(bill_id):
-    if current_user.role not in ['admin', 'purchase_manager']:
-        flash('You do not have permission to delete bills', 'danger')
+    if current_user.role != 'admin':
+        flash('Only admin can delete bills.', 'danger')
         return redirect(url_for('bills'))
-        
     bill = Bill.query.get_or_404(bill_id)
-    
     # Delete file if exists
     if bill.file_path and os.path.exists(bill.file_path):
         os.remove(bill.file_path)
-        
     db.session.delete(bill)
     db.session.commit()
     flash('Bill deleted successfully', 'success')
     return redirect(url_for('bills'))
 
-@app.route('/bills/mark-paid/<int:bill_id>')
+@app.route('/bills/download/<int:bill_id>')
 @login_required
-def mark_bill_paid(bill_id):
-    if current_user.role not in ['admin', 'purchase_manager']:
-        flash('You do not have permission to update bill status', 'danger')
-        return redirect(url_for('bills'))
-        
+def download_bill_file(bill_id):
     bill = Bill.query.get_or_404(bill_id)
-    bill.payment_status = 'paid'
-    bill.payment_date = date.today()
-    db.session.commit()
-    flash('Bill marked as paid', 'success')
-    return redirect(url_for('bills'))
+    if not bill.file_path or not os.path.exists(bill.file_path):
+        flash('Bill file not found.', 'danger')
+        return redirect(request.referrer or url_for('bills'))
+    filename = os.path.basename(bill.file_path)
+    return send_file(bill.file_path, as_attachment=True, download_name=filename)
 
 @app.route('/purchase-orders/receive/<int:po_id>')
 @login_required
@@ -2443,5 +2395,92 @@ def get_projects():
     projects = Project.query.order_by(Project.name).all()
     return jsonify([{'id': p.id, 'name': p.name} for p in projects])
 
+@app.route('/inventory/import', methods=['GET', 'POST'])
+@login_required
+def import_inventory():
+    if request.method == 'POST':
+        file = request.files.get('file')
+        overwrite = 'overwrite' in request.form
+        if not file or file.filename == '':
+            flash('No file selected', 'danger')
+            return redirect(request.url)
+        filename = secure_filename(file.filename)
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        file.save(filepath)
+        try:
+            df = pd.read_excel(filepath)
+        except Exception as e:
+            flash(f'Error reading Excel file: {e}', 'danger')
+            return redirect(request.url)
+        added, skipped, overwritten = 0, 0, 0
+        details = []
+        for idx, row in df.iterrows():
+            item_name = str(row.get('item_name', '')).strip()
+            if not item_name:
+                details.append({'row': idx+2, 'action': 'Skipped', 'reason': 'Missing item_name'})
+                skipped += 1
+                continue
+            existing = Inventory.query.filter_by(item_name=item_name).first()
+            if existing:
+                if overwrite:
+                    # Overwrite existing item
+                    existing.catalog_number = row.get('catalog_number')
+                    existing.quantity_in_stock = row.get('quantity_in_stock', 0)
+                    existing.unit_price = row.get('unit_price', 0)
+                    existing.pack_size = row.get('pack_size')
+                    existing.location = row.get('location')
+                    existing.expiry_date = row.get('expiry_date') if not pd.isnull(row.get('expiry_date')) else None
+                    existing.min_stock_alert = row.get('min_stock_alert', 5)
+                    db.session.commit()
+                    details.append({'row': idx+2, 'action': 'Overwritten', 'reason': ''})
+                    overwritten += 1
+                else:
+                    details.append({'row': idx+2, 'action': 'Skipped', 'reason': 'Duplicate'})
+                    skipped += 1
+                continue
+            # Add new item
+            item = Inventory(
+                item_name=item_name,
+                catalog_number=row.get('catalog_number'),
+                quantity_in_stock=row.get('quantity_in_stock', 0),
+                unit_price=row.get('unit_price', 0),
+                pack_size=row.get('pack_size'),
+                location=row.get('location'),
+                expiry_date=row.get('expiry_date') if not pd.isnull(row.get('expiry_date')) else None,
+                min_stock_alert=row.get('min_stock_alert', 5)
+            )
+            db.session.add(item)
+            db.session.commit()
+            details.append({'row': idx+2, 'action': 'Added', 'reason': ''})
+            added += 1
+        os.remove(filepath)
+        return render_template('inventory/import_result.html', added=added, skipped=skipped, overwritten=overwritten, details=details)
+    return render_template('inventory/import_inventory.html')
+
+@app.route('/inventory/export')
+@login_required
+def export_inventory():
+    items = Inventory.query.all()
+    data = []
+    for item in items:
+        data.append({
+            'item_name': item.item_name,
+            'catalog_number': item.catalog_number,
+            'category': item.category.name if item.category else '',
+            'vendor': item.vendor.name if item.vendor else '',
+            'quantity_in_stock': item.quantity_in_stock,
+            'unit_price': item.unit_price,
+            'pack_size': item.pack_size,
+            'location': item.location,
+            'expiry_date': item.expiry_date.strftime('%Y-%m-%d') if item.expiry_date else '',
+            'min_stock_alert': item.min_stock_alert
+        })
+    df = pd.DataFrame(data)
+    output = BytesIO()
+    with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
+        df.to_excel(writer, index=False)
+    output.seek(0)
+    return send_file(output, download_name='inventory_export.xlsx', as_attachment=True)
+
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(host='0.0.0.0', port=5000, debug=True)

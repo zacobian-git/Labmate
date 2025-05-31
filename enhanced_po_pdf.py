@@ -1,5 +1,5 @@
 from reportlab.pdfgen import canvas
-from reportlab.lib.pagesizes import letter
+from reportlab.lib.pagesizes import landscape, letter
 from reportlab.lib import colors
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -23,7 +23,7 @@ def generate_enhanced_po_pdf(po, settings, return_data=False):
     """
     # Create PDF with reduced margins
     buffer = BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=letter, topMargin=0.3*inch, bottomMargin=0.3*inch, leftMargin=0.3*inch, rightMargin=0.3*inch)
+    doc = SimpleDocTemplate(buffer, pagesize=landscape(letter), topMargin=0.5*inch, bottomMargin=0.5*inch, leftMargin=0.5*inch, rightMargin=0.5*inch)
     styles = getSampleStyleSheet()
     elements = []
     # Add custom styles
@@ -32,6 +32,12 @@ def generate_enhanced_po_pdf(po, settings, return_data=False):
         parent=styles['Normal'],
         alignment=2,  # 2 is right alignment
     ))
+    styles.add(ParagraphStyle(name='GrayHeader', fontSize=26, alignment=1, textColor=colors.HexColor('#1976D2'), spaceAfter=16, fontName='Helvetica-Bold'))
+    styles.add(ParagraphStyle(name='SectionHeader', fontSize=12, alignment=0, textColor=colors.HexColor('#1976D2'), spaceAfter=6, fontName='Helvetica-Bold'))
+    styles.add(ParagraphStyle(name='TableHeader', fontSize=10, alignment=1, textColor=colors.white, fontName='Helvetica-Bold'))
+    styles.add(ParagraphStyle(name='TableCell', fontSize=9, alignment=1, textColor=colors.HexColor('#263238'), fontName='Helvetica'))
+    styles.add(ParagraphStyle(name='SummaryLabel', fontSize=10, alignment=2, textColor=colors.HexColor('#1976D2'), fontName='Helvetica-Bold'))
+    styles.add(ParagraphStyle(name='SummaryValue', fontSize=10, alignment=2, textColor=colors.HexColor('#263238'), fontName='Helvetica-Bold'))
 
     # Items table with serial numbers
     items = []
@@ -39,20 +45,16 @@ def generate_enhanced_po_pdf(po, settings, return_data=False):
         import json
         items = json.loads(po.items_json)
 
-    logo_path = getattr(settings, 'logo_path', None)
+    logo_path = getattr(settings, 'organization_logo', None) or getattr(settings, 'logo_path', None)
     logo_img_inserted = False
     if logo_path:
         possible_paths = []
         if os.path.isabs(logo_path):
             possible_paths.append(logo_path)
         else:
-            # Try the path as given (relative to cwd)
             possible_paths.append(os.path.join(os.getcwd(), logo_path))
-            # Try uploads/logos/<filename> (relative to cwd)
             possible_paths.append(os.path.join(os.getcwd(), 'uploads', 'logos', os.path.basename(logo_path)))
-            # Try static/logos/<filename> (relative to cwd)
             possible_paths.append(os.path.join(os.getcwd(), 'static', 'logos', os.path.basename(logo_path)))
-            # Try uploads/logos/logo.png as a fallback
             possible_paths.append(os.path.join(os.getcwd(), 'uploads', 'logos', 'logo.png'))
         for path in possible_paths:
             if os.path.isfile(path):
@@ -66,35 +68,37 @@ def generate_enhanced_po_pdf(po, settings, return_data=False):
                 except Exception as e:
                     print(f"Error loading image from {path}: {e}")
     if not logo_img_inserted:
-        elements.insert(0, Spacer(1, 1.25*inch))  # Reserve space
+        elements.insert(0, Spacer(1, 1.1*inch))  # Reserve space
         elements.insert(1, Spacer(1, 0.05*inch))
-
-        # --- Modernized Header Section ---
-        styles.add(ParagraphStyle(name='GrayHeader', fontSize=22, alignment=1, textColor=colors.HexColor('#424242'), spaceAfter=12, fontName='Helvetica-Bold'))
         elements.insert(2, Paragraph("PURCHASE ORDER", styles['GrayHeader']))
         elements.insert(3, Spacer(1, 0.1*inch))
 
-    # --- Vendor Information Section (Arranged, Clean) ---
+    # --- Vendor Information Section (Arranged, Clean, GST only if present) ---
     vendor_info_data = [
         [Paragraph(f'<b>Supplier Name:</b> {getattr(po.vendor, "name", "")}', styles['Normal'])],
-        [Paragraph(f'<b>Supplier Code:</b> {getattr(po.vendor, "code", "")}', styles['Normal'])],
         [Paragraph(f'<b>Address:</b> {getattr(po.vendor, "address", "")}', styles['Normal'])],
-        [Paragraph(f'<b>GSTIN:</b> {getattr(po.vendor, "gstin", "")}', styles['Normal'])],
+    ]
+    gst = getattr(po.vendor, 'gst_no', None) or getattr(po.vendor, 'gstin', None)
+    if gst and str(gst).strip():
+        vendor_info_data.append([Paragraph(f'<b>GSTIN:</b> {gst}', styles['Normal'])])
+    vendor_info_data.extend([
         [Paragraph(f'<b>Contact:</b> {getattr(po.vendor, "phone", "")}', styles['Normal'])],
         [Paragraph(f'<b>Email:</b> {getattr(po.vendor, "email", "")}', styles['Normal'])],
-    ]
+    ])
     vendor_info_table = Table(vendor_info_data, colWidths=[7.0*inch])
     vendor_info_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#E3F2FD')),
         ('FONTSIZE', (0, 0), (-1, -1), 9),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
         ('TOPPADDING', (0, 0), (-1, -1), 2),
         ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LINEBELOW', (0, -1), (-1, -1), 0.5, colors.HexColor('#90CAF9')),
     ]))
     elements.append(vendor_info_table)
     elements.append(Spacer(1, 0.18*inch))
 
-    # --- PO Info Table (PO No, PO Date) ---
+    # --- PO Info Table (PO No, PO Date only) ---
     po_info_data = [
         [
             Paragraph(f'<b>PO No:</b> {po.po_number}', styles['Normal']),
@@ -103,18 +107,20 @@ def generate_enhanced_po_pdf(po, settings, return_data=False):
     ]
     po_info_table = Table(po_info_data, colWidths=[3.5*inch, 3.5*inch])
     po_info_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#E3F2FD')),
         ('FONTSIZE', (0, 0), (-1, -1), 9),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
         ('TOPPADDING', (0, 0), (-1, -1), 2),
         ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LINEBELOW', (0, -1), (-1, -1), 0.5, colors.HexColor('#90CAF9')),
     ]))
     elements.append(po_info_table)
     elements.append(Spacer(1, 0.18*inch))
 
-    # --- Bill To / Ship To Section ---
+    # --- Bill To / Ship To Section (with color block) ---
     bill_to = [
-        Paragraph('<b>Bill To:</b>', styles['Normal']),
+        Paragraph('<b>Bill To:</b>', styles['SectionHeader']),
         Paragraph(f"{getattr(settings, 'organization_name', '')}", styles['Normal']),
         Paragraph(f"{getattr(settings, 'shipping_address', '')}", styles['Normal']),
         Paragraph(f"GSTIN: {getattr(settings, 'shipping_gst', '')}", styles['Normal']),
@@ -122,7 +128,7 @@ def generate_enhanced_po_pdf(po, settings, return_data=False):
         Paragraph(f"Email: {getattr(settings, 'shipping_contact', '')}", styles['Normal'])
     ]
     ship_to = [
-        Paragraph('<b>Ship To:</b>', styles['Normal']),
+        Paragraph('<b>Ship To:</b>', styles['SectionHeader']),
         Paragraph(f"{getattr(settings, 'organization_name', '')}", styles['Normal']),
         Paragraph(f"{getattr(settings, 'shipping_address', '')}", styles['Normal']),
         Paragraph(f"GSTIN: {getattr(settings, 'shipping_gst', '')}", styles['Normal']),
@@ -133,8 +139,8 @@ def generate_enhanced_po_pdf(po, settings, return_data=False):
         [bill_to, ship_to]
     ], colWidths=[3.5*inch, 3.5*inch])
     bill_ship_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (1, 0), colors.HexColor('#e0e0e0')),
-        ('TEXTCOLOR', (0, 0), (1, 0), colors.black),
+        ('BACKGROUND', (0, 0), (1, 0), colors.HexColor('#E3F2FD')),
+        ('TEXTCOLOR', (0, 0), (1, 0), colors.HexColor('#263238')),
         ('FONTSIZE', (0, 0), (1, 0), 10),
         ('ALIGN', (0, 0), (1, 0), 'LEFT'),
         ('VALIGN', (0, 0), (1, 0), 'TOP'),
@@ -142,46 +148,46 @@ def generate_enhanced_po_pdf(po, settings, return_data=False):
         ('RIGHTPADDING', (0, 0), (1, 0), 8),
         ('TOPPADDING', (0, 0), (1, 0), 6),
         ('BOTTOMPADDING', (0, 0), (1, 0), 6),
+        ('LINEBELOW', (0, 0), (1, 0), 0.5, colors.HexColor('#90CAF9')),
     ]))
     elements.append(bill_ship_table)
     elements.append(Spacer(1, 0.18*inch))
 
-    # --- Items Table Modernized ---
+    # --- Items Table Modernized (colorful header, better alignment) ---
     items_data = [
-        ['S.No', 'Product Code', 'Product Name', 'Quantity', 'Rate', 'Tax', 'Amount']
+        [Paragraph('S.No', styles['TableHeader']), Paragraph('Product Code', styles['TableHeader']), Paragraph('Product Name', styles['TableHeader']), Paragraph('Company', styles['TableHeader']), Paragraph('Quantity', styles['TableHeader']), Paragraph('Rate', styles['TableHeader']), Paragraph('Tax', styles['TableHeader']), Paragraph('Amount', styles['TableHeader'])]
     ]
     for idx, item in enumerate(items, 1):
         items_data.append([
-            str(idx),
-            item.get('catalog_number', ''),
-            item.get('item_name', ''),
-            str(item.get('quantity', '')),
-            f"{item.get('unit_price', 0):.2f}",
-            f"{item.get('tax', 0):.2f}%",
-            f"{(item.get('unit_price', 0) * item.get('quantity', 0) * (1 + item.get('tax', 0)/100)):.2f}"
+            Paragraph(str(idx), styles['TableCell']),
+            Paragraph(item.get('catalog_number', ''), styles['TableCell']),
+            Paragraph(item.get('item_name', ''), styles['TableCell']),
+            Paragraph(item.get('company', ''), styles['TableCell']),
+            Paragraph(str(item.get('quantity', '')), styles['TableCell']),
+            Paragraph(f"{item.get('unit_price', 0):.2f}", styles['TableCell']),
+            Paragraph(f"{item.get('tax', 0):.2f}%", styles['TableCell']),
+            Paragraph(f"{(item.get('unit_price', 0) * item.get('quantity', 0) * (1 + item.get('tax', 0)/100)):.2f}", styles['TableCell'])
         ])
-    # Adjusted side margins for items table
-    item_col_widths = [0.5*inch, 1.0*inch, 2.2*inch, 0.9*inch, 1.0*inch, 0.8*inch, 1.1*inch]
+    item_col_widths = [1.6*inch, 1.0*inch, 2.2*inch, 0.9*inch, 1.0*inch, 0.8*inch, 1.2*inch, 1.1*inch]
     items_table = Table(items_data, colWidths=item_col_widths, hAlign='LEFT')
     items_table.setStyle(TableStyle([
-        ('LEFTPADDING', (0, 0), (-1, -1), 18),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 18),
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e0e0e0')),
-        ('TEXTCOLOR', (0, 0), (-1, 0), colors.black),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1976D2')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
         ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, 0), 9),
-        ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#b0bec5')),
+        ('FONTSIZE', (0, 0), (-1, 0), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 10),
+        ('GRID', (0, 0), (-1, -1), 0.7, colors.HexColor('#90CAF9')),
         ('ALIGN', (0, 1), (-1, -1), 'CENTER'),
         ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
         ('FONTSIZE', (0, 1), (-1, -1), 9),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.HexColor('#E3F2FD'), colors.white]),
     ]))
     elements.append(items_table)
     elements.append(Spacer(1, 0.1*inch))
 
-    # --- Totals and Summary Box ---
+    # --- Totals and Summary Box (colorful, right-aligned) ---
     subtotal = sum(item.get('unit_price', 0) * item.get('quantity', 0) for item in items)
     tax_total = sum((item.get('unit_price', 0) * item.get('quantity', 0) * item.get('tax', 0)) / 100 for item in items)
     discounts = getattr(po, 'discounts', 0) or 0
@@ -189,19 +195,20 @@ def generate_enhanced_po_pdf(po, settings, return_data=False):
     round_off = getattr(po, 'round_off', 0) if hasattr(po, 'round_off') else 0
     total = subtotal + tax_total + shipping - discounts + round_off
     summary_data = [
-        ['', '', '', '', '', 'Subtotal', f"{subtotal:.2f}"],
-        ['', '', '', '', '', 'Total Tax', f"{tax_total:.2f}"],
-        ['', '', '', '', '', 'Shipping', f"{shipping:.2f}"],
+        ['', '', '', '', '', '', Paragraph('Subtotal', styles['SummaryLabel']), Paragraph(f"{subtotal:.2f}", styles['SummaryValue'])],
+        ['', '', '', '', '', '', Paragraph('Total Tax', styles['SummaryLabel']), Paragraph(f"{tax_total:.2f}", styles['SummaryValue'])],
+        ['', '', '', '', '', '', Paragraph('Shipping', styles['SummaryLabel']), Paragraph(f"{shipping:.2f}", styles['SummaryValue'])],
     ]
     if round_off:
-        summary_data.append(['', '', '', '', '', 'Round Off', f"{round_off:.2f}"])
-    summary_data.append(['', '', '', '', '', 'Grand Total', f"{total:.2f}"])
+        summary_data.append(['', '', '', '', '', '', Paragraph('Round Off', styles['SummaryLabel']), Paragraph(f"{round_off:.2f}", styles['SummaryValue'])])
+    summary_data.append(['', '', '', '', '', '', Paragraph('Grand Total', styles['SummaryLabel']), Paragraph(f"{total:.2f}", styles['SummaryValue'])])
     summary_table = Table(summary_data, colWidths=item_col_widths)
     summary_table.setStyle(TableStyle([
+        ('BACKGROUND', (-2, 0), (-1, -1), colors.HexColor('#E3F2FD')),
         ('ALIGN', (-2, 0), (-1, -1), 'RIGHT'),
         ('FONTNAME', (-2, -1), (-1, -1), 'Helvetica-Bold'),
         ('FONTSIZE', (-2, -1), (-1, -1), 10),
-        ('LINEABOVE', (-2, -1), (-1, -1), 1, colors.HexColor('#757575')),
+        ('LINEABOVE', (-2, -1), (-1, -1), 1, colors.HexColor('#1976D2')),
     ]))
     elements.append(summary_table)
     elements.append(Spacer(1, 0.1*inch))
