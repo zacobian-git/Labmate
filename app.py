@@ -37,7 +37,63 @@ def nl2br_filter(s):
 def low_stock():
     # Query for items below minimum stock level
     low_stock_items = Inventory.query.filter(Inventory.quantity_in_stock <= Inventory.min_stock_alert).all()
-    return render_template('inventory/low_stock.html', items=low_stock_items)
+    # Get all projects for the dropdown
+    projects = Project.query.all()
+    return render_template('inventory/low_stock.html', inventory_items=low_stock_items, projects=projects)
+
+@app.route('/request_low_stock_item/<int:item_id>', methods=['POST'])
+@login_required
+def request_low_stock_item(item_id):
+    # Only admin and staff can create new item requests
+    if current_user.role not in ['admin', 'staff']:
+        flash('Access denied. Admin or staff privileges required.', 'danger')
+        return redirect(url_for('index'))
+    
+    # Get the inventory item
+    item = Inventory.query.get_or_404(item_id)
+    
+    # Get form data
+    item_name = request.form.get('item_name')
+    catalog_number = request.form.get('catalog_number')
+    quantity = request.form.get('quantity')
+    reason = request.form.get('reason')
+    unit_price = request.form.get('unit_price')
+    urgency = request.form.get('urgency', 'normal')
+    specifications = request.form.get('specifications', '')
+    project_id = request.form.get('project_id')
+    company = request.form.get('company')
+    
+    # Validate required fields
+    if not item_name or not quantity or not reason:
+        flash('Please fill in all required fields', 'danger')
+        return redirect(url_for('low_stock'))
+    
+    try:
+        # Create a new item request
+        new_request = NewItemRequest(
+            item_name=item_name,
+            catalog_number=catalog_number,
+            category_id=item.category_id,
+            vendor_id=item.vendor_id,
+            quantity=float(quantity),
+            unit_price=float(unit_price) if unit_price and unit_price.strip() else None,
+            tax=0,  # Default tax
+            urgency=urgency,
+            reason=reason,
+            specifications=specifications,
+            project_id=int(project_id) if project_id and project_id.strip() else None,
+            company=company,
+            requester_id=current_user.id,
+            status='new'
+        )
+        db.session.add(new_request)
+        db.session.commit()
+        flash('Item request submitted successfully. You can view it in the Item Requests section.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error creating request: {str(e)}', 'danger')
+    
+    return redirect(url_for('low_stock'))
 
 # Request usage and approve request routes removed
 
@@ -138,14 +194,14 @@ def create_batch_item_request():
 @app.route('/view_new_item_request/<int:request_id>')
 @login_required
 def view_new_item_request(request_id):
-    request = NewItemRequest.query.get_or_404(request_id)
+    item_request = NewItemRequest.query.get_or_404(request_id)
     
     # Check if user has permission to view this request
-    if current_user.id != request.requester_id and current_user.role not in ['admin', 'purchase_manager']:
+    if current_user.id != item_request.requester_id and current_user.role not in ['admin', 'purchase_manager']:
         flash('You do not have permission to view this request', 'danger')
         return redirect(url_for('new_item_requests'))
     
-    return render_template('item_requests/view_request_details.html', request=request)
+    return render_template('item_requests/view_request_details.html', request=item_request)
 
 @app.route('/approve_new_item_request/<int:request_id>', methods=['GET', 'POST'])
 @login_required
@@ -155,16 +211,16 @@ def approve_new_item_request(request_id):
         flash('Access denied. Admin privileges required.', 'danger')
         return redirect(url_for('new_item_requests'))
     
-    request = NewItemRequest.query.get_or_404(request_id)
+    item_request = NewItemRequest.query.get_or_404(request_id)
     
-    if request.status != 'new':
+    if item_request.status != 'new':
         flash('This request has already been processed', 'warning')
         return redirect(url_for('view_new_item_request', request_id=request_id))
     
     # Update request status
-    request.status = 'approved'
-    request.approved_by_id = current_user.id
-    request.date_approved = datetime.utcnow()
+    item_request.status = 'approved'
+    item_request.approved_by_id = current_user.id
+    item_request.date_approved = datetime.utcnow()
     
     db.session.commit()
     
@@ -179,16 +235,16 @@ def deny_new_item_request(request_id):
         flash('Access denied. Admin privileges required.', 'danger')
         return redirect(url_for('new_item_requests'))
     
-    request = NewItemRequest.query.get_or_404(request_id)
+    item_request = NewItemRequest.query.get_or_404(request_id)
     
-    if request.status != 'new':
+    if item_request.status != 'new':
         flash('This request has already been processed', 'warning')
         return redirect(url_for('view_new_item_request', request_id=request_id))
     
     # Update request status
-    request.status = 'denied'
-    request.approved_by_id = current_user.id
-    request.date_approved = datetime.utcnow()
+    item_request.status = 'denied'
+    item_request.approved_by_id = current_user.id
+    item_request.date_approved = datetime.utcnow()
     
     db.session.commit()
     
@@ -286,56 +342,60 @@ def create_purchase_order_from_request(request_id):
 @app.route('/edit_new_item_request/<int:request_id>', methods=['GET', 'POST'])
 @login_required
 def edit_new_item_request(request_id):
-    request = NewItemRequest.query.get_or_404(request_id)
+    item_request = NewItemRequest.query.get_or_404(request_id)
     
     # Check if user has permission to edit this request
-    if current_user.id != request.requester_id and current_user.role != 'admin':
+    if current_user.id != item_request.requester_id and current_user.role != 'admin':
         flash('You do not have permission to edit this request', 'danger')
         return redirect(url_for('new_item_requests'))
     
     # Check if request is in editable state
-    if request.status != 'new':
+    if item_request.status != 'new':
         flash('Only new requests can be edited', 'warning')
         return redirect(url_for('view_new_item_request', request_id=request_id))
     
-    form = NewItemRequestForm(obj=request)
-    form.category_id.choices = [(c.id, c.name) for c in Category.query.all()]
-    form.vendor_id.choices = [(v.id, v.name) for v in Vendor.query.all()]
+    form = NewItemRequestForm(obj=item_request)
+    categories = Category.query.all()
+    form.category_id.choices = [(c.id, c.name) for c in categories] if categories else []
+    vendors = Vendor.query.all()
+    form.vendor_id.choices = [(v.id, v.name) for v in vendors] if vendors else []
+    projects = Project.query.all()
+    form.project_id.choices = [(p.id, p.name) for p in projects] if projects else []
     
     if form.validate_on_submit():
-        request.item_name = form.item_name.data
-        request.catalog_number = form.catalog_number.data
-        request.category_id = form.category_id.data
-        request.vendor_id = form.vendor_id.data
-        request.quantity = form.quantity.data
-        request.unit_price = form.unit_price.data
-        request.tax = form.tax.data  # <-- Save tax when editing
-        request.urgency = form.urgency.data
-        request.reason = form.reason.data
-        request.specifications = form.specifications.data
+        item_request.item_name = form.item_name.data
+        item_request.catalog_number = form.catalog_number.data
+        item_request.category_id = form.category_id.data
+        item_request.vendor_id = form.vendor_id.data
+        item_request.quantity = form.quantity.data
+        item_request.unit_price = form.unit_price.data
+        item_request.tax = form.tax.data  # <-- Save tax when editing
+        item_request.urgency = form.urgency.data
+        item_request.reason = form.reason.data
+        item_request.specifications = form.specifications.data
         
         db.session.commit()
         flash('Request updated successfully', 'success')
         return redirect(url_for('view_new_item_request', request_id=request_id))
     
-    return render_template('item_requests/edit_request.html', form=form, request=request)
+    return render_template('item_requests/edit_request.html', form=form, item_request=item_request)
 
 @app.route('/delete_new_item_request/<int:request_id>')
 @login_required
 def delete_new_item_request(request_id):
-    request = NewItemRequest.query.get_or_404(request_id)
+    item_request = NewItemRequest.query.get_or_404(request_id)
     
     # Check if user has permission to delete this request
-    if current_user.id != request.requester_id and current_user.role != 'admin':
+    if current_user.id != item_request.requester_id and current_user.role != 'admin':
         flash('You do not have permission to delete this request', 'danger')
         return redirect(url_for('new_item_requests'))
     
     # Check if request is in deletable state
-    if request.status not in ['new', 'approved']:
+    if item_request.status not in ['new', 'approved']:
         flash('Are you sure you want to delete this request?', 'warning')
         return redirect(url_for('view_new_item_request', request_id=request_id))
     
-    db.session.delete(request)
+    db.session.delete(item_request)
     db.session.commit()
     
     flash('Request deleted successfully', 'success')
@@ -1964,6 +2024,7 @@ def financial_dashboard():
     # Get all bills for calculations
     bills = Bill.query.all()
     vendors = Vendor.query.all()
+    purchase_orders = PurchaseOrder.query.all()  # Get all purchase orders for vendor expenses
     
     # Calculate summary statistics
     total_expenses = sum(bill.total_amount for bill in bills)
@@ -2001,12 +2062,13 @@ def financial_dashboard():
                             if bill.date >= month_start.date() and bill.date <= month_end.date())
         monthly_expenses.append(month_expenses)
     
-    # Get expenses by vendor
+    # Get expenses by vendor using purchase orders instead of bills
     vendor_names = [vendor.name for vendor in vendors]
     vendor_expenses = []
     
     for vendor in vendors:
-        vendor_total = sum(bill.total_amount for bill in bills if bill.vendor_id == vendor.id)
+        # Calculate total from purchase orders for this vendor
+        vendor_total = sum(po.total for po in purchase_orders if po.vendor_id == vendor.id)
         vendor_expenses.append(vendor_total)
     
     # Get recent bills

@@ -3,6 +3,9 @@
 {% block content %}
 <div class="container mt-4">
     <h2>Low Stock Items</h2>
+    <div class="alert alert-info">
+        <i class="fas fa-info-circle"></i> Items below their minimum stock level are shown here. You can request these items directly by clicking the "Request Item" button.
+    </div>
     <table class="table table-bordered table-hover">
         <thead>
             <tr>
@@ -30,7 +33,7 @@
                     </button>
                     <!-- Modal -->
                     <div class="modal fade" id="requestModal{{ item.id }}" tabindex="-1" aria-labelledby="requestModalLabel{{ item.id }}" aria-hidden="true">
-                      <div class="modal-dialog">
+                      <div class="modal-dialog modal-lg">
                         <div class="modal-content">
                           <form method="post" action="{{ url_for('request_low_stock_item', item_id=item.id) }}">
                             <div class="modal-header">
@@ -38,29 +41,92 @@
                               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                             </div>
                             <div class="modal-body">
-                              <div class="mb-3">
-                                <label for="item_name{{ item.id }}" class="form-label">Item Name</label>
-                                <input type="text" class="form-control" id="item_name{{ item.id }}" name="item_name" value="{{ item.item_name }}" required>
+                              <div class="row">
+                                <div class="col-md-6">
+                                  <div class="mb-3">
+                                    <label for="item_name{{ item.id }}" class="form-label">Item Name</label>
+                                    <input type="text" class="form-control" id="item_name{{ item.id }}" name="item_name" value="{{ item.item_name }}" required>
+                                  </div>
+                                </div>
+                                <div class="col-md-6">
+                                  <div class="mb-3">
+                                    <label for="catalog_number{{ item.id }}" class="form-label">Catalog Number</label>
+                                    <input type="text" class="form-control" id="catalog_number{{ item.id }}" name="catalog_number" value="{{ item.catalog_number }}">
+                                  </div>
+                                </div>
                               </div>
-                              <div class="mb-3">
-                                <label for="catalog_number{{ item.id }}" class="form-label">Catalog Number</label>
-                                <input type="text" class="form-control" id="catalog_number{{ item.id }}" name="catalog_number" value="{{ item.catalog_number }}">
+                              
+                              <div class="row">
+                                <div class="col-md-6">
+                                  <div class="mb-3">
+                                    <label class="form-label">Category</label>
+                                    <input type="text" class="form-control" value="{{ item.category.name if item.category else '' }}" readonly>
+                                    <input type="hidden" name="category_id" value="{{ item.category_id }}">
+                                  </div>
+                                </div>
+                                <div class="col-md-6">
+                                  <div class="mb-3">
+                                    <label class="form-label">Vendor</label>
+                                    <input type="text" class="form-control" value="{{ item.vendor.name if item.vendor else '' }}" readonly>
+                                    <input type="hidden" name="vendor_id" value="{{ item.vendor_id }}">
+                                  </div>
+                                </div>
                               </div>
-                              <div class="mb-3">
-                                <label class="form-label">Category</label>
-                                <input type="text" class="form-control" value="{{ item.category.name if item.category else '' }}" readonly>
+                              
+                              <div class="row">
+                                <div class="col-md-4">
+                                  <div class="mb-3">
+                                    <label for="quantity{{ item.id }}" class="form-label">Quantity to Request</label>
+                                    <input type="number" class="form-control" id="quantity{{ item.id }}" name="quantity" min="1" value="1" required>
+                                  </div>
+                                </div>
+                                <div class="col-md-4">
+                                  <div class="mb-3">
+                                    <label for="unit_price{{ item.id }}" class="form-label">Unit Price</label>
+                                    <input type="number" class="form-control" id="unit_price{{ item.id }}" name="unit_price" step="0.01" min="0" value="{{ item.unit_price or '' }}">
+                                  </div>
+                                </div>
+                                <div class="col-md-4">
+                                  <div class="mb-3">
+                                    <label for="urgency{{ item.id }}" class="form-label">Urgency</label>
+                                    <select class="form-control" id="urgency{{ item.id }}" name="urgency">
+                                      <option value="low">Low - Not urgent</option>
+                                      <option value="normal" selected>Normal - Within a month</option>
+                                      <option value="high">High - Within a week</option>
+                                      <option value="critical">Critical - ASAP</option>
+                                    </select>
+                                  </div>
+                                </div>
                               </div>
-                              <div class="mb-3">
-                                <label class="form-label">Vendor</label>
-                                <input type="text" class="form-control" value="{{ item.vendor.name if item.vendor else '' }}" readonly>
+                              
+                              <div class="row">
+                                <div class="col-md-6">
+                                  <div class="mb-3">
+                                    <label for="project{{ item.id }}" class="form-label">Project (Optional)</label>
+                                    <select class="form-control" id="project{{ item.id }}" name="project_id">
+                                      <option value="">Select a project</option>
+                                      {% for project in projects %}
+                                        <option value="{{ project.id }}">{{ project.name }}</option>
+                                      {% endfor %}
+                                    </select>
+                                  </div>
+                                </div>
+                                <div class="col-md-6">
+                                  <div class="mb-3">
+                                    <label for="company{{ item.id }}" class="form-label">Company (Optional)</label>
+                                    <input type="text" class="form-control" id="company{{ item.id }}" name="company" value="{{ item.company or '' }}">
+                                  </div>
+                                </div>
                               </div>
-                              <div class="mb-3">
-                                <label for="quantity{{ item.id }}" class="form-label">Quantity to Request</label>
-                                <input type="number" class="form-control" id="quantity{{ item.id }}" name="quantity" min="1" value="1" required>
-                              </div>
+                              
                               <div class="mb-3">
                                 <label for="reason{{ item.id }}" class="form-label">Reason</label>
                                 <textarea class="form-control" id="reason{{ item.id }}" name="reason" rows="2" required>Low stock (current: {{ item.quantity_in_stock }})</textarea>
+                              </div>
+                              
+                              <div class="mb-3">
+                                <label for="specifications{{ item.id }}" class="form-label">Item Specifications (Optional)</label>
+                                <textarea class="form-control" id="specifications{{ item.id }}" name="specifications" rows="2"></textarea>
                               </div>
                             </div>
                             <div class="modal-footer">

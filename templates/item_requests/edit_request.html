@@ -57,7 +57,7 @@
             {{ form.specifications(class="form-control", rows=2) }}
         </div>
         <button type="submit" class="btn btn-primary">Update Request</button>
-        <a href="{{ url_for('view_new_item_request', request_id=request.id) }}" class="btn btn-secondary">Cancel</a>
+        <a href="{{ url_for('view_new_item_request', request_id=item_request.id) }}" class="btn btn-secondary">Cancel</a>
     </form>
 </div>
 {% endblock %}

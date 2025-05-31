@@ -192,7 +192,7 @@
     <div class="col-md-12 mb-4">
         <div class="card shadow">
             <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-                <h6 class="m-0 font-weight-bold">Vendor-wise Expenses</h6>
+                <h6 class="m-0 font-weight-bold">Vendor-wise Expenses (Purchase Orders)</h6>
                 <div>
                     <button class="btn btn-outline-light btn-sm me-1" onclick="downloadChart('vendorExpensesChart', 'png')"><i class="fas fa-download"></i> PNG</button>
                     <button class="btn btn-outline-light btn-sm me-1" onclick="downloadChart('vendorExpensesChart', 'pdf')"><i class="fas fa-file-pdf"></i> PDF</button>
@@ -325,7 +325,7 @@ $(document).ready(function() {
         data: {
             labels: vendorNames,
             datasets: [{
-                label: 'Total Expense',
+                label: 'Total Purchase Orders',
                 backgroundColor: 'rgba(54, 185, 204, 0.7)',
                 borderColor: 'rgba(54, 185, 204, 1)',
                 borderWidth: 1,
@@ -346,7 +346,7 @@ $(document).ready(function() {
             },
             scales: {
                 x: { grid: { display: false }, title: { display: true, text: 'Vendor' } },
-                y: { beginAtZero: true, title: { display: true, text: 'Expense (₹)' }, ticks: { callback: function(value) { return '₹' + value; } } }
+                y: { beginAtZero: true, title: { display: true, text: 'Amount (₹)' }, ticks: { callback: function(value) { return '₹' + value; } } }
             }
         }
     });
