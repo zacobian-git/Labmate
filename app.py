@@ -903,6 +903,7 @@ class PurchaseOrder(db.Model):
     received_by_id = db.Column(db.Integer, db.ForeignKey('user.id'))
     catalog_number = db.Column(db.String(50))
     round_off = db.Column(db.Float, default=0)  # Added round off field
+    quotation_number = db.Column(db.String(100))  # Added field for Quotation Number
 
     
     # Relationships
@@ -1057,6 +1058,7 @@ class PurchaseOrderForm(FlaskForm):
     currency = SelectField('Currency', choices=[('INR', 'Indian Rupees')], default='INR')
     notes = TextAreaField('Notes')
     catalog_number = StringField('Catalog Number')
+    quotation_number = StringField('Quotation Number')
     submit = SubmitField('Save Purchase Order')
     
 class NewItemRequestForm(FlaskForm):
@@ -1754,6 +1756,7 @@ def download_po_pdf(po_id, return_data=False):
         elements.append(Spacer(1, 24))
         elements.append(Paragraph("Notes:", styles['Heading3']))
         elements.append(Paragraph(po.notes, styles['Normal']))
+    
     
     # Signatures
     elements.append(Spacer(1, 48))

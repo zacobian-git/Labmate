@@ -8,6 +8,7 @@ from io import BytesIO
 from datetime import datetime, timedelta
 import os
 from reportlab.pdfbase.pdfmetrics import stringWidth
+from flask_login import current_user
 
 def generate_enhanced_po_pdf(po, settings, return_data=False):
     """
@@ -59,53 +60,89 @@ def generate_enhanced_po_pdf(po, settings, return_data=False):
         for path in possible_paths:
             if os.path.isfile(path):
                 try:
-                    logo_img = Image(path, width=1.2*inch, height=1.2*inch)
-                    logo_img.hAlign = 'LEFT'
+                    logo_img = Image(path, width=1.0*inch, height=1.0*inch)
+                    logo_img.hAlign = 'CENTER'
                     elements.insert(0, logo_img)
                     elements.insert(1, Spacer(1, 0.05*inch))
                     logo_img_inserted = True
+                    elements.insert(2, Paragraph("*PURCHASE ORDER*", styles['GrayHeader']))
+                    elements.insert(3, Spacer(1, 0.1*inch))
                     break
                 except Exception as e:
-                    print(f"Error loading image from {path}: {e}")
-    if not logo_img_inserted:
-        elements.insert(0, Spacer(1, 1.1*inch))  # Reserve space
-        elements.insert(1, Spacer(1, 0.05*inch))
-        elements.insert(2, Paragraph("PURCHASE ORDER", styles['GrayHeader']))
-        elements.insert(3, Spacer(1, 0.1*inch))
+                    print(f"Error loading image from {path}: {e}")     
 
-    # --- Vendor Information Section (Arranged, Clean, GST only if present) ---
-    vendor_info_data = [
-        [Paragraph(f'<b>Supplier Name:</b> {getattr(po.vendor, "name", "")}', styles['Normal'])],
-        [Paragraph(f'<b>Address:</b> {getattr(po.vendor, "address", "")}', styles['Normal'])],
+    # --- Vendor Info, Bill To, Ship To in a Single Row ---
+    vendor_col = [
+        Paragraph('<b>Vendor:</b>', styles['SectionHeader']),
+        Paragraph('<b>Supplier Name:</b> ' + getattr(po.vendor, 'name', ''), styles['Normal']),
+        Paragraph('<b>Address:</b> ' + getattr(po.vendor, 'address', ''), styles['Normal']),
     ]
     gst = getattr(po.vendor, 'gst_no', None) or getattr(po.vendor, 'gstin', None)
     if gst and str(gst).strip():
-        vendor_info_data.append([Paragraph(f'<b>GSTIN:</b> {gst}', styles['Normal'])])
-    vendor_info_data.extend([
-        [Paragraph(f'<b>Contact:</b> {getattr(po.vendor, "phone", "")}', styles['Normal'])],
-        [Paragraph(f'<b>Email:</b> {getattr(po.vendor, "email", "")}', styles['Normal'])],
+        vendor_col.append(Paragraph('<b>GSTIN:</b> ' + str(gst), styles['Normal']))
+    vendor_col.extend([
+        Paragraph('<b>Contact:</b> ' + getattr(po.vendor, 'phone', ''), styles['Normal']),
+        Paragraph('<b>Email:</b> ' + getattr(po.vendor, 'email', ''), styles['Normal'])
     ])
-    vendor_info_table = Table(vendor_info_data, colWidths=[7.0*inch])
-    vendor_info_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#E3F2FD')),
-        ('FONTSIZE', (0, 0), (-1, -1), 9),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
-        ('TOPPADDING', (0, 0), (-1, -1), 2),
-        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('LINEBELOW', (0, -1), (-1, -1), 0.5, colors.HexColor('#90CAF9')),
+
+    bill_to_col = [
+        Paragraph('<b>Bill To:</b>', styles['SectionHeader']),
+        Paragraph(f"{getattr(settings, 'organization_name', '')}", styles['Normal']),
+        Paragraph(f"{getattr(settings, 'shipping_address', '')}", styles['Normal']),
+        Paragraph(f"GSTIN: {getattr(settings, 'shipping_gst', '')}", styles['Normal']),
+        Paragraph(f"Contact: {getattr(settings, 'shipping_phone', '')}", styles['Normal']),
+        Paragraph(f"Email: {getattr(settings, 'shipping_contact', '')}", styles['Normal'])
+    ]
+    ship_to_col = [
+        Paragraph('<b>Ship To:</b>', styles['SectionHeader']),
+        Paragraph(f"{getattr(settings, 'organization_name', '')}", styles['Normal']),
+        Paragraph(f"{getattr(settings, 'shipping_address', '')}", styles['Normal']),
+        Paragraph(f"GSTIN: {getattr(settings, 'shipping_gst', '')}", styles['Normal']),
+        Paragraph(f"Contact: {getattr(settings, 'shipping_phone', '')}", styles['Normal']),
+        Paragraph(f"Email: {getattr(settings, 'shipping_contact', '')}", styles['Normal'])
+    ]
+    info_table = Table(
+        [[vendor_col, bill_to_col, ship_to_col]],
+        colWidths=[3.0*inch, 2.5*inch, 2.5*inch],
+        hAlign='CENTER'  # Center horizontally
+    )
+    info_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (2, 0), colors.HexColor('#E3F2FD')),
+        ('TEXTCOLOR', (0, 0), (2, 0), colors.HexColor('#263238')),
+        ('FONTSIZE', (0, 0), (2, 0), 9),
+        ('ALIGN', (0, 0), (2, 0), 'LEFT'),
+        ('VALIGN', (0, 0), (2, 0), 'TOP'),
+        ('LEFTPADDING', (0, 0), (2, 0), 6),
+        ('RIGHTPADDING', (0, 0), (2, 0), 6),
+        ('TOPPADDING', (0, 0), (2, 0), 6),
+        ('BOTTOMPADDING', (0, 0), (2, 0), 6),
+        ('LINEBELOW', (0, 0), (2, 0), 0.5, colors.HexColor('#90CAF9')),
     ]))
-    elements.append(vendor_info_table)
+    elements.append(info_table)
     elements.append(Spacer(1, 0.18*inch))
 
-    # --- PO Info Table (PO No, PO Date only) ---
+    # --- PO Info Table (PO No, PO Date, Created By) ---
+    creator_name = getattr(po, 'created_by', None)
+    if not creator_name and hasattr(po, 'created_by_id'):
+        # Try to fetch from user relationship if available
+        try:
+            creator = getattr(po, 'created_by', None)
+            if creator and hasattr(creator, 'name'):
+                creator_name = creator.name
+        except Exception:
+            creator_name = ''
+    if not creator_name and hasattr(current_user, 'name'):
+        creator_name = current_user.name
     po_info_data = [
         [
             Paragraph(f'<b>PO No:</b> {po.po_number}', styles['Normal']),
-            Paragraph(f'<b>PO Date:</b> {po.date.strftime("%d-%m-%Y")}', styles['Normal'])
-        ]
+            Paragraph('<b>Quotation No:</b> {}'.format(getattr(po, 'quotation_number', '')), styles['Normal']),
+            Paragraph(f'<b>PO Date:</b> {po.date.strftime("%d-%m-%Y")}', styles['Normal']),
+            Paragraph(f'<b>Created By:</b> {creator_name}', styles['Normal'])
+        ],
+      
     ]
-    po_info_table = Table(po_info_data, colWidths=[3.5*inch, 3.5*inch])
+    po_info_table = Table(po_info_data, colWidths=[2.0*inch, 2.0*inch])
     po_info_table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#E3F2FD')),
         ('FONTSIZE', (0, 0), (-1, -1), 9),
@@ -118,44 +155,9 @@ def generate_enhanced_po_pdf(po, settings, return_data=False):
     elements.append(po_info_table)
     elements.append(Spacer(1, 0.18*inch))
 
-    # --- Bill To / Ship To Section (with color block) ---
-    bill_to = [
-        Paragraph('<b>Bill To:</b>', styles['SectionHeader']),
-        Paragraph(f"{getattr(settings, 'organization_name', '')}", styles['Normal']),
-        Paragraph(f"{getattr(settings, 'shipping_address', '')}", styles['Normal']),
-        Paragraph(f"GSTIN: {getattr(settings, 'shipping_gst', '')}", styles['Normal']),
-        Paragraph(f"Contact: {getattr(settings, 'shipping_phone', '')}", styles['Normal']),
-        Paragraph(f"Email: {getattr(settings, 'shipping_contact', '')}", styles['Normal'])
-    ]
-    ship_to = [
-        Paragraph('<b>Ship To:</b>', styles['SectionHeader']),
-        Paragraph(f"{getattr(settings, 'organization_name', '')}", styles['Normal']),
-        Paragraph(f"{getattr(settings, 'shipping_address', '')}", styles['Normal']),
-        Paragraph(f"GSTIN: {getattr(settings, 'shipping_gst', '')}", styles['Normal']),
-        Paragraph(f"Contact: {getattr(settings, 'shipping_phone', '')}", styles['Normal']),
-        Paragraph(f"Email: {getattr(settings, 'shipping_contact', '')}", styles['Normal'])
-    ]
-    bill_ship_table = Table([
-        [bill_to, ship_to]
-    ], colWidths=[3.5*inch, 3.5*inch])
-    bill_ship_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (1, 0), colors.HexColor('#E3F2FD')),
-        ('TEXTCOLOR', (0, 0), (1, 0), colors.HexColor('#263238')),
-        ('FONTSIZE', (0, 0), (1, 0), 10),
-        ('ALIGN', (0, 0), (1, 0), 'LEFT'),
-        ('VALIGN', (0, 0), (1, 0), 'TOP'),
-        ('LEFTPADDING', (0, 0), (1, 0), 8),
-        ('RIGHTPADDING', (0, 0), (1, 0), 8),
-        ('TOPPADDING', (0, 0), (1, 0), 6),
-        ('BOTTOMPADDING', (0, 0), (1, 0), 6),
-        ('LINEBELOW', (0, 0), (1, 0), 0.5, colors.HexColor('#90CAF9')),
-    ]))
-    elements.append(bill_ship_table)
-    elements.append(Spacer(1, 0.18*inch))
-
     # --- Items Table Modernized (colorful header, better alignment) ---
     items_data = [
-        [Paragraph('S.No', styles['TableHeader']), Paragraph('Product Code', styles['TableHeader']), Paragraph('Product Name', styles['TableHeader']), Paragraph('Company', styles['TableHeader']), Paragraph('Quantity', styles['TableHeader']), Paragraph('Rate', styles['TableHeader']), Paragraph('Tax', styles['TableHeader']), Paragraph('Amount', styles['TableHeader'])]
+        [Paragraph('S.No', styles['TableHeader']), Paragraph('Catalog', styles['TableHeader']), Paragraph('Product Name', styles['TableHeader']), Paragraph('Company', styles['TableHeader']), Paragraph('Quantity', styles['TableHeader']), Paragraph('Rate', styles['TableHeader']), Paragraph('Tax', styles['TableHeader']), Paragraph('Amount', styles['TableHeader'])]
     ]
     for idx, item in enumerate(items, 1):
         items_data.append([
