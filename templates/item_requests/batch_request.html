@@ -192,10 +192,30 @@
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
 $(document).ready(function() {
-    // Remove global project dropdown logic
-    // Remove global add-project-btn logic
-    // Remove global select2 initialization
-});
+    // Delegated handler for dynamically added .add-project-btn
+    $(document).on('click', '.add-project-btn', function() {
+        var itemIdx = $(this).data('item');
+        var $dropdown = $('#project_id_' + itemIdx);
+        var name = prompt('Enter new project name:');
+        if (name) {
+            $.post('/projects/add', {name: name}, function(resp) {
+                if (resp.success) {
+                    // Reload projects for this dropdown
+                    $.getJSON('/projects', function(data) {
+                        $dropdown.empty();
+                        $dropdown.append('<option value="">Select or type to search...</option>');
+                        $.each(data, function(i, project) {
+                            $dropdown.append('<option value="' + project.id + '"' + (resp.id == project.id ? ' selected' : '') + '>' + project.name + '</option>');
+                        });
+                    });
+                } else {
+                    alert(resp.message || 'Failed to add project');
+                }
+            }).fail(function(xhr) {
+                alert(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Failed to add project');
+            });
+        }
+    });
 
     window.itemCount = 1;
     window.nextItemIndex = 2; // Always increment for new items
@@ -342,5 +362,6 @@ $(document).ready(function() {
             document.querySelector('#item-row-1 .remove-item').style.display = 'none';
         }
     }
+});
 </script>
 {% endblock %}

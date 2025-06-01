@@ -1,6 +1,6 @@
-# NLIMS-WEB: Laboratory Inventory Management System
+# NLIMS-WEB: LABMATE
 
-NLIMS-WEB is a comprehensive Laboratory Inventory Management System designed to streamline the management of laboratory supplies, purchase orders, vendors, billing, and reporting. Built with Flask, SQLAlchemy, and modern web technologies, it is suitable for research labs, academic institutions, and organizations seeking efficient inventory and procurement workflows.
+NLIMS-WEB is a comprehensive LABMATE designed to streamline the management of laboratory supplies, purchase orders, vendors, billing, and reporting. Built with Flask, SQLAlchemy, and modern web technologies, it is suitable for research labs, academic institutions, and organizations seeking efficient inventory and procurement workflows.
 
 ## Features
 

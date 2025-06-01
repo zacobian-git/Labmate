@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Create Purchase Order - Lab Inventory System{% endblock %}
+{% block title %}Create Purchase Order - LABMATE{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -253,7 +253,6 @@
             <div class="d-grid gap-2 d-md-flex justify-content-md-end">
                 <a href="{{ url_for('purchase_orders') }}" class="btn btn-outline-secondary">Cancel</a>
                 <button type="submit" name="save_draft" class="btn btn-secondary">Save as Draft</button>
-                <button type="submit" name="save_send" class="btn btn-primary">Save and Send</button>
             </div>
         </div>
     </div>

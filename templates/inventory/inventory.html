@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Inventory Management - Lab Inventory System{% endblock %}
+{% block title %}Inventory Management - LABMATE{% endblock %}
 
 {% block content %}
 <div class="row mb-4">
@@ -97,7 +97,12 @@
                     </thead>
                     <tbody>
                         {% for item in inventory_items %}
-                        <tr>
+                        <tr class="
+                            {% if item.is_low_stock %}low-stock {% endif %}
+                            {% if item.is_out_stock %}out-of-stock {% endif %}
+                            {% if item.is_expiring %}expiring-soon {% endif %}
+                            category-{{ item.category_id }}
+                        ">
                             <td>{{ item.id }}</td>
                             <td>{{ item.item_name }}</td>
                             <td>{{ item.catalog_number or 'N/A' }}</td>
@@ -146,32 +151,26 @@
 {% block extra_js %}
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        // Stock filter functionality
         const stockFilter = document.getElementById('stock-filter');
-        if (stockFilter) {
-            stockFilter.addEventListener('change', function() {
-                const filterValue = this.value;
-                const tableRows = document.querySelectorAll('.filterable-table tbody tr');
-                
-                tableRows.forEach(row => {
-                    const quantityCell = row.querySelector('td:nth-child(6)');
-                    const expiryCell = row.querySelector('td:nth-child(9)');
-                    
-                    if (filterValue === 'all') {
-                        row.style.display = '';
-                    } else if (filterValue === 'low' && quantityCell.querySelector('.text-danger')) {
-                        row.style.display = '';
-                    } else if (filterValue === 'out' && quantityCell.textContent.trim().startsWith('0')) {
-                        row.style.display = '';
-                    } else if (filterValue === 'expiring' && expiryCell.querySelector('.text-warning, .text-danger')) {
-                        row.style.display = '';
-                    } else {
-                        row.style.display = 'none';
-                    }
-                });
+        const categoryFilter = document.getElementById('category-filter');
+        const tableRows = document.querySelectorAll('.filterable-table tbody tr');
+
+        function applyFilters() {
+            const stockValue = stockFilter ? stockFilter.value : 'all';
+            const categoryValue = categoryFilter ? categoryFilter.value : '';
+            tableRows.forEach(row => {
+                let show = true;
+                // Stock filter
+                if (stockValue === 'low' && !row.classList.contains('low-stock')) show = false;
+                if (stockValue === 'out' && !row.classList.contains('out-of-stock')) show = false;
+                if (stockValue === 'expiring' && !row.classList.contains('expiring-soon')) show = false;
+                // Category filter
+                if (categoryValue && !row.classList.contains('category-' + categoryValue)) show = false;
+                row.style.display = show ? '' : 'none';
             });
         }
-
+        if (stockFilter) stockFilter.addEventListener('change', applyFilters);
+        if (categoryFilter) categoryFilter.addEventListener('change', applyFilters);
         // Add keyboard accessibility for filters
         document.querySelectorAll('.form-select').forEach(el => {
             el.addEventListener('keydown', function(e) {

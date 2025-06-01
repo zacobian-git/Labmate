@@ -1,4 +1,4 @@
-// Main JavaScript for Lab Inventory Management System
+// Main JavaScript for LABMATE
 
 document.addEventListener('DOMContentLoaded', () => {
     // Bootstrap tooltips & popovers

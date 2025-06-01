@@ -111,6 +111,24 @@
                             <td>{{ request.date_received.strftime('%Y-%m-%d') if request.date_received else 'Not specified' }}</td>
                         </tr>
                         {% endif %}
+                        <tr>
+                            <th>Status:</th>
+                            <td>
+                                {% if current_user.role in ['admin', 'purchase_manager'] %}
+                                <form method="POST" action="{{ url_for('update_request_status', request_id=request.id) }}" id="statusForm">
+                                    <select name="status" class="form-select" onchange="document.getElementById('statusForm').submit();">
+                                        <option value="new" {% if request.status == 'new' %}selected{% endif %}>New</option>
+                                        <option value="approved" {% if request.status == 'approved' %}selected{% endif %}>Approved</option>
+                                        <option value="ordered" {% if request.status == 'ordered' %}selected{% endif %}>Ordered</option>
+                                        <option value="received" {% if request.status == 'received' %}selected{% endif %}>Received</option>
+                                        <option value="denied" {% if request.status == 'denied' %}selected{% endif %}>Denied</option>
+                                    </select>
+                                </form>
+                                {% else %}
+                                    <span class="badge badge-{{ request.status_color }}">{{ request.status }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
                     </table>
                 </div>
             </div>

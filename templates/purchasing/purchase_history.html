@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Purchase History - Lab Inventory System{% endblock %}
+{% block title %}Purchase History - LABMATE{% endblock %}
 
 {% block content %}
 <div class="row mb-4">
@@ -124,11 +124,51 @@
 {% block scripts %}
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        // Filter functionality
-        document.getElementById('apply-filter').addEventListener('click', function() {
-            // This would typically make an AJAX request to get filtered data
-            // For now, we'll just reload the page
-            window.location.reload();
+        // Populate vendor filter dynamically
+        const vendorSet = new Set();
+        document.querySelectorAll('#purchase-table tbody tr').forEach(row => {
+            const vendor = row.children[2].textContent.trim();
+            if (vendor) vendorSet.add(vendor);
+        });
+        const vendorFilter = document.getElementById('vendor-filter');
+        if (vendorFilter && vendorSet.size > 0) {
+            vendorSet.forEach(vendor => {
+                const opt = document.createElement('option');
+                opt.value = vendor;
+                opt.textContent = vendor;
+                vendorFilter.appendChild(opt);
+            });
+        }
+
+        function filterTable() {
+            const dateRange = document.getElementById('date-range').value;
+            const vendorValue = vendorFilter.value;
+            const statusValue = document.getElementById('status-filter').value;
+            const now = new Date();
+            document.querySelectorAll('#purchase-table tbody tr').forEach(row => {
+                let show = true;
+                // Date filter
+                if (dateRange !== 'all') {
+                    const days = parseInt(dateRange, 10);
+                    const dateStr = row.children[1].textContent.trim();
+                    const rowDate = new Date(dateStr);
+                    const diffTime = now - rowDate;
+                    const diffDays = diffTime / (1000 * 60 * 60 * 24);
+                    if (isNaN(diffDays) || diffDays > days) show = false;
+                }
+                // Vendor filter
+                if (vendorValue !== 'all' && row.children[2].textContent.trim() !== vendorValue) show = false;
+                // Status filter
+                if (statusValue !== 'all') {
+                    const badge = row.querySelector('span.badge');
+                    if (!badge || badge.textContent.trim().toLowerCase() !== statusValue) show = false;
+                }
+                row.style.display = show ? '' : 'none';
+            });
+        }
+        document.getElementById('apply-filter').addEventListener('click', function(e) {
+            e.preventDefault();
+            filterTable();
         });
     });
 </script>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Categories - Lab Inventory System{% endblock %}
+{% block title %}Categories - LABMATE{% endblock %}
 
 {% block content %}
 <div class="row mb-4">
@@ -69,13 +69,13 @@
 <!-- Category Usage Chart -->
 {% if categories and categories|length > 0 %}
 <div class="row mt-4">
-    <div class="col-md-12">
-        <div class="card shadow">
-            <div class="card-header">
-                <h5 class="card-title">Category Distribution</h5>
+    <div class="col-md-6 offset-md-3"> <!-- Reduced width and centered -->
+        <div class="card shadow" style="max-width: 400px; margin: 0 auto;"> <!-- Smaller card -->
+            <div class="card-header py-2"> <!-- Reduced padding -->
+                <h6 class="card-title mb-0">Category Distribution</h6> <!-- Smaller title -->
             </div>
-            <div class="card-body">
-                <canvas id="categoryChart" height="300"></canvas>
+            <div class="card-body p-2"> <!-- Reduced padding -->
+                <canvas id="categoryChart" height="180" style="max-height:180px;"></canvas> <!-- Smaller chart -->
             </div>
         </div>
     </div>
@@ -87,15 +87,17 @@
 {% if categories and categories|length > 0 %}
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        // Category distribution chart
+        // Prepare labels and data arrays for the chart
+        var categoryLabels = JSON.parse('{{ categories|map(attribute="name")|list|tojson }}');
+        var categoryData = JSON.parse('{{ categories|map(attribute="inventory_items")|map("length")|list|tojson }}');
         var ctx = document.getElementById('categoryChart').getContext('2d');
-        var categoryChart = new Chart(ctx, {
+        var categoryChart = new window.Chart(ctx, {
             type: 'pie',
             data: {
-                labels: [{% for category in categories %}"{{ category.name }}",{% endfor %}],
+                labels: categoryLabels,
                 datasets: [{
                     label: 'Items per Category',
-                    data: [{% for category in categories %}{{ category.inventory_items|length }},{% endfor %}],
+                    data: categoryData,
                     backgroundColor: [
                         'rgba(255, 99, 132, 0.7)',
                         'rgba(54, 162, 235, 0.7)',
@@ -128,13 +130,17 @@
                 plugins: {
                     legend: {
                         position: 'right',
+                        labels: {
+                            boxWidth: 12,
+                            font: { size: 10 }
+                        }
                     },
                     tooltip: {
                         callbacks: {
                             label: function(context) {
                                 var label = context.label || '';
                                 var value = context.raw || 0;
-                                var total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                var total = context.dataset.data.reduce(function(a, b) { return a + b; }, 0);
                                 var percentage = Math.round((value / total) * 100);
                                 return label + ': ' + value + ' items (' + percentage + '%)';
                             }

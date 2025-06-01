@@ -401,81 +401,32 @@ def delete_new_item_request(request_id):
     flash('Request deleted successfully', 'success')
     return redirect(url_for('new_item_requests'))
 
-@app.route('/mark_request_received/<int:request_id>', methods=['GET', 'POST'])
-@login_required
-def mark_request_received(request_id):
-    # Only admin and purchase manager can mark requests as received
-    if current_user.role not in ['admin', 'purchase_manager']:
-        flash('Access denied. Admin or purchase manager privileges required.', 'danger')
-        return redirect(url_for('new_item_requests'))
-    
-    item_request = NewItemRequest.query.get_or_404(request_id)
-    
-    if item_request.status != 'ordered':
-        flash('Only ordered requests can be marked as received', 'warning')
-        return redirect(url_for('view_new_item_request', request_id=request_id))
-    
-    if request.method == 'GET':
-        # Show confirmation page
-        existing_item = Inventory.query.filter_by(item_name=item_request.item_name).first()
-        return render_template('item_requests/confirm_receive.html', request=item_request, existing_item=existing_item)
-    
-    # Process form submission
-    add_to_inventory = request.form.get('add_to_inventory', 'yes') == 'yes'
-    
-    # Update request status
-    item_request.status = 'received'
-    item_request.date_received = datetime.utcnow()
-    
-    if add_to_inventory:
-        # Add the item to inventory if it doesn't exist
-        existing_item = Inventory.query.filter_by(item_name=item_request.item_name).first()
-        
-        if existing_item:
-            # Update existing item quantity
-            existing_item.quantity_in_stock += item_request.quantity
-            item_id = existing_item.id
-        else:
-            # Create new inventory item
-            new_item = Inventory(
-                item_name=item_request.item_name,
-                catalog_number=item_request.catalog_number,
-                category_id=item_request.category_id,
-                vendor_id=item_request.vendor_id,
-                quantity_in_stock=item_request.quantity,
-                unit_price=item_request.unit_price
-            )
-            db.session.add(new_item)
-            db.session.flush()  # Get the new item ID
-            item_id = new_item.id
-        
-        # Record stock movement
-        movement = StockMovement(
-            item_id=item_id,
-            change_type='add',
-            quantity=item_request.quantity,
-            user_id=current_user.id,
-            reason=f'Received from new item request #{item_request.id}',
-            approved=True,
-            approved_by_id=current_user.id
-        )
-        
-        db.session.add(movement)
-    
-    db.session.commit()
-    
-    flash('Request marked as received and item added to inventory', 'success')
-    return redirect(url_for('view_new_item_request', request_id=request_id))
-
 @app.route('/inventory')
 @login_required
 def inventory():
     inventory_items = Inventory.query.all()
     categories = Category.query.all()
+    today = date.today()
+    # Precompute stock/expiry flags for template
+    items_with_flags = []
+    for item in inventory_items:
+        is_low_stock = item.quantity_in_stock <= item.min_stock_alert and item.quantity_in_stock > 0
+        is_out_stock = item.quantity_in_stock == 0
+        is_expiring = False
+        if item.expiry_date:
+            try:
+                is_expiring = item.expiry_date > today and (item.expiry_date - today).days <= 30
+            except Exception:
+                is_expiring = False
+        # Attach flags as attributes for Jinja
+        item.is_low_stock = is_low_stock
+        item.is_out_stock = is_out_stock
+        item.is_expiring = is_expiring
+        items_with_flags.append(item)
     return render_template('inventory/inventory.html', 
-                          inventory_items=inventory_items, 
+                          inventory_items=items_with_flags, 
                           categories=categories,
-                          today=date.today())
+                          today=today)
 
 @app.route('/inventory_report')
 @login_required
@@ -1156,7 +1107,7 @@ def index():
     total_items = Inventory.query.count()
     low_stock_items = Inventory.query.filter(Inventory.quantity_in_stock <= Inventory.min_stock_alert).count()
     recent_purchases = PurchaseOrder.query.order_by(PurchaseOrder.date.desc()).limit(5).all()
-    pending_approvals = ItemRequest.query.filter_by(status='pending').count()
+    pending_approvals = NewItemRequest.query.filter_by(status='new').count()
 
     # Get monthly expenses for the past 6 months
     monthly_expenses = []
@@ -1183,9 +1134,6 @@ def index():
             month_expenses = 0
         monthly_expenses.append(month_expenses)
 
-    # Get stock usage by category (old chart, now replaced)
-    # ...existing code for stock_usage_data...
-
     # Prepare category-wise inventory data for new pie chart
     categories = Category.query.all()
     category_labels = []
@@ -1204,6 +1152,38 @@ def index():
         Inventory.expiry_date <= date.today() + timedelta(days=30)
     ).count()
 
+    # --- Recent Activity: last 2 days ---
+    recent_activity = []
+    two_days_ago = datetime.utcnow() - timedelta(days=2)
+    # 1. Recent stock movements
+    stock_movements = StockMovement.query.filter(StockMovement.date >= two_days_ago).order_by(StockMovement.date.desc()).limit(5).all()
+    for m in stock_movements:
+        action = 'Added' if m.change_type == 'add' else 'Removed'
+        msg = f"{action} <strong>{m.quantity}</strong> of <strong>{m.item.item_name}</strong> by <strong>{m.user.name}</strong>"
+        recent_activity.append({
+            'message': msg,
+            'time': m.date.strftime('%Y-%m-%d %H:%M')
+        })
+    # 2. Recent item requests
+    item_requests = NewItemRequest.query.filter(NewItemRequest.date_requested >= two_days_ago).order_by(NewItemRequest.date_requested.desc()).limit(5).all()
+    for req in item_requests:
+        msg = f"New item request: <strong>{req.item_name}</strong> by <strong>{req.requester.name}</strong>"
+        recent_activity.append({
+            'message': msg,
+            'time': req.date_requested.strftime('%Y-%m-%d %H:%M')
+        })
+    # 3. Recent purchase orders
+    pos = PurchaseOrder.query.filter(PurchaseOrder.date >= two_days_ago).order_by(PurchaseOrder.date.desc()).limit(5).all()
+    for po in pos:
+        msg = f"Purchase order <strong>#{po.po_number}</strong> created for <strong>{po.vendor.name}</strong>"
+        recent_activity.append({
+            'message': msg,
+            'time': po.date.strftime('%Y-%m-%d %H:%M')
+        })
+    # Sort by time, most recent first
+    recent_activity.sort(key=lambda x: x['time'], reverse=True)
+    recent_activity = recent_activity[:6]
+
     return render_template(
         'index.html',
         total_items=total_items,
@@ -1214,7 +1194,8 @@ def index():
         monthly_labels=monthly_labels,
         category_labels=category_labels,
         category_totals=category_totals,
-        expiring_soon_count=expiring_soon_count
+        expiring_soon_count=expiring_soon_count,
+        recent_activity=recent_activity
     )
 
 @app.route('/login', methods=['GET', 'POST'])
@@ -2352,5 +2333,30 @@ def purchase_order_request():
     
     return render_template('item_requests/purchase_order_request.html', item_requests=item_requests, form=form)
     
+@app.route('/update_request_status/<int:request_id>', methods=['POST'])
+@login_required
+def update_request_status(request_id):
+    item_request = NewItemRequest.query.get_or_404(request_id)
+    if current_user.role not in ['admin', 'purchase_manager']:
+        flash('Access denied. Admin or purchase manager privileges required.', 'danger')
+        return redirect(url_for('view_new_item_request', request_id=request_id))
+
+    new_status = request.form.get('status')
+    valid_statuses = ['new', 'approved', 'ordered', 'received', 'denied']
+    if new_status not in valid_statuses:
+        flash('Invalid status selected.', 'danger')
+        return redirect(url_for('view_new_item_request', request_id=request_id))
+
+    # Only allow certain transitions if needed (optional)
+    item_request.status = new_status
+    if new_status in ['approved', 'denied']:
+        item_request.approved_by_id = current_user.id
+        item_request.date_approved = datetime.utcnow()
+    if new_status == 'received':
+        item_request.date_received = datetime.utcnow()
+    db.session.commit()
+    flash('Request status updated.', 'success')
+    return redirect(url_for('view_new_item_request', request_id=request_id))
+
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5000)

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Expiry Report - Lab Inventory System{% endblock %}
+{% block title %}Expiry Report - LABMATE{% endblock %}
 
 {% block content %}
 <div class="row mb-4">
@@ -66,68 +66,8 @@
         {% endif %}
     </div>
 </div>
-
-<!-- Expiry Distribution Chart -->
-<div class="card shadow">
-    <div class="card-header bg-primary text-white">
-        <h5 class="card-title mb-0">Expiry Distribution</h5>
-    </div>
-    <div class="card-body">
-        <canvas id="expiryChart" height="300"></canvas>
-    </div>
-</div>
 {% endblock %}
 
 {% block scripts %}
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Data for expiry distribution chart
-        const ctx = document.getElementById('expiryChart').getContext('2d');
-        
-        // Prepare data for chart
-        const expiryData = {
-            '0-7 days': 0,
-            '8-15 days': 0,
-            '16-30 days': 0
-        };
-        
-        {% for item_data in items %}
-            {% if item_data.days_remaining <= 7 %}
-                expiryData['0-7 days']++;
-            {% elif item_data.days_remaining <= 15 %}
-                expiryData['8-15 days']++;
-            {% else %}
-                expiryData['16-30 days']++;
-            {% endif %}
-        {% endfor %}
-        
-        const expiryChart = new Chart(ctx, {
-            type: 'pie',
-            data: {
-                labels: Object.keys(expiryData),
-                datasets: [{
-                    data: Object.values(expiryData),
-                    backgroundColor: [
-                        '#dc3545', // Danger - 0-7 days
-                        '#ffc107', // Warning - 8-15 days
-                        '#17a2b8'  // Info - 16-30 days
-                    ],
-                    borderWidth: 1
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: {
-                    legend: {
-                        position: 'top',
-                    },
-                    title: {
-                        display: true,
-                        text: 'Items by Expiry Timeline'
-                    }
-                }
-            }
-        });
-    });
-</script>
+<!-- No expiry distribution chart script needed -->
 {% endblock %}

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Financial Reports - Lab Inventory System{% endblock %}
+{% block title %}Financial Reports - LABMATE{% endblock %}
 
 {% block content %}
 <div class="row mb-4">
@@ -140,11 +140,11 @@
         </div>
     </div>
 </div>
-<!-- Charts Row -->
-<div class="row">
+<!-- Charts Row: All three cards in a single row, medium size -->
+<div class="row mb-4">
     <!-- Monthly Expenses Chart -->
-    <div class="col-md-8 mb-4">
-        <div class="card shadow">
+    <div class="col-md-4 mb-4">
+        <div class="card shadow h-100">
             <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
                 <h6 class="m-0 font-weight-bold">Monthly Expenses</h6>
                 <div>
@@ -154,7 +154,7 @@
                 </div>
             </div>
             <div class="card-body">
-                <div class="chart-area">
+                <div class="chart-area" style="height:220px;">
                     <canvas id="monthlyExpensesChart"></canvas>
                 </div>
             </div>
@@ -162,7 +162,7 @@
     </div>
     <!-- Payment Status Chart -->
     <div class="col-md-4 mb-4">
-        <div class="card shadow">
+        <div class="card shadow h-100">
             <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
                 <h6 class="m-0 font-weight-bold">Payment Status</h6>
                 <div>
@@ -172,7 +172,7 @@
                 </div>
             </div>
             <div class="card-body">
-                <div class="chart-pie pt-4 pb-2">
+                <div class="chart-pie pt-4 pb-2" style="height:220px;">
                     <canvas id="paymentStatusChart"></canvas>
                 </div>
                 <div class="mt-4 text-center small">
@@ -186,11 +186,9 @@
             </div>
         </div>
     </div>
-</div>
-<!-- Vendor-wise Expenses Chart -->
-<div class="row">
-    <div class="col-md-12 mb-4">
-        <div class="card shadow">
+    <!-- Vendor-wise Expenses Chart -->
+    <div class="col-md-4 mb-4">
+        <div class="card shadow h-100">
             <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
                 <h6 class="m-0 font-weight-bold">Vendor-wise Expenses (Purchase Orders)</h6>
                 <div>
@@ -200,7 +198,7 @@
                 </div>
             </div>
             <div class="card-body">
-                <div class="chart-bar">
+                <div class="chart-bar" style="height:220px;">
                     <canvas id="vendorExpensesChart"></canvas>
                 </div>
             </div>
