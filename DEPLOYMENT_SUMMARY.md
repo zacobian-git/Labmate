@@ -118,6 +118,12 @@ Check for these indicators:
    ├─ Safely drops columns (with existence check)
    ├─ Updates constraints with proper names
    └─ Fixes SQLAlchemy 2.0 NullType compatibility
+
+3. f1e2d3c4b5a6_fix_existing_system_settings_columns.py
+   └─ Fixes existing database String(50) → String(200)
+
+4. a9b8c7d6e5f4_add_company_to_inventory.py
+   └─ Adds company column to inventory table
 ```
 
 ---

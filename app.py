@@ -814,12 +814,12 @@ class Inventory(db.Model):
     unit_price = db.Column(db.Float)
     expiry_date = db.Column(db.Date)
     min_stock_alert = db.Column(db.Float, default=5)
+    company = db.Column(db.String(100))  # Company field
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     # Relationships
     stock_movements = db.relationship('StockMovement', backref='item', lazy=True)
-    company = db.Column(db.String(100))  # Added company field
 
 class StockMovement(db.Model):
     id = db.Column(db.Integer, primary_key=True)
