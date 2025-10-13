@@ -5,12 +5,14 @@
 ### What Was Wrong
 1. ❌ Initial migration created columns too small (50 chars)
 2. ❌ SQLAlchemy 2.0 doesn't have `NullType`
-3. ❌ App tried to insert data before column resize
+3. ❌ Existing production database has old schema
+4. ❌ storage_location table might not exist
 
 ### What We Fixed
-1. ✅ Updated initial migration to use 200 chars from the start
+1. ✅ Updated initial migration to use 200 chars (for fresh databases)
 2. ✅ Fixed NullType compatibility with SQLAlchemy 2.0
-3. ✅ Removed redundant third migration
+3. ✅ Added migration to fix existing database schema ⭐
+4. ✅ Added table existence checks before inspection
 
 ---
 
@@ -33,9 +35,10 @@ That's it! Render will auto-deploy.
    - Installs Python 3.11.0
    - Installs dependencies
 
-2. **Migrations run** (~10 seconds)
-   - Migration 1: Creates schema with correct column sizes ✅
+2. **Migrations run** (~15 seconds)
+   - Migration 1: Creates/updates initial schema ✅
    - Migration 2: Adds ImportLog table ✅
+   - Migration 3: Fixes existing column sizes ✅ ⭐ NEW
 
 3. **App initializes** (~5 seconds)
    - Creates default admin user ✅
@@ -58,6 +61,7 @@ Look for these in Render logs:
 ✅ Successfully installed Flask==3.0.0 ... sqlalchemy==2.0.44
 ✅ INFO  [alembic] Running upgrade  -> 6d83587c2fc6
 ✅ INFO  [alembic] Running upgrade 6d83587c2fc6 -> 84a450d51ea9
+✅ INFO  [alembic] Running upgrade 84a450d51ea9 -> f1e2d3c4b5a6 ⭐ NEW
 ✅ INFO in app: Default admin user created
 ✅ INFO in app: Default categories created
 ✅ INFO in app: Default system settings created
@@ -87,8 +91,9 @@ These errors are GONE:
 
 ## Files Changed
 
-- `migrations/versions/6d83587c2fc6_*.py` - Column sizes fixed
-- `migrations/versions/84a450d51ea9_*.py` - NullType fixed
+- `migrations/versions/6d83587c2fc6_*.py` - Column sizes for fresh DB
+- `migrations/versions/84a450d51ea9_*.py` - NullType + table checks fixed
+- `migrations/versions/f1e2d3c4b5a6_*.py` - Fix existing DB ⭐ NEW
 - `app.py` - Model updated (already done)
 - `config.py` - PostgreSQL 16 optimized (already done)
 - `requirements.txt` - SQLAlchemy 2.0.44 added (already done)
