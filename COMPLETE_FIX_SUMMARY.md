@@ -24,7 +24,7 @@
 
 ---
 
-## All Migrations (4 Total)
+## All Migrations (5 Total)
 
 ### 1. `6d83587c2fc6` - Initial Migration
 - Creates all tables with correct schema
@@ -41,10 +41,15 @@
 - Alters system_settings columns 50→200
 - For existing production databases
 
-### 4. `a9b8c7d6e5f4` - Add Company Column ⭐ NEW
+### 4. `a9b8c7d6e5f4` - Add Company Column
 - Adds company column to inventory table
 - Checks if column exists before adding
 - Fixes 500 error on add inventory
+
+### 5. `b1c2d3e4f5a6` - Create Storage Location Table ⭐ NEW
+- Creates storage_location table
+- Fixes "relation does not exist" error
+- Enables location autocomplete feature
 
 ---
 
@@ -92,7 +97,8 @@ Successfully installed [all packages]
 INFO  [alembic] Running upgrade  -> 6d83587c2fc6
 INFO  [alembic] Running upgrade 6d83587c2fc6 -> 84a450d51ea9
 INFO  [alembic] Running upgrade 84a450d51ea9 -> f1e2d3c4b5a6
-INFO  [alembic] Running upgrade f1e2d3c4b5a6 -> a9b8c7d6e5f4 ⭐ NEW
+INFO  [alembic] Running upgrade f1e2d3c4b5a6 -> a9b8c7d6e5f4
+INFO  [alembic] Running upgrade a9b8c7d6e5f4 -> b1c2d3e4f5a6 ⭐ NEW
 
 INFO in app: Default admin user created
 INFO in app: Default categories created

@@ -28,6 +28,7 @@ git add . && git commit -m "Complete PostgreSQL 16 fix + inventory company colum
 ✅ Migration 2: Add ImportLog
 ✅ Migration 3: Fix system_settings (50→200)
 ✅ Migration 4: Add inventory.company
+✅ Migration 5: Create storage_location table
 ```
 
 ## After Deployment
