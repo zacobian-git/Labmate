@@ -149,15 +149,15 @@ def upgrade():
                existing_nullable=True)
         batch_op.alter_column('payment_terms',
                existing_type=sa.TEXT(),
-               type_=sa.String(length=50),
+               type_=sa.String(length=200),
                existing_nullable=True)
         batch_op.alter_column('delivery_terms',
                existing_type=sa.TEXT(),
-               type_=sa.String(length=50),
+               type_=sa.String(length=200),
                existing_nullable=True)
         batch_op.alter_column('quality_terms',
                existing_type=sa.TEXT(),
-               type_=sa.String(length=50),
+               type_=sa.String(length=200),
                existing_nullable=True)
 
     with op.batch_alter_table('user', schema=None) as batch_op:
@@ -271,15 +271,15 @@ def downgrade():
 
     with op.batch_alter_table('system_settings', schema=None) as batch_op:
         batch_op.alter_column('quality_terms',
-               existing_type=sa.String(length=50),
+               existing_type=sa.String(length=200),
                type_=sa.TEXT(),
                existing_nullable=True)
         batch_op.alter_column('delivery_terms',
-               existing_type=sa.String(length=50),
+               existing_type=sa.String(length=200),
                type_=sa.TEXT(),
                existing_nullable=True)
         batch_op.alter_column('payment_terms',
-               existing_type=sa.String(length=50),
+               existing_type=sa.String(length=200),
                type_=sa.TEXT(),
                existing_nullable=True)
         batch_op.alter_column('billing_gst',

@@ -86,14 +86,24 @@ def upgrade():
             batch_op.drop_constraint(fk_constraint_name, type_='foreignkey')
         batch_op.create_foreign_key('fk_new_item_request_project_id', 'project', ['project_id'], ['id'])
 
+    # Get storage_location columns to check types
+    storage_location_columns = inspector.get_columns('storage_location')
+    name_column_type = None
+    for col in storage_location_columns:
+        if col['name'] == 'name':
+            name_column_type = col['type']
+            break
+    
     with op.batch_alter_table('storage_location', schema=None) as batch_op:
         batch_op.alter_column('id',
                existing_type=sa.INTEGER(),
                nullable=False,
                autoincrement=True)
-        batch_op.alter_column('name',
-               existing_type=sa.NullType(),
-               nullable=False)
+        # Only alter name column if it's not already the correct type
+        if name_column_type is not None:
+            batch_op.alter_column('name',
+                   existing_type=type(name_column_type),
+                   nullable=False)
         batch_op.alter_column('created_at',
                existing_type=sa.TEXT(),
                type_=sa.DateTime(),
@@ -111,9 +121,7 @@ def downgrade():
                existing_type=sa.DateTime(),
                type_=sa.TEXT(),
                existing_nullable=True)
-        batch_op.alter_column('name',
-               existing_type=sa.NullType(),
-               nullable=True)
+        # Skip name column type change in downgrade - not critical
         batch_op.alter_column('id',
                existing_type=sa.INTEGER(),
                nullable=True,

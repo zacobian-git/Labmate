@@ -74,8 +74,8 @@ SQLALCHEMY_ENGINE_OPTIONS = {
 | `app.py` | Column lengths 50→200 | Fix string length error |
 | `config.py` | Connection pooling | PostgreSQL 16 optimization |
 | `requirements.txt` | Added SQLAlchemy 2.0.44 | Explicit version control |
-| `84a450d51ea9_*.py` | Safe column drops | Fix missing column error |
-| `a1b2c3d4e5f6_*.py` | New migration | Update column lengths |
+| `6d83587c2fc6_*.py` | Column lengths 50→200 | Fix initial schema |
+| `84a450d51ea9_*.py` | Safe drops + NullType fix | Fix migration errors |
 
 ---
 
@@ -110,15 +110,14 @@ Check for these indicators:
 
 ```
 1. 6d83587c2fc6_initial_migration_to_match_current_models.py
-   └─ Creates initial schema
+   ├─ Creates initial schema
+   └─ Sets system_settings terms columns to 200 characters (FIXED)
 
 2. 84a450d51ea9_add_importlog_table.py
    ├─ Creates import_log table
    ├─ Safely drops columns (with existence check)
-   └─ Updates constraints with proper names
-
-3. a1b2c3d4e5f6_increase_system_settings_terms_length.py
-   └─ Increases terms columns from 50 to 200 characters
+   ├─ Updates constraints with proper names
+   └─ Fixes SQLAlchemy 2.0 NullType compatibility
 ```
 
 ---
