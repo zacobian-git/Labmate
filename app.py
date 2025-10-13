@@ -994,9 +994,9 @@ class SystemSettings(db.Model):
     
     # Terms and conditions
     terms_and_conditions = db.Column(db.Text)
-    payment_terms = db.Column(db.String(50), default="50% advance and 50% upon delivery")
-    delivery_terms = db.Column(db.String(50), default="The vendor is responsible for ensuring timely delivery")
-    quality_terms = db.Column(db.String(50), default="Products must meet acceptable quality standards")
+    payment_terms = db.Column(db.String(200), default="50% advance and 50% upon delivery")
+    delivery_terms = db.Column(db.String(200), default="The vendor is responsible for ensuring timely delivery")
+    quality_terms = db.Column(db.String(200), default="Products must meet acceptable quality standards")
     
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
