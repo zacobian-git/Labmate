@@ -721,18 +721,40 @@ def system_settings():
         return redirect(url_for('system_settings'))
         
     return render_template('admin/system_settings.html', settings=settings)
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-key-for-testing')
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///lab_inventory.db'
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['UPLOAD_FOLDER'] = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
+
+# Load configuration
+from config import config
+env = os.environ.get('FLASK_ENV', 'development')
+app.config.from_object(config[env])
+
+# Configure logging
+import logging
+from logging.handlers import RotatingFileHandler
+
+if not app.debug:
+    if not os.path.exists('logs'):
+        os.mkdir('logs')
+    file_handler = RotatingFileHandler('logs/nlims.log', maxBytes=10240000, backupCount=10)
+    file_handler.setFormatter(logging.Formatter(
+        '%(asctime)s %(levelname)s: %(message)s [in %(pathname)s:%(lineno)d]'
+    ))
+    file_handler.setLevel(logging.INFO)
+    app.logger.addHandler(file_handler)
+    app.logger.setLevel(logging.INFO)
+    app.logger.info('NLIMS startup')
 
 # Ensure upload directory exists
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'bills'), exist_ok=True)
+os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'logos'), exist_ok=True)
+os.makedirs(os.path.join(app.root_path, 'static', 'profile_pics'), exist_ok=True)
 
 # Initialize extensions
 db = SQLAlchemy(app)
 login_manager = LoginManager(app)
 login_manager.login_view = 'login'
+login_manager.login_message = 'Please log in to access this page.'
+login_manager.login_message_category = 'info'
 
 # Add Flask-Migrate initialization
 migrate = Migrate(app, db)
@@ -1199,6 +1221,26 @@ def index():
         expiring_soon_count=expiring_soon_count,
         recent_activity=recent_activity
     )
+
+@app.route('/health')
+def health_check():
+    """Health check endpoint for monitoring"""
+    try:
+        # Check database connection
+        from sqlalchemy import text
+        db.session.execute(text('SELECT 1'))
+        return jsonify({
+            'status': 'healthy',
+            'database': 'connected',
+            'timestamp': datetime.utcnow().isoformat()
+        }), 200
+    except Exception as e:
+        app.logger.error(f'Health check failed: {str(e)}')
+        return jsonify({
+            'status': 'unhealthy',
+            'error': str(e),
+            'timestamp': datetime.utcnow().isoformat()
+        }), 500
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -2077,30 +2119,63 @@ def financial_dashboard():
 def inject_now():
     return {'now': datetime.utcnow()}
 
+# Error handlers
+@app.errorhandler(404)
+def not_found_error(error):
+    return render_template('errors/404.html'), 404
+
+@app.errorhandler(500)
+def internal_error(error):
+    db.session.rollback()
+    app.logger.error(f'Server Error: {error}')
+    return render_template('errors/500.html'), 500
+
+@app.errorhandler(403)
+def forbidden_error(error):
+    return render_template('errors/403.html'), 403
+
+@app.errorhandler(413)
+def request_entity_too_large(error):
+    flash('File too large. Maximum file size is 16MB.', 'danger')
+    return redirect(request.url)
+
 # Initialize the database
 def create_tables():
-    # Create upload directories
-    os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'bills'), exist_ok=True)
-    
-    db.create_all()
-    # Create admin user if not exists
-    if not User.query.filter_by(email='admin@example.com').first():
-        admin = User(name='Admin', email='admin@example.com', role='admin')
-        admin.set_password('admin123')
-        db.session.add(admin)
-        db.session.commit()
+    """Initialize database tables and default data"""
+    try:
+        db.create_all()
         
-    # Create default categories if none exist
-    if Category.query.count() == 0:
-        categories = [
-            Category(name='Chemicals', description='Laboratory chemicals and reagents'),
-            Category(name='Glassware', description='Laboratory glassware'),
-            Category(name='Instruments', description='Laboratory instruments and equipment'),
-            Category(name='Consumables', description='Consumable laboratory supplies'),
-            Category(name='Safety', description='Safety equipment and supplies')
-        ]
-        db.session.add_all(categories)
-        db.session.commit()
+        # Create admin user if not exists
+        if not User.query.filter_by(email='admin@example.com').first():
+            admin = User(name='Admin', email='admin@example.com', role='admin')
+            admin.set_password('admin123')
+            db.session.add(admin)
+            db.session.commit()
+            app.logger.info('Default admin user created')
+            
+        # Create default categories if none exist
+        if Category.query.count() == 0:
+            categories = [
+                Category(name='Chemicals', description='Laboratory chemicals and reagents'),
+                Category(name='Glassware', description='Laboratory glassware'),
+                Category(name='Instruments', description='Laboratory instruments and equipment'),
+                Category(name='Consumables', description='Consumable laboratory supplies'),
+                Category(name='Safety', description='Safety equipment and supplies')
+            ]
+            db.session.add_all(categories)
+            db.session.commit()
+            app.logger.info('Default categories created')
+            
+        # Create system settings if not exists
+        if not SystemSettings.query.first():
+            settings = SystemSettings()
+            db.session.add(settings)
+            db.session.commit()
+            app.logger.info('Default system settings created')
+            
+    except Exception as e:
+        app.logger.error(f'Error initializing database: {str(e)}')
+        db.session.rollback()
 
 # Initialize database tables and default data
 with app.app_context():
@@ -2362,4 +2437,6 @@ def update_request_status(request_id):
     return redirect(url_for('view_new_item_request', request_id=request_id))
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    port = int(os.environ.get('PORT', 5000))
+    debug = os.environ.get('FLASK_ENV', 'development') == 'development'
+    app.run(debug=debug, host='0.0.0.0', port=port)

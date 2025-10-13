@@ -26,15 +26,18 @@ NLIMS-WEB is a comprehensive LABMATE designed to streamline the management of la
 ## Setup Instructions
 
 ### Prerequisites
-- Python 3.8+
+- Python 3.11+
 - pip (Python package manager)
+- PostgreSQL (for production) or SQLite (for development)
 
-### Installation
+### Local Development Setup
+
 1. **Clone the repository**
    ```sh
    git clone <repo-url>
    cd NLIMS-WEB
    ```
+
 2. **Create a virtual environment (recommended)**
    ```sh
    python -m venv venv
@@ -42,26 +45,53 @@ NLIMS-WEB is a comprehensive LABMATE designed to streamline the management of la
    # or
    source venv/bin/activate  # On Linux/Mac
    ```
+
 3. **Install dependencies**
    ```sh
    pip install -r requirements.txt
    ```
-4. **Set environment variables (optional)**
-   - `SECRET_KEY`: Flask secret key
-   - `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, etc. for email notifications
+
+4. **Set environment variables**
+   Create a `.env` file in the root directory:
+   ```env
+   FLASK_ENV=development
+   SECRET_KEY=your-secret-key-here
+   DATABASE_URL=sqlite:///instance/lab_inventory.db
+   
+   # Optional: Email configuration
+   MAIL_SERVER=smtp.mailersend.net
+   MAIL_PORT=587
+   MAIL_USE_TLS=True
+   MAIL_USERNAME=your-email-username
+   MAIL_PASSWORD=your-email-password
+   MAIL_DEFAULT_SENDER=your-email@example.com
+   ```
 
 5. **Initialize the database**
-   - The app will auto-create tables and a default admin user (`admin@example.com` / `admin123`) on first run.
-   - To manually initialize:
-     ```sh
-     flask db upgrade
-     ```
+   ```sh
+   flask db upgrade
+   ```
 
 6. **Run the application**
    ```sh
    python app.py
    ```
    The app will be available at `http://127.0.0.1:5000/`
+
+### Production Deployment (Render.com)
+
+For detailed production deployment instructions, see [DEPLOYMENT.md](DEPLOYMENT.md).
+
+Quick steps:
+1. Push code to Git repository
+2. Create web service on Render.com
+3. Create PostgreSQL database
+4. Configure environment variables
+5. Deploy!
+
+Default admin credentials (change immediately after first login):
+- **Email**: admin@example.com
+- **Password**: admin123
 
 ## Usage
 - **Login** with the default admin account or create new users.
