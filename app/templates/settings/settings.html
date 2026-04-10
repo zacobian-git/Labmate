@@ -22,7 +22,7 @@
                 <h5 class="card-title mb-0">System Settings</h5>
             </div>
             <div class="card-body">
-                <form method="POST" action="{{ url_for('settings') }}">
+                <form method="POST" action="{{ url_for('admin.system_settings') }}">
                     {{ form.hidden_tag() }}
                     
                     <div class="row mb-4">
