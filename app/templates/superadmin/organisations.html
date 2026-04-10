@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Organisations — Super Admin{% endblock %}
+{% block content %}
+<div style="background:linear-gradient(120deg,#4a148c,#6a1b9a,#8e24aa);border-radius:18px;padding:1.6rem 2rem;margin-bottom:1.6rem;">
+  <h1 style="color:#fff;font-size:1.4rem;font-weight:800;margin:0;"><i class="fas fa-sitemap me-2"></i>All Organisations</h1>
+  <p style="color:rgba(255,255,255,.7);margin:.25rem 0 0;font-size:.88rem;">Platform-wide organisation management</p>
+</div>
+
+<div style="background:#fff;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,.07);overflow:hidden;">
+  <table style="width:100%;border-collapse:collapse;font-size:.85rem;">
+    <thead>
+      <tr style="background:#f8fafc;">
+        <th style="padding:.7rem 1rem;text-align:left;color:#64748b;font-size:.72rem;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #e2e8f0;">ID</th>
+        <th style="padding:.7rem 1rem;text-align:left;color:#64748b;font-size:.72rem;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #e2e8f0;">Name</th>
+        <th style="padding:.7rem 1rem;text-align:left;color:#64748b;font-size:.72rem;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #e2e8f0;">Slug</th>
+        <th style="padding:.7rem 1rem;text-align:left;color:#64748b;font-size:.72rem;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #e2e8f0;">Users</th>
+        <th style="padding:.7rem 1rem;text-align:left;color:#64748b;font-size:.72rem;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #e2e8f0;">Status</th>
+        <th style="padding:.7rem 1rem;text-align:left;color:#64748b;font-size:.72rem;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #e2e8f0;">Created</th>
+        <th style="padding:.7rem 1rem;text-align:center;color:#64748b;font-size:.72rem;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #e2e8f0;">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for org in orgs %}
+      <tr style="border-bottom:1px solid #f1f5f9;">
+        <td style="padding:.75rem 1rem;color:#94a3b8;font-size:.75rem;">{{ org.id }}</td>
+        <td style="padding:.75rem 1rem;font-weight:700;color:#1e293b;">{{ org.name }}</td>
+        <td style="padding:.75rem 1rem;color:#64748b;font-family:monospace;">{{ org.slug }}</td>
+        <td style="padding:.75rem 1rem;">{{ org.users | length }}</td>
+        <td style="padding:.75rem 1rem;">
+          {% if org.is_active %}
+            <span style="background:#dcfce7;color:#15803d;border-radius:50px;padding:.2rem .65rem;font-size:.75rem;font-weight:700;">Active</span>
+          {% else %}
+            <span style="background:#fee2e2;color:#b91c1c;border-radius:50px;padding:.2rem .65rem;font-size:.75rem;font-weight:700;">Suspended</span>
+          {% endif %}
+        </td>
+        <td style="padding:.75rem 1rem;color:#64748b;font-size:.82rem;">{{ org.created_at.strftime('%d %b %Y') }}</td>
+        <td style="padding:.75rem 1rem;text-align:center;">
+          <form method="POST" action="{{ url_for('superadmin.toggle_org', org_id=org.id) }}" style="display:inline;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" style="background:{% if org.is_active %}#fee2e2;color:#c62828{% else %}#dcfce7;color:#15803d{% endif %};border:none;border-radius:8px;padding:.3rem .75rem;font-size:.78rem;font-weight:700;cursor:pointer;">
+              {% if org.is_active %}Suspend{% else %}Activate{% endif %}
+            </button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

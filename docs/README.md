@@ -1,129 +1,256 @@
-# NLIMS-WEB: LABMATE
+# LABMATE - Laboratory Inventory Management System
 
-NLIMS-WEB is a comprehensive LABMATE designed to streamline the management of laboratory supplies, purchase orders, vendors, billing, and reporting. Built with Flask, SQLAlchemy, and modern web technologies, it is suitable for research labs, academic institutions, and organizations seeking efficient inventory and procurement workflows.
+LABMATE is a comprehensive laboratory inventory management system designed to streamline the management of laboratory supplies, purchase orders, vendors, billing, and reporting. Built with Flask, SQLAlchemy, and modern web technologies, it is suitable for research labs, academic institutions, and organizations seeking efficient inventory and procurement workflows.
 
-## Features
+## ✨ Features
 
-- **User Authentication & Roles**: Secure login system with roles (Admin, Staff, Purchase Manager, Viewer).
-- **Inventory Management**: Add, edit, view, and delete inventory items. Track stock levels, expiry dates, and low stock alerts.
-- **Category & Vendor Management**: Organize items by categories and manage vendor details, including GST and contact information.
-- **Purchase Orders**: Create, edit, and manage purchase orders. Generate PDF POs, send them via email, and track their status (draft, sent, received, cancelled).
-- **Billing**: Upload and manage bills/invoices, link them to POs and vendors, and track payment status.
-- **Project Tracking**: Associate inventory and POs with projects or departments.
-- **Reporting & Analytics**: Financial dashboard, monthly expenses, vendor-wise expenses, and inventory usage reports.
-- **Notifications**: Email notifications for approvals, status changes, and PO dispatch.
-- **File Uploads**: Securely upload and download bill scans and organization logos.
-- **Customizable Settings**: Organization, shipping, billing, and terms & conditions management.
+- **User Authentication & Roles**: Secure login system with roles (Admin, Staff, Purchase Manager, Viewer)
+- **Multi-Tenant Architecture**: Support for multiple organizations with data isolation
+- **Inventory Management**: Add, edit, view, and delete inventory items. Track stock levels, expiry dates, and low stock alerts
+- **Category & Vendor Management**: Organize items by categories and manage vendor details, including GST and contact information
+- **Purchase Orders**: Create, edit, and manage purchase orders. Generate PDF POs, send them via email, and track their status
+- **Billing**: Upload and manage bills/invoices, link them to POs and vendors, and track payment status
+- **Project Tracking**: Associate inventory and POs with projects or departments
+- **Reporting & Analytics**: Financial dashboard, monthly expenses, vendor-wise expenses, and inventory usage reports
+- **Notifications**: Real-time notifications for approvals, status changes, and alerts
+- **File Uploads**: Securely upload and download bill scans and organization logos
+- **Customizable Settings**: Organization, shipping, billing, and terms & conditions management
+- **Security**: CSRF protection, rate limiting, secure sessions, and security headers
 
-## Technology Stack
+## 🚀 Quick Start
 
-- **Backend**: Python, Flask, SQLAlchemy, Flask-Migrate
-- **Frontend**: Jinja2 templates, HTML, CSS, JavaScript
-- **Database**: SQLite (default, can be changed to PostgreSQL/MySQL)
-- **PDF Generation**: ReportLab (for PO PDFs)
-- **Email**: Flask-Mail
+### Local Development
 
-## Setup Instructions
-
-### Prerequisites
-- Python 3.11+
-- pip (Python package manager)
-- PostgreSQL (for production) or SQLite (for development)
-
-### Local Development Setup
-
-1. **Clone the repository**
-   ```sh
+1. **Clone and setup**
+   ```bash
    git clone <repo-url>
-   cd NLIMS-WEB
-   ```
-
-2. **Create a virtual environment (recommended)**
-   ```sh
+   cd labmate
    python -m venv venv
-   venv\Scripts\activate  # On Windows
-   # or
-   source venv/bin/activate  # On Linux/Mac
-   ```
-
-3. **Install dependencies**
-   ```sh
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
    pip install -r requirements.txt
    ```
 
-4. **Set environment variables**
-   Create a `.env` file in the root directory:
-   ```env
-   FLASK_ENV=development
-   SECRET_KEY=your-secret-key-here
-   DATABASE_URL=sqlite:///instance/lab_inventory.db
-   
-   # Optional: Email configuration
-   MAIL_SERVER=smtp.mailersend.net
-   MAIL_PORT=587
-   MAIL_USE_TLS=True
-   MAIL_USERNAME=your-email-username
-   MAIL_PASSWORD=your-email-password
-   MAIL_DEFAULT_SENDER=your-email@example.com
+2. **Configure environment**
+   ```bash
+   cp .env.example .env
+   # Edit .env and set SECRET_KEY
+   python -c "import secrets; print(secrets.token_hex(32))"
    ```
 
-5. **Initialize the database**
-   ```sh
+3. **Initialize database**
+   ```bash
    flask db upgrade
-   ```
-
-6. **Run the application**
-   ```sh
    python app.py
    ```
-   The app will be available at `http://127.0.0.1:5000/`
+
+4. **Access application**
+   - URL: http://localhost:5000
+   - Default login: `admin@example.com` / `ChangeMe123!`
+   - **⚠️ Change password immediately!**
 
 ### Production Deployment (Render.com)
 
-For detailed production deployment instructions, see [DEPLOYMENT.md](DEPLOYMENT.md).
+**Quick Deploy (15 minutes):**
 
-Quick steps:
-1. Push code to Git repository
-2. Create web service on Render.com
-3. Create PostgreSQL database
-4. Configure environment variables
-5. Deploy!
+See **[RENDER_DEPLOYMENT.md](RENDER_DEPLOYMENT.md)** for step-by-step guide.
 
-Default admin credentials (change immediately after first login):
-- **Email**: admin@example.com
-- **Password**: admin123
+**Before deploying:**
+```bash
+# Run production readiness check
+python check_production_ready.py
+```
 
-## Usage
-- **Login** with the default admin account or create new users.
-- **Add categories, vendors, and inventory items** via the web interface.
-- **Create purchase orders** and send them to vendors.
-- **Upload bills/invoices** and track payments.
-- **View reports** for financial and inventory analytics.
+**Key steps:**
+1. Create PostgreSQL database on Render
+2. Create Web Service and connect Git repo
+3. Set environment variables (SECRET_KEY, DATABASE_URL, etc.)
+4. Deploy and change default admin password
 
-## File Structure
-- `app.py` — Main Flask application and routes
-- `models/` — Database models
-- `routes/` — Modular route files (e.g., bills, reports)
-- `templates/` — Jinja2 HTML templates
-- `static/` — CSS, JS, images
-- `uploads/` — Uploaded files (bills, logos)
-- `requirements.txt` — Python dependencies
+**Detailed guides:**
+- 📋 [Production Deployment Checklist](docs/PRODUCTION_DEPLOYMENT_CHECKLIST.md)
+- 📖 [Full Deployment Guide](docs/DEPLOYMENT.md)
 
-## Customization
-- **Organization Details**: Update via the System Settings page in the admin panel.
-- **Email Settings**: Configure in `app.py` or via environment variables.
-- **Database**: Change the URI in `app.py` for production use.
+## 🛠️ Technology Stack
 
-## Security Notes
-- Change the default admin password after first login.
-- Use HTTPS and a strong `SECRET_KEY` in production.
-- Restrict file upload types and sizes as needed.
+- **Backend**: Python 3.11+, Flask 3.0, SQLAlchemy 2.0
+- **Frontend**: Jinja2, Bootstrap 5, JavaScript
+- **Database**: PostgreSQL (production), SQLite (development)
+- **Security**: Flask-WTF (CSRF), Flask-Limiter (rate limiting), Flask-Login
+- **PDF Generation**: ReportLab
+- **Email**: Flask-Mail
+- **Server**: Gunicorn (production)
 
-## License
-This project is for educational and internal use. For commercial or public deployment, review and update licensing as appropriate.
+## 📁 Project Structure
 
-## Credits
-Developed by your lab IT/admin team. Uses open-source libraries including Flask, SQLAlchemy, ReportLab, and others.
+```
+labmate/
+├── app/
+│   ├── __init__.py          # Application factory
+│   ├── config.py            # Configuration
+│   ├── decorators.py        # Access control decorators
+│   ├── extensions.py        # Flask extensions
+│   ├── forms.py             # WTForms definitions
+│   ├── models/              # Database models
+│   ├── routes/              # Route blueprints
+│   │   ├── auth.py          # Authentication
+│   │   ├── main.py          # Dashboard
+│   │   ├── inventory.py     # Inventory management
+│   │   ├── purchasing.py    # Purchase orders & vendors
+│   │   ├── requests.py      # Item requests
+│   │   ├── admin.py         # User & system management
+│   │   └── superadmin.py    # Multi-tenant management
+│   ├── services/            # Business logic
+│   │   ├── mailer.py        # Email notifications
+│   │   └── pdf.py           # PDF generation
+│   ├── templates/           # Jinja2 templates
+│   ├── static/              # CSS, JS, images
+│   └── utils/               # Helper functions
+├── migrations/              # Database migrations
+├── docs/                    # Documentation
+├── app.py                   # Application entry point
+├── requirements.txt         # Python dependencies
+├── render.yaml              # Render.com configuration
+├── build.sh                 # Build script
+├── Procfile                 # Process configuration
+└── check_production_ready.py # Deployment validator
+```
+
+## 🔒 Security Features
+
+- **Authentication**: Secure password hashing with Werkzeug
+- **CSRF Protection**: Flask-WTF tokens on all forms
+- **Rate Limiting**: 10 attempts/minute on login
+- **Session Security**: HTTPOnly, Secure, SameSite cookies
+- **Security Headers**: X-Frame-Options, X-Content-Type-Options, etc.
+- **Input Validation**: WTForms validators on all inputs
+- **File Upload Security**: Extension whitelist, secure filenames
+- **Multi-Tenant Isolation**: Org-scoped queries prevent data leakage
+- **Open Redirect Protection**: Validated next parameter on login
+
+## 📊 Default Admin Credentials
+
+**⚠️ CRITICAL: Change immediately after first login!**
+
+- **Email**: `admin@example.com`
+- **Password**: `ChangeMe123!`
+
+## 🔧 Configuration
+
+### Environment Variables
+
+**Required:**
+- `SECRET_KEY` - Cryptographically secure random key (64+ chars)
+- `DATABASE_URL` - Database connection string
+- `FLASK_ENV` - `development` or `production`
+
+**Optional:**
+- `SESSION_COOKIE_SECURE` - `true` for HTTPS (auto in production)
+- `MAX_CONTENT_LENGTH` - Max upload size (default: 16MB)
+- `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` - Email config
+
+### Database Configuration
+
+**Development (SQLite):**
+```
+DATABASE_URL=sqlite:///instance/lab_inventory.db
+```
+
+**Production (PostgreSQL):**
+```
+DATABASE_URL=postgresql://user:password@host:5432/dbname
+```
+
+## 📚 Documentation
+
+- [Quick Deployment Guide](RENDER_DEPLOYMENT.md)
+- [Production Checklist](docs/PRODUCTION_DEPLOYMENT_CHECKLIST.md)
+- [Full Deployment Guide](docs/DEPLOYMENT.md)
+- [Security Guide](docs/SECURITY.md)
+- [Testing Guide](docs/MANUAL_TESTING_GUIDE.md)
+- [Quick Start Guide](docs/QUICK_START.md)
+
+## 🧪 Testing
+
+```bash
+# Run production readiness check
+python check_production_ready.py
+
+# Manual testing
+# See docs/MANUAL_TESTING_GUIDE.md
+```
+
+## 🚨 Troubleshooting
+
+### Build Fails
+- Check `requirements.txt` has all dependencies
+- Verify Python version in `runtime.txt`
+- Check logs in Render dashboard
+
+### Database Connection Errors
+- Verify `DATABASE_URL` is correct
+- Ensure database is in same region as web service
+- Check database is running
+
+### Application Won't Start
+- Verify all environment variables are set
+- Check `app.py` exports `app` variable
+- Review logs for Python tracebacks
+
+### Files Not Persisting
+- Render free tier has ephemeral storage
+- Upgrade to paid plan or use external storage (S3, Cloudinary)
+
+## 📈 Performance & Scaling
+
+### Free Tier Limitations
+- Sleeps after 15 minutes of inactivity
+- 512 MB RAM
+- Ephemeral storage
+- Shared CPU
+
+### Recommended for Production
+- **Starter Plan**: $7/month (web + database)
+  - No sleeping
+  - Better performance
+  - Persistent disk available
+
+### Scaling Considerations
+- Upgrade database for more storage/connections
+- Add Redis for caching and sessions
+- Use CDN for static files
+- External storage for uploads (S3, Cloudinary)
+
+## 🤝 Contributing
+
+This is an internal project. For feature requests or bug reports, contact your system administrator.
+
+## 📄 License
+
+This project is for educational and internal use. Review licensing before commercial deployment.
+
+## 🆘 Support
+
+- **Documentation**: See `docs/` folder
+- **Render Support**: https://render.com/docs
+- **Community**: https://community.render.com
+- **Application Logs**: Render Dashboard → Your Service → Logs
+
+## ✅ Production Checklist
+
+Before going live:
+- [ ] Run `python check_production_ready.py`
+- [ ] Change default admin password
+- [ ] Set strong `SECRET_KEY`
+- [ ] Configure `DATABASE_URL`
+- [ ] Set `FLASK_ENV=production`
+- [ ] Enable `SESSION_COOKIE_SECURE=true`
+- [ ] Configure email settings (optional)
+- [ ] Test all core features
+- [ ] Set up monitoring
+- [ ] Plan backup strategy
 
 ---
-For issues or feature requests, please contact your system administrator or IT support.
+
+**Version**: 1.0  
+**Last Updated**: April 11, 2026  
+**Deployment Target**: Render.com
