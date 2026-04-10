@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% set hide_navbar = True %}
+{% block title %}Create Organisation — LABMATE{% endblock %}
+
+{% block extra_css %}
+<style>
+  * { box-sizing: border-box; }
+  body { background: #0f172a; margin: 0; }
+
+  .landing-nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: .9rem 2.5rem;
+    background: rgba(15,23,42,.85); backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255,255,255,.07);
+  }
+  .nav-logo { display: flex; align-items: center; gap: .6rem; text-decoration: none; }
+  .nav-logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    border-radius: 9px; display: flex; align-items: center; justify-content: center;
+  }
+  .nav-logo-icon i { color: #fff; font-size: 1rem; }
+  .nav-logo-text { font-size: 1.15rem; font-weight: 800; color: #f1f5f9; letter-spacing: -.2px; }
+  .nav-logo-text span { color: #60a5fa; }
+  .nav-actions { display: flex; gap: .75rem; align-items: center; }
+  .btn-nav-login {
+    padding: .45rem 1.2rem; border: 1.5px solid rgba(255,255,255,.2);
+    border-radius: 8px; color: #cbd5e1; background: transparent;
+    font-size: .88rem; font-weight: 600; text-decoration: none; transition: all .2s;
+  }
+  .btn-nav-login:hover { border-color: #60a5fa; color: #60a5fa; background: rgba(96,165,250,.08); }
+  .btn-nav-signup {
+    padding: .45rem 1.2rem; border: none; border-radius: 8px; color: #fff;
+    background: linear-gradient(135deg, #3b82f6, #6366f1);
+    font-size: .88rem; font-weight: 600; text-decoration: none; transition: all .2s;
+    box-shadow: 0 3px 10px rgba(59,130,246,.35);
+  }
+  .btn-nav-signup:hover { opacity: .9; transform: translateY(-1px); color: #fff; }
+
+  .reg-page {
+    min-height: 100vh; padding-top: 64px;
+    display: flex; align-items: center; justify-content: center; padding-bottom: 2rem;
+  }
+  .reg-box {
+    background: #fff; border-radius: 18px; width: 100%; max-width: 500px;
+    overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.3); margin: 1rem;
+  }
+  .reg-header {
+    background: linear-gradient(145deg, #1e3a5f 0%, #0f172a 60%, #1a1040 100%);
+    padding: 2rem; text-align: center;
+  }
+  .reg-header-logo {
+    width: 48px; height: 48px;
+    background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 1rem; box-shadow: 0 6px 18px rgba(59,130,246,.35);
+  }
+  .reg-header-logo i { color: #fff; font-size: 1.3rem; }
+  .reg-header h1 { color: #f1f5f9; font-size: 1.4rem; font-weight: 800; margin: 0; }
+  .reg-header p  { color: rgba(255,255,255,.65); font-size: .88rem; margin: .4rem 0 0; }
+
+  .reg-body { padding: 2rem; }
+
+  /* Auth tabs */
+  .auth-tabs {
+    display: flex; gap: 0; background: #f1f5f9; border-radius: 10px;
+    padding: 4px; margin-bottom: 1.75rem;
+  }
+  .auth-tab {
+    flex: 1; text-align: center; padding: .55rem .5rem;
+    border-radius: 8px; font-size: .88rem; font-weight: 600;
+    color: #64748b; text-decoration: none; transition: all .2s;
+  }
+  .auth-tab.active { background: #fff; color: #0f172a; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+  .auth-tab:hover:not(.active) { color: #3b82f6; }
+
+  .field-label { font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:#64748b; margin-bottom:.4rem; display:block; }
+  .field-input { width:100%; padding:.65rem .9rem; border:1.5px solid #e2e8f0; border-radius:10px; font-size:.9rem; color:#1e293b; background:#f8fafc; outline:none; transition:border-color .2s; margin-bottom:1rem; }
+  .field-input:focus { border-color:#3b82f6; background:#fff; box-shadow:0 0 0 3px rgba(59,130,246,.1); }
+  .field-error { color:#dc2626; font-size:.78rem; margin-top:-.7rem; margin-bottom:.7rem; }
+  .divider { border:none; border-top:1px solid #f1f5f9; margin:1rem 0; }
+  .btn-register {
+    width:100%; padding:.75rem;
+    background:linear-gradient(135deg,#3b82f6,#6366f1);
+    color:#fff; border:none; border-radius:10px; font-size:.95rem; font-weight:700;
+    cursor:pointer; transition:all .18s; margin-top:.5rem;
+    box-shadow: 0 4px 14px rgba(59,130,246,.35);
+  }
+  .btn-register:hover { opacity:.92; transform:translateY(-1px); }
+  .login-link { text-align:center; margin-top:1.2rem; font-size:.85rem; color:#64748b; }
+  .login-link a { color:#3b82f6; font-weight:600; text-decoration:none; }
+
+  @media (max-width: 768px) { .landing-nav { padding: .9rem 1.2rem; } }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<nav class="landing-nav">
+  <a class="nav-logo" href="{{ url_for('auth.login') }}">
+    <div class="nav-logo-icon"><i class="fas fa-flask"></i></div>
+    <span class="nav-logo-text">LAB<span>MATE</span></span>
+  </a>
+  <div class="nav-actions">
+    <a href="{{ url_for('auth.login') }}" class="btn-nav-login">Sign In</a>
+    <a href="{{ url_for('register.register') }}" class="btn-nav-signup">
+      <i class="fas fa-building me-1"></i>Get Started
+    </a>
+  </div>
+</nav>
+
+<div class="reg-page">
+  <div class="reg-box">
+    <div class="reg-header">
+      <div class="reg-header-logo"><i class="fas fa-flask"></i></div>
+      <h1>Create Organisation</h1>
+      <p>Set up your lab inventory workspace</p>
+    </div>
+    <div class="reg-body">
+
+      <!-- Auth tabs -->
+      <div class="auth-tabs">
+        <a href="{{ url_for('auth.login') }}" class="auth-tab">
+          <i class="fas fa-sign-in-alt me-1"></i>Sign In
+        </a>
+        <a href="{{ url_for('register.register') }}" class="auth-tab active">
+          <i class="fas fa-building me-1"></i>New Organisation
+        </a>
+      </div>
+
+      <!-- Flash messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }} py-2 mb-3" style="font-size:.88rem; border-radius:10px;">{{ message }}</div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST" action="{{ url_for('register.register') }}" novalidate>
+        {{ form.hidden_tag() }}
+
+        <label class="field-label">Organisation Name</label>
+        {{ form.org_name(class="field-input", placeholder="e.g. National Institute of Science") }}
+        {% for e in form.org_name.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+
+        <hr class="divider">
+
+        <label class="field-label">Your Name (Admin)</label>
+        {{ form.admin_name(class="field-input", placeholder="Full name") }}
+        {% for e in form.admin_name.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+
+        <label class="field-label">Admin Email</label>
+        {{ form.admin_email(class="field-input", placeholder="admin@yourorg.com") }}
+        {% for e in form.admin_email.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+
+        <label class="field-label">Password</label>
+        {{ form.password(class="field-input", placeholder="Min 8 characters") }}
+        {% for e in form.password.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+
+        <label class="field-label">Confirm Password</label>
+        {{ form.confirm_password(class="field-input", placeholder="Repeat password") }}
+        {% for e in form.confirm_password.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+
+        <button type="submit" class="btn-register">
+          <i class="fas fa-rocket me-2"></i>Create Organisation
+        </button>
+      </form>
+
+      <div class="login-link">
+        Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
