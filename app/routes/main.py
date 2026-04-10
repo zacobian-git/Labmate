@@ -106,14 +106,77 @@ def profile():
 @login_required
 def notifications():
     now, today, items = datetime.utcnow(), date.today(), []
+
+    # ── Admin / Purchase Manager: pending new requests ────────────────────────
     if current_user.role in ('admin', 'purchase_manager'):
-        for req in NewItemRequest.query.filter_by(status='new').order_by(NewItemRequest.date_requested.desc()):
-            items.append({'message': f'New item request: {req.item_name}', 'url': url_for('requests.view_request', request_id=req.id), 'time': req.date_requested.strftime('%b %d, %H:%M')})
-    for req in NewItemRequest.query.filter_by(requester_id=current_user.id, status='received').order_by(NewItemRequest.date_received.desc()):
-        items.append({'message': f'Your request received: {req.item_name}', 'url': url_for('requests.view_request', request_id=req.id), 'time': req.date_received.strftime('%b %d, %H:%M') if req.date_received else ''})
-    if current_user.role in ('admin', 'staff'):
-        for item in Inventory.query.filter(Inventory.quantity_in_stock <= Inventory.min_stock_alert):
-            items.append({'message': f'Low stock: {item.item_name}', 'url': url_for('inventory.low_stock'), 'time': now.strftime('%b %d, %H:%M')})
-    for item in Inventory.query.filter(Inventory.expiry_date.isnot(None), Inventory.expiry_date > today, Inventory.expiry_date <= today + timedelta(days=30)):
-        items.append({'message': f'Expiring soon: {item.item_name}', 'url': url_for('inventory.expiry_report'), 'time': item.expiry_date.strftime('%b %d')})
+        for req in NewItemRequest.query.filter_by(status='new').order_by(
+                NewItemRequest.date_requested.desc()).limit(20):
+            items.append({
+                'message': f'New item request: <strong>{req.item_name}</strong> by {req.requester.name}',
+                'url':  url_for('requests.view_request', request_id=req.id),
+                'time': req.date_requested.strftime('%b %d, %H:%M'),
+                'type': 'request',
+            })
+
+    # ── All users: status updates on their own requests ───────────────────────
+    # approved
+    for req in NewItemRequest.query.filter_by(
+            requester_id=current_user.id, status='approved').order_by(
+            NewItemRequest.date_approved.desc()).limit(10):
+        items.append({
+            'message': f'Your request <strong>{req.item_name}</strong> was approved',
+            'url':  url_for('requests.view_request', request_id=req.id),
+            'time': req.date_approved.strftime('%b %d, %H:%M') if req.date_approved else '',
+            'type': 'approved',
+        })
+
+    # denied
+    for req in NewItemRequest.query.filter_by(
+            requester_id=current_user.id, status='denied').order_by(
+            NewItemRequest.date_approved.desc()).limit(10):
+        items.append({
+            'message': f'Your request <strong>{req.item_name}</strong> was denied',
+            'url':  url_for('requests.view_request', request_id=req.id),
+            'time': req.date_approved.strftime('%b %d, %H:%M') if req.date_approved else '',
+            'type': 'denied',
+        })
+
+    # received
+    for req in NewItemRequest.query.filter_by(
+            requester_id=current_user.id, status='received').order_by(
+            NewItemRequest.date_received.desc()).limit(10):
+        items.append({
+            'message': f'Your request <strong>{req.item_name}</strong> has been received',
+            'url':  url_for('requests.view_request', request_id=req.id),
+            'time': req.date_received.strftime('%b %d, %H:%M') if req.date_received else '',
+            'type': 'received',
+        })
+
+    # ── Admin / Staff: low stock alerts ──────────────────────────────────────
+    if current_user.role in ('admin', 'staff', 'purchase_manager'):
+        low = Inventory.query.filter(
+            Inventory.quantity_in_stock <= Inventory.min_stock_alert
+        ).limit(15).all()
+        for item in low:
+            items.append({
+                'message': f'Low stock: <strong>{item.item_name}</strong> ({item.quantity_in_stock} left)',
+                'url':  url_for('inventory.low_stock'),
+                'time': now.strftime('%b %d, %H:%M'),
+                'type': 'low_stock',
+            })
+
+    # ── All users: expiring soon ──────────────────────────────────────────────
+    expiring = Inventory.query.filter(
+        Inventory.expiry_date.isnot(None),
+        Inventory.expiry_date > today,
+        Inventory.expiry_date <= today + timedelta(days=30),
+    ).limit(15).all()
+    for item in expiring:
+        items.append({
+            'message': f'Expiring soon: <strong>{item.item_name}</strong> ({item.expiry_date.strftime("%d %b %Y")})',
+            'url':  url_for('inventory.expiry_report'),
+            'time': item.expiry_date.strftime('%b %d'),
+            'type': 'expiry',
+        })
+
     return jsonify({'notifications': items})

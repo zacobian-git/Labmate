@@ -11,6 +11,7 @@ from app.extensions import db
 from app.forms import NewItemRequestForm, PurchaseOrderForm
 from app.models import (Category, Inventory, NewItemRequest,
                         Project, PurchaseOrder, PurchaseOrderItem, Vendor)
+from app.services.mailer import notify_new_request, notify_status_change
 
 requests_bp = Blueprint('requests', __name__)
 
@@ -82,6 +83,13 @@ def create_request():
                 current_app.logger.warning(f'Skipping request #{i}: {e}')
         db.session.commit()
         flash(f'{created} item request(s) submitted.', 'success')
+
+        # Notify admins about each new request
+        for req in NewItemRequest.query.filter_by(
+            requester_id=current_user.id, status='new'
+        ).order_by(NewItemRequest.id.desc()).limit(created).all():
+            notify_new_request(req)
+
         return redirect(url_for('requests.view_requests'))
     return render_template('item_requests/batch_request.html', form=form)
 
@@ -107,6 +115,7 @@ def approve_request(request_id):
     item_request.status = 'approved'; item_request.approved_by_id = current_user.id
     item_request.date_approved = datetime.utcnow()
     db.session.commit(); flash('Request approved.', 'success')
+    notify_status_change(item_request, old_status='new')
     return redirect(url_for('requests.view_request', request_id=request_id))
 
 
@@ -121,6 +130,7 @@ def deny_request(request_id):
     item_request.status = 'denied'; item_request.approved_by_id = current_user.id
     item_request.date_approved = datetime.utcnow()
     db.session.commit(); flash('Request denied.', 'success')
+    notify_status_change(item_request, old_status='new')
     return redirect(url_for('requests.view_request', request_id=request_id))
 
 
@@ -235,12 +245,14 @@ def update_request_status(request_id):
     if new_status not in ('new', 'approved', 'ordered', 'received', 'denied'):
         flash('Invalid status.', 'danger')
         return redirect(url_for('requests.view_request', request_id=request_id))
+    old_status = item_request.status
     item_request.status = new_status
     if new_status in ('approved', 'denied'):
         item_request.approved_by_id = current_user.id; item_request.date_approved = datetime.utcnow()
     if new_status == 'received':
         item_request.date_received = datetime.utcnow()
     db.session.commit(); flash('Request status updated.', 'success')
+    notify_status_change(item_request, old_status=old_status)
 
     # When marked as received, ask if user wants to add to inventory
     if new_status == 'received':

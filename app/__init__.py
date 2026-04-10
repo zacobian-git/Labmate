@@ -10,7 +10,7 @@ from flask import Flask, render_template, request
 from markupsafe import Markup
 
 from app.config import config
-from app.extensions import db, login_manager, migrate, csrf, limiter
+from app.extensions import db, login_manager, migrate, csrf, limiter, mail
 
 
 def create_app(config_name: str | None = None) -> Flask:
@@ -27,6 +27,7 @@ def create_app(config_name: str | None = None) -> Flask:
     migrate.init_app(app, db)
     csrf.init_app(app)
     limiter.init_app(app)
+    mail.init_app(app)
 
     # ── User loader ───────────────────────────────────────────────────────────
     from app.models import User

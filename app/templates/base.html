@@ -149,9 +149,25 @@
                             <i class="fas fa-bell"></i>
                             <span id="notification-badge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:0.7em; display:none;">0</span>
                         </a>
-                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="notificationDropdown" style="min-width: 300px;">
-                            <li class="dropdown-header">Notifications</li>
-                            <li id="notification-list"><span class="dropdown-item text-muted">No new notifications</span></li>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="notificationDropdown" style="min-width:320px; max-height:420px; overflow-y:auto;">
+                            <li style="position:sticky;top:0;background:#fff;z-index:10;border-bottom:1px solid #f1f5f9;">
+                              <div style="display:flex;align-items:center;justify-content:space-between;padding:.6rem 1rem;">
+                                <span style="font-size:.8rem;font-weight:700;color:#1e293b;text-transform:uppercase;letter-spacing:.5px;">
+                                  <i class="fas fa-bell me-1" style="color:#1565c0;"></i> Notifications
+                                </span>
+                                <button id="clear-notifications-btn"
+                                  style="background:#fee2e2;color:#c62828;border:none;border-radius:50px;
+                                         font-size:.72rem;font-weight:700;padding:.2rem .7rem;cursor:pointer;
+                                         display:none;transition:all .15s;"
+                                  onmouseover="this.style.background='#fca5a5'"
+                                  onmouseout="this.style.background='#fee2e2'">
+                                  <i class="fas fa-times me-1"></i>Clear all
+                                </button>
+                              </div>
+                            </li>
+                            <li id="notification-list">
+                              <span class="dropdown-item text-muted" style="font-size:.85rem;">No new notifications</span>
+                            </li>
                         </ul>
                     </li>
                 </ul>
@@ -180,36 +196,92 @@
         });
 
         // --- Notification Bell AJAX Logic ---
+        var notifIcons = {
+            'request':   { icon: 'fa-clipboard-list', color: '#1565c0' },
+            'approved':  { icon: 'fa-check-circle',   color: '#2e7d32' },
+            'denied':    { icon: 'fa-times-circle',   color: '#c62828' },
+            'received':  { icon: 'fa-box',            color: '#00695c' },
+            'low_stock': { icon: 'fa-exclamation-triangle', color: '#e65100' },
+            'expiry':    { icon: 'fa-calendar-times', color: '#6a1b9a' },
+        };
+
+        // Cleared notifications stored in localStorage as a Set of fingerprints
+        var STORAGE_KEY = 'labmate_cleared_notifs';
+        function getCleared() {
+            try { return new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')); }
+            catch(e) { return new Set(); }
+        }
+        function saveCleared(set) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify([...set]));
+        }
+        // Fingerprint = message + time (stable enough for our use case)
+        function fingerprint(n) { return n.message + '|' + n.time; }
+
         function fetchNotifications() {
-            var badge = document.getElementById('notification-badge');
-            var list = document.getElementById('notification-list');
+            var badge   = document.getElementById('notification-badge');
+            var list    = document.getElementById('notification-list');
+            var clearBtn = document.getElementById('clear-notifications-btn');
             badge.style.display = 'none';
             list.innerHTML = '<li class="dropdown-item text-center py-3"><div class="spinner-border text-primary" role="status" style="width:1.5rem;height:1.5rem;"></div></li>';
             fetch("{{ url_for('main.notifications') }}")
-                .then(response => response.json())
+                .then(r => r.json())
                 .then(data => {
-                    if (data.notifications && data.notifications.length > 0) {
-                        badge.textContent = data.notifications.length;
+                    var cleared = getCleared();
+                    var visible = (data.notifications || []).filter(n => !cleared.has(fingerprint(n)));
+
+                    if (visible.length > 0) {
+                        badge.textContent = visible.length;
                         badge.style.display = 'inline-block';
+                        clearBtn.style.display = 'inline-block';
                         list.innerHTML = '';
-                        data.notifications.forEach(function(n) {
-                            var li = document.createElement('li');
-                            var a = document.createElement('a');
-                            a.className = 'dropdown-item';
+                        visible.forEach(function(n) {
+                            var meta = notifIcons[n.type] || { icon: 'fa-bell', color: '#64748b' };
+                            var li   = document.createElement('li');
+                            var a    = document.createElement('a');
+                            a.className = 'dropdown-item d-flex align-items-start gap-2 py-2';
                             a.href = n.url;
-                            a.innerHTML = '<span>' + n.message + '</span><br><small class="text-muted">' + n.time + '</small>';
+                            a.style.borderBottom = '1px solid #f1f5f9';
+                            a.innerHTML =
+                                '<span style="width:28px;height:28px;border-radius:50%;background:' + meta.color + '22;' +
+                                'display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;">' +
+                                '<i class="fas ' + meta.icon + '" style="font-size:.7rem;color:' + meta.color + ';"></i></span>' +
+                                '<span><span style="font-size:.82rem;color:#1e293b;">' + n.message + '</span>' +
+                                '<br><small style="color:#94a3b8;font-size:.72rem;">' + n.time + '</small></span>';
                             li.appendChild(a);
                             list.appendChild(li);
                         });
                     } else {
                         badge.style.display = 'none';
-                        list.innerHTML = '<span class="dropdown-item text-muted">No new notifications</span>';
+                        clearBtn.style.display = 'none';
+                        list.innerHTML = '<li><span class="dropdown-item text-muted" style="font-size:.85rem;padding:1rem;">No new notifications</span></li>';
                     }
                 })
                 .catch(function() {
                     badge.style.display = 'none';
-                    list.innerHTML = '<span class="dropdown-item text-danger">Failed to load notifications</span>';
+                    clearBtn.style.display = 'none';
+                    list.innerHTML = '<li><span class="dropdown-item text-danger" style="font-size:.85rem;">Failed to load notifications</span></li>';
                 });
+        }
+
+        // Clear all — mark current notifications as cleared in localStorage
+        var clearBtn = document.getElementById('clear-notifications-btn');
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function(e) {
+                e.stopPropagation(); // don't close dropdown
+                fetch("{{ url_for('main.notifications') }}")
+                    .then(r => r.json())
+                    .then(data => {
+                        var cleared = getCleared();
+                        (data.notifications || []).forEach(n => cleared.add(fingerprint(n)));
+                        saveCleared(cleared);
+                        // Update UI immediately
+                        var badge = document.getElementById('notification-badge');
+                        var list  = document.getElementById('notification-list');
+                        badge.style.display = 'none';
+                        clearBtn.style.display = 'none';
+                        list.innerHTML = '<li><span class="dropdown-item text-muted" style="font-size:.85rem;padding:1rem;">No new notifications</span></li>';
+                    });
+            });
         }
         // Fetch notifications when dropdown is shown
         var notifDropdown = document.getElementById('notificationDropdown');
