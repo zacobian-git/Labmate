@@ -8,8 +8,8 @@
         <h2>Add New Bill</h2>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('bills') }}">Bills</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('purchasing.bills') }}">Bills</a></li>
                 <li class="breadcrumb-item active">Add Bill</li>
             </ol>
         </nav>
@@ -23,7 +23,7 @@
                 <h5 class="card-title mb-0">Bill Information</h5>
             </div>
             <div class="card-body">
-                <form method="POST" action="{{ url_for('add_bill') }}" enctype="multipart/form-data">
+                <form method="POST" action="{{ url_for('purchasing.add_bill') }}" enctype="multipart/form-data">
                     {{ form.hidden_tag() }}
                     
                     <div class="row mb-3">
@@ -176,7 +176,7 @@
                     </div>
                     
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <a href="{{ url_for('bills') }}" class="btn btn-outline-secondary">Cancel</a>
+                        <a href="{{ url_for('purchasing.bills') }}" class="btn btn-outline-secondary">Cancel</a>
                         {{ form.submit(class="btn btn-primary") }}
                     </div>
                 </form>

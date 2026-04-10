@@ -8,8 +8,8 @@
         <h2>Add New Vendor</h2>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('vendors') }}">Vendors</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('purchasing.vendors') }}">Vendors</a></li>
                 <li class="breadcrumb-item active">Add Vendor</li>
             </ol>
         </nav>
@@ -23,7 +23,7 @@
                 <h5 class="card-title mb-0">Vendor Information</h5>
             </div>
             <div class="card-body">
-                <form method="POST" action="{{ url_for('add_vendor') }}">
+                <form method="POST" action="{{ url_for('purchasing.add_vendor') }}">
                     {{ form.hidden_tag() }}
                     <div class="mb-3">
                         <label for="name" class="form-label">Vendor Name</label>
@@ -92,7 +92,7 @@
                         {% endif %}
                     </div>
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <a href="{{ url_for('vendors') }}" class="btn btn-outline-secondary">Cancel</a>
+                        <a href="{{ url_for('purchasing.vendors') }}" class="btn btn-outline-secondary">Cancel</a>
                         {{ form.submit(class="btn btn-primary") }}
                     </div>
                 </form>

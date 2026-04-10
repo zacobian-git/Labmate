@@ -1,0 +1,131 @@
+"""
+WTForms form definitions.
+"""
+from datetime import date
+
+from flask_wtf import FlaskForm
+from flask_wtf.file import FileField, FileAllowed
+from wtforms import (
+    BooleanField, DateField, FloatField, PasswordField,
+    SelectField, StringField, SubmitField, TextAreaField,
+)
+from wtforms.validators import DataRequired, Email, EqualTo, Length, NumberRange, Optional
+
+
+class LoginForm(FlaskForm):
+    email    = StringField('Email',    validators=[DataRequired(), Email()])
+    password = PasswordField('Password', validators=[DataRequired()])
+    submit   = SubmitField('Login')
+
+
+class UserForm(FlaskForm):
+    name             = StringField('Name',  validators=[DataRequired()])
+    email            = StringField('Email', validators=[DataRequired(), Email()])
+    password         = PasswordField('Password',         validators=[DataRequired(), Length(min=8)])
+    confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password')])
+    role = SelectField('Role', choices=[
+        ('admin', 'Admin'), ('staff', 'Lab Staff'),
+        ('purchase_manager', 'Purchase Manager'), ('viewer', 'Viewer'),
+    ])
+    submit = SubmitField('Save User')
+
+
+class CategoryForm(FlaskForm):
+    name        = StringField('Category Name', validators=[DataRequired()])
+    description = TextAreaField('Description')
+    submit      = SubmitField('Save Category')
+
+
+class InventoryForm(FlaskForm):
+    item_name        = StringField('Item Name',       validators=[DataRequired()])
+    catalog_number   = StringField('Catalog Number')
+    category_id      = SelectField('Category',        coerce=int, validators=[DataRequired()])
+    vendor_id        = SelectField('Vendor',          coerce=int, validators=[DataRequired()])
+    quantity_in_stock = FloatField('Quantity in Stock', default=0)
+    pack_size        = StringField('Pack Size')
+    location         = StringField('Storage Location', validators=[Optional()])
+    unit_price       = FloatField('Unit Price',        validators=[Optional()])
+    expiry_date      = DateField('Expiry Date', format='%Y-%m-%d', validators=[Optional()])
+    min_stock_alert  = FloatField('Minimum Stock Alert', default=5)
+    notes            = TextAreaField('Notes')
+    company          = StringField('Company',          validators=[Optional()])
+    submit           = SubmitField('Save Item')
+
+
+class StockMovementForm(FlaskForm):
+    quantity = FloatField('Quantity', validators=[DataRequired()])
+    reason   = TextAreaField('Reason', validators=[DataRequired()])
+    submit   = SubmitField('Submit')
+
+
+class VendorForm(FlaskForm):
+    name           = StringField('Vendor Name', validators=[DataRequired()])
+    contact_person = StringField('Contact Person')
+    email          = StringField('Email', validators=[Optional(), Email()])
+    phone          = StringField('Phone')
+    address        = TextAreaField('Address')
+    gst_no         = StringField('GST No.')
+    submit         = SubmitField('Save Vendor')
+
+
+class PurchaseOrderForm(FlaskForm):
+    po_number        = StringField('PO Number', render_kw={'readonly': True})
+    vendor_id        = SelectField('Vendor',  coerce=int, validators=[DataRequired()])
+    date             = DateField('Date', format='%Y-%m-%d', default=date.today)
+    project_id       = SelectField('Project', coerce=int, validators=[Optional()])
+    project_name     = StringField('Project/Department')
+    company          = StringField('Company')
+    status           = SelectField('Status', choices=[
+        ('draft', 'Draft'), ('sent', 'Sent'),
+        ('received', 'Received'), ('cancelled', 'Cancelled'),
+    ], default='draft')
+    subtotal         = FloatField('Subtotal (₹)', default=0)
+    tax              = FloatField('Tax (₹)',      default=0)
+    shipping         = FloatField('Shipping (₹)', default=0)
+    total            = FloatField('Total (₹)',    default=0)
+    currency         = SelectField('Currency', choices=[('INR', 'Indian Rupees')], default='INR')
+    notes            = TextAreaField('Notes')
+    catalog_number   = StringField('Catalog Number')
+    quotation_number = StringField('Quotation Number')
+    submit           = SubmitField('Save Purchase Order')
+
+
+class NewItemRequestForm(FlaskForm):
+    item_name      = StringField('Item Name',     validators=[DataRequired()])
+    catalog_number = StringField('Catalog Number')
+    category_id    = SelectField('Category',      coerce=int, validators=[DataRequired()])
+    vendor_id      = SelectField('Vendor',        coerce=int, validators=[DataRequired()])
+    quantity       = FloatField('Quantity',        validators=[DataRequired(), NumberRange(min=0.1)])
+    unit_price     = FloatField('Estimated Unit Price', validators=[Optional()])
+    tax            = FloatField('Estimated Tax (%)',    validators=[Optional(), NumberRange(min=0, max=100)], default=0)
+    urgency        = SelectField('Urgency', choices=[
+        ('low', 'Low - Not urgent'), ('normal', 'Normal - Within a month'),
+        ('high', 'High - Within a week'), ('critical', 'Critical - ASAP'),
+    ], default='normal')
+    reason         = TextAreaField('Reason for Request', validators=[DataRequired()])
+    specifications = TextAreaField('Item Specifications')
+    project_id     = SelectField('Project', coerce=int, validators=[Optional()])
+    company        = StringField('Company')
+    submit         = SubmitField('Submit Request')
+
+
+class BillForm(FlaskForm):
+    bill_number    = StringField('Bill/Invoice Number')
+    vendor_id      = SelectField('Vendor',          coerce=int, validators=[DataRequired()])
+    po_id          = SelectField('Purchase Order',  coerce=int, validators=[Optional()], choices=[])
+    date           = DateField('Date', format='%Y-%m-%d', default=date.today, validators=[DataRequired()])
+    total_amount   = FloatField('Total Amount',     validators=[DataRequired()])
+    tax            = FloatField('Tax',    default=0)
+    shipping       = FloatField('Shipping', default=0)
+    payment_status = SelectField('Payment Status', choices=[('pending', 'Pending'), ('paid', 'Paid')], default='pending')
+    payment_method = StringField('Payment Method')
+    payment_date   = DateField('Payment Date', format='%Y-%m-%d', validators=[Optional()])
+    notes          = TextAreaField('Notes')
+    bill_file      = FileField('Upload Bill', validators=[FileAllowed(['pdf', 'jpg', 'png'], 'PDF, JPG or PNG only')])
+    submit         = SubmitField('Save Bill')
+
+
+class ProjectForm(FlaskForm):
+    name        = StringField('Project Name', validators=[DataRequired()])
+    description = TextAreaField('Description')
+    submit      = SubmitField('Add Project')

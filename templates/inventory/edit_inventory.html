@@ -8,9 +8,9 @@
         <h2>Edit Inventory Item: {{ item.item_name }}</h2>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('inventory') }}">Inventory</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('view_inventory', item_id=item.id) }}">{{ item.item_name }}</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}">{{ item.item_name }}</a></li>
                 <li class="breadcrumb-item active">Edit</li>
             </ol>
         </nav>
@@ -24,7 +24,7 @@
                 <h5 class="card-title mb-0">Edit Item Information</h5>
             </div>
             <div class="card-body">
-                <form method="POST" action="{{ url_for('edit_inventory', item_id=item.id) }}" novalidate>
+                <form method="POST" action="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" novalidate>
                     {{ form.hidden_tag() }}
                     
                     <div class="row mb-3">
@@ -176,7 +176,7 @@
                     </div>
                     
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <a href="{{ url_for('view_inventory', item_id=item.id) }}" class="btn btn-outline-secondary">Cancel</a>
+                        <a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}" class="btn btn-outline-secondary">Cancel</a>
                         {{ form.submit(class="btn btn-primary", value="Update Item") }}
                     </div>
                 </form>

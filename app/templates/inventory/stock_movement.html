@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block title %}Stock Movement - LABMATE{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2>Stock Movement</h2>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
+                <li class="breadcrumb-item active">Stock Movement</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-5">
+        <div class="card shadow mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="card-title mb-0">Item Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-4 fw-bold">Item Name:</div>
+                    <div class="col-md-8">{{ item.item_name }}</div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4 fw-bold">Catalog Number:</div>
+                    <div class="col-md-8">{{ item.catalog_number or 'N/A' }}</div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4 fw-bold">Category:</div>
+                    <div class="col-md-8">{{ item.category.name }}</div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4 fw-bold">Current Stock:</div>
+                    <div class="col-md-8">
+                        <span class="fs-4 {% if item.quantity_in_stock <= item.min_stock_alert %}text-danger{% endif %}">
+                            {{ item.quantity_in_stock }}
+                        </span>
+                        {{ item.pack_size }}
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4 fw-bold">Location:</div>
+                    <div class="col-md-8">{{ item.location or 'N/A' }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-7">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h5 class="card-title mb-0">Record Stock Movement</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('inventory.stock_movement', item_id=item.id) }}">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Movement Type</label>
+                        <div class="btn-group w-100" role="group">
+                            <input type="radio" class="btn-check" name="movement_type" id="add" value="add" checked>
+                            <label class="btn btn-outline-success" for="add">
+                                <i class="fas fa-plus-circle"></i> Add Stock
+                            </label>
+                            
+                            <input type="radio" class="btn-check" name="movement_type" id="remove" value="remove">
+                            <label class="btn btn-outline-danger" for="remove">
+                                <i class="fas fa-minus-circle"></i> Remove Stock
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="quantity" class="form-label">Quantity</label>
+                        {{ form.quantity(class="form-control", placeholder="Enter quantity", min=0.01, step=0.01) }}
+                        {% if form.quantity.errors %}
+                            <div class="text-danger">
+                                {% for error in form.quantity.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="form-text" id="stock-warning" style="display: none;">
+                            <span class="text-danger">Warning: This will exceed available stock!</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="reason" class="form-label">Reason</label>
+                        {{ form.reason(class="form-control", rows=3, placeholder="Enter reason for stock movement") }}
+                        {% if form.reason.errors %}
+                            <div class="text-danger">
+                                {% for error in form.reason.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('inventory.inventory') }}" class="btn btn-outline-secondary">Cancel</a>
+                        {{ form.submit(class="btn btn-primary") }}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Movement History -->
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h5 class="card-title mb-0">Movement History</h5>
+            </div>
+            <div class="card-body">
+                {% if item.stock_movements %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Type</th>
+                                <th>Quantity</th>
+                                <th>User</th>
+                                <th>Reason</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for movement in item.stock_movements %}
+                            <tr>
+                                <td>{{ movement.date.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>
+                                    {% if movement.change_type == 'add' %}
+                                    <span class="badge bg-success">Add</span>
+                                    {% else %}
+                                    <span class="badge bg-danger">Remove</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ movement.quantity }}</td>
+                                <td>{{ movement.user.name }}</td>
+                                <td>{{ movement.reason }}</td>
+                                <td>
+                                    {% if movement.approved %}
+                                    <span class="badge bg-success">Approved</span>
+                                    {% else %}
+                                    <span class="badge bg-warning">Pending</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">No movement history for this item.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const quantityInput = document.getElementById('quantity');
+        const removeRadio = document.getElementById('remove');
+        const stockWarning = document.getElementById('stock-warning');
+        const currentStock = {{ item.quantity_in_stock }};
+        
+        function checkStockLevel() {
+            if (removeRadio.checked && parseFloat(quantityInput.value) > currentStock) {
+                stockWarning.style.display = 'block';
+            } else {
+                stockWarning.style.display = 'none';
+            }
+        }
+        
+        quantityInput.addEventListener('input', checkStockLevel);
+        removeRadio.addEventListener('change', checkStockLevel);
+        document.getElementById('add').addEventListener('change', checkStockLevel);
+    });
+</script>
+{% endblock %}

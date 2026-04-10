@@ -64,15 +64,15 @@
         <h2>Create New Purchase Order</h2>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('purchase_orders') }}">Purchase Orders</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('purchasing.purchase_orders') }}">Purchase Orders</a></li>
                 <li class="breadcrumb-item active">Create PO</li>
             </ol>
         </nav>
     </div>
 </div>
 
-<form method="POST" action="{{ url_for('create_purchase_order') }}">
+<form method="POST" action="{{ url_for('purchasing.create_purchase_order') }}">
     {{ form.hidden_tag() }}
     
     <div class="row">
@@ -288,7 +288,7 @@
         <!-- Submit Buttons -->
         <div class="col-md-12 mb-4">
             <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                <a href="{{ url_for('purchase_orders') }}" class="btn btn-outline-secondary">Cancel</a>
+                <a href="{{ url_for('purchasing.purchase_orders') }}" class="btn btn-outline-secondary">Cancel</a>
                 <button type="submit" name="save_draft" class="btn btn-secondary">Save as Draft</button>
                 <button type="submit" name="save_send" class="btn btn-primary">Save and Send</button>
             </div>

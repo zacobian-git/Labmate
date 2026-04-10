@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Expiry Report - LABMATE{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2>Expiry Report</h2>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory_report') }}">Reports</a></li>
+                <li class="breadcrumb-item active">Expiry Report</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<!-- Expiry Report Card -->
+<div class="card shadow mb-4">
+    <div class="card-header bg-warning text-white">
+        <h5 class="card-title mb-0">Items Expiring Soon</h5>
+    </div>
+    <div class="card-body">
+        {% if items %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Item Name</th>
+                        <th>Category</th>
+                        <th>Quantity</th>
+                        <th>Location</th>
+                        <th>Expiry Date</th>
+                        <th>Days Remaining</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item_data in items %}
+                    <tr class="{% if item_data.days_remaining <= 7 %}table-danger{% elif item_data.days_remaining <= 15 %}table-warning{% else %}table-info{% endif %}">
+                        <td>{{ item_data.item.item_name }}</td>
+                        <td>{{ item_data.item.category.name }}</td>
+                        <td>{{ item_data.item.quantity_in_stock }} {{ item_data.item.pack_size }}</td>
+                        <td>{{ item_data.item.location }}</td>
+                        <td>{{ item_data.item.expiry_date.strftime('%Y-%m-%d') }}</td>
+                        <td>
+                            <span class="badge {% if item_data.days_remaining <= 7 %}bg-danger{% elif item_data.days_remaining <= 15 %}bg-warning{% else %}bg-info{% endif %}">
+                                {{ item_data.days_remaining }} days
+                            </span>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('inventory.view_inventory', item_id=item_data.item.id) }}" class="btn btn-sm btn-primary">
+                                <i class="fas fa-eye"></i> View
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle"></i> No items are expiring within the next 30 days.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- No expiry distribution chart script needed -->
+{% endblock %}

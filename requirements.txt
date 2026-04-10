@@ -1,19 +1,33 @@
+# Core
 Flask==3.0.0
+Werkzeug==3.0.1
+
+# Auth & forms
 Flask-Login==0.6.3
 Flask-WTF==1.2.1
-Flask-Mail==0.9.1
-Flask-SQLAlchemy==3.1.1
-Flask-Migrate==4.0.5
 WTForms==3.1.1
 email-validator==2.1.0
-PyPDF2==3.0.1
+
+# Database
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.0.5
+SQLAlchemy==2.0.44
+psycopg2-binary==2.9.9
+
+# PDF generation
 reportlab==4.0.9
 Pillow==10.2.0
-python-dotenv==1.0.0
-passlib==1.7.4
+
+# Data import/export
 pandas==2.1.4
 openpyxl==3.1.2
+xlsxwriter==3.1.9
+
+# Environment & utilities
+python-dotenv==1.0.0
+
+# Rate limiting (login brute-force protection)
+Flask-Limiter==3.5.0
+
+# Production server
 gunicorn==21.2.0
-psycopg2-binary==2.9.9
-werkzeug==3.0.1
-sqlalchemy==2.0.44

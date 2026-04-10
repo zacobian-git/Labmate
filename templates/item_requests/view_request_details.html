@@ -5,7 +5,7 @@
 <div class="container mt-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h2>New Item Request Details</h2>
-        <a href="{{ url_for('new_item_requests') }}" class="btn btn-secondary">
+        <a href="{{ url_for('requests.view_requests') }}" class="btn btn-secondary">
             <i class="fas fa-arrow-left"></i> Back to Requests
         </a>
     </div>
@@ -96,7 +96,7 @@
                             <th>Purchase Order:</th>
                             <td>
                                 {% if request.purchase_order_id %}
-                                <a href="{{ url_for('view_purchase_order', po_id=request.purchase_order_id) }}">
+                                <a href="{{ url_for('purchasing.view_purchase_order', po_id=request.purchase_order_id) }}">
                                     {{ request.purchase_order.po_number }}
                                 </a>
                                 {% else %}
@@ -115,7 +115,7 @@
                             <th>Status:</th>
                             <td>
                                 {% if current_user.role in ['admin', 'purchase_manager'] %}
-                                <form method="POST" action="{{ url_for('update_request_status', request_id=request.id) }}" id="statusForm">
+                                <form method="POST" action="{{ url_for('requests.update_request_status', request_id=request.id) }}" id="statusForm">
                                     <select name="status" class="form-select" onchange="document.getElementById('statusForm').submit();">
                                         <option value="new" {% if request.status == 'new' %}selected{% endif %}>New</option>
                                         <option value="approved" {% if request.status == 'approved' %}selected{% endif %}>Approved</option>
@@ -155,12 +155,12 @@
             <div class="row mt-4">
                 <div class="col-md-12">
                     <div class="d-flex justify-content-end">
-                        <form action="{{ url_for('approve_new_item_request', request_id=request.id) }}" method="POST" class="mr-2">
+                        <form action="{{ url_for('requests.approve_request', request_id=request.id) }}" method="POST" class="mr-2">
                             <button type="submit" class="btn btn-success">
                                 <i class="fas fa-check"></i> Approve
                             </button>
                         </form>
-                        <form action="{{ url_for('deny_new_item_request', request_id=request.id) }}" method="POST">
+                        <form action="{{ url_for('requests.deny_request', request_id=request.id) }}" method="POST">
                             <button type="submit" class="btn btn-danger">
                                 <i class="fas fa-times"></i> Deny
                             </button>

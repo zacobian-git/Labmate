@@ -8,8 +8,8 @@
         <h2>Add New Category</h2>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('categories') }}">Categories</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('inventory.categories') }}">Categories</a></li>
                 <li class="breadcrumb-item active">Add Category</li>
             </ol>
         </nav>
@@ -23,7 +23,7 @@
                 <h5 class="card-title mb-0">Category Information</h5>
             </div>
             <div class="card-body">
-                <form method="POST" action="{{ url_for('add_category') }}">
+                <form method="POST" action="{{ url_for('inventory.add_category') }}">
                     {{ form.hidden_tag() }}
                     <div class="mb-3">
                         <label for="name" class="form-label">Category Name</label>
@@ -48,7 +48,7 @@
                         {% endif %}
                     </div>
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <a href="{{ url_for('categories') }}" class="btn btn-outline-secondary">Cancel</a>
+                        <a href="{{ url_for('inventory.categories') }}" class="btn btn-outline-secondary">Cancel</a>
                         {{ form.submit(class="btn btn-primary") }}
                     </div>
                 </form>

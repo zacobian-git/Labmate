@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+{% block title %}Bills — LABMATE{% endblock %}
+
+{% block extra_css %}
+<style>
+body { background: #f0f4f8; }
+
+/* ── Header band ─────────────────────────────────────────────────────────── */
+.bills-header {
+  background: linear-gradient(120deg, #1b5e20 0%, #2e7d32 50%, #00897b 100%);
+  border-radius: 18px; padding: 1.6rem 2rem; margin-bottom: 1.6rem;
+  position: relative; overflow: hidden;
+}
+.bills-header::after {
+  content:''; position:absolute; width:260px; height:260px; border-radius:50%;
+  background:rgba(255,255,255,.06); right:-50px; top:-70px; pointer-events:none;
+}
+.bills-header h1 { font-size:1.5rem; font-weight:800; color:#fff; margin:0; }
+.bills-header p  { color:rgba(255,255,255,.7); margin:.25rem 0 0; font-size:.88rem; }
+
+.btn-hdr-primary {
+  background:#fff; color:#1b5e20; border:none; border-radius:50px;
+  font-size:.82rem; font-weight:700; padding:.45rem 1.1rem;
+  display:inline-flex; align-items:center; gap:.4rem;
+  transition:all .18s; box-shadow:0 2px 8px rgba(0,0,0,.12); text-decoration:none;
+}
+.btn-hdr-primary:hover { background:#e8f5e9; color:#1b5e20; transform:translateY(-1px); }
+
+/* ── Summary cards ───────────────────────────────────────────────────────── */
+.summary-card {
+  border-radius:16px; padding:1.3rem 1.5rem;
+  position:relative; overflow:hidden;
+  box-shadow:0 2px 12px rgba(0,0,0,.08);
+}
+.summary-card .sc-label { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.6px; opacity:.8; margin-bottom:.3rem; }
+.summary-card .sc-value { font-size:1.7rem; font-weight:900; line-height:1; }
+.summary-card .sc-sub   { font-size:.78rem; opacity:.75; margin-top:.3rem; }
+.summary-card .sc-icon  {
+  position:absolute; right:-8px; bottom:-8px;
+  font-size:4.5rem; opacity:.1; pointer-events:none;
+}
+.sc-green  { background:linear-gradient(135deg,#1b5e20,#43a047); color:#fff; }
+.sc-orange { background:linear-gradient(135deg,#e65100,#fb8c00); color:#fff; }
+.sc-blue   { background:linear-gradient(135deg,#1565c0,#1e88e5); color:#fff; }
+
+/* ── Filter bar ──────────────────────────────────────────────────────────── */
+.filter-bar {
+  background:#fff; border-radius:14px; padding:1rem 1.2rem; margin-bottom:1.2rem;
+  box-shadow:0 2px 10px rgba(0,0,0,.06); display:flex; flex-wrap:wrap; gap:.75rem; align-items:center;
+}
+.filter-bar .search-wrap { flex:1; min-width:200px; position:relative; }
+.filter-bar .search-wrap i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:.85rem; pointer-events:none; }
+.filter-bar .search-wrap input {
+  width:100%; padding:.55rem .75rem .55rem 2.2rem;
+  border:1.5px solid #e2e8f0; border-radius:10px; font-size:.88rem;
+  color:#1e293b; background:#f8fafc; outline:none; transition:border-color .2s;
+}
+.filter-bar .search-wrap input:focus { border-color:#2e7d32; background:#fff; box-shadow:0 0 0 3px rgba(46,125,50,.1); }
+.filter-bar select {
+  padding:.55rem .9rem; border:1.5px solid #e2e8f0; border-radius:10px;
+  font-size:.85rem; color:#334155; background:#f8fafc; outline:none; cursor:pointer;
+}
+.filter-bar select:focus { border-color:#2e7d32; }
+
+/* ── Table card ──────────────────────────────────────────────────────────── */
+.bills-card { background:#fff; border-radius:16px; box-shadow:0 2px 12px rgba(0,0,0,.07); overflow:hidden; }
+.bills-card-header {
+  padding:.9rem 1.4rem; border-bottom:1px solid #f1f5f9;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.bills-card-header .title { font-size:.9rem; font-weight:700; color:#1e293b; display:flex; align-items:center; gap:.5rem; }
+.bills-card-header .title i { color:#2e7d32; }
+.count-badge { background:#e8f5e9; color:#1b5e20; border-radius:50px; padding:.2rem .7rem; font-size:.75rem; font-weight:700; }
+
+/* ── Table ───────────────────────────────────────────────────────────────── */
+.bills-table { width:100%; border-collapse:collapse; font-size:.83rem; }
+.bills-table thead th {
+  background:#f8fafc; color:#64748b; font-weight:700; font-size:.72rem;
+  text-transform:uppercase; letter-spacing:.5px; padding:.7rem 1rem;
+  border-bottom:2px solid #e2e8f0; white-space:nowrap;
+}
+.bills-table tbody tr { border-bottom:1px solid #f1f5f9; transition:background .15s; }
+.bills-table tbody tr:hover { background:#f8fafc; }
+.bills-table tbody td { padding:.75rem 1rem; color:#334155; vertical-align:middle; }
+
+/* ── Status pills ────────────────────────────────────────────────────────── */
+.pay-pill {
+  display:inline-flex; align-items:center; gap:.3rem;
+  padding:.25rem .7rem; border-radius:50px; font-size:.75rem; font-weight:700;
+}
+.pay-paid    { background:#e8f5e9; color:#1b5e20; }
+.pay-pending { background:#fff8e1; color:#e65100; }
+
+/* ── Action buttons ──────────────────────────────────────────────────────── */
+.act-btn {
+  width:30px; height:30px; border-radius:8px;
+  display:inline-flex; align-items:center; justify-content:center;
+  font-size:.78rem; border:none; cursor:pointer; transition:all .15s; text-decoration:none;
+}
+.act-view { background:#e8f5e9; color:#1b5e20; }
+.act-edit { background:#e3f2fd; color:#1565c0; }
+.act-dl   { background:#e8eaf6; color:#283593; }
+.act-del  { background:#fce4ec; color:#c62828; }
+.act-btn:hover { transform:scale(1.12); box-shadow:0 2px 8px rgba(0,0,0,.15); }
+
+/* ── Empty state ─────────────────────────────────────────────────────────── */
+.empty-state { text-align:center; padding:4rem 2rem; }
+.empty-icon { width:80px; height:80px; border-radius:50%; background:#e8f5e9; display:flex; align-items:center; justify-content:center; margin:0 auto 1.2rem; font-size:2rem; color:#2e7d32; }
+.empty-state h5 { color:#1e293b; font-weight:700; margin-bottom:.4rem; }
+.empty-state p  { color:#64748b; font-size:.88rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Header ───────────────────────────────────────────────────────────── -->
+<div class="bills-header">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div>
+      <h1><i class="fas fa-file-invoice-dollar me-2" style="opacity:.85;"></i>Bills</h1>
+      <p>Track vendor invoices and payment status</p>
+    </div>
+    <a href="{{ url_for('purchasing.add_bill') }}" class="btn-hdr-primary">
+      <i class="fas fa-plus-circle"></i> Add Bill
+    </a>
+  </div>
+</div>
+
+<!-- ── Summary cards ─────────────────────────────────────────────────────── -->
+<div class="row g-3 mb-4">
+  <div class="col-12 col-sm-4">
+    <div class="summary-card sc-blue">
+      <div class="sc-label">Total Bills</div>
+      <div class="sc-value">{{ bills | length }}</div>
+      <div class="sc-sub">all time</div>
+      <i class="fas fa-file-invoice sc-icon"></i>
+    </div>
+  </div>
+  <div class="col-12 col-sm-4">
+    <div class="summary-card sc-orange">
+      <div class="sc-label">Pending Amount</div>
+      <div class="sc-value">Rs. {{ '%.0f'|format(pending_amount) }}</div>
+      <div class="sc-sub">awaiting payment</div>
+      <i class="fas fa-hourglass-half sc-icon"></i>
+    </div>
+  </div>
+  <div class="col-12 col-sm-4">
+    <div class="summary-card sc-green">
+      <div class="sc-label">Paid Amount</div>
+      <div class="sc-value">Rs. {{ '%.0f'|format(paid_amount) }}</div>
+      <div class="sc-sub">completed payments</div>
+      <i class="fas fa-check-circle sc-icon"></i>
+    </div>
+  </div>
+</div>
+
+<!-- ── Filter bar ────────────────────────────────────────────────────────── -->
+<div class="filter-bar">
+  <div class="search-wrap">
+    <i class="fas fa-search"></i>
+    <input type="text" id="searchInput" placeholder="Search by bill number, vendor, PO…">
+  </div>
+  <select id="statusFilter">
+    <option value="">All Statuses</option>
+    <option value="pending">Pending</option>
+    <option value="paid">Paid</option>
+  </select>
+</div>
+
+<!-- ── Bills table ───────────────────────────────────────────────────────── -->
+<div class="bills-card">
+  <div class="bills-card-header">
+    <div class="title"><i class="fas fa-table"></i> All Bills</div>
+    <span class="count-badge" id="visibleCount">{{ bills | length }} bills</span>
+  </div>
+
+  {% if bills %}
+  <div class="table-responsive">
+    <table class="bills-table" id="billsTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Bill Number</th>
+          <th>Vendor</th>
+          <th>Purchase Order</th>
+          <th>Date</th>
+          <th>Tax</th>
+          <th>Shipping</th>
+          <th>Total Amount</th>
+          <th>Status</th>
+          <th style="text-align:center;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for bill in bills %}
+        <tr
+          class="bill-row"
+          data-search="{{ (bill.bill_number or '') | lower }} {{ (bill.vendor.name if bill.vendor else '') | lower }} {{ (bill.purchase_order.po_number if bill.purchase_order else '') | lower }}"
+          data-status="{{ bill.payment_status }}"
+        >
+          <td style="color:#94a3b8; font-size:.75rem;">{{ bill.id }}</td>
+
+          <td>
+            <a href="{{ url_for('purchasing.view_bill', bill_id=bill.id) }}"
+               style="font-weight:700; color:#1b5e20; text-decoration:none;">
+              {{ bill.bill_number or '—' }}
+            </a>
+          </td>
+
+          <td>
+            <div style="font-weight:600; color:#1e293b;">{{ bill.vendor.name if bill.vendor else '—' }}</div>
+          </td>
+
+          <td>
+            {% if bill.purchase_order %}
+            <a href="{{ url_for('purchasing.view_purchase_order', po_id=bill.purchase_order.id) }}"
+               style="color:#1565c0; font-weight:600; text-decoration:none; font-size:.82rem;">
+              <i class="fas fa-file-invoice me-1" style="color:#94a3b8;"></i>
+              {{ bill.purchase_order.po_number }}
+            </a>
+            {% else %}
+            <span style="color:#94a3b8;">—</span>
+            {% endif %}
+          </td>
+
+          <td style="white-space:nowrap;">
+            {{ bill.date.strftime('%d %b %Y') }}
+          </td>
+
+          <td>
+            {% if bill.tax %}
+              Rs. {{ '%.2f'|format(bill.tax) }}
+            {% else %}
+              <span style="color:#94a3b8;">—</span>
+            {% endif %}
+          </td>
+
+          <td>
+            {% if bill.shipping %}
+              Rs. {{ '%.2f'|format(bill.shipping) }}
+            {% else %}
+              <span style="color:#94a3b8;">—</span>
+            {% endif %}
+          </td>
+
+          <td>
+            <strong style="color:#1b5e20; font-size:.9rem;">
+              Rs. {{ '%.2f'|format(bill.total_amount) }}
+            </strong>
+          </td>
+
+          <td>
+            {% if bill.payment_status == 'paid' %}
+              <span class="pay-pill pay-paid"><i class="fas fa-check-circle"></i> Paid</span>
+            {% else %}
+              <span class="pay-pill pay-pending"><i class="fas fa-clock"></i> Pending</span>
+            {% endif %}
+          </td>
+
+          <td>
+            <div style="display:flex; gap:.35rem; justify-content:center;">
+              <a href="{{ url_for('purchasing.view_bill', bill_id=bill.id) }}"
+                 class="act-btn act-view" title="View"><i class="fas fa-eye"></i></a>
+              <a href="{{ url_for('purchasing.edit_bill', bill_id=bill.id) }}"
+                 class="act-btn act-edit" title="Edit"><i class="fas fa-pen"></i></a>
+              {% if bill.file_path %}
+              <a href="{{ url_for('purchasing.download_bill_file', bill_id=bill.id) }}"
+                 class="act-btn act-dl" title="Download"><i class="fas fa-download"></i></a>
+              {% endif %}
+              {% if current_user.role == 'admin' %}
+              <form method="POST" action="{{ url_for('purchasing.delete_bill', bill_id=bill.id) }}"
+                    style="display:inline;"
+                    onsubmit="return confirm('Delete Bill #{{ bill.bill_number or bill.id }}?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="act-btn act-del" title="Delete">
+                  <i class="fas fa-trash"></i>
+                </button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div id="noResults" style="display:none;" class="empty-state">
+    <div class="empty-icon"><i class="fas fa-search"></i></div>
+    <h5>No bills match your filters</h5>
+    <p>Try adjusting your search or filter criteria.</p>
+  </div>
+
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon"><i class="fas fa-file-invoice-dollar"></i></div>
+    <h5>No bills yet</h5>
+    <p>Start by adding your first vendor bill.</p>
+    <a href="{{ url_for('purchasing.add_bill') }}" class="btn-hdr-primary mt-2" style="margin:0 auto;">
+      <i class="fas fa-plus-circle"></i> Add First Bill
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const rows        = Array.from(document.querySelectorAll('.bill-row'));
+  const searchInput = document.getElementById('searchInput');
+  const statusFilt  = document.getElementById('statusFilter');
+  const noResults   = document.getElementById('noResults');
+  const countBadge  = document.getElementById('visibleCount');
+
+  function applyAll() {
+    const term   = searchInput ? searchInput.value.toLowerCase() : '';
+    const status = statusFilt  ? statusFilt.value : '';
+
+    const visible = rows.filter(row => {
+      if (status && row.dataset.status !== status) return false;
+      if (term   && !row.dataset.search.includes(term)) return false;
+      return true;
+    });
+
+    rows.forEach(r => r.style.display = 'none');
+    visible.forEach(r => r.style.display = '');
+    if (countBadge) countBadge.textContent = visible.length + ' bill' + (visible.length !== 1 ? 's' : '');
+    if (noResults)  noResults.style.display = visible.length === 0 ? 'block' : 'none';
+  }
+
+  searchInput && searchInput.addEventListener('input', applyAll);
+  statusFilt  && statusFilt.addEventListener('change', applyAll);
+  applyAll();
+});
+</script>
+{% endblock %}

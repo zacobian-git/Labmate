@@ -8,8 +8,8 @@
         <h2>{% if edit_mode %}Edit User{% else %}Add New User{% endif %}</h2>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('users') }}">User Management</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('admin.users') }}">User Management</a></li>
                 <li class="breadcrumb-item active">{% if edit_mode %}Edit User{% else %}Add User{% endif %}</li>
             </ol>
         </nav>
@@ -23,7 +23,7 @@
                 <h5 class="card-title mb-0">User Information</h5>
             </div>
             <div class="card-body">
-                <form method="POST" action="{% if edit_mode %}{{ url_for('edit_user', user_id=user.id) }}{% else %}{{ url_for('add_user') }}{% endif %}">
+                <form method="POST" action="{% if edit_mode %}{{ url_for('admin.edit_user', user_id=user.id) }}{% else %}{{ url_for('admin.add_user') }}{% endif %}">
                     {{ form.hidden_tag() }}
                     <div class="row mb-3">
                         <div class="col-md-6">
@@ -91,7 +91,7 @@
                         </div>
                     </div>
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <a href="{{ url_for('users') }}" class="btn btn-outline-secondary">Cancel</a>
+                        <a href="{{ url_for('admin.users') }}" class="btn btn-outline-secondary">Cancel</a>
                         {% if edit_mode %}
                             <button type="submit" class="btn btn-primary">Update User</button>
                         {% else %}

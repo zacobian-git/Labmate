@@ -8,8 +8,8 @@
         <h2>Stock Movement</h2>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('inventory') }}">Inventory</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
                 <li class="breadcrumb-item active">Stock Movement</li>
             </ol>
         </nav>
@@ -58,7 +58,7 @@
                 <h5 class="card-title mb-0">Record Stock Movement</h5>
             </div>
             <div class="card-body">
-                <form method="POST" action="{{ url_for('stock_movement', item_id=item.id) }}">
+                <form method="POST" action="{{ url_for('inventory.stock_movement', item_id=item.id) }}">
                     {{ form.hidden_tag() }}
                     
                     <div class="mb-3">
@@ -104,7 +104,7 @@
                     </div>
                     
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <a href="{{ url_for('inventory') }}" class="btn btn-outline-secondary">Cancel</a>
+                        <a href="{{ url_for('inventory.inventory') }}" class="btn btn-outline-secondary">Cancel</a>
                         {{ form.submit(class="btn btn-primary") }}
                     </div>
                 </form>

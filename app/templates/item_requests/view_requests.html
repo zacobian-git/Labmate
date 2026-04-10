@@ -1,0 +1,450 @@
+{% extends "base.html" %}
+{% block title %}Item Requests — LABMATE{% endblock %}
+
+{% block extra_css %}
+<style>
+body { background: #f0f4f8; }
+
+/* ── Header band ─────────────────────────────────────────────────────────── */
+.req-header {
+  background: linear-gradient(120deg, #1a237e 0%, #3949ab 55%, #1e88e5 100%);
+  border-radius: 18px; padding: 1.6rem 2rem; margin-bottom: 1.6rem;
+  position: relative; overflow: hidden;
+}
+.req-header::after {
+  content:''; position:absolute; width:260px; height:260px; border-radius:50%;
+  background:rgba(255,255,255,.06); right:-50px; top:-70px; pointer-events:none;
+}
+.req-header h1 { font-size:1.5rem; font-weight:800; color:#fff; margin:0; }
+.req-header p  { color:rgba(255,255,255,.7); margin:.25rem 0 0; font-size:.88rem; }
+
+.btn-rh-primary {
+  background:#fff; color:#283593; border:none; border-radius:50px;
+  font-size:.82rem; font-weight:700; padding:.45rem 1.1rem;
+  display:inline-flex; align-items:center; gap:.4rem;
+  transition:all .18s; box-shadow:0 2px 8px rgba(0,0,0,.12);
+}
+.btn-rh-primary:hover { background:#e8eaf6; color:#1a237e; transform:translateY(-1px); }
+.btn-rh-ghost {
+  background:rgba(255,255,255,.15); color:#fff;
+  border:1.5px solid rgba(255,255,255,.35); border-radius:50px;
+  font-size:.82rem; font-weight:600; padding:.4rem 1rem;
+  display:inline-flex; align-items:center; gap:.4rem;
+  transition:all .18s; backdrop-filter:blur(4px);
+}
+.btn-rh-ghost:hover { background:rgba(255,255,255,.25); color:#fff; }
+
+/* ── Stat pills ──────────────────────────────────────────────────────────── */
+.stat-pills { display:flex; flex-wrap:wrap; gap:.6rem; margin-bottom:1.4rem; }
+.stat-pill {
+  display:inline-flex; align-items:center; gap:.5rem;
+  padding:.5rem 1.1rem; border-radius:50px; font-size:.8rem; font-weight:700;
+  cursor:pointer; transition:all .18s; border:2px solid transparent; user-select:none;
+}
+.stat-pill:hover { transform:translateY(-2px); box-shadow:0 4px 14px rgba(0,0,0,.12); }
+.sp-all    { background:#e8eaf6; color:#283593; border-color:#c5cae9; }
+.sp-all.active    { background:#283593; color:#fff; }
+.sp-new    { background:#e3f2fd; color:#1565c0; border-color:#bbdefb; }
+.sp-new.active    { background:#1565c0; color:#fff; }
+.sp-approved { background:#e8f5e9; color:#2e7d32; border-color:#c8e6c9; }
+.sp-approved.active { background:#2e7d32; color:#fff; }
+.sp-ordered  { background:#fff3e0; color:#e65100; border-color:#ffe0b2; }
+.sp-ordered.active  { background:#e65100; color:#fff; }
+.sp-denied   { background:#fce4ec; color:#c62828; border-color:#f8bbd0; }
+.sp-denied.active   { background:#c62828; color:#fff; }
+.sp-count { background:rgba(0,0,0,.1); border-radius:50px; padding:.05rem .45rem; font-size:.72rem; }
+
+/* ── Filter bar ──────────────────────────────────────────────────────────── */
+.filter-bar {
+  background:#fff; border-radius:14px; padding:1rem 1.2rem; margin-bottom:1.2rem;
+  box-shadow:0 2px 10px rgba(0,0,0,.06); display:flex; flex-wrap:wrap; gap:.75rem; align-items:center;
+}
+.filter-bar .search-wrap { flex:1; min-width:200px; position:relative; }
+.filter-bar .search-wrap i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:.85rem; pointer-events:none; }
+.filter-bar .search-wrap input {
+  width:100%; padding:.55rem .75rem .55rem 2.2rem;
+  border:1.5px solid #e2e8f0; border-radius:10px; font-size:.88rem;
+  color:#1e293b; background:#f8fafc; outline:none; transition:border-color .2s, box-shadow .2s;
+}
+.filter-bar .search-wrap input:focus { border-color:#3949ab; background:#fff; box-shadow:0 0 0 3px rgba(57,73,171,.1); }
+.filter-bar select {
+  padding:.55rem .9rem; border:1.5px solid #e2e8f0; border-radius:10px;
+  font-size:.85rem; color:#334155; background:#f8fafc; outline:none; cursor:pointer;
+}
+.filter-bar select:focus { border-color:#3949ab; }
+
+/* ── Table card ──────────────────────────────────────────────────────────── */
+.req-card { background:#fff; border-radius:16px; box-shadow:0 2px 12px rgba(0,0,0,.07); overflow:hidden; }
+.req-card-header {
+  padding:.9rem 1.4rem; border-bottom:1px solid #f1f5f9;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.req-card-header .title { font-size:.9rem; font-weight:700; color:#1e293b; display:flex; align-items:center; gap:.5rem; }
+.req-card-header .title i { color:#3949ab; }
+.count-badge { background:#e8eaf6; color:#283593; border-radius:50px; padding:.2rem .7rem; font-size:.75rem; font-weight:700; }
+
+/* ── Table ───────────────────────────────────────────────────────────────── */
+.req-table { width:100%; border-collapse:collapse; font-size:.83rem; }
+.req-table thead th {
+  background:#f8fafc; color:#64748b; font-weight:700; font-size:.72rem;
+  text-transform:uppercase; letter-spacing:.5px; padding:.7rem 1rem;
+  border-bottom:2px solid #e2e8f0; white-space:nowrap;
+}
+.req-table tbody tr { border-bottom:1px solid #f1f5f9; transition:background .15s; }
+.req-table tbody tr:hover { background:#f8fafc; }
+.req-table tbody td { padding:.75rem 1rem; color:#334155; vertical-align:middle; }
+
+/* ── Status badges ───────────────────────────────────────────────────────── */
+.status-pill {
+  display:inline-flex; align-items:center; gap:.3rem;
+  padding:.25rem .7rem; border-radius:50px; font-size:.75rem; font-weight:700;
+}
+.s-new      { background:#e3f2fd; color:#1565c0; }
+.s-approved { background:#e8f5e9; color:#2e7d32; }
+.s-ordered  { background:#fff3e0; color:#e65100; }
+.s-received { background:#e8f5e9; color:#1b5e20; }
+.s-denied   { background:#fce4ec; color:#c62828; }
+
+/* ── Urgency badges ──────────────────────────────────────────────────────── */
+.urgency-pill {
+  display:inline-flex; align-items:center; gap:.3rem;
+  padding:.2rem .6rem; border-radius:50px; font-size:.72rem; font-weight:700;
+}
+.u-low      { background:#f1f5f9; color:#64748b; }
+.u-normal   { background:#e3f2fd; color:#1565c0; }
+.u-high     { background:#fff3e0; color:#c2410c; }
+.u-critical { background:#fce4ec; color:#b91c1c; }
+
+/* ── Action buttons ──────────────────────────────────────────────────────── */
+.act-btn {
+  width:30px; height:30px; border-radius:8px;
+  display:inline-flex; align-items:center; justify-content:center;
+  font-size:.78rem; border:none; cursor:pointer; transition:all .15s; text-decoration:none;
+}
+.act-view  { background:#e8eaf6; color:#283593; }
+.act-edit  { background:#e8f5e9; color:#2e7d32; }
+.act-po    { background:#fff3e0; color:#e65100; }
+.act-del   { background:#fce4ec; color:#c62828; }
+.act-btn:hover { transform:scale(1.12); box-shadow:0 2px 8px rgba(0,0,0,.15); }
+
+/* ── Empty state ─────────────────────────────────────────────────────────── */
+.empty-state { text-align:center; padding:4rem 2rem; }
+.empty-icon { width:80px; height:80px; border-radius:50%; background:#e8eaf6; display:flex; align-items:center; justify-content:center; margin:0 auto 1.2rem; font-size:2rem; color:#3949ab; }
+.empty-state h5 { color:#1e293b; font-weight:700; margin-bottom:.4rem; }
+.empty-state p  { color:#64748b; font-size:.88rem; }
+
+/* ── Bulk PO bar ─────────────────────────────────────────────────────────── */
+.bulk-bar {
+  display:none; background:#fff3e0; border:1.5px solid #ffcc80;
+  border-radius:12px; padding:.75rem 1.2rem; margin-bottom:1rem;
+  align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;
+}
+.bulk-bar.visible { display:flex; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Header ───────────────────────────────────────────────────────────── -->
+<div class="req-header">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div>
+      <h1><i class="fas fa-clipboard-list me-2" style="opacity:.85;"></i>Item Requests</h1>
+      <p>Manage and track all laboratory item procurement requests</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      {% if current_user.role in ['admin', 'staff'] %}
+      <a href="{{ url_for('requests.create_request') }}" class="btn-rh-primary">
+        <i class="fas fa-plus-circle"></i> New Request
+      </a>
+      {% endif %}
+      {% if current_user.role in ['admin', 'purchase_manager'] %}
+      <button id="btnCreatePO" class="btn-rh-ghost" type="button">
+        <i class="fas fa-file-invoice"></i> Create PO from Selected
+      </button>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ── Stat pills ────────────────────────────────────────────────────────── -->
+{% set cnt_all      = all_requests | length %}
+{% set cnt_new      = all_requests | selectattr('status','equalto','new')      | list | length %}
+{% set cnt_approved = all_requests | selectattr('status','equalto','approved') | list | length %}
+{% set cnt_ordered  = all_requests | selectattr('status','equalto','ordered')  | list | length %}
+{% set cnt_denied   = all_requests | selectattr('status','equalto','denied')   | list | length %}
+
+<div class="stat-pills">
+  <div class="stat-pill sp-all active"     data-filter="all">      <i class="fas fa-layer-group"></i>         All          <span class="sp-count">{{ cnt_all }}</span></div>
+  <div class="stat-pill sp-new"            data-filter="new">      <i class="fas fa-clock"></i>               New          <span class="sp-count">{{ cnt_new }}</span></div>
+  <div class="stat-pill sp-approved"       data-filter="approved"> <i class="fas fa-check-circle"></i>        Approved     <span class="sp-count">{{ cnt_approved }}</span></div>
+  <div class="stat-pill sp-ordered"        data-filter="ordered">  <i class="fas fa-shopping-cart"></i>       Ordered      <span class="sp-count">{{ cnt_ordered }}</span></div>
+  <div class="stat-pill sp-denied"         data-filter="denied">   <i class="fas fa-times-circle"></i>        Denied       <span class="sp-count">{{ cnt_denied }}</span></div>
+</div>
+
+<!-- ── Bulk action bar ───────────────────────────────────────────────────── -->
+<div class="bulk-bar" id="bulkBar">
+  <span style="font-size:.85rem; font-weight:600; color:#e65100;">
+    <i class="fas fa-check-square me-1"></i>
+    <span id="bulkCount">0</span> request(s) selected
+  </span>
+  <button id="btnConfirmPO" class="btn-rh-primary" style="color:#e65100;">
+    <i class="fas fa-file-invoice"></i> Create Purchase Order
+  </button>
+</div>
+
+<!-- ── Filter bar ────────────────────────────────────────────────────────── -->
+<div class="filter-bar">
+  <div class="search-wrap">
+    <i class="fas fa-search"></i>
+    <input type="text" id="searchInput" placeholder="Search by item name, vendor, requester…">
+  </div>
+  {% if requesters %}
+  <select id="requesterFilter">
+    <option value="">All Requesters</option>
+    {% for u in requesters %}
+    <option value="{{ u.name | lower }}">{{ u.name }}</option>
+    {% endfor %}
+  </select>
+  {% endif %}
+  <select id="urgencyFilter">
+    <option value="">All Urgencies</option>
+    <option value="critical">Critical</option>
+    <option value="high">High</option>
+    <option value="normal">Normal</option>
+    <option value="low">Low</option>
+  </select>
+</div>
+
+<!-- ── Table card ────────────────────────────────────────────────────────── -->
+<div class="req-card">
+  <div class="req-card-header">
+    <div class="title"><i class="fas fa-table"></i> Requests</div>
+    <span class="count-badge" id="visibleCount">{{ cnt_all }} requests</span>
+  </div>
+
+  {% if all_requests %}
+  <div class="table-responsive">
+    <table class="req-table" id="reqTable">
+      <thead>
+        <tr>
+          {% if current_user.role in ['admin', 'purchase_manager'] %}
+          <th style="width:36px;"><input type="checkbox" id="selectAll" title="Select all"></th>
+          {% endif %}
+          <th>#</th>
+          <th>Item Name</th>
+          <th>Requester</th>
+          <th>Vendor</th>
+          <th>Qty</th>
+          <th>Urgency</th>
+          <th>Date</th>
+          <th>Status</th>
+          <th style="text-align:center;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in all_requests %}
+        <tr
+          data-status="{{ req.status }}"
+          data-requester="{{ req.requester.name | lower }}"
+          data-urgency="{{ req.urgency }}"
+          data-search="{{ req.item_name | lower }} {{ (req.vendor.name if req.vendor else '') | lower }} {{ req.requester.name | lower }}"
+          data-vendor="{{ req.vendor.name if req.vendor else '' }}"
+          class="req-row"
+        >
+          {% if current_user.role in ['admin', 'purchase_manager'] %}
+          <td>
+            <input type="checkbox" class="req-checkbox"
+              value="{{ req.id }}"
+              data-status="{{ req.status }}"
+              data-vendor="{{ req.vendor.name if req.vendor else '' }}">
+          </td>
+          {% endif %}
+
+          <td style="color:#94a3b8; font-size:.75rem;">{{ req.id }}</td>
+
+          <td>
+            <div style="font-weight:700; color:#1e293b;">{{ req.item_name }}</div>
+            {% if req.catalog_number %}
+            <div style="font-size:.72rem; color:#94a3b8;"><i class="fas fa-barcode me-1"></i>{{ req.catalog_number }}</div>
+            {% endif %}
+          </td>
+
+          <td>
+            <div style="font-weight:600;">{{ req.requester.name }}</div>
+            {% if req.requester.department %}
+            <div style="font-size:.72rem; color:#94a3b8;">{{ req.requester.department }}</div>
+            {% endif %}
+          </td>
+
+          <td>{{ req.vendor.name if req.vendor else '—' }}</td>
+          <td><strong>{{ req.quantity }}</strong></td>
+
+          <td>
+            <span class="urgency-pill u-{{ req.urgency }}">
+              {% if req.urgency == 'critical' %}<i class="fas fa-fire"></i>
+              {% elif req.urgency == 'high' %}<i class="fas fa-arrow-up"></i>
+              {% elif req.urgency == 'normal' %}<i class="fas fa-minus"></i>
+              {% else %}<i class="fas fa-arrow-down"></i>{% endif %}
+              {{ req.urgency | capitalize }}
+            </span>
+          </td>
+
+          <td style="white-space:nowrap; font-size:.8rem;">
+            {{ req.date_requested.strftime('%d %b %Y') }}<br>
+            <span style="color:#94a3b8; font-size:.72rem;">{{ req.date_requested.strftime('%H:%M') }}</span>
+          </td>
+
+          <td>
+            <span class="status-pill s-{{ req.status }}">
+              {% if req.status == 'new' %}<i class="fas fa-clock"></i>
+              {% elif req.status == 'approved' %}<i class="fas fa-check"></i>
+              {% elif req.status == 'ordered' %}<i class="fas fa-shopping-cart"></i>
+              {% elif req.status == 'received' %}<i class="fas fa-box"></i>
+              {% elif req.status == 'denied' %}<i class="fas fa-times"></i>{% endif %}
+              {{ req.status | capitalize }}
+            </span>
+          </td>
+
+          <td>
+            <div style="display:flex; gap:.35rem; justify-content:center;">
+              <a href="{{ url_for('requests.view_request', request_id=req.id) }}"
+                 class="act-btn act-view" title="View Details"><i class="fas fa-eye"></i></a>
+
+              {% if req.status == 'new' and (req.requester_id == current_user.id or current_user.role == 'admin') %}
+              <a href="{{ url_for('requests.edit_request', request_id=req.id) }}"
+                 class="act-btn act-edit" title="Edit"><i class="fas fa-pen"></i></a>
+              {% endif %}
+
+              {% if req.status == 'approved' and current_user.role in ['admin', 'purchase_manager'] %}
+              <a href="{{ url_for('requests.create_po_from_request', request_id=req.id) }}"
+                 class="act-btn act-po" title="Create PO"><i class="fas fa-file-invoice"></i></a>
+              {% endif %}
+
+              {% if req.status in ['new', 'approved'] and (req.requester_id == current_user.id or current_user.role == 'admin') %}
+              <a href="{{ url_for('requests.delete_request', request_id=req.id) }}"
+                 class="act-btn act-del" title="Delete"
+                 onclick="return confirm('Delete request for {{ req.item_name }}?')">
+                <i class="fas fa-trash"></i>
+              </a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div id="noResults" style="display:none;" class="empty-state">
+    <div class="empty-icon"><i class="fas fa-search"></i></div>
+    <h5>No requests match your filters</h5>
+    <p>Try adjusting your search or filter criteria.</p>
+  </div>
+
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon"><i class="fas fa-clipboard"></i></div>
+    <h5>No item requests yet</h5>
+    <p>{% if current_user.role in ['admin','staff'] %}Create your first item request to get started.{% else %}No requests have been submitted yet.{% endif %}</p>
+    {% if current_user.role in ['admin', 'staff'] %}
+    <a href="{{ url_for('requests.create_request') }}" class="btn-rh-primary mt-2" style="margin:0 auto;">
+      <i class="fas fa-plus-circle"></i> New Request
+    </a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const rows          = Array.from(document.querySelectorAll('.req-row'));
+  const searchInput   = document.getElementById('searchInput');
+  const requesterFilt = document.getElementById('requesterFilter');
+  const urgencyFilt   = document.getElementById('urgencyFilter');
+  const pills         = document.querySelectorAll('.stat-pill');
+  const noResults     = document.getElementById('noResults');
+  const countBadge    = document.getElementById('visibleCount');
+  const selectAll     = document.getElementById('selectAll');
+  const bulkBar       = document.getElementById('bulkBar');
+  const bulkCount     = document.getElementById('bulkCount');
+  const btnCreatePO   = document.getElementById('btnCreatePO');
+  const btnConfirmPO  = document.getElementById('btnConfirmPO');
+  let   activeFilter  = 'all';
+
+  // ── Pill filter ───────────────────────────────────────────────────────────
+  pills.forEach(p => p.addEventListener('click', () => {
+    pills.forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+    activeFilter = p.dataset.filter;
+    applyAll();
+  }));
+
+  // ── Input events ──────────────────────────────────────────────────────────
+  [searchInput, requesterFilt, urgencyFilt].forEach(el => el && el.addEventListener('input', applyAll));
+  [searchInput, requesterFilt, urgencyFilt].forEach(el => el && el.addEventListener('change', applyAll));
+
+  function applyAll() {
+    const term     = searchInput   ? searchInput.value.toLowerCase()   : '';
+    const req      = requesterFilt ? requesterFilt.value.toLowerCase() : '';
+    const urgency  = urgencyFilt   ? urgencyFilt.value                 : '';
+
+    let visible = rows.filter(row => {
+      if (activeFilter !== 'all' && row.dataset.status !== activeFilter) return false;
+      if (req     && !row.dataset.requester.includes(req))   return false;
+      if (urgency && row.dataset.urgency !== urgency)         return false;
+      if (term    && !row.dataset.search.includes(term))      return false;
+      return true;
+    });
+
+    rows.forEach(r => r.style.display = 'none');
+    visible.forEach(r => r.style.display = '');
+    if (countBadge) countBadge.textContent = visible.length + ' request' + (visible.length !== 1 ? 's' : '');
+    if (noResults)  noResults.style.display = visible.length === 0 ? 'block' : 'none';
+  }
+
+  // ── Select all ────────────────────────────────────────────────────────────
+  if (selectAll) {
+    selectAll.addEventListener('change', function () {
+      document.querySelectorAll('.req-checkbox').forEach(cb => {
+        const row = cb.closest('tr');
+        if (row.style.display !== 'none') cb.checked = this.checked;
+      });
+      updateBulkBar();
+    });
+  }
+
+  document.querySelectorAll('.req-checkbox').forEach(cb =>
+    cb.addEventListener('change', updateBulkBar));
+
+  function updateBulkBar() {
+    const checked = document.querySelectorAll('.req-checkbox:checked');
+    if (bulkBar)   bulkBar.classList.toggle('visible', checked.length > 0);
+    if (bulkCount) bulkCount.textContent = checked.length;
+  }
+
+  // ── Create PO from selected ───────────────────────────────────────────────
+  function launchPO() {
+    const checked = Array.from(document.querySelectorAll('.req-checkbox:checked'));
+    if (!checked.length) { alert('Select at least one request.'); return; }
+
+    const notApproved = checked.filter(cb => cb.dataset.status !== 'approved');
+    if (notApproved.length) { alert('Only approved requests can be added to a PO. Please select only approved items.'); return; }
+
+    const vendors = [...new Set(checked.map(cb => cb.dataset.vendor).filter(Boolean))];
+    if (vendors.length > 1) { alert('All selected requests must be from the same vendor.'); return; }
+
+    const ids = checked.map(cb => cb.value).join(',');
+    window.location.href = "{{ url_for('requests.purchase_order_request') }}?request_ids=" + ids;
+  }
+
+  if (btnCreatePO)  btnCreatePO.addEventListener('click',  launchPO);
+  if (btnConfirmPO) btnConfirmPO.addEventListener('click', launchPO);
+
+  applyAll();
+});
+</script>
+{% endblock %}

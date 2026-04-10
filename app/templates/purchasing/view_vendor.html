@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block title %}Vendor Details - LABMATE{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2>Vendor: {{ vendor.name }}</h2>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('purchasing.vendors') }}">Vendors</a></li>
+                <li class="breadcrumb-item active">{{ vendor.name }}</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<!-- Vendor Details Card -->
+<div class="card shadow mb-4">
+    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">Vendor Details</h5>
+        <div>
+            <a href="{{ url_for('purchasing.edit_vendor', vendor_id=vendor.id) }}" class="btn btn-light btn-sm">
+                <i class="fas fa-edit"></i> Edit
+            </a>
+            <a href="{{ url_for('purchasing.delete_vendor', vendor_id=vendor.id) }}" class="btn btn-danger btn-sm delete-confirm">
+                <i class="fas fa-trash"></i> Delete
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <p><strong>Name:</strong> {{ vendor.name }}</p>
+                <p><strong>Contact Person:</strong> {{ vendor.contact_person or 'Not specified' }}</p>
+                <p><strong>Email:</strong> {{ vendor.email or 'Not specified' }}</p>
+                <p><strong>Phone:</strong> {{ vendor.phone or 'Not specified' }}</p>
+            </div>
+            <div class="col-md-6">
+                <p><strong>Address:</strong> {{ vendor.address or 'Not specified' }}</p>
+                <p><strong>Items Supplied:</strong> {{ vendor.inventory_items|length }}</p>
+                <p><strong>Purchase Orders:</strong> {{ vendor.purchase_orders|length }}</p>
+                <p><strong>Added on:</strong> {{ vendor.created_at.strftime('%Y-%m-%d') }}</p>
+                <p><strong>GST No.:</strong> {{ vendor.gst_no or 'Not specified' }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Action Buttons -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <a href="{{ url_for('purchasing.view_vendor_items', vendor_id=vendor.id) }}" class="btn btn-primary">
+            <i class="fas fa-boxes"></i> View Items
+        </a>
+        <a href="{{ url_for('create_purchase_order', vendor_id=vendor.id) }}" class="btn btn-success">
+            <i class="fas fa-shopping-cart"></i> Create Purchase Order
+        </a>
+    </div>
+</div>
+
+<!-- Recent Purchase Orders -->
+<div class="card shadow mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="card-title mb-0">Recent Purchase Orders</h5>
+    </div>
+    <div class="card-body">
+        {% if vendor.purchase_orders %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>PO Number</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                        <th>Total</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% set po_count = 0 %}
+                    {% for po in vendor.purchase_orders|sort(attribute='date', reverse=True) %}
+                    {% if po_count < 5 %}
+                    <tr>
+                        <td>{{ po.po_number }}</td>
+                        <td>{{ po.date.strftime('%Y-%m-%d') }}</td>
+                        <td>
+                            <span class="badge {% if po.status == 'draft' %}bg-secondary{% elif po.status == 'sent' %}bg-primary{% elif po.status == 'received' %}bg-success{% else %}bg-danger{% endif %}">
+                                {{ po.status|capitalize }}
+                            </span>
+                        </td>
+                        <td>${{ "%.2f"|format(po.total) }}</td>
+                        <td>
+                            <a href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}" class="btn btn-sm btn-primary">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                            <a href="{{ url_for('purchasing.download_po_pdf', po_id=po.id) }}" class="btn btn-sm btn-info">
+                                <i class="fas fa-download"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% set po_count = po_count + 1 %}
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle"></i> No purchase orders for this vendor yet.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Recent Bills -->
+<div class="card shadow">
+    <div class="card-header bg-primary text-white">
+        <h5 class="card-title mb-0">Recent Bills</h5>
+    </div>
+    <div class="card-body">
+        {% if vendor.bills %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Bill Number</th>
+                        <th>Date</th>
+                        <th>Amount</th>
+                        <th>Payment Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% set bill_count = 0 %}
+                    {% for bill in vendor.bills|sort(attribute='date', reverse=True) %}
+                    {% if bill_count < 5 %}
+                    <tr>
+                        <td>{{ bill.bill_number }}</td>
+                        <td>{{ bill.date.strftime('%Y-%m-%d') }}</td>
+                        <td>${{ "%.2f"|format(bill.total_amount) }}</td>
+                        <td>
+                            <span class="badge {% if bill.payment_status == 'pending' %}bg-warning{% else %}bg-success{% endif %}">
+                                {{ bill.payment_status|capitalize }}
+                            </span>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('purchasing.view_bill', bill_id=bill.id) }}" class="btn btn-sm btn-primary">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                            {% if bill.payment_status == 'pending' %}
+                            <a href="{{ url_for('mark_bill_paid', bill_id=bill.id) }}" class="btn btn-sm btn-success">
+                                <i class="fas fa-check"></i> Mark Paid
+                            </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% set bill_count = bill_count + 1 %}
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle"></i> No bills for this vendor yet.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

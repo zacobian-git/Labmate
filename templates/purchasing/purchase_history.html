@@ -8,8 +8,8 @@
         <h2>Purchase History</h2>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('purchase_orders') }}">Purchase Orders</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('purchasing.purchase_orders') }}">Purchase Orders</a></li>
                 <li class="breadcrumb-item active">Purchase History</li>
             </ol>
         </nav>
@@ -95,14 +95,14 @@
                             </span>
                         </td>
                         <td>
-                            <a href="{{ url_for('view_purchase_order', po_id=po.id) }}" class="btn btn-sm btn-primary">
+                            <a href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}" class="btn btn-sm btn-primary">
                                 <i class="fas fa-eye"></i>
                             </a>
-                            <a href="{{ url_for('download_po_pdf', po_id=po.id) }}" class="btn btn-sm btn-info">
+                            <a href="{{ url_for('purchasing.download_po_pdf', po_id=po.id) }}" class="btn btn-sm btn-info">
                                 <i class="fas fa-download"></i>
                             </a>
                             {% if po.status == 'sent' %}
-                            <a href="{{ url_for('mark_po_received', po_id=po.id) }}" class="btn btn-sm btn-success">
+                            <a href="{{ url_for('purchasing.mark_po_received', po_id=po.id) }}" class="btn btn-sm btn-success">
                                 <i class="fas fa-check"></i> Received
                             </a>
                             {% endif %}

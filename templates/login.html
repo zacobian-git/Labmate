@@ -17,7 +17,7 @@
                 </div>
             </div>
             <div class="card-body p-5 bg-white">
-                <form method="POST" action="{{ url_for('login') }}" autocomplete="off">
+                <form method="POST" action="{{ url_for('auth.login') }}" autocomplete="off">
                     {{ form.hidden_tag() }}
                     <div class="mb-4">
                         <label for="email" class="form-label fw-semibold"><i class="fas fa-envelope me-2 text-primary"></i>Email Address</label>

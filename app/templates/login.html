@@ -1,0 +1,347 @@
+{% extends "base.html" %}
+{% set hide_navbar = True %}
+{% block title %}Sign In — LABMATE{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* ── Reset page chrome ─────────────────────────────────────────────────── */
+  body { background: #0f172a; }
+
+  /* ── Full-viewport split layout ────────────────────────────────────────── */
+  .login-wrap {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  @media (max-width: 768px) {
+    .login-wrap { grid-template-columns: 1fr; }
+    .login-panel { display: none; }
+  }
+
+  /* ── Left decorative panel ──────────────────────────────────────────────── */
+  .login-panel {
+    background: linear-gradient(145deg, #1e3a5f 0%, #0f172a 60%, #1a1040 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 4rem 3.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .login-panel::before {
+    content: '';
+    position: absolute;
+    width: 420px; height: 420px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(59,130,246,.18) 0%, transparent 70%);
+    top: -80px; left: -80px;
+    pointer-events: none;
+  }
+  .login-panel::after {
+    content: '';
+    position: absolute;
+    width: 320px; height: 320px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(139,92,246,.14) 0%, transparent 70%);
+    bottom: -60px; right: -60px;
+    pointer-events: none;
+  }
+  .panel-logo {
+    width: 52px; height: 52px;
+    background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 2.5rem;
+    box-shadow: 0 8px 24px rgba(59,130,246,.35);
+  }
+  .panel-logo i { font-size: 1.5rem; color: #fff; }
+  .panel-headline {
+    font-size: 2.4rem;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #f1f5f9;
+    margin-bottom: 1rem;
+    letter-spacing: -.5px;
+  }
+  .panel-headline span {
+    background: linear-gradient(90deg, #60a5fa, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .panel-sub {
+    color: #94a3b8;
+    font-size: .95rem;
+    line-height: 1.7;
+    max-width: 340px;
+    margin-bottom: 2.5rem;
+  }
+  .panel-stats {
+    display: flex;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+  }
+  .stat-pill {
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 50px;
+    padding: .45rem 1rem;
+    display: flex; align-items: center; gap: .5rem;
+    color: #cbd5e1;
+    font-size: .82rem;
+    backdrop-filter: blur(6px);
+  }
+  .stat-pill i { color: #60a5fa; font-size: .85rem; }
+
+  /* ── Right form panel ───────────────────────────────────────────────────── */
+  .login-form-side {
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 3rem 2rem;
+  }
+  .form-box {
+    width: 100%;
+    max-width: 400px;
+  }
+  .form-logo-wrap {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-bottom: 2.5rem;
+  }
+  .form-logo-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .form-logo-icon i { color: #fff; font-size: 1.1rem; }
+  .form-logo-text {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -.3px;
+  }
+  .form-logo-text span { color: #3b82f6; }
+
+  .form-title {
+    font-size: 1.65rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin-bottom: .35rem;
+    letter-spacing: -.4px;
+  }
+  .form-subtitle {
+    color: #64748b;
+    font-size: .9rem;
+    margin-bottom: 2rem;
+  }
+
+  /* ── Inputs ─────────────────────────────────────────────────────────────── */
+  .field-label {
+    font-size: .8rem;
+    font-weight: 700;
+    color: #374151;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    margin-bottom: .45rem;
+    display: block;
+  }
+  .input-shell {
+    position: relative;
+    margin-bottom: 1.25rem;
+  }
+  .input-shell .field-icon {
+    position: absolute;
+    left: 14px; top: 50%; transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: .9rem;
+    pointer-events: none;
+    transition: color .2s;
+  }
+  .input-shell input {
+    width: 100%;
+    padding: .75rem 2.8rem .75rem 2.6rem;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 10px;
+    font-size: .95rem;
+    color: #0f172a;
+    background: #f8fafc;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s, background .2s;
+  }
+  .input-shell input:focus {
+    border-color: #3b82f6;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(59,130,246,.12);
+  }
+  .input-shell input:focus ~ .field-icon { color: #3b82f6; }
+  .input-shell .toggle-pw {
+    position: absolute;
+    right: 14px; top: 50%; transform: translateY(-50%);
+    color: #94a3b8;
+    cursor: pointer;
+    font-size: .9rem;
+    transition: color .2s;
+  }
+  .input-shell .toggle-pw:hover { color: #3b82f6; }
+  .field-error {
+    color: #ef4444;
+    font-size: .78rem;
+    margin-top: .3rem;
+    display: flex; align-items: center; gap: .3rem;
+  }
+
+  /* ── Submit button ───────────────────────────────────────────────────────── */
+  .btn-signin {
+    width: 100%;
+    padding: .8rem;
+    background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: .3px;
+    cursor: pointer;
+    transition: opacity .2s, transform .15s, box-shadow .2s;
+    box-shadow: 0 4px 14px rgba(59,130,246,.35);
+    margin-top: .5rem;
+  }
+  .btn-signin:hover {
+    opacity: .92;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(59,130,246,.45);
+  }
+  .btn-signin:active { transform: translateY(0); }
+
+  /* ── Flash alerts ────────────────────────────────────────────────────────── */
+  .login-alert {
+    border-radius: 10px;
+    font-size: .88rem;
+    padding: .7rem 1rem;
+    margin-bottom: 1.25rem;
+    display: flex; align-items: center; gap: .6rem;
+    border: none;
+  }
+  .login-alert.danger  { background: #fef2f2; color: #b91c1c; }
+  .login-alert.success { background: #f0fdf4; color: #15803d; }
+  .login-alert.info    { background: #eff6ff; color: #1d4ed8; }
+  .login-alert.warning { background: #fffbeb; color: #b45309; }
+
+  /* ── Footer ──────────────────────────────────────────────────────────────── */
+  .form-footer {
+    margin-top: 2rem;
+    text-align: center;
+    color: #94a3b8;
+    font-size: .78rem;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="login-wrap">
+
+  <!-- ── Left panel ──────────────────────────────────────────────────────── -->
+  <div class="login-panel">
+    <div class="panel-logo">
+      <i class="fas fa-flask"></i>
+    </div>
+    <h1 class="panel-headline">
+      Smart Lab<br><span>Inventory</span><br>Management
+    </h1>
+    <p class="panel-sub">
+      A unified platform to track reagents, manage purchase orders,
+      monitor stock levels, and keep your laboratory running smoothly.
+    </p>
+    <div class="panel-stats">
+      <div class="stat-pill"><i class="fas fa-boxes"></i> Inventory tracking</div>
+      <div class="stat-pill"><i class="fas fa-file-invoice"></i> Purchase orders</div>
+      <div class="stat-pill"><i class="fas fa-chart-bar"></i> Reports</div>
+      <div class="stat-pill"><i class="fas fa-bell"></i> Alerts</div>
+    </div>
+  </div>
+
+  <!-- ── Right form ──────────────────────────────────────────────────────── -->
+  <div class="login-form-side">
+    <div class="form-box">
+
+      <!-- Logo mark -->
+      <div class="form-logo-wrap">
+        <div class="form-logo-icon"><i class="fas fa-flask"></i></div>
+        <div class="form-logo-text">LAB<span>MATE</span></div>
+      </div>
+
+      <h2 class="form-title">Welcome back</h2>
+      <p class="form-subtitle">Sign in to your account to continue</p>
+
+      <!-- Flash messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="login-alert {{ category }}">
+              <i class="fas fa-{% if category == 'danger' %}exclamation-circle{% elif category == 'success' %}check-circle{% elif category == 'warning' %}exclamation-triangle{% else %}info-circle{% endif %}"></i>
+              {{ message }}
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <!-- Form -->
+      <form method="POST" action="{{ url_for('auth.login') }}" novalidate>
+        {{ form.hidden_tag() }}
+
+        <!-- Email -->
+        <label class="field-label" for="email">Email address</label>
+        <div class="input-shell">
+          {{ form.email(id="email", placeholder="you@example.com", autofocus=true) }}
+          <i class="fas fa-envelope field-icon"></i>
+        </div>
+        {% if form.email.errors %}
+          {% for error in form.email.errors %}
+            <div class="field-error"><i class="fas fa-exclamation-circle"></i>{{ error }}</div>
+          {% endfor %}
+        {% endif %}
+
+        <!-- Password -->
+        <label class="field-label" for="password" style="margin-top:.25rem;">Password</label>
+        <div class="input-shell">
+          {{ form.password(id="password", placeholder="••••••••") }}
+          <i class="fas fa-lock field-icon"></i>
+          <i class="fas fa-eye-slash toggle-pw" id="togglePw"></i>
+        </div>
+        {% if form.password.errors %}
+          {% for error in form.password.errors %}
+            <div class="field-error"><i class="fas fa-exclamation-circle"></i>{{ error }}</div>
+          {% endfor %}
+        {% endif %}
+
+        <button type="submit" class="btn-signin">
+          <i class="fas fa-sign-in-alt me-2"></i>Sign in
+        </button>
+      </form>
+
+      <div class="form-footer">
+        &copy; {{ now.year }} LABMATE &mdash; Laboratory Inventory System
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const togglePw = document.getElementById('togglePw');
+  const pwInput  = document.getElementById('password');
+  if (togglePw && pwInput) {
+    togglePw.addEventListener('click', () => {
+      const show = pwInput.type === 'password';
+      pwInput.type = show ? 'text' : 'password';
+      togglePw.classList.toggle('fa-eye-slash', !show);
+      togglePw.classList.toggle('fa-eye', show);
+    });
+  }
+</script>
+{% endblock %}

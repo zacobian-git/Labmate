@@ -4,7 +4,7 @@
     <div class="row mb-4">
         <div class="col-12 d-flex justify-content-between align-items-center">
             <h2 class="mb-0"><i class="fas fa-file-invoice-dollar text-primary me-2"></i>Bill Details</h2>
-            <a href="{{ url_for('bills') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-1"></i>Back to Bills</a>
+            <a href="{{ url_for('purchasing.bills') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-1"></i>Back to Bills</a>
         </div>
     </div>
     <div class="row g-4">
@@ -25,7 +25,7 @@
                         <dt class="col-sm-4">Purchase Order</dt>
                         <dd class="col-sm-8">
                             {% if bill.purchase_order %}
-                                <a href="{{ url_for('view_purchase_order', po_id=bill.purchase_order.id) }}" class="link-primary">{{ bill.purchase_order.po_number }}</a>
+                                <a href="{{ url_for('purchasing.view_purchase_order', po_id=bill.purchase_order.id) }}" class="link-primary">{{ bill.purchase_order.po_number }}</a>
                             {% else %}N/A{% endif %}
                         </dd>
                         <dt class="col-sm-4">Date</dt>
@@ -57,7 +57,7 @@
                 </div>
                 <div class="card-body text-center">
                     {% if bill.file_path %}
-                        <a href="{{ url_for('download_bill_file', bill_id=bill.id) }}" class="btn btn-success mb-2">
+                        <a href="{{ url_for('purchasing.download_bill_file', bill_id=bill.id) }}" class="btn btn-success mb-2">
                             <i class="fas fa-download me-1"></i>Download Bill File
                         </a>
                     {% else %}
@@ -83,7 +83,7 @@
                     {% if bill.vendor.address %}
                         <div><i class="fas fa-map-marker-alt me-1"></i>{{ bill.vendor.address }}</div>
                     {% endif %}
-                    <a href="{{ url_for('view_vendor', vendor_id=bill.vendor.id) }}" class="btn btn-outline-secondary btn-sm mt-2"><i class="fas fa-external-link-alt me-1"></i>View Vendor</a>
+                    <a href="{{ url_for('purchasing.view_vendor', vendor_id=bill.vendor.id) }}" class="btn btn-outline-secondary btn-sm mt-2"><i class="fas fa-external-link-alt me-1"></i>View Vendor</a>
                 </div>
             </div>
             <div class="card shadow-sm border-0">

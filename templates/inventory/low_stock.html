@@ -35,7 +35,7 @@
                     <div class="modal fade" id="requestModal{{ item.id }}" tabindex="-1" aria-labelledby="requestModalLabel{{ item.id }}" aria-hidden="true">
                       <div class="modal-dialog modal-lg">
                         <div class="modal-content">
-                          <form method="post" action="{{ url_for('request_low_stock_item', item_id=item.id) }}">
+                          <form method="post" action="{{ url_for('inventory.request_low_stock_item', item_id=item.id) }}">
                             <div class="modal-header">
                               <h5 class="modal-title" id="requestModalLabel{{ item.id }}">Request Item: {{ item.item_name }}</h5>
                               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>

@@ -8,8 +8,8 @@
         <h2>Edit Bill</h2>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('bills') }}">Bills</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('purchasing.bills') }}">Bills</a></li>
                 <li class="breadcrumb-item active">Edit Bill</li>
             </ol>
         </nav>
@@ -145,7 +145,7 @@
                         {% endif %}
                     </div>
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <a href="{{ url_for('bills') }}" class="btn btn-outline-secondary">Cancel</a>
+                        <a href="{{ url_for('purchasing.bills') }}" class="btn btn-outline-secondary">Cancel</a>
                         {{ form.submit(class="btn btn-primary", value="Update Bill") }}
                     </div>
                 </form>

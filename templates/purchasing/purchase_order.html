@@ -6,7 +6,7 @@
 <div class="row mb-4">
     <div class="col-md-12 d-flex justify-content-between align-items-center">
         <h2>Purchase Orders</h2>
-        <a href="{{ url_for('create_purchase_order') }}" class="btn btn-primary">
+        <a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-primary">
             <i class="fas fa-plus"></i> Create New PO
         </a>
     </div>
@@ -83,19 +83,19 @@
                         <td>{{ po.approved_by.name if po.approved_by else 'N/A' }}</td>
                         <td>
                             <div class="btn-group btn-group-sm">
-                                <a href="{{ url_for('view_purchase_order', po_id=po.id) }}" class="btn btn-outline-primary" data-bs-toggle="tooltip" title="View PO">
+                                <a href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}" class="btn btn-outline-primary" data-bs-toggle="tooltip" title="View PO">
                                     <i class="fas fa-eye"></i>
                                 </a>
                                 {% if po.status == 'draft' %}
-                                <a href="{{ url_for('edit_purchase_order', po_id=po.id) }}" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Edit PO">
+                                <a href="{{ url_for('purchasing.edit_purchase_order', po_id=po.id) }}" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Edit PO">
                                     <i class="fas fa-edit"></i>
                                 </a>
                                 {% endif %}
-                                <a href="{{ url_for('download_po_pdf', po_id=po.id) }}" class="btn btn-outline-info" data-bs-toggle="tooltip" title="Download PDF">
+                                <a href="{{ url_for('purchasing.download_po_pdf', po_id=po.id) }}" class="btn btn-outline-info" data-bs-toggle="tooltip" title="Download PDF">
                                     <i class="fas fa-file-pdf"></i>
                                 </a>
                                 {% if po.status == 'sent' %}
-                                <a href="{{ url_for('mark_po_received', po_id=po.id) }}" class="btn btn-outline-success" data-bs-toggle="tooltip" title="Mark as Received">
+                                <a href="{{ url_for('purchasing.mark_po_received', po_id=po.id) }}" class="btn btn-outline-success" data-bs-toggle="tooltip" title="Mark as Received">
                                     <i class="fas fa-check"></i>
                                 </a>
                                 <a href="{{ url_for('create_bill', po_id=po.id) }}" class="btn btn-outline-warning" data-bs-toggle="tooltip" title="Create Bill">
@@ -103,7 +103,7 @@
                                 </a>
                                 {% endif %}
                                 {% if po.status == 'draft' %}
-                                <form action="{{ url_for('delete_purchase_order', po_id=po.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Are you sure you want to delete this PO?');">
+                                <form action="{{ url_for('purchasing.delete_purchase_order', po_id=po.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Are you sure you want to delete this PO?');">
                                     <button type="submit" class="btn btn-outline-danger" data-bs-toggle="tooltip" title="Delete PO">
                                         <i class="fas fa-trash"></i>
                                     </button>
@@ -121,7 +121,7 @@
             <i class="fas fa-file-invoice fa-4x text-muted mb-3"></i>
             <h4 class="text-muted">No purchase orders found</h4>
             <p>Start by creating your first purchase order</p>
-            <a href="{{ url_for('create_purchase_order') }}" class="btn btn-primary mt-2">
+            <a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-primary mt-2">
                 <i class="fas fa-plus"></i> Create New PO
             </a>
         </div>

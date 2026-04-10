@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Import Result - LABMATE{% endblock %}
+{% block content %}
+<div class="container mt-4">
+    <h2>Import Inventory Result</h2>
+    {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+        <a href="{{ url_for('inventory.import_inventory') }}" class="btn btn-secondary mt-2">Back to Import</a>
+    {% else %}
+        <div class="alert alert-success">
+            <strong>Import Summary:</strong><br>
+            Added: <strong>{{ added }}</strong><br>
+            Skipped: <strong>{{ skipped }}</strong><br>
+            Overwritten: <strong>{{ overwritten }}</strong>
+        </div>
+        <h5 class="mt-4">Details</h5>
+        <table class="table table-bordered table-sm">
+            <thead>
+                <tr>
+                    <th>Row</th>
+                    <th>Action</th>
+                    <th>Reason</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in details %}
+                <tr>
+                    <td>{{ d.row }}</td>
+                    <td>{{ d.action }}</td>
+                    <td>{{ d.reason if d.reason else '' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <a href="{{ url_for('inventory.inventory') }}" class="btn btn-primary mt-2">Back to Inventory</a>
+    {% endif %}
+</div>
+{% endblock %}

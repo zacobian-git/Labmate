@@ -1,0 +1,415 @@
+{% extends "base.html" %}
+{% block title %}Bill #{{ bill.bill_number or bill.id }} — LABMATE{% endblock %}
+
+{% block extra_css %}
+<style>
+body { background: #f0f4f8; }
+
+/* ── Header band ─────────────────────────────────────────────────────────── */
+.bill-header {
+  background: linear-gradient(120deg, #1b5e20 0%, #2e7d32 50%, #00897b 100%);
+  border-radius: 18px; padding: 1.6rem 2rem; margin-bottom: 1.6rem;
+  position: relative; overflow: hidden;
+}
+.bill-header::after {
+  content:''; position:absolute; width:260px; height:260px; border-radius:50%;
+  background:rgba(255,255,255,.06); right:-50px; top:-70px; pointer-events:none;
+}
+.bill-header h1 { font-size:1.45rem; font-weight:800; color:#fff; margin:0; }
+.bill-header p  { color:rgba(255,255,255,.7); margin:.25rem 0 0; font-size:.88rem; }
+
+.btn-back {
+  background:rgba(255,255,255,.15); color:#fff;
+  border:1.5px solid rgba(255,255,255,.35); border-radius:50px;
+  font-size:.82rem; font-weight:600; padding:.4rem 1rem;
+  display:inline-flex; align-items:center; gap:.4rem;
+  transition:all .18s; text-decoration:none;
+}
+.btn-back:hover { background:rgba(255,255,255,.25); color:#fff; }
+
+/* ── Payment status badge ────────────────────────────────────────────────── */
+.pay-badge {
+  display:inline-flex; align-items:center; gap:.45rem;
+  padding:.4rem 1.1rem; border-radius:50px; font-size:.88rem; font-weight:700;
+}
+.pay-paid    { background:#e8f5e9; color:#1b5e20; }
+.pay-pending { background:#fff8e1; color:#e65100; }
+
+/* ── Info cards ──────────────────────────────────────────────────────────── */
+.info-card {
+  background:#fff; border-radius:16px;
+  box-shadow:0 2px 12px rgba(0,0,0,.07);
+  overflow:visible; margin-bottom:1.2rem;
+}
+.info-card-header {
+  padding:.85rem 1.3rem; border-bottom:1px solid #f1f5f9;
+  display:flex; align-items:center; gap:.5rem;
+  font-size:.88rem; font-weight:700; color:#1e293b; border-radius:16px 16px 0 0;
+}
+.info-card-header i { font-size:.85rem; }
+.info-card-body { padding:1.2rem 1.3rem; }
+
+/* ── Field rows ──────────────────────────────────────────────────────────── */
+.field-row {
+  display:flex; align-items:flex-start; gap:.75rem;
+  padding:.6rem 0; border-bottom:1px solid #f8fafc;
+}
+.field-row:last-child { border-bottom:none; }
+.field-label {
+  font-size:.72rem; font-weight:700; text-transform:uppercase;
+  letter-spacing:.5px; color:#94a3b8; min-width:130px; flex-shrink:0; padding-top:.15rem;
+}
+.field-value { font-size:.88rem; color:#1e293b; font-weight:500; flex:1; }
+
+/* ── Amount summary box ──────────────────────────────────────────────────── */
+.amount-box {
+  background: linear-gradient(135deg, #e8f5e9, #f1f8e9);
+  border: 1.5px solid #c8e6c9; border-radius: 14px; padding: 1.4rem;
+}
+.amount-row {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:.45rem 0; border-bottom:1px solid rgba(0,0,0,.05); font-size:.88rem;
+}
+.amount-row:last-child { border-bottom:none; }
+.amount-row .alabel { color:#546e7a; font-weight:600; }
+.amount-row .avalue { font-weight:700; color:#1e293b; }
+.amount-total {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:.7rem 1rem; border-radius:10px; margin-top:.6rem;
+  background: linear-gradient(135deg,#1b5e20,#2e7d32); color:#fff;
+}
+.amount-total .alabel { color:rgba(255,255,255,.85); font-weight:700; font-size:.9rem; }
+.amount-total .avalue { font-weight:900; font-size:1.15rem; }
+
+/* ── Payment status card ─────────────────────────────────────────────────── */
+.payment-paid {
+  background: linear-gradient(135deg,#e8f5e9,#f1f8e9);
+  border:1.5px solid #a5d6a7; border-radius:14px; padding:1.3rem;
+  text-align:center;
+}
+.payment-pending {
+  background: linear-gradient(135deg,#fff8e1,#fff3e0);
+  border:1.5px solid #ffe082; border-radius:14px; padding:1.3rem;
+  text-align:center;
+}
+.pay-icon {
+  width:52px; height:52px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.4rem; margin:0 auto .8rem;
+}
+.pay-icon-paid    { background:#c8e6c9; color:#1b5e20; }
+.pay-icon-pending { background:#ffe082; color:#e65100; }
+.pay-status-text  { font-size:1rem; font-weight:800; margin-bottom:.3rem; }
+.pay-sub          { font-size:.8rem; color:#64748b; }
+
+/* ── Vendor card ─────────────────────────────────────────────────────────── */
+.vendor-detail {
+  display:flex; align-items:center; gap:.6rem;
+  padding:.5rem 0; font-size:.85rem; color:#334155;
+  border-bottom:1px solid #f8fafc;
+}
+.vendor-detail:last-child { border-bottom:none; }
+.vendor-detail i { width:16px; text-align:center; color:#94a3b8; font-size:.8rem; }
+
+/* ── File card ───────────────────────────────────────────────────────────── */
+.file-box {
+  background:#f8fafc; border:2px dashed #e2e8f0; border-radius:12px;
+  padding:1.5rem; text-align:center;
+}
+.file-box.has-file { border-color:#a5d6a7; background:#f1f8e9; }
+
+/* ── Action bar ──────────────────────────────────────────────────────────── */
+.action-bar {
+  background:#fff; border-radius:16px; padding:1rem 1.4rem;
+  box-shadow:0 2px 12px rgba(0,0,0,.07); margin-top:1.2rem;
+  display:flex; flex-wrap:wrap; gap:.6rem; align-items:center;
+}
+.btn-act {
+  display:inline-flex; align-items:center; gap:.4rem;
+  padding:.5rem 1.1rem; border-radius:50px; font-size:.82rem; font-weight:700;
+  border:none; cursor:pointer; transition:all .18s; text-decoration:none;
+}
+.btn-act:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,.15); }
+.btn-edit   { background:#e8f5e9; color:#2e7d32; }
+.btn-dl     { background:#e3f2fd; color:#1565c0; }
+.btn-delete { background:#fce4ec; color:#c62828; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Header ───────────────────────────────────────────────────────────── -->
+<div class="bill-header">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div>
+      <h1>
+        <i class="fas fa-file-invoice-dollar me-2" style="opacity:.85;"></i>
+        Bill {% if bill.bill_number %}#{{ bill.bill_number }}{% else %}#{{ bill.id }}{% endif %}
+      </h1>
+      <p>
+        {{ bill.vendor.name if bill.vendor else 'Unknown Vendor' }}
+        &mdash; {{ bill.date.strftime('%d %B %Y') }}
+      </p>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      {% if bill.payment_status == 'paid' %}
+        <span class="pay-badge pay-paid">
+          <i class="fas fa-check-circle"></i> Paid
+        </span>
+      {% else %}
+        <span class="pay-badge pay-pending">
+          <i class="fas fa-clock"></i> Pending
+        </span>
+      {% endif %}
+      <a href="{{ url_for('purchasing.bills') }}" class="btn-back">
+        <i class="fas fa-arrow-left"></i> Back to Bills
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- ── Main grid ─────────────────────────────────────────────────────────── -->
+<div class="row g-3">
+
+  <!-- ── Left column ──────────────────────────────────────────────────── -->
+  <div class="col-12 col-lg-7">
+
+    <!-- Bill details -->
+    <div class="info-card">
+      <div class="info-card-header">
+        <i class="fas fa-receipt" style="color:#2e7d32;"></i> Bill Information
+      </div>
+      <div class="info-card-body">
+
+        <div class="field-row">
+          <span class="field-label">Bill Number</span>
+          <span class="field-value" style="font-weight:800; color:#1b5e20; font-size:.95rem;">
+            {{ bill.bill_number or '—' }}
+          </span>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">Vendor</span>
+          <span class="field-value">
+            <a href="{{ url_for('purchasing.view_vendor', vendor_id=bill.vendor.id) }}"
+               style="color:#1565c0; font-weight:700; text-decoration:none;">
+              <i class="fas fa-building me-1" style="color:#94a3b8;"></i>{{ bill.vendor.name }}
+            </a>
+          </span>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">Bill Date</span>
+          <span class="field-value">
+            <i class="fas fa-calendar-alt me-1" style="color:#94a3b8;"></i>
+            {{ bill.date.strftime('%d %B %Y') }}
+          </span>
+        </div>
+
+        {% if bill.purchase_order %}
+        <div class="field-row">
+          <span class="field-label">Purchase Order</span>
+          <span class="field-value">
+            <a href="{{ url_for('purchasing.view_purchase_order', po_id=bill.purchase_order.id) }}"
+               style="color:#1565c0; font-weight:700; text-decoration:none;">
+              <i class="fas fa-file-invoice me-1" style="color:#94a3b8;"></i>
+              {{ bill.purchase_order.po_number }}
+            </a>
+          </span>
+        </div>
+        {% endif %}
+
+        {% if bill.notes %}
+        <div class="field-row">
+          <span class="field-label">Notes</span>
+          <span class="field-value" style="color:#475569;">{{ bill.notes }}</span>
+        </div>
+        {% endif %}
+
+        <div class="field-row">
+          <span class="field-label">Created</span>
+          <span class="field-value" style="color:#94a3b8; font-size:.82rem;">
+            {{ bill.created_at.strftime('%d %b %Y, %H:%M') if bill.created_at else '—' }}
+          </span>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Amount breakdown -->
+    <div class="info-card">
+      <div class="info-card-header">
+        <i class="fas fa-calculator" style="color:#2e7d32;"></i> Amount Breakdown
+      </div>
+      <div class="info-card-body">
+        <div class="amount-box">
+          <div class="amount-row">
+            <span class="alabel"><i class="fas fa-tag me-1"></i> Subtotal</span>
+            <span class="avalue">
+              Rs. {{ '%.2f'|format(bill.total_amount - (bill.tax or 0) - (bill.shipping or 0)) }}
+            </span>
+          </div>
+          {% if bill.tax %}
+          <div class="amount-row">
+            <span class="alabel"><i class="fas fa-percent me-1"></i> Tax</span>
+            <span class="avalue">Rs. {{ '%.2f'|format(bill.tax) }}</span>
+          </div>
+          {% endif %}
+          {% if bill.shipping %}
+          <div class="amount-row">
+            <span class="alabel"><i class="fas fa-truck me-1"></i> Shipping</span>
+            <span class="avalue">Rs. {{ '%.2f'|format(bill.shipping) }}</span>
+          </div>
+          {% endif %}
+          <div class="amount-total">
+            <span class="alabel">TOTAL AMOUNT</span>
+            <span class="avalue">Rs. {{ '%.2f'|format(bill.total_amount) }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Right column ─────────────────────────────────────────────────── -->
+  <div class="col-12 col-lg-5">
+
+    <!-- Payment status -->
+    <div class="info-card">
+      <div class="info-card-header">
+        <i class="fas fa-credit-card" style="color:#2e7d32;"></i> Payment Status
+      </div>
+      <div class="info-card-body">
+        {% if bill.payment_status == 'paid' %}
+        <div class="payment-paid">
+          <div class="pay-icon pay-icon-paid"><i class="fas fa-check-circle"></i></div>
+          <div class="pay-status-text" style="color:#1b5e20;">Payment Completed</div>
+          {% if bill.payment_method %}
+          <div class="pay-sub">
+            <i class="fas fa-credit-card me-1"></i>{{ bill.payment_method }}
+          </div>
+          {% endif %}
+          {% if bill.payment_date %}
+          <div class="pay-sub mt-1">
+            <i class="fas fa-calendar-check me-1"></i>
+            Paid on {{ bill.payment_date.strftime('%d %B %Y') }}
+          </div>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="payment-pending">
+          <div class="pay-icon pay-icon-pending"><i class="fas fa-hourglass-half"></i></div>
+          <div class="pay-status-text" style="color:#e65100;">Payment Pending</div>
+          <div class="pay-sub">This bill has not been paid yet.</div>
+          <a href="{{ url_for('purchasing.edit_bill', bill_id=bill.id) }}"
+             class="btn-act btn-edit mt-3" style="margin:0 auto; display:inline-flex;">
+            <i class="fas fa-check"></i> Mark as Paid
+          </a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Vendor info -->
+    <div class="info-card">
+      <div class="info-card-header">
+        <i class="fas fa-building" style="color:#2e7d32;"></i> Vendor Details
+      </div>
+      <div class="info-card-body">
+        <div style="font-weight:800; font-size:.95rem; color:#1e293b; margin-bottom:.8rem;">
+          {{ bill.vendor.name }}
+        </div>
+        {% if bill.vendor.contact_person %}
+        <div class="vendor-detail">
+          <i class="fas fa-user"></i> {{ bill.vendor.contact_person }}
+        </div>
+        {% endif %}
+        {% if bill.vendor.email %}
+        <div class="vendor-detail">
+          <i class="fas fa-envelope"></i>
+          <a href="mailto:{{ bill.vendor.email }}" style="color:#1565c0; text-decoration:none;">
+            {{ bill.vendor.email }}
+          </a>
+        </div>
+        {% endif %}
+        {% if bill.vendor.phone %}
+        <div class="vendor-detail">
+          <i class="fas fa-phone"></i> {{ bill.vendor.phone }}
+        </div>
+        {% endif %}
+        {% if bill.vendor.gst_no %}
+        <div class="vendor-detail">
+          <i class="fas fa-id-card"></i> GST: {{ bill.vendor.gst_no }}
+        </div>
+        {% endif %}
+        {% if bill.vendor.address %}
+        <div class="vendor-detail" style="align-items:flex-start;">
+          <i class="fas fa-map-marker-alt" style="margin-top:.2rem;"></i>
+          <span>{{ bill.vendor.address }}</span>
+        </div>
+        {% endif %}
+        <div style="margin-top:.8rem;">
+          <a href="{{ url_for('purchasing.view_vendor', vendor_id=bill.vendor.id) }}"
+             class="btn-act btn-dl" style="font-size:.78rem; padding:.35rem .85rem;">
+            <i class="fas fa-external-link-alt"></i> View Vendor Profile
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bill file -->
+    <div class="info-card">
+      <div class="info-card-header">
+        <i class="fas fa-paperclip" style="color:#2e7d32;"></i> Attached File
+      </div>
+      <div class="info-card-body">
+        {% if bill.file_path %}
+        <div class="file-box has-file">
+          <i class="fas fa-file-pdf fa-2x mb-2" style="color:#2e7d32;"></i>
+          <div style="font-size:.85rem; font-weight:700; color:#1e293b; margin-bottom:.8rem;">
+            Bill document attached
+          </div>
+          <a href="{{ url_for('purchasing.download_bill_file', bill_id=bill.id) }}"
+             class="btn-act btn-dl">
+            <i class="fas fa-download"></i> Download File
+          </a>
+        </div>
+        {% else %}
+        <div class="file-box">
+          <i class="fas fa-file-upload fa-2x mb-2" style="color:#cbd5e1;"></i>
+          <div style="font-size:.85rem; color:#94a3b8;">No file uploaded</div>
+          <a href="{{ url_for('purchasing.edit_bill', bill_id=bill.id) }}"
+             style="font-size:.78rem; color:#1565c0; text-decoration:none; margin-top:.5rem; display:inline-block;">
+            <i class="fas fa-plus me-1"></i>Attach a file
+          </a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── Action bar ────────────────────────────────────────────────────────── -->
+<div class="action-bar">
+  <a href="{{ url_for('purchasing.edit_bill', bill_id=bill.id) }}" class="btn-act btn-edit">
+    <i class="fas fa-pen"></i> Edit Bill
+  </a>
+  {% if bill.file_path %}
+  <a href="{{ url_for('purchasing.download_bill_file', bill_id=bill.id) }}" class="btn-act btn-dl">
+    <i class="fas fa-download"></i> Download File
+  </a>
+  {% endif %}
+  {% if current_user.role == 'admin' %}
+  <form method="POST" action="{{ url_for('purchasing.delete_bill', bill_id=bill.id) }}"
+        style="display:inline;"
+        onsubmit="return confirm('Permanently delete Bill #{{ bill.bill_number or bill.id }}?')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn-act btn-delete">
+      <i class="fas fa-trash"></i> Delete
+    </button>
+  </form>
+  {% endif %}
+</div>
+
+{% endblock %}

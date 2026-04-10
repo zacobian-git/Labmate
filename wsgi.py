@@ -1,7 +1,7 @@
 """
-WSGI entry point for production deployment
+WSGI entry point for production (Gunicorn / Render / uWSGI).
 """
-from app import app
+from app import create_app
 
-if __name__ == "__main__":
-    app.run()
+application = create_app('production')
+app = application          # alias — some hosts look for 'app'

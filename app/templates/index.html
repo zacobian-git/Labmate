@@ -1,0 +1,582 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — LABMATE{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ── Page background ─────────────────────────────────────────────────────── */
+body { background: #f0f4f8; }
+
+/* ── Page header ─────────────────────────────────────────────────────────── */
+.dash-header {
+  background: linear-gradient(120deg, #1e3a5f 0%, #1565c0 60%, #0288d1 100%);
+  border-radius: 18px;
+  padding: 2rem 2.2rem 1.8rem;
+  margin-bottom: 1.8rem;
+  position: relative;
+  overflow: hidden;
+}
+.dash-header::after {
+  content: '';
+  position: absolute;
+  width: 340px; height: 340px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.06);
+  right: -80px; top: -100px;
+  pointer-events: none;
+}
+.dash-header::before {
+  content: '';
+  position: absolute;
+  width: 200px; height: 200px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.04);
+  right: 120px; bottom: -80px;
+  pointer-events: none;
+}
+.dash-header h1 { font-size: 1.7rem; font-weight: 800; color: #fff; margin: 0; letter-spacing: -.3px; }
+.dash-header p  { color: rgba(255,255,255,.7); margin: .3rem 0 0; font-size: .92rem; }
+.dash-date {
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 50px;
+  padding: .35rem .9rem;
+  color: rgba(255,255,255,.85);
+  font-size: .8rem;
+  display: inline-flex; align-items: center; gap: .4rem;
+  backdrop-filter: blur(6px);
+}
+
+/* ── Stat cards ──────────────────────────────────────────────────────────── */
+.stat-card {
+  border: none;
+  border-radius: 16px;
+  padding: 1.4rem 1.5rem;
+  position: relative;
+  overflow: hidden;
+  transition: transform .2s, box-shadow .2s;
+  cursor: default;
+}
+.stat-card:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,.13) !important; }
+.stat-card .sc-icon {
+  width: 52px; height: 52px;
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+}
+.stat-card .sc-label {
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .7px;
+  opacity: .75;
+  margin-bottom: .2rem;
+}
+.stat-card .sc-value {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: .15rem;
+}
+.stat-card .sc-link {
+  font-size: .78rem;
+  font-weight: 600;
+  text-decoration: none;
+  opacity: .8;
+  display: inline-flex; align-items: center; gap: .3rem;
+}
+.stat-card .sc-link:hover { opacity: 1; }
+.stat-card .sc-bg-icon {
+  position: absolute;
+  right: -10px; bottom: -10px;
+  font-size: 5.5rem;
+  opacity: .08;
+  pointer-events: none;
+}
+
+/* Card colour themes */
+.sc-blue   { background: linear-gradient(135deg,#1565c0,#1e88e5); color:#fff; }
+.sc-blue   .sc-icon { background: rgba(255,255,255,.18); color:#fff; }
+.sc-orange { background: linear-gradient(135deg,#e65100,#fb8c00); color:#fff; }
+.sc-orange .sc-icon { background: rgba(255,255,255,.18); color:#fff; }
+.sc-green  { background: linear-gradient(135deg,#1b5e20,#43a047); color:#fff; }
+.sc-green  .sc-icon { background: rgba(255,255,255,.18); color:#fff; }
+.sc-purple { background: linear-gradient(135deg,#4a148c,#8e24aa); color:#fff; }
+.sc-purple .sc-icon { background: rgba(255,255,255,.18); color:#fff; }
+.sc-red    { background: linear-gradient(135deg,#b71c1c,#e53935); color:#fff; }
+.sc-red    .sc-icon { background: rgba(255,255,255,.18); color:#fff; }
+
+/* ── Section cards ───────────────────────────────────────────────────────── */
+.dash-card {
+  border: none;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 2px 12px rgba(0,0,0,.06);
+  overflow: visible;          /* was hidden — was clipping expiry button */
+}
+/* Only stretch to full height when inside a Bootstrap h-100 wrapper */
+.dash-card.h-full {
+  height: 100%;
+  overflow: hidden;
+}
+.dash-card .dc-header {
+  padding: 1rem 1.4rem .8rem;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.dash-card .dc-title {
+  font-size: .92rem;
+  font-weight: 700;
+  color: #1e293b;
+  display: flex; align-items: center; gap: .5rem;
+}
+.dash-card .dc-title i { font-size: .85rem; }
+.dash-card .dc-body { padding: 1.2rem 1.4rem; }
+
+/* ── Chart containers ────────────────────────────────────────────────────── */
+.chart-wrap { position: relative; height: 220px; }
+
+/* ── Activity feed ───────────────────────────────────────────────────────── */
+.activity-feed { list-style: none; padding: 0; margin: 0; }
+.activity-feed li {
+  display: flex; align-items: flex-start; gap: .75rem;
+  padding: .65rem 0;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: .83rem;
+  color: #475569;
+}
+.activity-feed li:last-child { border-bottom: none; }
+.activity-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #3b82f6; flex-shrink: 0; margin-top: 5px;
+}
+.activity-time { font-size: .72rem; color: #94a3b8; white-space: nowrap; margin-left: auto; padding-left: .5rem; }
+
+/* ── PO table ────────────────────────────────────────────────────────────── */
+.po-table { font-size: .83rem; }
+.po-table thead th {
+  background: #f8fafc;
+  color: #64748b;
+  font-weight: 700;
+  font-size: .72rem;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  border: none;
+  padding: .65rem 1rem;
+}
+.po-table tbody td {
+  padding: .7rem 1rem;
+  vertical-align: middle;
+  border-color: #f1f5f9;
+  color: #334155;
+}
+.po-table tbody tr:hover { background: #f8fafc; }
+
+/* ── Status badges ───────────────────────────────────────────────────────── */
+.badge-draft    { background:#e2e8f0; color:#475569; }
+.badge-sent     { background:#dbeafe; color:#1d4ed8; }
+.badge-received { background:#dcfce7; color:#15803d; }
+.badge-cancelled{ background:#fee2e2; color:#b91c1c; }
+.status-badge {
+  padding: .25rem .65rem;
+  border-radius: 50px;
+  font-size: .72rem;
+  font-weight: 700;
+}
+
+/* ── Expiry alert box ────────────────────────────────────────────────────── */
+.expiry-box {
+  background: linear-gradient(135deg,#fff1f2,#ffe4e6);
+  border: 1.5px solid #fecdd3;
+  border-radius: 14px;
+  padding: 1.8rem 1.8rem 1.4rem;
+  text-align: center;
+}
+.expiry-box .expiry-num {
+  font-size: 3.5rem;
+  font-weight: 900;
+  color: #e11d48;
+  line-height: 1;
+}
+.expiry-box .expiry-label { color: #9f1239; font-size: .88rem; margin: .4rem 0 1.2rem; }
+
+/* ── Quick-action buttons ────────────────────────────────────────────────── */
+.quick-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.qa-btn {
+  display: inline-flex; align-items: center; gap: .45rem;
+  padding: .5rem 1rem;
+  border-radius: 50px;
+  font-size: .8rem;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1.5px solid transparent;
+  transition: all .18s;
+}
+.qa-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,.12); }
+.qa-blue   { background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; }
+.qa-green  { background:#f0fdf4; color:#15803d; border-color:#bbf7d0; }
+.qa-orange { background:#fff7ed; color:#c2410c; border-color:#fed7aa; }
+.qa-purple { background:#faf5ff; color:#7e22ce; border-color:#e9d5ff; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Page header ──────────────────────────────────────────────────────── -->
+<div class="dash-header">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div>
+      <h1><i class="fas fa-flask me-2" style="opacity:.85;"></i>Dashboard</h1>
+      <p>Welcome back, <strong>{{ current_user.name }}</strong> — here's what's happening today.</p>
+    </div>
+    <div class="dash-date">
+      <i class="fas fa-calendar-alt"></i>
+      {{ now.strftime('%A, %d %B %Y') }}
+    </div>
+  </div>
+</div>
+
+<!-- ── Stat cards ───────────────────────────────────────────────────────── -->
+<div class="row g-3 mb-4">
+
+  <div class="col-6 col-lg-3">
+    <div class="stat-card sc-blue shadow-sm">
+      <div class="d-flex align-items-center gap-3">
+        <div class="sc-icon"><i class="fas fa-boxes"></i></div>
+        <div>
+          <div class="sc-label">Total Items</div>
+          <div class="sc-value">{{ total_items }}</div>
+          <a href="{{ url_for('inventory.inventory') }}" class="sc-link text-white">
+            View all <i class="fas fa-arrow-right"></i>
+          </a>
+        </div>
+      </div>
+      <i class="fas fa-boxes sc-bg-icon"></i>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="stat-card sc-orange shadow-sm">
+      <div class="d-flex align-items-center gap-3">
+        <div class="sc-icon"><i class="fas fa-exclamation-triangle"></i></div>
+        <div>
+          <div class="sc-label">Low Stock</div>
+          <div class="sc-value">{{ low_stock_items }}</div>
+          <a href="{{ url_for('inventory.low_stock') }}" class="sc-link text-white">
+            View all <i class="fas fa-arrow-right"></i>
+          </a>
+        </div>
+      </div>
+      <i class="fas fa-exclamation-triangle sc-bg-icon"></i>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="stat-card sc-green shadow-sm">
+      <div class="d-flex align-items-center gap-3">
+        <div class="sc-icon"><i class="fas fa-shopping-cart"></i></div>
+        <div>
+          <div class="sc-label">Recent POs</div>
+          <div class="sc-value">{{ recent_purchases|length }}</div>
+          <a href="{{ url_for('purchasing.purchase_history') }}" class="sc-link text-white">
+            View all <i class="fas fa-arrow-right"></i>
+          </a>
+        </div>
+      </div>
+      <i class="fas fa-shopping-cart sc-bg-icon"></i>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="stat-card sc-purple shadow-sm">
+      <div class="d-flex align-items-center gap-3">
+        <div class="sc-icon"><i class="fas fa-clock"></i></div>
+        <div>
+          <div class="sc-label">Pending Approvals</div>
+          <div class="sc-value">{{ pending_approvals }}</div>
+          <a href="{{ url_for('requests.view_requests') }}" class="sc-link text-white">
+            View all <i class="fas fa-arrow-right"></i>
+          </a>
+        </div>
+      </div>
+      <i class="fas fa-clock sc-bg-icon"></i>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Charts row ────────────────────────────────────────────────────────── -->
+<div class="row g-3 mb-4">
+
+  <!-- Monthly Expenses bar chart -->
+  <div class="col-12 col-lg-5">
+    <div class="dash-card h-full">
+      <div class="dc-header">
+        <div class="dc-title">
+          <i class="fas fa-chart-bar" style="color:#1565c0;"></i> Monthly Expenses
+        </div>
+        <a href="{{ url_for('purchasing.financial_dashboard') }}" class="btn btn-sm" style="background:#eff6ff;color:#1d4ed8;border-radius:50px;font-size:.75rem;font-weight:600;padding:.3rem .8rem;">
+          Full report
+        </a>
+      </div>
+      <div class="dc-body">
+        <div class="chart-wrap"><canvas id="expensesChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category pie chart -->
+  <div class="col-12 col-lg-4">
+    <div class="dash-card h-full">
+      <div class="dc-header">
+        <div class="dc-title">
+          <i class="fas fa-chart-pie" style="color:#8e24aa;"></i> Inventory by Category
+        </div>
+      </div>
+      <div class="dc-body">
+        <div class="chart-wrap"><canvas id="categoryChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent activity -->
+  <div class="col-12 col-lg-3">
+    <div class="dash-card h-full">
+      <div class="dc-header">
+        <div class="dc-title">
+          <i class="fas fa-bolt" style="color:#fb8c00;"></i> Recent Activity
+        </div>
+      </div>
+      <div class="dc-body" style="padding-top:.6rem;">
+        {% if recent_activity %}
+        <ul class="activity-feed">
+          {% for a in recent_activity %}
+          <li>
+            <span class="activity-dot"></span>
+            <span>{{ a.message|safe }}</span>
+            <span class="activity-time">{{ a.time }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="text-center text-muted py-4" style="font-size:.85rem;">
+          <i class="fas fa-inbox fa-2x mb-2 d-block" style="opacity:.3;"></i>No recent activity
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Bottom row ────────────────────────────────────────────────────────── -->
+<div class="row g-3">
+
+  <!-- Recent Purchase Orders table -->
+  <div class="col-12 col-lg-7">
+    <div class="dash-card h-full">
+      <div class="dc-header">
+        <div class="dc-title">
+          <i class="fas fa-file-invoice" style="color:#1565c0;"></i> Recent Purchase Orders
+        </div>
+        <a href="{{ url_for('purchasing.purchase_orders') }}" class="btn btn-sm" style="background:#eff6ff;color:#1d4ed8;border-radius:50px;font-size:.75rem;font-weight:600;padding:.3rem .8rem;">
+          View all
+        </a>
+      </div>
+      <div class="dc-body" style="padding:0;">
+        {% if recent_purchases %}
+        <div class="table-responsive">
+          <table class="table po-table mb-0">
+            <thead>
+              <tr>
+                <th>PO Number</th>
+                <th>Vendor</th>
+                <th>Date</th>
+                <th>Total</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for po in recent_purchases %}
+              <tr>
+                <td>
+                  <a href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}"
+                     style="color:#1d4ed8;font-weight:600;text-decoration:none;">
+                    {{ po.po_number }}
+                  </a>
+                </td>
+                <td>{{ po.vendor.name }}</td>
+                <td>{{ po.date.strftime('%d %b %Y') }}</td>
+                <td><strong>₹{{ "%.2f"|format(po.total) }}</strong></td>
+                <td>
+                  {% if po.status == 'draft' %}
+                    <span class="status-badge badge-draft">Draft</span>
+                  {% elif po.status == 'sent' %}
+                    <span class="status-badge badge-sent">Sent</span>
+                  {% elif po.status == 'received' %}
+                    <span class="status-badge badge-received">Received</span>
+                  {% elif po.status == 'cancelled' %}
+                    <span class="status-badge badge-cancelled">Cancelled</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-5" style="font-size:.85rem;">
+          <i class="fas fa-file-invoice fa-2x mb-2 d-block" style="opacity:.25;"></i>No purchase orders yet
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Right column: expiry + quick actions -->
+  <div class="col-12 col-lg-5">
+    <div class="row g-3">
+
+      <!-- Expiring soon -->
+      <div class="col-12">
+        <div class="dash-card">
+          <div class="dc-header">
+            <div class="dc-title">
+              <i class="fas fa-calendar-times" style="color:#e11d48;"></i> Expiring Soon
+            </div>
+          </div>
+          <div class="dc-body">
+            <div class="expiry-box">
+              <div class="expiry-num">{{ expiring_soon_count }}</div>
+              <div class="expiry-label">items expiring within 30 days</div>
+              <a href="{{ url_for('inventory.expiry_report') }}"
+                 class="qa-btn" style="background:#fff;color:#e11d48;border-color:#fecdd3;margin:0 auto;display:inline-flex;">
+                <i class="fas fa-eye"></i> View Expiry Report
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick actions -->
+      <div class="col-12">
+        <div class="dash-card">
+          <div class="dc-header">
+            <div class="dc-title">
+              <i class="fas fa-bolt" style="color:#fb8c00;"></i> Quick Actions
+            </div>
+          </div>
+          <div class="dc-body">
+            <div class="quick-actions">
+              <a href="{{ url_for('inventory.add_inventory') }}"   class="qa-btn qa-blue">
+                <i class="fas fa-plus-circle"></i> Add Item
+              </a>
+              <a href="{{ url_for('purchasing.create_purchase_order') }}" class="qa-btn qa-green">
+                <i class="fas fa-file-invoice"></i> New PO
+              </a>
+              <a href="{{ url_for('requests.create_request') }}"  class="qa-btn qa-orange">
+                <i class="fas fa-hand-paper"></i> New Request
+              </a>
+              <a href="{{ url_for('purchasing.add_vendor') }}"    class="qa-btn qa-purple">
+                <i class="fas fa-truck"></i> Add Vendor
+              </a>
+              <a href="{{ url_for('inventory.low_stock') }}"      class="qa-btn qa-orange">
+                <i class="fas fa-exclamation-triangle"></i> Low Stock
+              </a>
+              <a href="{{ url_for('purchasing.financial_dashboard') }}" class="qa-btn qa-blue">
+                <i class="fas fa-chart-line"></i> Financials
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+  // ── Colour palette ──────────────────────────────────────────────────────
+  const COLORS = [
+    '#1565c0','#8e24aa','#00897b','#f4511e',
+    '#6d4c41','#039be5','#43a047','#e53935',
+  ];
+
+  // ── Monthly Expenses — gradient bar chart ───────────────────────────────
+  const expCtx = document.getElementById('expensesChart').getContext('2d');
+  const expGrad = expCtx.createLinearGradient(0, 0, 0, 220);
+  expGrad.addColorStop(0,   'rgba(21,101,192,.85)');
+  expGrad.addColorStop(1,   'rgba(21,101,192,.1)');
+
+  new Chart(expCtx, {
+    type: 'bar',
+    data: {
+      labels: {{ monthly_labels|tojson }},
+      datasets: [{
+        label: 'Expenses (₹)',
+        data:  {{ monthly_expenses|tojson }},
+        backgroundColor: expGrad,
+        borderColor:     '#1565c0',
+        borderWidth: 2,
+        borderRadius: 8,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ' ₹' + ctx.parsed.y.toLocaleString('en-IN', {minimumFractionDigits:2})
+          }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+        y: {
+          beginAtZero: true,
+          grid: { color: '#f1f5f9' },
+          ticks: {
+            font: { size: 11 },
+            callback: v => '₹' + (v >= 1000 ? (v/1000).toFixed(0)+'k' : v)
+          }
+        }
+      }
+    }
+  });
+
+  // ── Category — doughnut chart ───────────────────────────────────────────
+  const catCtx = document.getElementById('categoryChart').getContext('2d');
+  new Chart(catCtx, {
+    type: 'doughnut',
+    data: {
+      labels: {{ category_labels|tojson }},
+      datasets: [{
+        data:            {{ category_totals|tojson }},
+        backgroundColor: COLORS,
+        borderColor:     '#fff',
+        borderWidth: 3,
+        hoverOffset: 8,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '65%',
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { font: { size: 11 }, padding: 12, boxWidth: 12, usePointStyle: true }
+        }
+      }
+    }
+  });
+
+});
+</script>
+{% endblock %}

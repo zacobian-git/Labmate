@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}Category Details - LABMATE{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2>Category: {{ category.name }}</h2>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('inventory.categories') }}">Categories</a></li>
+                <li class="breadcrumb-item active">{{ category.name }}</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<!-- Category Details Card -->
+<div class="card shadow mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="card-title mb-0">Category Details</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <p><strong>Name:</strong> {{ category.name }}</p>
+                <p><strong>Description:</strong> {{ category.description or 'No description provided' }}</p>
+                <p><strong>Total Items:</strong> {{ items|length }}</p>
+            </div>
+            <div class="col-md-6 text-md-end">
+                <a href="{{ url_for('inventory.edit_category', category_id=category.id) }}" class="btn btn-primary">
+                    <i class="fas fa-edit"></i> Edit Category
+                </a>
+                {% if not items %}
+                <a href="{{ url_for('inventory.delete_category', category_id=category.id) }}" class="btn btn-danger delete-confirm">
+                    <i class="fas fa-trash"></i> Delete Category
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Items in Category -->
+<div class="card shadow">
+    <div class="card-header bg-primary text-white">
+        <h5 class="card-title mb-0">Items in this Category</h5>
+    </div>
+    <div class="card-body">
+        {% if items %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Item Name</th>
+                        <th>Catalog #</th>
+                        <th>Vendor</th>
+                        <th>Quantity</th>
+                        <th>Location</th>
+                        <th>Unit Price</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td>{{ item.item_name }}</td>
+                        <td>{{ item.catalog_number }}</td>
+                        <td>{{ item.vendor.name }}</td>
+                        <td>
+                            {% if item.quantity_in_stock <= item.min_stock_alert %}
+                            <span class="text-danger fw-bold">{{ item.quantity_in_stock }}</span>
+                            {% else %}
+                            {{ item.quantity_in_stock }}
+                            {% endif %}
+                            {{ item.pack_size }}
+                        </td>
+                        <td>{{ item.location }}</td>
+                        <td>${{ "%.2f"|format(item.unit_price) }}</td>
+                        <td>
+                            <a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}" class="btn btn-sm btn-primary">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                            <a href="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" class="btn btn-sm btn-warning">
+                                <i class="fas fa-edit"></i>
+                            </a>
+
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle"></i> No items in this category yet.
+        </div>
+        <a href="{{ url_for('inventory.add_inventory') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Add Item to this Category
+        </a>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

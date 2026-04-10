@@ -79,7 +79,7 @@
     <!-- Navigation -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
         <div class="container-fluid px-2 px-md-4">
-            <a class="navbar-brand" href="{{ url_for('index') }}">
+            <a class="navbar-brand" href="{{ url_for('main.index') }}">
                 <i class="fas fa-flask"></i> LABMATE
             </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
@@ -92,11 +92,11 @@
                             Inventory
                         </a>
                         <ul class="dropdown-menu" aria-labelledby="inventoryDropdown">
-                            <li><a class="dropdown-item" href="{{ url_for('inventory') }}">View Inventory</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('add_inventory') }}">Add Inventory</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('categories') }}">Categories</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('low_stock') }}">Low Stock</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('expiry_report') }}">Expiry Report</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('inventory.inventory') }}">View Inventory</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('inventory.add_inventory') }}">Add Inventory</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('inventory.categories') }}">Categories</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('inventory.low_stock') }}">Low Stock</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('inventory.expiry_report') }}">Expiry Report</a></li>
                         </ul>
                     </li>
                     <li class="nav-item dropdown">
@@ -104,10 +104,10 @@
                             Purchasing
                         </a>
                         <ul class="dropdown-menu" aria-labelledby="purchasingDropdown">
-                            <li><a class="dropdown-item" href="{{ url_for('purchase_orders') }}">Purchase Orders</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('purchase_history') }}">Purchase History</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('bills') }}">Bills</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('vendors') }}">Vendors</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('purchasing.purchase_orders') }}">Purchase Orders</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('purchasing.purchase_history') }}">Purchase History</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('purchasing.bills') }}">Bills</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('purchasing.vendors') }}">Vendors</a></li>
                         </ul>
                     </li>
                     <li class="nav-item dropdown">
@@ -115,7 +115,7 @@
                             Requests
                         </a>
                         <ul class="dropdown-menu" aria-labelledby="requestsDropdown">
-                            <li><a class="dropdown-item" href="{{ url_for('new_item_requests') }}">New Item Requests</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('requests.view_requests') }}">New Item Requests</a></li>
                         </ul>
                     </li>
                     <li class="nav-item dropdown">
@@ -123,8 +123,8 @@
                             Reports
                         </a>
                         <ul class="dropdown-menu" aria-labelledby="reportsDropdown">
-                            <li><a class="dropdown-item" href="{{ url_for('financial_dashboard') }}">Financial Reports</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('usage_report') }}">Usage Report</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('purchasing.financial_dashboard') }}">Financial Reports</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('inventory.usage_report') }}">Usage Report</a></li>
                         </ul>
                     </li>
                     <li class="nav-item dropdown">
@@ -132,13 +132,13 @@
                             Settings
                         </a>
                         <ul class="dropdown-menu" aria-labelledby="settingsDropdown">
-                            <li><a class="dropdown-item" href="{{ url_for('profile') }}">Profile</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('system_settings') }}">System Settings</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('main.profile') }}">Profile</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('admin.system_settings') }}">System Settings</a></li>
                             {% if current_user.is_authenticated and current_user.role == 'admin' %}
-                            <li><a class="dropdown-item" href="{{ url_for('users') }}">User Management</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('admin.users') }}">User Management</a></li>
                             {% endif %}
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{{ url_for('logout') }}">Logout</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('auth.logout') }}">Logout</a></li>
                         </ul>
                     </li>
                 </ul>
@@ -183,7 +183,7 @@
             var list = document.getElementById('notification-list');
             badge.style.display = 'none';
             list.innerHTML = '<li class="dropdown-item text-center py-3"><div class="spinner-border text-primary" role="status" style="width:1.5rem;height:1.5rem;"></div></li>';
-            fetch("{{ url_for('notifications') }}")
+            fetch("{{ url_for('main.notifications') }}")
                 .then(response => response.json())
                 .then(data => {
                     if (data.notifications && data.notifications.length > 0) {

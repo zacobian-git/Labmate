@@ -5,7 +5,7 @@
     <h2>Import Inventory Result</h2>
     {% if error %}
         <div class="alert alert-danger">{{ error }}</div>
-        <a href="{{ url_for('import_inventory') }}" class="btn btn-secondary mt-2">Back to Import</a>
+        <a href="{{ url_for('inventory.import_inventory') }}" class="btn btn-secondary mt-2">Back to Import</a>
     {% else %}
         <div class="alert alert-success">
             <strong>Import Summary:</strong><br>
@@ -32,7 +32,7 @@
                 {% endfor %}
             </tbody>
         </table>
-        <a href="{{ url_for('inventory') }}" class="btn btn-primary mt-2">Back to Inventory</a>
+        <a href="{{ url_for('inventory.inventory') }}" class="btn btn-primary mt-2">Back to Inventory</a>
     {% endif %}
 </div>
 {% endblock %}

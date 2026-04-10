@@ -1,0 +1,254 @@
+"""Item requests blueprint: create, approve, deny, convert to PO."""
+import json
+from datetime import date, datetime
+
+from flask import (Blueprint, current_app, flash,
+                   redirect, render_template, request, url_for)
+from flask_login import current_user, login_required
+
+from app.decorators import roles_required
+from app.extensions import db
+from app.forms import NewItemRequestForm, PurchaseOrderForm
+from app.models import (Category, Inventory, NewItemRequest,
+                        Project, PurchaseOrder, PurchaseOrderItem, Vendor)
+
+requests_bp = Blueprint('requests', __name__)
+
+
+@requests_bp.route('/item-requests')
+@login_required
+def view_requests():
+    # All roles see their own requests
+    my_requests = NewItemRequest.query.filter_by(
+        requester_id=current_user.id
+    ).order_by(NewItemRequest.date_requested.desc()).all()
+
+    pending_requests = []
+    all_requests = []
+
+    if current_user.role in ('admin', 'purchase_manager'):
+        pending_requests = NewItemRequest.query.filter_by(status='new').order_by(
+            NewItemRequest.date_requested.desc()).all()
+        all_requests = NewItemRequest.query.order_by(
+            NewItemRequest.date_requested.desc()).all()
+    else:
+        # Staff / viewer: all_requests = their own requests (same as my_requests)
+        all_requests = my_requests
+
+    # Unique requesters for filter dropdown (admin/pm only)
+    from app.models import User
+    requesters = User.query.order_by(User.name).all() if current_user.role in ('admin', 'purchase_manager') else []
+
+    return render_template('item_requests/view_requests.html',
+        my_requests=my_requests,
+        pending_requests=pending_requests,
+        all_requests=all_requests,
+        requesters=requesters)
+
+
+@requests_bp.route('/item-requests/create', methods=['GET', 'POST'])
+@login_required
+@roles_required('admin', 'staff')
+def create_request():
+    form = _request_form()
+    if request.method == 'POST':
+        try:
+            item_count = int(request.form.get('item_count', 1))
+        except ValueError:
+            flash('Invalid number of items.', 'danger')
+            return redirect(url_for('requests.create_request'))
+        created = 0
+        for i in range(1, item_count + 1):
+            item_name   = request.form.get(f'item_name_{i}')
+            category_id = request.form.get(f'category_id_{i}')
+            vendor_id   = request.form.get(f'vendor_id_{i}')
+            quantity    = request.form.get(f'quantity_{i}')
+            reason      = request.form.get(f'reason_{i}')
+            if not all([item_name, category_id, vendor_id, quantity, reason]):
+                continue
+            try:
+                db.session.add(NewItemRequest(
+                    item_name=item_name, catalog_number=request.form.get(f'catalog_number_{i}'),
+                    category_id=int(category_id), vendor_id=int(vendor_id), quantity=float(quantity),
+                    unit_price=float(request.form.get(f'unit_price_{i}') or 0) or None,
+                    tax=float(request.form.get(f'tax_{i}', 0) or 0),
+                    urgency=request.form.get(f'urgency_{i}', 'normal'), reason=reason,
+                    specifications=request.form.get(f'specifications_{i}'),
+                    project_id=int(request.form.get(f'project_id_{i}')) if request.form.get(f'project_id_{i}') else None,
+                    company=request.form.get(f'company_{i}'), requester_id=current_user.id, status='new',
+                ))
+                created += 1
+            except Exception as e:
+                current_app.logger.warning(f'Skipping request #{i}: {e}')
+        db.session.commit()
+        flash(f'{created} item request(s) submitted.', 'success')
+        return redirect(url_for('requests.view_requests'))
+    return render_template('item_requests/batch_request.html', form=form)
+
+
+@requests_bp.route('/item-requests/<int:request_id>')
+@login_required
+def view_request(request_id):
+    item_request = NewItemRequest.query.get_or_404(request_id)
+    if current_user.id != item_request.requester_id and current_user.role not in ('admin', 'purchase_manager'):
+        flash('Access denied.', 'danger')
+        return redirect(url_for('requests.view_requests'))
+    return render_template('item_requests/view_request_details.html', request=item_request)
+
+
+@requests_bp.route('/item-requests/<int:request_id>/approve', methods=['POST'])
+@login_required
+@roles_required('admin')
+def approve_request(request_id):
+    item_request = NewItemRequest.query.get_or_404(request_id)
+    if item_request.status != 'new':
+        flash('This request has already been processed.', 'warning')
+        return redirect(url_for('requests.view_request', request_id=request_id))
+    item_request.status = 'approved'; item_request.approved_by_id = current_user.id
+    item_request.date_approved = datetime.utcnow()
+    db.session.commit(); flash('Request approved.', 'success')
+    return redirect(url_for('requests.view_request', request_id=request_id))
+
+
+@requests_bp.route('/item-requests/<int:request_id>/deny', methods=['POST'])
+@login_required
+@roles_required('admin')
+def deny_request(request_id):
+    item_request = NewItemRequest.query.get_or_404(request_id)
+    if item_request.status != 'new':
+        flash('This request has already been processed.', 'warning')
+        return redirect(url_for('requests.view_request', request_id=request_id))
+    item_request.status = 'denied'; item_request.approved_by_id = current_user.id
+    item_request.date_approved = datetime.utcnow()
+    db.session.commit(); flash('Request denied.', 'success')
+    return redirect(url_for('requests.view_request', request_id=request_id))
+
+
+@requests_bp.route('/item-requests/<int:request_id>/edit', methods=['GET', 'POST'])
+@login_required
+def edit_request(request_id):
+    item_request = NewItemRequest.query.get_or_404(request_id)
+    if current_user.id != item_request.requester_id and current_user.role != 'admin':
+        flash('Access denied.', 'danger')
+        return redirect(url_for('requests.view_requests'))
+    if item_request.status != 'new':
+        flash('Only new requests can be edited.', 'warning')
+        return redirect(url_for('requests.view_request', request_id=request_id))
+    form = _request_form(obj=item_request)
+    if form.validate_on_submit():
+        item_request.item_name = form.item_name.data; item_request.catalog_number = form.catalog_number.data
+        item_request.category_id = form.category_id.data; item_request.vendor_id = form.vendor_id.data
+        item_request.quantity = form.quantity.data; item_request.unit_price = form.unit_price.data
+        item_request.tax = form.tax.data; item_request.urgency = form.urgency.data
+        item_request.reason = form.reason.data; item_request.specifications = form.specifications.data
+        db.session.commit(); flash('Request updated.', 'success')
+        return redirect(url_for('requests.view_request', request_id=request_id))
+    return render_template('item_requests/edit_request.html', form=form, item_request=item_request)
+
+
+@requests_bp.route('/item-requests/<int:request_id>/delete', methods=['GET', 'POST'])
+@login_required
+def delete_request(request_id):
+    item_request = NewItemRequest.query.get_or_404(request_id)
+    if current_user.id != item_request.requester_id and current_user.role != 'admin':
+        flash('Access denied.', 'danger')
+        return redirect(url_for('requests.view_requests'))
+    if item_request.status not in ('new', 'approved'):
+        flash('This request cannot be deleted in its current state.', 'warning')
+        return redirect(url_for('requests.view_request', request_id=request_id))
+    db.session.delete(item_request)
+    db.session.commit()
+    flash('Request deleted.', 'success')
+    return redirect(url_for('requests.view_requests'))
+
+
+@requests_bp.route('/item-requests/<int:request_id>/create-po')
+@login_required
+@roles_required('admin', 'purchase_manager')
+def create_po_from_request(request_id):
+    req = NewItemRequest.query.get_or_404(request_id)
+    if req.status != 'approved':
+        flash('Only approved requests can be converted to purchase orders.', 'warning')
+        return redirect(url_for('requests.view_request', request_id=request_id))
+    try:
+        unit_price = req.unit_price or 0; tax = req.tax or 0
+        subtotal = unit_price * req.quantity; total = subtotal * (1 + tax / 100)
+        po = PurchaseOrder(
+            po_number=f'PO-{date.today().strftime("%Y%m")}-{PurchaseOrder.query.count() + 1:04d}',
+            vendor_id=req.vendor_id, date=date.today(), status='draft',
+            subtotal=subtotal, tax=tax * subtotal / 100, total=total, company=req.company,
+        )
+        db.session.add(po); db.session.flush()
+        req.status = 'ordered'; req.purchase_order_id = po.id
+        existing = Inventory.query.filter_by(item_name=req.item_name).first()
+        if not existing:
+            existing = Inventory(item_name=req.item_name, catalog_number=req.catalog_number,
+                category_id=req.category_id, vendor_id=req.vendor_id, quantity_in_stock=0, unit_price=unit_price)
+            db.session.add(existing); db.session.flush()
+        db.session.add(PurchaseOrderItem(po_id=po.id, item_id=existing.id, item_name=req.item_name,
+            quantity=req.quantity, unit_price=unit_price, total_price=unit_price * req.quantity,
+            notes=f'From item request #{req.id}'))
+        po.items_json = json.dumps([{'item_name': req.item_name, 'catalog_number': req.catalog_number,
+            'quantity': req.quantity, 'unit_price': unit_price, 'tax': tax, 'total': total}])
+        db.session.commit(); flash('Purchase order created from request.', 'success')
+        return redirect(url_for('purchasing.view_purchase_order', po_id=po.id))
+    except Exception as e:
+        db.session.rollback(); current_app.logger.error(f'PO from request error: {e}')
+        flash('Error creating purchase order.', 'danger')
+        return redirect(url_for('requests.view_requests'))
+
+
+@requests_bp.route('/item-requests/purchase-order-request')
+@login_required
+def purchase_order_request():
+    ids_str = request.args.get('request_ids', '')
+    if not ids_str:
+        flash('No item requests selected.', 'warning')
+        return redirect(url_for('requests.view_requests'))
+    try:
+        ids = [int(r) for r in ids_str.split(',') if r.strip().isdigit()]
+    except Exception:
+        flash('Invalid request IDs.', 'danger')
+        return redirect(url_for('requests.view_requests'))
+    item_requests = NewItemRequest.query.filter(NewItemRequest.id.in_(ids)).all()
+    if not item_requests:
+        flash('No valid item requests found.', 'warning')
+        return redirect(url_for('requests.view_requests'))
+    form = PurchaseOrderForm()
+    form.vendor_id.choices  = [(v.id, v.name) for v in Vendor.query.all()]
+    form.project_id.choices = [(0, 'Select Project')] + [(p.id, p.name) for p in Project.query.all()]
+    now = datetime.now()
+    form.po_number.data = f'PO-{now.strftime("%Y%m")}-{PurchaseOrder.query.count() + 1:04d}'
+    vendor_ids = {r.vendor_id for r in item_requests if r.vendor_id}
+    if len(vendor_ids) == 1: form.vendor_id.data = next(iter(vendor_ids))
+    project_ids = {r.project_id for r in item_requests if r.project_id}
+    if len(project_ids) == 1: form.project_id.data = next(iter(project_ids))
+    return render_template('item_requests/purchase_order_request.html', item_requests=item_requests, form=form)
+
+
+@requests_bp.route('/item-requests/<int:request_id>/update-status', methods=['POST'])
+@login_required
+@roles_required('admin', 'purchase_manager')
+def update_request_status(request_id):
+    item_request = NewItemRequest.query.get_or_404(request_id)
+    new_status = request.form.get('status')
+    if new_status not in ('new', 'approved', 'ordered', 'received', 'denied'):
+        flash('Invalid status.', 'danger')
+        return redirect(url_for('requests.view_request', request_id=request_id))
+    item_request.status = new_status
+    if new_status in ('approved', 'denied'):
+        item_request.approved_by_id = current_user.id; item_request.date_approved = datetime.utcnow()
+    if new_status == 'received':
+        item_request.date_received = datetime.utcnow()
+    db.session.commit(); flash('Request status updated.', 'success')
+    return redirect(url_for('requests.view_request', request_id=request_id))
+
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+def _request_form(**kwargs):
+    form = NewItemRequestForm(**kwargs)
+    form.category_id.choices = [(c.id, c.name) for c in Category.query.all()]
+    form.vendor_id.choices   = [(v.id, v.name) for v in Vendor.query.all()]
+    form.project_id.choices  = [(p.id, p.name) for p in Project.query.all()]
+    return form

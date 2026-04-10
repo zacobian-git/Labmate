@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}Add Bill - LABMATE{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2>Add New Bill</h2>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('purchasing.bills') }}">Bills</a></li>
+                <li class="breadcrumb-item active">Add Bill</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h5 class="card-title mb-0">Bill Information</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('purchasing.add_bill') }}" enctype="multipart/form-data">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="vendor_id" class="form-label">Vendor</label>
+                            {{ form.vendor_id(class="form-select", id="vendor_id") }}
+                            {% if form.vendor_id.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.vendor_id.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="po_id" class="form-label">Related Purchase Order (Optional)</label>
+                            {{ form.po_id(class="form-select", id="po_id") }}
+                            {% if form.po_id.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.po_id.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="bill_number" class="form-label">Bill/Invoice Number</label>
+                            {{ form.bill_number(class="form-control", placeholder="Enter bill or invoice number") }}
+                            {% if form.bill_number.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.bill_number.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="date" class="form-label">Bill Date</label>
+                            {{ form.date(class="form-control datepicker", placeholder="YYYY-MM-DD") }}
+                            {% if form.date.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.date.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label for="total_amount" class="form-label">Total Amount (₹)</label>
+                            {{ form.total_amount(class="form-control", placeholder="0.00") }}
+                            {% if form.total_amount.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.total_amount.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4">
+                            <label for="tax" class="form-label">Tax Amount (₹)</label>
+                            {{ form.tax(class="form-control", placeholder="0.00") }}
+                            {% if form.tax.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.tax.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4">
+                            <label for="shipping" class="form-label">Shipping (₹)</label>
+                            {{ form.shipping(class="form-control", placeholder="0.00") }}
+                            {% if form.shipping.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.shipping.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="payment_status" class="form-label">Payment Status</label>
+                            {{ form.payment_status(class="form-select") }}
+                            {% if form.payment_status.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.payment_status.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="payment_method" class="form-label">Payment Method</label>
+                            {{ form.payment_method(class="form-control", placeholder="e.g. Credit Card, Bank Transfer") }}
+                            {% if form.payment_method.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.payment_method.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="payment_date" class="form-label">Payment Date (if paid)</label>
+                            {{ form.payment_date(class="form-control datepicker", placeholder="YYYY-MM-DD") }}
+                            {% if form.payment_date.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.payment_date.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="bill_file" class="form-label">Upload Bill/Invoice</label>
+                            {{ form.bill_file(class="form-control") }}
+                            <small class="form-text text-muted">Accepted formats: PDF, JPG, PNG</small>
+                            {% if form.bill_file.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.bill_file.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="notes" class="form-label">Notes</label>
+                        {{ form.notes(class="form-control", rows=3, placeholder="Enter any additional notes") }}
+                        {% if form.notes.errors %}
+                            <div class="text-danger">
+                                {% for error in form.notes.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('purchasing.bills') }}" class="btn btn-outline-secondary">Cancel</a>
+                        {{ form.submit(class="btn btn-primary") }}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    $(document).ready(function() {
+        // Initialize datepicker
+        $(".datepicker").datepicker({
+            format: 'yyyy-mm-dd',
+            autoclose: true,
+            todayHighlight: true
+        });
+        
+        // Filter purchase orders by selected vendor
+        $("#vendor_id").change(function() {
+            var vendorId = $(this).val();
+            if (vendorId) {
+                $.getJSON("/get_purchase_orders?vendor_id=" + vendorId, function(data) {
+                    var $poSelect = $("#po_id");
+                    $poSelect.empty();
+                    $poSelect.append($('<option>', {value: 0, text: 'None'}));
+                    $.each(data, function(index, po) {
+                        $poSelect.append($('<option>', {
+                            value: po.id,
+                            text: 'PO-' + po.po_number + ' (' + po.date + ')'
+                        }));
+                    });
+                });
+            } else {
+                $("#po_id").empty().append($('<option>', {value: 0, text: 'None'}));
+            }
+        });
+        
+        // Show/hide payment date based on payment status
+        $("#payment_status").change(function() {
+            if ($(this).val() === "paid") {
+                $("#payment_date").closest(".col-md-6").show();
+                $("#payment_method").closest(".col-md-6").show();
+            } else {
+                $("#payment_date").closest(".col-md-6").hide();
+                $("#payment_method").closest(".col-md-6").hide();
+            }
+        });
+        
+        // Trigger change on page load
+        $("#payment_status").trigger("change");
+        // Trigger change on page load in case of form re-render
+        $("#vendor_id").trigger("change");
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,247 @@
+"""
+Database models for LABMATE.
+All models are imported here so Flask-Migrate can discover them.
+"""
+from datetime import datetime
+
+from flask_login import UserMixin
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from app.extensions import db
+
+
+class User(UserMixin, db.Model):
+    id            = db.Column(db.Integer, primary_key=True)
+    name          = db.Column(db.String(100), nullable=False)
+    email         = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    password_hash = db.Column(db.String(200), nullable=False)
+    role          = db.Column(db.String(20),  nullable=False, default='viewer')
+    profile_picture = db.Column(db.String(255))
+    phone         = db.Column(db.String(30))
+    department    = db.Column(db.String(100))
+    designation   = db.Column(db.String(100))
+    bio           = db.Column(db.Text)
+    created_at    = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def set_password(self, password):
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
+
+    def __repr__(self):
+        return f'<User {self.email}>'
+
+
+class Vendor(db.Model):
+    id             = db.Column(db.Integer, primary_key=True)
+    name           = db.Column(db.String(100), nullable=False)
+    contact_person = db.Column(db.String(100))
+    email          = db.Column(db.String(100))
+    phone          = db.Column(db.String(20))
+    address        = db.Column(db.Text)
+    gst_no         = db.Column(db.String(30))
+    created_at     = db.Column(db.DateTime, default=datetime.utcnow)
+
+    inventory_items = db.relationship('Inventory',     backref='vendor', lazy=True)
+    purchase_orders = db.relationship('PurchaseOrder', backref='vendor', lazy=True)
+    bills           = db.relationship('Bill',          backref='vendor', lazy=True)
+
+    def __repr__(self):
+        return f'<Vendor {self.name}>'
+
+
+class Category(db.Model):
+    id          = db.Column(db.Integer, primary_key=True)
+    name        = db.Column(db.String(50), nullable=False, unique=True)
+    description = db.Column(db.Text)
+
+    inventory_items = db.relationship('Inventory', backref='category', lazy=True)
+
+    def __repr__(self):
+        return f'<Category {self.name}>'
+
+
+class Inventory(db.Model):
+    id               = db.Column(db.Integer, primary_key=True)
+    item_name        = db.Column(db.String(100), nullable=False, index=True)
+    catalog_number   = db.Column(db.String(50))
+    category_id      = db.Column(db.Integer, db.ForeignKey('category.id'))
+    vendor_id        = db.Column(db.Integer, db.ForeignKey('vendor.id'))
+    quantity_in_stock = db.Column(db.Float, default=0)
+    pack_size        = db.Column(db.String(50))
+    location         = db.Column(db.String(100))
+    unit_price       = db.Column(db.Float)
+    expiry_date      = db.Column(db.Date)
+    min_stock_alert  = db.Column(db.Float, default=5)
+    company          = db.Column(db.String(100))
+    created_at       = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at       = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    stock_movements = db.relationship('StockMovement', backref='item', lazy=True)
+
+    def __repr__(self):
+        return f'<Inventory {self.item_name}>'
+
+
+class StockMovement(db.Model):
+    id             = db.Column(db.Integer, primary_key=True)
+    item_id        = db.Column(db.Integer, db.ForeignKey('inventory.id'), nullable=False)
+    change_type    = db.Column(db.String(10), nullable=False)   # 'add' | 'remove'
+    quantity       = db.Column(db.Float, nullable=False)
+    user_id        = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    requested_by_id = db.Column(db.Integer, db.ForeignKey('user.id'))
+    date           = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    reason         = db.Column(db.Text)
+    approved       = db.Column(db.Boolean, default=False)
+    approved_by_id = db.Column(db.Integer, db.ForeignKey('user.id'))
+
+    user         = db.relationship('User', foreign_keys=[user_id],         backref='stock_movements')
+    requested_by = db.relationship('User', foreign_keys=[requested_by_id])
+    approved_by  = db.relationship('User', foreign_keys=[approved_by_id])
+
+
+class NewItemRequest(db.Model):
+    id               = db.Column(db.Integer, primary_key=True)
+    item_name        = db.Column(db.String(100), nullable=False)
+    catalog_number   = db.Column(db.String(50))
+    category_id      = db.Column(db.Integer, db.ForeignKey('category.id'))
+    vendor_id        = db.Column(db.Integer, db.ForeignKey('vendor.id'))
+    quantity         = db.Column(db.Float, nullable=False)
+    unit_price       = db.Column(db.Float)
+    urgency          = db.Column(db.String(20), default='normal')
+    reason           = db.Column(db.Text)
+    specifications   = db.Column(db.Text)
+    requester_id     = db.Column(db.Integer, db.ForeignKey('user.id'))
+    status           = db.Column(db.String(20), default='new', index=True)
+    approved_by_id   = db.Column(db.Integer, db.ForeignKey('user.id'))
+    date_requested   = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    date_approved    = db.Column(db.DateTime)
+    date_received    = db.Column(db.DateTime)
+    purchase_order_id = db.Column(db.Integer, db.ForeignKey('purchase_order.id'))
+    tax              = db.Column(db.Float, default=0)
+    project_id       = db.Column(db.Integer, db.ForeignKey('project.id'))
+    company          = db.Column(db.String(100))
+
+    requester      = db.relationship('User',          foreign_keys=[requester_id],   backref='new_item_requests')
+    approved_by    = db.relationship('User',          foreign_keys=[approved_by_id])
+    purchase_order = db.relationship('PurchaseOrder', foreign_keys=[purchase_order_id])
+    vendor         = db.relationship('Vendor',        foreign_keys=[vendor_id])
+    project        = db.relationship('Project',       foreign_keys=[project_id])
+    category       = db.relationship('Category',      foreign_keys=[category_id])
+
+    @property
+    def status_color(self):
+        return {'new': 'info', 'approved': 'success', 'ordered': 'primary',
+                'received': 'dark', 'denied': 'danger'}.get(self.status, 'secondary')
+
+    @property
+    def urgency_color(self):
+        return {'low': 'secondary', 'normal': 'info', 'high': 'warning',
+                'critical': 'danger'}.get(self.urgency, 'secondary')
+
+
+class PurchaseOrder(db.Model):
+    id               = db.Column(db.Integer, primary_key=True)
+    po_number        = db.Column(db.String(20), unique=True, nullable=False, index=True)
+    vendor_id        = db.Column(db.Integer, db.ForeignKey('vendor.id'), nullable=False)
+    project_id       = db.Column(db.Integer, db.ForeignKey('project.id'))
+    project_name     = db.Column(db.String(100))
+    company          = db.Column(db.String(100))
+    date             = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    approved_by_id   = db.Column(db.Integer, db.ForeignKey('user.id'))
+    items_json       = db.Column(db.Text)
+    subtotal         = db.Column(db.Float, default=0)
+    tax              = db.Column(db.Float, default=0)
+    shipping         = db.Column(db.Float, default=0)
+    total            = db.Column(db.Float, default=0)
+    currency         = db.Column(db.String(3), default='INR')
+    status           = db.Column(db.String(20), default='draft', index=True)
+    notes            = db.Column(db.Text)
+    received_date    = db.Column(db.DateTime)
+    received_by_id   = db.Column(db.Integer, db.ForeignKey('user.id'))
+    catalog_number   = db.Column(db.String(50))
+    round_off        = db.Column(db.Float, default=0)
+    quotation_number = db.Column(db.String(100))
+
+    approved_by = db.relationship('User', foreign_keys=[approved_by_id], backref='approved_purchase_orders')
+    received_by = db.relationship('User', foreign_keys=[received_by_id], backref='received_purchase_orders')
+    bills       = db.relationship('Bill',              backref='purchase_order', lazy=True)
+    items       = db.relationship('PurchaseOrderItem', backref='purchase_order', lazy=True)
+    project     = db.relationship('Project',           foreign_keys=[project_id])
+
+    def __repr__(self):
+        return f'<PurchaseOrder {self.po_number}>'
+
+
+class PurchaseOrderItem(db.Model):
+    id          = db.Column(db.Integer, primary_key=True)
+    po_id       = db.Column(db.Integer, db.ForeignKey('purchase_order.id'), nullable=False)
+    item_id     = db.Column(db.Integer, db.ForeignKey('inventory.id'))
+    item_name   = db.Column(db.String(100))
+    quantity    = db.Column(db.Float, nullable=False)
+    unit_price  = db.Column(db.Float, nullable=False)
+    total_price = db.Column(db.Float, nullable=False)
+    notes       = db.Column(db.Text)
+
+    item = db.relationship('Inventory', backref='purchase_order_items')
+
+
+class Bill(db.Model):
+    id             = db.Column(db.Integer, primary_key=True)
+    po_id          = db.Column(db.Integer, db.ForeignKey('purchase_order.id'))
+    vendor_id      = db.Column(db.Integer, db.ForeignKey('vendor.id'), nullable=False)
+    date           = db.Column(db.Date, nullable=False, index=True)
+    bill_number    = db.Column(db.String(50))
+    total_amount   = db.Column(db.Float, nullable=False)
+    tax            = db.Column(db.Float, default=0)
+    shipping       = db.Column(db.Float, default=0)
+    file_path      = db.Column(db.String(255))
+    payment_status = db.Column(db.String(20), default='pending', index=True)
+    payment_method = db.Column(db.String(50))
+    payment_date   = db.Column(db.Date)
+    notes          = db.Column(db.Text)
+    created_at     = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class SystemSettings(db.Model):
+    id                              = db.Column(db.Integer, primary_key=True)
+    require_new_item_approval       = db.Column(db.Boolean, default=True)
+    notify_admins_on_new_request    = db.Column(db.Boolean, default=True)
+    notify_requesters_on_status_change = db.Column(db.Boolean, default=True)
+    organization_name               = db.Column(db.String(100), default='Lab Inventory System')
+    organization_logo               = db.Column(db.String(255))
+    shipping_name                   = db.Column(db.String(100))
+    shipping_address                = db.Column(db.Text)
+    shipping_gst                    = db.Column(db.String(20))
+    shipping_phone                  = db.Column(db.String(20))
+    shipping_contact                = db.Column(db.String(100))
+    same_as_shipping                = db.Column(db.Boolean, default=True)
+    billing_name                    = db.Column(db.String(100))
+    billing_address                 = db.Column(db.Text)
+    billing_gst                     = db.Column(db.String(20))
+    terms_and_conditions            = db.Column(db.Text)
+    payment_terms  = db.Column(db.String(200), default='50% advance and 50% upon delivery')
+    delivery_terms = db.Column(db.String(200), default='The vendor is responsible for ensuring timely delivery')
+    quality_terms  = db.Column(db.String(200), default='Products must meet acceptable quality standards')
+    created_at     = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at     = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class Project(db.Model):
+    id          = db.Column(db.Integer, primary_key=True)
+    name        = db.Column(db.String(100), unique=True, nullable=False)
+    description = db.Column(db.Text)
+    created_at  = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def __repr__(self):
+        return f'<Project {self.name}>'
+
+
+class StorageLocation(db.Model):
+    id         = db.Column(db.Integer, primary_key=True)
+    name       = db.Column(db.String(100), unique=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def __repr__(self):
+        return f'<StorageLocation {self.name}>'
