@@ -241,7 +241,84 @@ def update_request_status(request_id):
     if new_status == 'received':
         item_request.date_received = datetime.utcnow()
     db.session.commit(); flash('Request status updated.', 'success')
+
+    # When marked as received, ask if user wants to add to inventory
+    if new_status == 'received':
+        return redirect(url_for('requests.add_to_inventory_prompt', request_id=request_id))
+
     return redirect(url_for('requests.view_request', request_id=request_id))
+
+
+@requests_bp.route('/item-requests/<int:request_id>/add-to-inventory', methods=['GET', 'POST'])
+@login_required
+@roles_required('admin', 'purchase_manager', 'staff')
+def add_to_inventory_prompt(request_id):
+    """Show a pre-filled inventory form so the user can add the received item to stock."""
+    from app.forms import InventoryForm
+    from app.models import StorageLocation, Vendor
+
+    item_request = NewItemRequest.query.get_or_404(request_id)
+
+    if item_request.status != 'received':
+        flash('Only received requests can be added to inventory.', 'warning')
+        return redirect(url_for('requests.view_request', request_id=request_id))
+
+    # Build a pre-filled form
+    form = InventoryForm()
+    form.category_id.choices = [(c.id, c.name) for c in Category.query.all()]
+    form.vendor_id.choices   = [(v.id, v.name) for v in Vendor.query.order_by(Vendor.name).all()]
+    form.location.choices    = [(l.name, l.name) for l in StorageLocation.query.order_by(StorageLocation.name).all()]
+
+    if request.method == 'GET':
+        # Pre-fill from the item request
+        form.item_name.data        = item_request.item_name
+        form.catalog_number.data   = item_request.catalog_number or ''
+        form.category_id.data      = item_request.category_id
+        form.vendor_id.data        = item_request.vendor_id
+        form.quantity_in_stock.data = item_request.quantity
+        form.unit_price.data       = item_request.unit_price
+        form.company.data          = item_request.company or ''
+        form.min_stock_alert.data  = 5
+
+    if form.validate_on_submit():
+        location_val = request.form.get('location', '').strip()
+
+        # Check if item already exists in inventory
+        existing = Inventory.query.filter_by(item_name=form.item_name.data).first()
+        if existing:
+            # Update quantity instead of creating duplicate
+            existing.quantity_in_stock += form.quantity_in_stock.data
+            db.session.commit()
+            flash(
+                f'"{existing.item_name}" already exists in inventory. '
+                f'Quantity updated to {existing.quantity_in_stock}.',
+                'success'
+            )
+        else:
+            new_item = Inventory(
+                item_name=form.item_name.data,
+                catalog_number=form.catalog_number.data,
+                category_id=form.category_id.data,
+                vendor_id=form.vendor_id.data,
+                quantity_in_stock=form.quantity_in_stock.data,
+                pack_size=form.pack_size.data,
+                location=location_val,
+                unit_price=form.unit_price.data,
+                expiry_date=form.expiry_date.data,
+                min_stock_alert=form.min_stock_alert.data,
+                company=form.company.data,
+            )
+            db.session.add(new_item)
+            db.session.commit()
+            flash(f'"{new_item.item_name}" added to inventory successfully.', 'success')
+
+        return redirect(url_for('requests.view_request', request_id=request_id))
+
+    return render_template(
+        'item_requests/add_to_inventory.html',
+        form=form,
+        item_request=item_request,
+    )
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────

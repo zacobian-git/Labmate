@@ -1,198 +1,460 @@
 {% extends "base.html" %}
+{% block title %}PO {{ po.po_number }} — LABMATE{% endblock %}
 
-{% block title %}Purchase Order Details - LABMATE{% endblock %}
+{% block extra_css %}
+<style>
+body { background: #f0f4f8; }
+
+/* ── Header band ─────────────────────────────────────────────────────────── */
+.po-header {
+  background: linear-gradient(120deg, #0d47a1 0%, #1565c0 55%, #0288d1 100%);
+  border-radius: 18px; padding: 1.6rem 2rem; margin-bottom: 1.6rem;
+  position: relative; overflow: hidden;
+}
+.po-header::after {
+  content:''; position:absolute; width:260px; height:260px; border-radius:50%;
+  background:rgba(255,255,255,.06); right:-50px; top:-70px; pointer-events:none;
+}
+.po-header h1 { font-size:1.45rem; font-weight:800; color:#fff; margin:0; }
+.po-header p  { color:rgba(255,255,255,.7); margin:.25rem 0 0; font-size:.88rem; }
+
+.btn-back {
+  background:rgba(255,255,255,.15); color:#fff;
+  border:1.5px solid rgba(255,255,255,.35); border-radius:50px;
+  font-size:.82rem; font-weight:600; padding:.4rem 1rem;
+  display:inline-flex; align-items:center; gap:.4rem;
+  transition:all .18s; text-decoration:none;
+}
+.btn-back:hover { background:rgba(255,255,255,.25); color:#fff; }
+
+/* ── Status badge ────────────────────────────────────────────────────────── */
+.status-badge {
+  display:inline-flex; align-items:center; gap:.45rem;
+  padding:.4rem 1.1rem; border-radius:50px; font-size:.88rem; font-weight:700;
+}
+.s-draft    { background:#e2e8f0; color:#475569; }
+.s-sent     { background:#dbeafe; color:#1d4ed8; }
+.s-received { background:#dcfce7; color:#15803d; }
+.s-cancelled{ background:#fee2e2; color:#b91c1c; }
+
+/* ── Info cards ──────────────────────────────────────────────────────────── */
+.info-card {
+  background:#fff; border-radius:16px;
+  box-shadow:0 2px 12px rgba(0,0,0,.07); margin-bottom:1.2rem; overflow:hidden;
+}
+.info-card-header {
+  padding:.85rem 1.3rem; border-bottom:1px solid #f1f5f9;
+  display:flex; align-items:center; gap:.5rem;
+  font-size:.88rem; font-weight:700; color:#1e293b;
+}
+.info-card-body { padding:1.2rem 1.3rem; }
+
+/* ── Field rows ──────────────────────────────────────────────────────────── */
+.field-row {
+  display:flex; align-items:flex-start; gap:.75rem;
+  padding:.6rem 0; border-bottom:1px solid #f8fafc;
+}
+.field-row:last-child { border-bottom:none; }
+.field-label {
+  font-size:.72rem; font-weight:700; text-transform:uppercase;
+  letter-spacing:.5px; color:#94a3b8; min-width:130px; flex-shrink:0; padding-top:.15rem;
+}
+.field-value { font-size:.88rem; color:#1e293b; font-weight:500; flex:1; }
+
+/* ── Amount summary box ──────────────────────────────────────────────────── */
+.amount-box {
+  background: linear-gradient(135deg, #e8f5e9, #f1f8e9);
+  border: 1.5px solid #c8e6c9; border-radius: 14px; padding: 1.4rem;
+}
+.amount-row {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:.45rem 0; border-bottom:1px solid rgba(0,0,0,.05); font-size:.88rem;
+}
+.amount-row:last-child { border-bottom:none; }
+.amount-row .alabel { color:#546e7a; font-weight:600; }
+.amount-row .avalue { font-weight:700; color:#1e293b; }
+.amount-total {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:.7rem 1rem; border-radius:10px; margin-top:.6rem;
+  background: linear-gradient(135deg,#1b5e20,#2e7d32); color:#fff;
+}
+.amount-total .alabel { color:rgba(255,255,255,.85); font-weight:700; font-size:.9rem; }
+.amount-total .avalue { font-weight:900; font-size:1.15rem; }
+
+/* ── Action pill buttons ─────────────────────────────────────────────────── */
+.btn-act {
+  display:inline-flex; align-items:center; gap:.4rem;
+  padding:.5rem 1.1rem; border-radius:50px; font-size:.82rem; font-weight:700;
+  border:none; cursor:pointer; transition:all .18s; text-decoration:none;
+}
+.btn-act:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,.15); }
+.btn-pdf  { background:#e3f2fd; color:#1565c0; }
+.btn-edit { background:#e8f5e9; color:#2e7d32; }
+.btn-recv { background:#e0f2f1; color:#00695c; }
+
+/* ── Items table ─────────────────────────────────────────────────────────── */
+.items-table { width:100%; border-collapse:collapse; font-size:.83rem; }
+.items-table thead th {
+  background:#0d47a1; color:#fff; font-weight:700; font-size:.72rem;
+  text-transform:uppercase; letter-spacing:.5px; padding:.75rem 1rem;
+  white-space:nowrap;
+}
+.items-table tbody tr { border-bottom:1px solid #f1f5f9; transition:background .15s; }
+.items-table tbody tr:nth-child(even) { background:#e8f0fe; }
+.items-table tbody tr:hover { background:#dbeafe; }
+.items-table tbody td { padding:.75rem 1rem; color:#334155; vertical-align:middle; }
+.items-table tfoot td {
+  padding:.6rem 1rem; font-size:.83rem; border-top:1px solid #e2e8f0;
+}
+
+/* ── Notes block ─────────────────────────────────────────────────────────── */
+.notes-block {
+  border-left:4px solid #1565c0; background:#f0f4ff;
+  border-radius:0 12px 12px 0; padding:1rem 1.2rem;
+  font-size:.88rem; color:#334155; line-height:1.6;
+}
+
+/* ── Bills table ─────────────────────────────────────────────────────────── */
+.bills-table { width:100%; border-collapse:collapse; font-size:.83rem; }
+.bills-table thead th {
+  background:#f8fafc; color:#64748b; font-weight:700; font-size:.72rem;
+  text-transform:uppercase; letter-spacing:.5px; padding:.7rem 1rem;
+  border-bottom:2px solid #e2e8f0; white-space:nowrap;
+}
+.bills-table tbody tr { border-bottom:1px solid #f1f5f9; transition:background .15s; }
+.bills-table tbody tr:hover { background:#f8fafc; }
+.bills-table tbody td { padding:.75rem 1rem; color:#334155; vertical-align:middle; }
+
+.pay-pill {
+  display:inline-flex; align-items:center; gap:.3rem;
+  padding:.25rem .7rem; border-radius:50px; font-size:.75rem; font-weight:700;
+}
+.pay-paid    { background:#dcfce7; color:#15803d; }
+.pay-pending { background:#fff8e1; color:#e65100; }
+
+/* ── Action buttons ──────────────────────────────────────────────────────── */
+.act-btn {
+  width:30px; height:30px; border-radius:8px;
+  display:inline-flex; align-items:center; justify-content:center;
+  font-size:.78rem; border:none; cursor:pointer; transition:all .15s; text-decoration:none;
+}
+.act-view { background:#e8f0fe; color:#1565c0; }
+.act-edit { background:#e8f5e9; color:#2e7d32; }
+.act-del  { background:#fce4ec; color:#c62828; }
+.act-btn:hover { transform:scale(1.12); box-shadow:0 2px 8px rgba(0,0,0,.15); }
+
+/* ── Empty state ─────────────────────────────────────────────────────────── */
+.empty-state { text-align:center; padding:2.5rem 1.5rem; }
+.empty-icon { width:64px; height:64px; border-radius:50%; background:#e8f0fe; display:flex; align-items:center; justify-content:center; margin:0 auto 1rem; font-size:1.6rem; color:#1565c0; }
+.empty-state h6 { color:#1e293b; font-weight:700; margin-bottom:.3rem; }
+.empty-state p  { color:#64748b; font-size:.85rem; }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-12">
-        <h2>Purchase Order: {{ po.po_number }}</h2>
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('purchasing.purchase_orders') }}">Purchase Orders</a></li>
-                <li class="breadcrumb-item active">{{ po.po_number }}</li>
-            </ol>
-        </nav>
+
+<!-- ── Header ───────────────────────────────────────────────────────────── -->
+<div class="po-header">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div>
+      <h1><i class="fas fa-file-invoice me-2" style="opacity:.85;"></i>{{ po.po_number }}</h1>
+      <p>{{ po.vendor.name if po.vendor else 'Unknown Vendor' }} &mdash; {{ po.date.strftime('%d %B %Y') }}</p>
     </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      {% if po.status == 'draft' %}
+        <span class="status-badge s-draft"><i class="fas fa-pencil-alt"></i> Draft</span>
+      {% elif po.status == 'sent' %}
+        <span class="status-badge s-sent"><i class="fas fa-paper-plane"></i> Sent</span>
+      {% elif po.status == 'received' %}
+        <span class="status-badge s-received"><i class="fas fa-check-circle"></i> Received</span>
+      {% elif po.status == 'cancelled' %}
+        <span class="status-badge s-cancelled"><i class="fas fa-times-circle"></i> Cancelled</span>
+      {% endif %}
+      <a href="{{ url_for('purchasing.purchase_orders') }}" class="btn-back">
+        <i class="fas fa-arrow-left"></i> Back to POs
+      </a>
+    </div>
+  </div>
 </div>
 
-<!-- PO Status Card -->
-<div class="card shadow mb-4 animate__animated animate__fadeIn" style="animation-delay: 0.1s;">
-    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-        <h5 class="card-title mb-0">Purchase Order Status</h5>
-        <div>
-            <a href="{{ url_for('purchasing.download_po_pdf', po_id=po.id) }}" class="btn btn-light btn-sm">
-                <i class="fas fa-download"></i> Download PDF
-            </a>
-            {% if po.status == 'sent' %}
-            <a href="{{ url_for('purchasing.mark_po_received', po_id=po.id) }}" class="btn btn-success btn-sm">
-                <i class="fas fa-check"></i> Mark as Received
-            </a>
-            {% endif %}
-        </div>
-    </div>
-    <div class="card-body">
-        <div class="row">
-            <div class="col-md-6">
-                <p><strong>PO Number:</strong> {{ po.po_number }}</p>
-                <p><strong>Vendor:</strong> {{ po.vendor.name }}</p>
-                <p><strong>Project/Department:</strong> {{ po.project.name if po.project else 'Not specified' }}</p>
-                <p><strong>Date:</strong> {{ po.date.strftime('%Y-%m-%d') }}</p>
-            </div>
-            <div class="col-md-6">
-                <p>
-                    <strong>Status:</strong>
-                    <span class="badge {% if po.status == 'draft' %}bg-secondary{% elif po.status == 'sent' %}bg-primary{% elif po.status == 'received' %}bg-success{% else %}bg-danger{% endif %}">
-                        {{ po.status|capitalize }}
-                    </span>
-                </p>
-                <p><strong>Approved By:</strong> {{ po.approved_by.name if po.approved_by else 'Not approved yet' }}</p>
-                <p><strong>Currency:</strong> {{ po.currency }}</p>
-                <p><strong>Total Amount:</strong> ₹{{ "%.2f"|format(po.total) }}</p>
-            </div>
-        </div>
-    </div>
-</div>
+<!-- ── Row 1: Info + Amount ──────────────────────────────────────────────── -->
+<div class="row g-3 mb-3">
 
-<!-- PO Items -->
-<div class="card shadow mb-4 animate__animated animate__fadeIn" style="animation-delay: 0.2s;">
-    <div class="card-header bg-primary text-white">
-        <h5 class="card-title mb-0">Order Items</h5>
-    </div>
-    <div class="card-body">
-        {% if items %}
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>Item Name</th>
-                        <th>Catalog #</th>
-                        <th>Company</th>
-                        <th>Quantity</th>
-                        <th>Unit Price</th>
-                        <th>Tax</th>
-                        <th>Total</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in items %}
-                    <tr>
-                        <td>{{ item.item_name }}</td>
-                        <td>{{ item.catalog_number }}</td>
-                        <td>{{ item.company or '' }}</td>
-                        <td>{{ item.quantity }}</td>
-                        <td>₹{{ "%.2f"|format(item.unit_price) }}</td>
-                        <td>{{ "%.2f"|format(item.tax) }}%</td>
-                        <td>₹{{ "%.2f"|format(item.total) }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-                <tfoot>
-                    <tr>
-                        <td colspan="5"></td>
-                        <td><strong>Subtotal:</strong></td>
-                        <td>₹{{ "%.2f"|format(po.subtotal) }}</td>
-                    </tr>
-                    <tr>
-                        <td colspan="5"></td>
-                        <td><strong>Total Tax:</strong></td>
-                        <td>₹{{ "%.2f"|format(po.tax) }}</td>
-                    </tr>
-                    <tr>
-                        <td colspan="5"></td>
-                        <td><strong>Shipping:</strong></td>
-                        <td>₹{{ "%.2f"|format(po.shipping) }}</td>
-                    </tr>
-                    <tr>
-                        <td colspan="5"></td>
-                        <td><strong>Round Off:</strong></td>
-                        <td>₹{{ "%.2f"|format(po.round_off if po.round_off is not none else 0) }}</td>
-                    </tr>
-                    <tr>
-                        <td colspan="5"></td>
-                        <td><strong>Grand Total:</strong></td>
-                        <td>₹{{ "%.2f"|format(po.total) }}</td>
-                    </tr>
-                </tfoot>
-            </table>
+  <!-- PO Information -->
+  <div class="col-12 col-lg-8">
+    <div class="info-card">
+      <div class="info-card-header">
+        <i class="fas fa-info-circle" style="color:#1565c0;"></i> PO Information
+      </div>
+      <div class="info-card-body">
+
+        <div class="field-row">
+          <span class="field-label">PO Number</span>
+          <span class="field-value" style="font-weight:800; color:#0d47a1; font-size:.95rem;">{{ po.po_number }}</span>
         </div>
-        {% else %}
-        <div class="alert alert-info">
-            <i class="fas fa-info-circle"></i> No items in this purchase order.
+
+        <div class="field-row">
+          <span class="field-label">Vendor</span>
+          <span class="field-value">
+            <a href="{{ url_for('purchasing.view_vendor', vendor_id=po.vendor.id) }}"
+               style="color:#1565c0; font-weight:700; text-decoration:none;">
+              <i class="fas fa-building me-1" style="color:#94a3b8;"></i>{{ po.vendor.name if po.vendor else '—' }}
+            </a>
+          </span>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">Date</span>
+          <span class="field-value">
+            <i class="fas fa-calendar-alt me-1" style="color:#94a3b8;"></i>
+            {{ po.date.strftime('%d %B %Y') }}
+          </span>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">Project</span>
+          <span class="field-value">{{ po.project.name if po.project else '—' }}</span>
+        </div>
+
+        {% if po.quotation_no %}
+        <div class="field-row">
+          <span class="field-label">Quotation No.</span>
+          <span class="field-value">{{ po.quotation_no }}</span>
         </div>
         {% endif %}
+
+        {% if po.company %}
+        <div class="field-row">
+          <span class="field-label">Company</span>
+          <span class="field-value">{{ po.company }}</span>
+        </div>
+        {% endif %}
+
+        <div class="field-row">
+          <span class="field-label">Approved By</span>
+          <span class="field-value">{{ po.approved_by.name if po.approved_by else '—' }}</span>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">Currency</span>
+          <span class="field-value">{{ po.currency or 'INR' }}</span>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">Status</span>
+          <span class="field-value">
+            {% if po.status == 'draft' %}
+              <span class="status-badge s-draft" style="font-size:.78rem; padding:.2rem .65rem;"><i class="fas fa-pencil-alt"></i> Draft</span>
+            {% elif po.status == 'sent' %}
+              <span class="status-badge s-sent" style="font-size:.78rem; padding:.2rem .65rem;"><i class="fas fa-paper-plane"></i> Sent</span>
+            {% elif po.status == 'received' %}
+              <span class="status-badge s-received" style="font-size:.78rem; padding:.2rem .65rem;"><i class="fas fa-check-circle"></i> Received</span>
+            {% elif po.status == 'cancelled' %}
+              <span class="status-badge s-cancelled" style="font-size:.78rem; padding:.2rem .65rem;"><i class="fas fa-times-circle"></i> Cancelled</span>
+            {% endif %}
+          </span>
+        </div>
+
+      </div>
     </div>
+  </div>
+
+  <!-- Amount Summary -->
+  <div class="col-12 col-lg-4">
+    <div class="info-card">
+      <div class="info-card-header">
+        <i class="fas fa-calculator" style="color:#1565c0;"></i> Amount Summary
+      </div>
+      <div class="info-card-body">
+        <div class="amount-box">
+          <div class="amount-row">
+            <span class="alabel"><i class="fas fa-tag me-1"></i> Subtotal</span>
+            <span class="avalue">Rs. {{ '%.2f'|format(po.subtotal) }}</span>
+          </div>
+          <div class="amount-row">
+            <span class="alabel"><i class="fas fa-percent me-1"></i> Total Tax</span>
+            <span class="avalue">Rs. {{ '%.2f'|format(po.tax) }}</span>
+          </div>
+          <div class="amount-row">
+            <span class="alabel"><i class="fas fa-truck me-1"></i> Shipping</span>
+            <span class="avalue">Rs. {{ '%.2f'|format(po.shipping) }}</span>
+          </div>
+          {% if po.round_off is not none and po.round_off != 0 %}
+          <div class="amount-row">
+            <span class="alabel"><i class="fas fa-adjust me-1"></i> Round Off</span>
+            <span class="avalue">Rs. {{ '%.2f'|format(po.round_off) }}</span>
+          </div>
+          {% endif %}
+          <div class="amount-total">
+            <span class="alabel">GRAND TOTAL</span>
+            <span class="avalue">Rs. {{ '%.2f'|format(po.total) }}</span>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1rem;">
+          <a href="{{ url_for('purchasing.download_po_pdf', po_id=po.id) }}" class="btn-act btn-pdf">
+            <i class="fas fa-file-pdf"></i> Download PDF
+          </a>
+          {% if po.status == 'draft' %}
+          <a href="{{ url_for('purchasing.edit_purchase_order', po_id=po.id) }}" class="btn-act btn-edit">
+            <i class="fas fa-pen"></i> Edit
+          </a>
+          {% endif %}
+          {% if po.status == 'sent' %}
+          <a href="{{ url_for('purchasing.mark_po_received', po_id=po.id) }}" class="btn-act btn-recv">
+            <i class="fas fa-check"></i> Mark as Received
+          </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
 </div>
 
-<!-- Notes -->
+<!-- ── Row 2: Order Items ─────────────────────────────────────────────────── -->
+<div class="info-card mb-3">
+  <div class="info-card-header">
+    <i class="fas fa-list" style="color:#1565c0;"></i> Order Items
+  </div>
+  {% if items %}
+  <div class="table-responsive">
+    <table class="items-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Description</th>
+          <th>Company</th>
+          <th>Qty</th>
+          <th>Unit Price</th>
+          <th>Tax %</th>
+          <th>Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td style="color:#94a3b8; font-size:.75rem;">{{ loop.index }}</td>
+          <td>
+            <div style="font-weight:700; color:#1e293b;">{{ item.item_name }}</div>
+            {% if item.catalog_number %}
+            <div style="font-size:.72rem; color:#94a3b8; margin-top:.1rem;">
+              <i class="fas fa-barcode me-1"></i>{{ item.catalog_number }}
+            </div>
+            {% endif %}
+          </td>
+          <td style="color:#64748b;">{{ item.company or '—' }}</td>
+          <td style="font-weight:600;">{{ item.quantity }}</td>
+          <td>Rs. {{ '%.2f'|format(item.unit_price) }}</td>
+          <td style="color:#64748b;">{{ '%.2f'|format(item.tax) }}%</td>
+          <td><strong style="color:#1b5e20;">Rs. {{ '%.2f'|format(item.total) }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="6" style="text-align:right; font-weight:700; color:#64748b;">Subtotal</td>
+          <td style="font-weight:700;">Rs. {{ '%.2f'|format(po.subtotal) }}</td>
+        </tr>
+        <tr>
+          <td colspan="6" style="text-align:right; font-weight:700; color:#64748b;">Total Tax</td>
+          <td style="font-weight:700;">Rs. {{ '%.2f'|format(po.tax) }}</td>
+        </tr>
+        <tr>
+          <td colspan="6" style="text-align:right; font-weight:700; color:#64748b;">Shipping</td>
+          <td style="font-weight:700;">Rs. {{ '%.2f'|format(po.shipping) }}</td>
+        </tr>
+        {% if po.round_off is not none and po.round_off != 0 %}
+        <tr>
+          <td colspan="6" style="text-align:right; font-weight:700; color:#64748b;">Round Off</td>
+          <td style="font-weight:700;">Rs. {{ '%.2f'|format(po.round_off) }}</td>
+        </tr>
+        {% endif %}
+        <tr style="background:#1b5e20;">
+          <td colspan="6" style="text-align:right; font-weight:800; color:#fff; padding:.75rem 1rem;">Grand Total</td>
+          <td style="font-weight:900; color:#fff; font-size:.95rem; padding:.75rem 1rem;">Rs. {{ '%.2f'|format(po.total) }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  {% else %}
+  <div class="info-card-body">
+    <div class="empty-state">
+      <div class="empty-icon"><i class="fas fa-box-open"></i></div>
+      <h6>No items in this purchase order</h6>
+      <p>Edit the PO to add items.</p>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ── Row 3: Notes ───────────────────────────────────────────────────────── -->
 {% if po.notes %}
-<div class="card shadow mb-4 animate__animated animate__fadeIn" style="animation-delay: 0.3s;">
-    <div class="card-header bg-primary text-white">
-        <h5 class="card-title mb-0">Notes</h5>
-    </div>
-    <div class="card-body">
-        <p>{{ po.notes }}</p>
-    </div>
+<div class="info-card mb-3">
+  <div class="info-card-header">
+    <i class="fas fa-sticky-note" style="color:#1565c0;"></i> Notes
+  </div>
+  <div class="info-card-body">
+    <div class="notes-block">{{ po.notes }}</div>
+  </div>
 </div>
 {% endif %}
 
-<!-- Related Bills -->
-<div class="card shadow">
-    <div class="card-header bg-primary text-white">
-        <h5 class="card-title mb-0">Related Bills</h5>
+<!-- ── Row 4: Related Bills ───────────────────────────────────────────────── -->
+<div class="info-card">
+  <div class="info-card-header">
+    <i class="fas fa-file-invoice-dollar" style="color:#1565c0;"></i> Related Bills
+  </div>
+  {% if po.bills %}
+  <div class="table-responsive">
+    <table class="bills-table">
+      <thead>
+        <tr>
+          <th>Bill #</th>
+          <th>Date</th>
+          <th>Amount</th>
+          <th>Status</th>
+          <th style="text-align:center;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for bill in po.bills %}
+        <tr>
+          <td style="font-weight:700; color:#1565c0;">{{ bill.bill_number or bill.id }}</td>
+          <td style="color:#64748b; font-size:.82rem;">{{ bill.date.strftime('%d %b %Y') }}</td>
+          <td><strong style="color:#1b5e20;">Rs. {{ '%.2f'|format(bill.total_amount) }}</strong></td>
+          <td>
+            {% if bill.payment_status == 'paid' %}
+              <span class="pay-pill pay-paid"><i class="fas fa-check-circle"></i> Paid</span>
+            {% else %}
+              <span class="pay-pill pay-pending"><i class="fas fa-clock"></i> Pending</span>
+            {% endif %}
+          </td>
+          <td>
+            <div style="display:flex; gap:.35rem; justify-content:center;">
+              <a href="{{ url_for('purchasing.view_bill', bill_id=bill.id) }}"
+                 class="act-btn act-view" title="View"><i class="fas fa-eye"></i></a>
+              <a href="{{ url_for('purchasing.edit_bill', bill_id=bill.id) }}"
+                 class="act-btn act-edit" title="Edit"><i class="fas fa-pen"></i></a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="info-card-body">
+    <div class="empty-state">
+      <div class="empty-icon"><i class="fas fa-file-invoice-dollar"></i></div>
+      <h6>No bills linked to this PO</h6>
+      <p>Add a bill once you receive the vendor invoice.</p>
+      <a href="{{ url_for('purchasing.add_bill') }}" class="btn-act btn-pdf mt-2" style="margin:0 auto; display:inline-flex;">
+        <i class="fas fa-plus-circle"></i> Add Bill for this PO
+      </a>
     </div>
-    <div class="card-body">
-        {% if po.bills %}
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>Bill Number</th>
-                        <th>Date</th>
-                        <th>Amount</th>
-                        <th>Payment Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for bill in po.bills %}
-                    <tr>
-                        <td>{{ bill.bill_number }}</td>
-                        <td>{{ bill.date.strftime('%Y-%m-%d') }}</td>
-                        <td>₹{{ "%.2f"|format(bill.total_amount) }}</td>
-                        <td>
-                            <span class="badge {% if bill.payment_status == 'pending' %}bg-warning{% else %}bg-success{% endif %}">
-                                {{ bill.payment_status|capitalize }}
-                            </span>
-                        </td>
-                        <td>
-                            <div class="btn-group btn-group-sm">
-                                <a href="{{ url_for('purchasing.view_bill', bill_id=bill.id) }}" class="btn btn-outline-primary" data-bs-toggle="tooltip" title="View Bill">
-                                    <i class="fas fa-eye"></i>
-                                </a>
-                                <a href="{{ url_for('purchasing.edit_bill', bill_id=bill.id) }}" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Edit Bill">
-                                    <i class="fas fa-edit"></i>
-                                </a>
-                                <form action="{{ url_for('purchasing.delete_bill', bill_id=bill.id) }}" method="post" style="display:inline;" onsubmit="return confirm('Are you sure you want to delete this bill?');">
-                                    <button type="submit" class="btn btn-outline-danger" data-bs-toggle="tooltip" title="Delete Bill">
-                                        <i class="fas fa-trash-alt"></i>
-                                    </button>
-                                </form>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <div class="alert alert-info">
-            <i class="fas fa-info-circle"></i> No bills associated with this purchase order yet.
-        </div>
-        <a href="{{ url_for('purchasing.add_bill') }}" class="btn btn-primary">
-            <i class="fas fa-plus"></i> Add Bill for this PO
-        </a>
-        {% endif %}
-    </div>
+  </div>
+  {% endif %}
 </div>
+
 {% endblock %}

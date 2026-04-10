@@ -1,175 +1,308 @@
 {% extends "base.html" %}
+{% block title %}Purchase History — LABMATE{% endblock %}
 
-{% block title %}Purchase History - LABMATE{% endblock %}
+{% block extra_css %}
+<style>
+body { background: #f0f4f8; }
 
-{% block content %}
-<div class="row mb-4">
-    <div class="col-md-12">
-        <h2>Purchase History</h2>
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('purchasing.purchase_orders') }}">Purchase Orders</a></li>
-                <li class="breadcrumb-item active">Purchase History</li>
-            </ol>
-        </nav>
-    </div>
-</div>
+/* ── Header band ─────────────────────────────────────────────────────────── */
+.ph-header {
+  background: linear-gradient(120deg, #004d40 0%, #00695c 55%, #00897b 100%);
+  border-radius: 18px; padding: 1.6rem 2rem; margin-bottom: 1.6rem;
+  position: relative; overflow: hidden;
+}
+.ph-header::after {
+  content:''; position:absolute; width:260px; height:260px; border-radius:50%;
+  background:rgba(255,255,255,.06); right:-50px; top:-70px; pointer-events:none;
+}
+.ph-header h1 { font-size:1.5rem; font-weight:800; color:#fff; margin:0; }
+.ph-header p  { color:rgba(255,255,255,.7); margin:.25rem 0 0; font-size:.88rem; }
 
-<!-- Filter Controls -->
-<div class="card shadow mb-4">
-    <div class="card-header bg-primary text-white">
-        <h5 class="card-title mb-0">Filter Purchase History</h5>
-    </div>
-    <div class="card-body">
-        <form id="purchase-filter-form">
-            <div class="row">
-                <div class="col-md-3 mb-3">
-                    <label for="date-range" class="form-label">Date Range</label>
-                    <select id="date-range" class="form-select">
-                        <option value="30">Last 30 Days</option>
-                        <option value="90">Last 90 Days</option>
-                        <option value="180">Last 6 Months</option>
-                        <option value="365">Last Year</option>
-                        <option value="all" selected>All Time</option>
-                    </select>
-                </div>
-                <div class="col-md-3 mb-3">
-                    <label for="vendor-filter" class="form-label">Vendor</label>
-                    <select id="vendor-filter" class="form-select">
-                        <option value="all">All Vendors</option>
-                        <!-- This would be populated dynamically -->
-                    </select>
-                </div>
-                <div class="col-md-3 mb-3">
-                    <label for="status-filter" class="form-label">Status</label>
-                    <select id="status-filter" class="form-select">
-                        <option value="all">All Status</option>
-                        <option value="draft">Draft</option>
-                        <option value="sent">Sent</option>
-                        <option value="received">Received</option>
-                        <option value="cancelled">Cancelled</option>
-                    </select>
-                </div>
-                <div class="col-md-3 mb-3 d-flex align-items-end">
-                    <button type="button" id="apply-filter" class="btn btn-primary w-100">
-                        <i class="fas fa-filter"></i> Apply Filters
-                    </button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
+/* ── Stat summary cards ──────────────────────────────────────────────────── */
+.summary-card {
+  border-radius:16px; padding:1.3rem 1.5rem;
+  position:relative; overflow:hidden;
+  box-shadow:0 2px 12px rgba(0,0,0,.08);
+}
+.summary-card .sc-label { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.6px; opacity:.8; margin-bottom:.3rem; }
+.summary-card .sc-value { font-size:1.7rem; font-weight:900; line-height:1; }
+.summary-card .sc-sub   { font-size:.78rem; opacity:.75; margin-top:.3rem; }
+.summary-card .sc-icon  {
+  position:absolute; right:-8px; bottom:-8px;
+  font-size:4.5rem; opacity:.1; pointer-events:none;
+}
+.sc-blue  { background:linear-gradient(135deg,#1565c0,#1e88e5); color:#fff; }
+.sc-teal  { background:linear-gradient(135deg,#004d40,#00897b); color:#fff; }
+.sc-green { background:linear-gradient(135deg,#1b5e20,#43a047); color:#fff; }
 
-<!-- Purchase History Table -->
-<div class="card shadow">
-    <div class="card-header bg-primary text-white">
-        <h5 class="card-title mb-0">Purchase Orders</h5>
-    </div>
-    <div class="card-body">
-        {% if purchases %}
-        <div class="table-responsive">
-            <table class="table table-hover" id="purchase-table">
-                <thead>
-                    <tr>
-                        <th>PO Number</th>
-                        <th>Date</th>
-                        <th>Vendor</th>
-                        <th>Project</th>
-                        <th>Total</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for po in purchases %}
-                    <tr>
-                        <td>{{ po.po_number }}</td>
-                        <td>{{ po.date.strftime('%Y-%m-%d') }}</td>
-                        <td>{{ po.vendor.name }}</td>
-                        <td>{{ po.project.name if po.project else 'N/A' }}</td>
-                        <td>₹{{ "%.2f"|format(po.total) }}</td>
-                        <td>
-                            <span class="badge {% if po.status == 'draft' %}bg-secondary{% elif po.status == 'sent' %}bg-primary{% elif po.status == 'received' %}bg-success{% else %}bg-danger{% endif %}">
-                                {{ po.status|capitalize }}
-                            </span>
-                        </td>
-                        <td>
-                            <a href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}" class="btn btn-sm btn-primary">
-                                <i class="fas fa-eye"></i>
-                            </a>
-                            <a href="{{ url_for('purchasing.download_po_pdf', po_id=po.id) }}" class="btn btn-sm btn-info">
-                                <i class="fas fa-download"></i>
-                            </a>
-                            {% if po.status == 'sent' %}
-                            <a href="{{ url_for('purchasing.mark_po_received', po_id=po.id) }}" class="btn btn-sm btn-success">
-                                <i class="fas fa-check"></i> Received
-                            </a>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <div class="alert alert-info">
-            <i class="fas fa-info-circle"></i> No purchase orders found.
-        </div>
-        {% endif %}
-    </div>
-</div>
+/* ── Filter bar ──────────────────────────────────────────────────────────── */
+.filter-bar {
+  background:#fff; border-radius:14px; padding:1rem 1.2rem; margin-bottom:1.2rem;
+  box-shadow:0 2px 10px rgba(0,0,0,.06); display:flex; flex-wrap:wrap; gap:.75rem; align-items:center;
+}
+.filter-bar .search-wrap { flex:1; min-width:200px; position:relative; }
+.filter-bar .search-wrap i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:.85rem; pointer-events:none; }
+.filter-bar .search-wrap input {
+  width:100%; padding:.55rem .75rem .55rem 2.2rem;
+  border:1.5px solid #e2e8f0; border-radius:10px; font-size:.88rem;
+  color:#1e293b; background:#f8fafc; outline:none; transition:border-color .2s;
+}
+.filter-bar .search-wrap input:focus { border-color:#00897b; background:#fff; box-shadow:0 0 0 3px rgba(0,137,123,.1); }
+.filter-bar select {
+  padding:.55rem .9rem; border:1.5px solid #e2e8f0; border-radius:10px;
+  font-size:.85rem; color:#334155; background:#f8fafc; outline:none; cursor:pointer;
+}
+.filter-bar select:focus { border-color:#00897b; }
+
+/* ── Table card ──────────────────────────────────────────────────────────── */
+.ph-card { background:#fff; border-radius:16px; box-shadow:0 2px 12px rgba(0,0,0,.07); overflow:hidden; }
+.ph-card-header {
+  padding:.9rem 1.4rem; border-bottom:1px solid #f1f5f9;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.ph-card-header .title { font-size:.9rem; font-weight:700; color:#1e293b; display:flex; align-items:center; gap:.5rem; }
+.ph-card-header .title i { color:#00897b; }
+.count-badge { background:#e0f2f1; color:#00695c; border-radius:50px; padding:.2rem .7rem; font-size:.75rem; font-weight:700; }
+
+/* ── Table ───────────────────────────────────────────────────────────────── */
+.ph-table { width:100%; border-collapse:collapse; font-size:.83rem; }
+.ph-table thead th {
+  background:#f8fafc; color:#64748b; font-weight:700; font-size:.72rem;
+  text-transform:uppercase; letter-spacing:.5px; padding:.7rem 1rem;
+  border-bottom:2px solid #e2e8f0; white-space:nowrap;
+}
+.ph-table tbody tr { border-bottom:1px solid #f1f5f9; transition:background .15s; }
+.ph-table tbody tr:hover { background:#f8fafc; }
+.ph-table tbody td { padding:.75rem 1rem; color:#334155; vertical-align:middle; }
+
+/* ── Status pills ────────────────────────────────────────────────────────── */
+.status-pill {
+  display:inline-flex; align-items:center; gap:.3rem;
+  padding:.25rem .7rem; border-radius:50px; font-size:.75rem; font-weight:700;
+}
+.s-draft    { background:#e2e8f0; color:#475569; }
+.s-sent     { background:#dbeafe; color:#1d4ed8; }
+.s-received { background:#dcfce7; color:#15803d; }
+.s-cancelled{ background:#fee2e2; color:#b91c1c; }
+
+/* ── Action buttons ──────────────────────────────────────────────────────── */
+.act-btn {
+  width:30px; height:30px; border-radius:8px;
+  display:inline-flex; align-items:center; justify-content:center;
+  font-size:.78rem; border:none; cursor:pointer; transition:all .15s; text-decoration:none;
+}
+.act-view { background:#e0f2f1; color:#00695c; }
+.act-pdf  { background:#ede7f6; color:#6a1b9a; }
+.act-btn:hover { transform:scale(1.12); box-shadow:0 2px 8px rgba(0,0,0,.15); }
+
+/* ── Empty state ─────────────────────────────────────────────────────────── */
+.empty-state { text-align:center; padding:4rem 2rem; }
+.empty-icon { width:80px; height:80px; border-radius:50%; background:#e0f2f1; display:flex; align-items:center; justify-content:center; margin:0 auto 1.2rem; font-size:2rem; color:#00897b; }
+.empty-state h5 { color:#1e293b; font-weight:700; margin-bottom:.4rem; }
+.empty-state p  { color:#64748b; font-size:.88rem; }
+</style>
 {% endblock %}
 
-{% block scripts %}
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Populate vendor filter dynamically
-        const vendorSet = new Set();
-        document.querySelectorAll('#purchase-table tbody tr').forEach(row => {
-            const vendor = row.children[2].textContent.trim();
-            if (vendor) vendorSet.add(vendor);
-        });
-        const vendorFilter = document.getElementById('vendor-filter');
-        if (vendorFilter && vendorSet.size > 0) {
-            vendorSet.forEach(vendor => {
-                const opt = document.createElement('option');
-                opt.value = vendor;
-                opt.textContent = vendor;
-                vendorFilter.appendChild(opt);
-            });
-        }
+{% block content %}
 
-        function filterTable() {
-            const dateRange = document.getElementById('date-range').value;
-            const vendorValue = vendorFilter.value;
-            const statusValue = document.getElementById('status-filter').value;
-            const now = new Date();
-            document.querySelectorAll('#purchase-table tbody tr').forEach(row => {
-                let show = true;
-                // Date filter
-                if (dateRange !== 'all') {
-                    const days = parseInt(dateRange, 10);
-                    const dateStr = row.children[1].textContent.trim();
-                    const rowDate = new Date(dateStr);
-                    const diffTime = now - rowDate;
-                    const diffDays = diffTime / (1000 * 60 * 60 * 24);
-                    if (isNaN(diffDays) || diffDays > days) show = false;
-                }
-                // Vendor filter
-                if (vendorValue !== 'all' && row.children[2].textContent.trim() !== vendorValue) show = false;
-                // Status filter
-                if (statusValue !== 'all') {
-                    const badge = row.querySelector('span.badge');
-                    if (!badge || badge.textContent.trim().toLowerCase() !== statusValue) show = false;
-                }
-                row.style.display = show ? '' : 'none';
-            });
-        }
-        document.getElementById('apply-filter').addEventListener('click', function(e) {
-            e.preventDefault();
-            filterTable();
-        });
+<!-- ── Header ───────────────────────────────────────────────────────────── -->
+<div class="ph-header">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div>
+      <h1><i class="fas fa-history me-2" style="opacity:.85;"></i>Purchase History</h1>
+      <p>Complete record of all purchase orders over time</p>
+    </div>
+    <a href="{{ url_for('purchasing.purchase_orders') }}" style="background:rgba(255,255,255,.15); color:#fff; border:1.5px solid rgba(255,255,255,.35); border-radius:50px; font-size:.82rem; font-weight:600; padding:.4rem 1rem; display:inline-flex; align-items:center; gap:.4rem; text-decoration:none;">
+      <i class="fas fa-arrow-left"></i> Back to POs
+    </a>
+  </div>
+</div>
+
+<!-- ── Stat summary cards ────────────────────────────────────────────────── -->
+{% set total_pos    = purchases | length %}
+{% set total_spent  = purchases | sum(attribute='total') %}
+{% set received_pos = purchases | selectattr('status','equalto','received') | list | length %}
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-sm-4">
+    <div class="summary-card sc-blue">
+      <div class="sc-label">Total POs</div>
+      <div class="sc-value">{{ total_pos }}</div>
+      <div class="sc-sub">all time</div>
+      <i class="fas fa-file-invoice sc-icon"></i>
+    </div>
+  </div>
+  <div class="col-12 col-sm-4">
+    <div class="summary-card sc-teal">
+      <div class="sc-label">Total Spent</div>
+      <div class="sc-value">Rs. {{ '%.0f'|format(total_spent) }}</div>
+      <div class="sc-sub">across all orders</div>
+      <i class="fas fa-rupee-sign sc-icon"></i>
+    </div>
+  </div>
+  <div class="col-12 col-sm-4">
+    <div class="summary-card sc-green">
+      <div class="sc-label">Received POs</div>
+      <div class="sc-value">{{ received_pos }}</div>
+      <div class="sc-sub">fully received</div>
+      <i class="fas fa-check-circle sc-icon"></i>
+    </div>
+  </div>
+</div>
+
+<!-- ── Filter bar ────────────────────────────────────────────────────────── -->
+<div class="filter-bar">
+  <div class="search-wrap">
+    <i class="fas fa-search"></i>
+    <input type="text" id="searchInput" placeholder="Search PO number, vendor, project…">
+  </div>
+  <select id="statusFilter">
+    <option value="">All Statuses</option>
+    <option value="draft">Draft</option>
+    <option value="sent">Sent</option>
+    <option value="received">Received</option>
+    <option value="cancelled">Cancelled</option>
+  </select>
+  <select id="dateFilter">
+    <option value="">All Time</option>
+    <option value="30">Last 30 Days</option>
+    <option value="90">Last 90 Days</option>
+    <option value="180">Last 6 Months</option>
+    <option value="365">Last 1 Year</option>
+  </select>
+</div>
+
+<!-- ── Table card ────────────────────────────────────────────────────────── -->
+<div class="ph-card">
+  <div class="ph-card-header">
+    <div class="title"><i class="fas fa-table"></i> Purchase Orders</div>
+    <span class="count-badge" id="visibleCount">{{ total_pos }} orders</span>
+  </div>
+
+  {% if purchases %}
+  <div class="table-responsive">
+    <table class="ph-table" id="phTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>PO Number</th>
+          <th>Vendor</th>
+          <th>Project</th>
+          <th>Date</th>
+          <th>Total</th>
+          <th>Status</th>
+          <th style="text-align:center;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for po in purchases %}
+        <tr class="ph-row"
+          data-search="{{ po.po_number | lower }} {{ (po.vendor.name if po.vendor else '') | lower }} {{ (po.project.name if po.project else '') | lower }}"
+          data-status="{{ po.status }}"
+          data-date="{{ po.date.strftime('%Y-%m-%d') }}">
+
+          <td style="color:#94a3b8; font-size:.75rem;">{{ po.id }}</td>
+
+          <td>
+            <a href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}"
+               style="font-weight:700; color:#00695c; text-decoration:none;">
+              {{ po.po_number }}
+            </a>
+          </td>
+
+          <td style="font-weight:600; color:#1e293b;">{{ po.vendor.name if po.vendor else '—' }}</td>
+
+          <td style="color:#64748b; font-size:.82rem;">{{ po.project.name if po.project else '—' }}</td>
+
+          <td style="white-space:nowrap; color:#64748b; font-size:.82rem;">
+            {{ po.date.strftime('%d %b %Y') }}
+          </td>
+
+          <td>
+            <strong style="color:#1b5e20; font-size:.9rem;">Rs. {{ '%.2f'|format(po.total) }}</strong>
+          </td>
+
+          <td>
+            {% if po.status == 'draft' %}
+              <span class="status-pill s-draft"><i class="fas fa-pencil-alt"></i> Draft</span>
+            {% elif po.status == 'sent' %}
+              <span class="status-pill s-sent"><i class="fas fa-paper-plane"></i> Sent</span>
+            {% elif po.status == 'received' %}
+              <span class="status-pill s-received"><i class="fas fa-check-circle"></i> Received</span>
+            {% elif po.status == 'cancelled' %}
+              <span class="status-pill s-cancelled"><i class="fas fa-times-circle"></i> Cancelled</span>
+            {% endif %}
+          </td>
+
+          <td>
+            <div style="display:flex; gap:.35rem; justify-content:center;">
+              <a href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}"
+                 class="act-btn act-view" title="View"><i class="fas fa-eye"></i></a>
+              <a href="{{ url_for('purchasing.download_po_pdf', po_id=po.id) }}"
+                 class="act-btn act-pdf" title="Download PDF"><i class="fas fa-file-pdf"></i></a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div id="noResults" style="display:none;" class="empty-state">
+    <div class="empty-icon"><i class="fas fa-search"></i></div>
+    <h5>No orders match your filters</h5>
+    <p>Try adjusting your search or filter criteria.</p>
+  </div>
+
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon"><i class="fas fa-history"></i></div>
+    <h5>No purchase history yet</h5>
+    <p>Purchase orders will appear here once created.</p>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const rows        = Array.from(document.querySelectorAll('.ph-row'));
+  const searchInput = document.getElementById('searchInput');
+  const statusFilt  = document.getElementById('statusFilter');
+  const dateFilt    = document.getElementById('dateFilter');
+  const noResults   = document.getElementById('noResults');
+  const countBadge  = document.getElementById('visibleCount');
+
+  function applyAll() {
+    const term   = searchInput ? searchInput.value.toLowerCase() : '';
+    const status = statusFilt  ? statusFilt.value : '';
+    const days   = dateFilt    ? parseInt(dateFilt.value, 10) : NaN;
+    const now    = new Date();
+
+    const visible = rows.filter(row => {
+      if (status && row.dataset.status !== status) return false;
+      if (term   && !row.dataset.search.includes(term)) return false;
+      if (!isNaN(days)) {
+        const rowDate = new Date(row.dataset.date);
+        const diff = (now - rowDate) / (1000 * 60 * 60 * 24);
+        if (diff > days) return false;
+      }
+      return true;
     });
+
+    rows.forEach(r => r.style.display = 'none');
+    visible.forEach(r => r.style.display = '');
+
+    if (countBadge) countBadge.textContent = visible.length + ' order' + (visible.length !== 1 ? 's' : '');
+    if (noResults)  noResults.style.display = visible.length === 0 ? 'block' : 'none';
+  }
+
+  searchInput && searchInput.addEventListener('input', applyAll);
+  statusFilt  && statusFilt.addEventListener('change', applyAll);
+  dateFilt    && dateFilt.addEventListener('change', applyAll);
+  applyAll();
+});
 </script>
 {% endblock %}

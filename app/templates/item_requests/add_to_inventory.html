@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% block title %}Add to Inventory — Request #{{ item_request.id }}{% endblock %}
+
+{% block extra_css %}
+<style>
+body { background: #f0f4f8; }
+
+/* ── Header band ─────────────────────────────────────────────────────────── */
+.ati-header {
+  background: linear-gradient(120deg, #1b5e20 0%, #2e7d32 55%, #00897b 100%);
+  border-radius: 18px; padding: 1.6rem 2rem; margin-bottom: 1.6rem;
+  position: relative; overflow: hidden;
+}
+.ati-header::after {
+  content:''; position:absolute; width:260px; height:260px; border-radius:50%;
+  background:rgba(255,255,255,.06); right:-50px; top:-70px; pointer-events:none;
+}
+.ati-header h1 { font-size:1.45rem; font-weight:800; color:#fff; margin:0; }
+.ati-header p  { color:rgba(255,255,255,.75); margin:.3rem 0 0; font-size:.9rem; }
+
+.btn-back {
+  background:rgba(255,255,255,.15); color:#fff;
+  border:1.5px solid rgba(255,255,255,.35); border-radius:50px;
+  font-size:.82rem; font-weight:600; padding:.4rem 1rem;
+  display:inline-flex; align-items:center; gap:.4rem;
+  transition:all .18s; text-decoration:none;
+}
+.btn-back:hover { background:rgba(255,255,255,.25); color:#fff; }
+
+/* ── Notice banner ───────────────────────────────────────────────────────── */
+.notice-banner {
+  background: linear-gradient(135deg, #e8f5e9, #f1f8e9);
+  border: 1.5px solid #a5d6a7; border-radius: 14px;
+  padding: 1rem 1.4rem; margin-bottom: 1.4rem;
+  display: flex; align-items: flex-start; gap: 1rem;
+}
+.notice-icon {
+  width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+  background: #c8e6c9; display: flex; align-items: center;
+  justify-content: center; color: #1b5e20; font-size: 1.1rem;
+}
+.notice-title { font-weight: 700; color: #1b5e20; font-size: .92rem; margin-bottom: .2rem; }
+.notice-sub   { font-size: .82rem; color: #388e3c; }
+
+/* ── Form card ───────────────────────────────────────────────────────────── */
+.form-card {
+  background: #fff; border-radius: 16px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.07); overflow: hidden;
+}
+.form-card-header {
+  padding: .9rem 1.4rem; border-bottom: 1px solid #f1f5f9;
+  font-size: .9rem; font-weight: 700; color: #1e293b;
+  display: flex; align-items: center; gap: .5rem;
+}
+.form-card-header i { color: #2e7d32; }
+.form-card-body { padding: 1.4rem; }
+
+/* ── Field styling ───────────────────────────────────────────────────────── */
+.field-label {
+  font-size: .75rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .5px; color: #64748b; margin-bottom: .4rem; display: block;
+}
+.form-input {
+  width: 100%; padding: .6rem .9rem;
+  border: 1.5px solid #e2e8f0; border-radius: 10px;
+  font-size: .9rem; color: #1e293b; background: #f8fafc;
+  outline: none; transition: border-color .2s, box-shadow .2s;
+}
+.form-input:focus {
+  border-color: #2e7d32; background: #fff;
+  box-shadow: 0 0 0 3px rgba(46,125,50,.1);
+}
+.form-input.prefilled {
+  background: #f1f8e9; border-color: #a5d6a7;
+}
+
+/* ── Section divider ─────────────────────────────────────────────────────── */
+.section-divider {
+  font-size: .72rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .6px; color: #94a3b8;
+  border-bottom: 1px solid #f1f5f9; padding-bottom: .4rem;
+  margin: 1.2rem 0 1rem;
+}
+
+/* ── Submit bar ──────────────────────────────────────────────────────────── */
+.submit-bar {
+  background: #fff; border-radius: 16px; padding: 1rem 1.4rem;
+  box-shadow: 0 2px 12px rgba(0,0,0,.07); margin-top: 1.2rem;
+  display: flex; flex-wrap: wrap; gap: .75rem; align-items: center;
+  justify-content: space-between;
+}
+.btn-submit {
+  display: inline-flex; align-items: center; gap: .45rem;
+  padding: .6rem 1.4rem; border-radius: 50px; font-size: .88rem;
+  font-weight: 700; border: none; cursor: pointer; transition: all .18s;
+  text-decoration: none;
+}
+.btn-submit:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+.btn-add    { background: linear-gradient(135deg,#1b5e20,#2e7d32); color: #fff; }
+.btn-skip   { background: #f1f5f9; color: #475569; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Header ───────────────────────────────────────────────────────────── -->
+<div class="ati-header">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div>
+      <h1><i class="fas fa-boxes me-2" style="opacity:.85;"></i>Add to Inventory</h1>
+      <p>Request #{{ item_request.id }} — {{ item_request.item_name }} has been marked as received</p>
+    </div>
+    <a href="{{ url_for('requests.view_request', request_id=item_request.id) }}" class="btn-back">
+      <i class="fas fa-arrow-left"></i> Back to Request
+    </a>
+  </div>
+</div>
+
+<!-- ── Notice banner ─────────────────────────────────────────────────────── -->
+<div class="notice-banner">
+  <div class="notice-icon"><i class="fas fa-check-circle"></i></div>
+  <div>
+    <div class="notice-title">Item marked as received — do you want to add it to inventory?</div>
+    <div class="notice-sub">
+      The form below is pre-filled from the request. Review and adjust any fields before saving,
+      or click <strong>Skip</strong> to go back without adding to inventory.
+    </div>
+  </div>
+</div>
+
+<!-- ── Form ──────────────────────────────────────────────────────────────── -->
+<form method="POST"
+      action="{{ url_for('requests.add_to_inventory_prompt', request_id=item_request.id) }}">
+  {{ form.hidden_tag() }}
+
+  <div class="form-card">
+    <div class="form-card-header">
+      <i class="fas fa-flask"></i> Item Details
+      <span style="font-size:.75rem; color:#94a3b8; font-weight:400; margin-left:.5rem;">
+        — fields highlighted in green are pre-filled from the request
+      </span>
+    </div>
+    <div class="form-card-body">
+
+      <!-- Row 1 -->
+      <div class="row g-3">
+        <div class="col-12 col-md-6">
+          <label class="field-label">Item Name <span style="color:#e53935;">*</span></label>
+          {{ form.item_name(class="form-input prefilled") }}
+          {% for e in form.item_name.errors %}
+            <div style="color:#e53935; font-size:.78rem; margin-top:.25rem;">{{ e }}</div>
+          {% endfor %}
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="field-label">Catalog Number</label>
+          {{ form.catalog_number(class="form-input prefilled") }}
+        </div>
+      </div>
+
+      <!-- Row 2 -->
+      <div class="row g-3 mt-1">
+        <div class="col-12 col-md-6">
+          <label class="field-label">Category <span style="color:#e53935;">*</span></label>
+          {{ form.category_id(class="form-input prefilled") }}
+          {% for e in form.category_id.errors %}
+            <div style="color:#e53935; font-size:.78rem; margin-top:.25rem;">{{ e }}</div>
+          {% endfor %}
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="field-label">Vendor <span style="color:#e53935;">*</span></label>
+          {{ form.vendor_id(class="form-input prefilled") }}
+          {% for e in form.vendor_id.errors %}
+            <div style="color:#e53935; font-size:.78rem; margin-top:.25rem;">{{ e }}</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Row 3 -->
+      <div class="row g-3 mt-1">
+        <div class="col-12 col-md-4">
+          <label class="field-label">Quantity in Stock <span style="color:#e53935;">*</span></label>
+          {{ form.quantity_in_stock(class="form-input prefilled") }}
+          {% for e in form.quantity_in_stock.errors %}
+            <div style="color:#e53935; font-size:.78rem; margin-top:.25rem;">{{ e }}</div>
+          {% endfor %}
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="field-label">Unit Price</label>
+          {{ form.unit_price(class="form-input prefilled") }}
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="field-label">Min Stock Alert</label>
+          {{ form.min_stock_alert(class="form-input") }}
+        </div>
+      </div>
+
+      <div class="section-divider">Additional Details</div>
+
+      <!-- Row 4 -->
+      <div class="row g-3">
+        <div class="col-12 col-md-4">
+          <label class="field-label">Pack Size</label>
+          {{ form.pack_size(class="form-input") }}
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="field-label">Storage Location</label>
+          <input type="text" name="location" class="form-input"
+                 list="location-list" placeholder="Type or select location…">
+          <datalist id="location-list">
+            {% for loc, _ in form.location.choices %}
+            <option value="{{ loc }}">
+            {% endfor %}
+          </datalist>
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="field-label">Company</label>
+          {{ form.company(class="form-input prefilled") }}
+        </div>
+      </div>
+
+      <!-- Row 5 -->
+      <div class="row g-3 mt-1">
+        <div class="col-12 col-md-6">
+          <label class="field-label">Expiry Date</label>
+          {{ form.expiry_date(class="form-input") }}
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="field-label">Notes</label>
+          {{ form.notes(class="form-input", rows=2,
+             placeholder="Any additional notes about this item…") }}
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Submit bar ──────────────────────────────────────────────────────── -->
+  <div class="submit-bar">
+    <a href="{{ url_for('requests.view_request', request_id=item_request.id) }}"
+       class="btn-submit btn-skip">
+      <i class="fas fa-times"></i> Skip — Don't Add to Inventory
+    </a>
+    <button type="submit" class="btn-submit btn-add">
+      <i class="fas fa-plus-circle"></i> Add to Inventory
+    </button>
+  </div>
+
+</form>
+
+{% endblock %}

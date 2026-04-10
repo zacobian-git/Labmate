@@ -389,6 +389,14 @@ body { background: #f0f4f8; }
     </a>
     {% endif %}
 
+    <!-- Add to inventory when received -->
+    {% if request.status == 'received' and current_user.role in ['admin', 'purchase_manager', 'staff'] %}
+    <a href="{{ url_for('requests.add_to_inventory_prompt', request_id=request.id) }}"
+       class="btn-action" style="background:#e8f5e9; color:#1b5e20;">
+      <i class="fas fa-boxes"></i> Add to Inventory
+    </a>
+    {% endif %}
+
     <!-- Edit (requester or admin, only when new) -->
     {% if request.status == 'new' and (current_user.id == request.requester_id or current_user.role == 'admin') %}
     <a href="{{ url_for('requests.edit_request', request_id=request.id) }}"

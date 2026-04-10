@@ -1,102 +1,325 @@
 {% extends "base.html" %}
+{% block title %}Vendors — LABMATE{% endblock %}
 
-{% block title %}Vendors - LABMATE{% endblock %}
+{% block extra_css %}
+<style>
+body { background: #f0f4f8; }
+
+/* ── Header band ─────────────────────────────────────────────────────────── */
+.vendors-header {
+  background: linear-gradient(120deg, #4a148c 0%, #6a1b9a 55%, #8e24aa 100%);
+  border-radius: 18px; padding: 1.6rem 2rem; margin-bottom: 1.6rem;
+  position: relative; overflow: hidden;
+}
+.vendors-header::after {
+  content:''; position:absolute; width:260px; height:260px; border-radius:50%;
+  background:rgba(255,255,255,.06); right:-50px; top:-70px; pointer-events:none;
+}
+.vendors-header h1 { font-size:1.5rem; font-weight:800; color:#fff; margin:0; }
+.vendors-header p  { color:rgba(255,255,255,.7); margin:.25rem 0 0; font-size:.88rem; }
+
+.btn-hdr-primary {
+  background:#fff; color:#4a148c; border:none; border-radius:50px;
+  font-size:.82rem; font-weight:700; padding:.45rem 1.1rem;
+  display:inline-flex; align-items:center; gap:.4rem;
+  transition:all .18s; box-shadow:0 2px 8px rgba(0,0,0,.12); text-decoration:none;
+}
+.btn-hdr-primary:hover { background:#f3e5f5; color:#4a148c; transform:translateY(-1px); }
+
+/* ── Stat pills ──────────────────────────────────────────────────────────── */
+.stat-pills { display:flex; flex-wrap:wrap; gap:.6rem; margin-bottom:1.4rem; }
+.stat-pill {
+  display:inline-flex; align-items:center; gap:.5rem;
+  padding:.5rem 1.1rem; border-radius:50px;
+  font-size:.8rem; font-weight:700; cursor:pointer;
+  transition:all .18s; border:2px solid transparent; user-select:none;
+}
+.stat-pill:hover { transform:translateY(-2px); box-shadow:0 4px 14px rgba(0,0,0,.12); }
+.stat-pill.active { box-shadow:0 4px 14px rgba(0,0,0,.18); }
+.sp-all      { background:#f3e5f5; color:#6a1b9a; border-color:#ce93d8; }
+.sp-all.active      { background:#6a1b9a; color:#fff; border-color:#6a1b9a; }
+.sp-active   { background:#e8f0fe; color:#1565c0; border-color:#bbdefb; }
+.sp-active.active   { background:#1565c0; color:#fff; border-color:#1565c0; }
+.sp-noitems  { background:#f1f5f9; color:#475569; border-color:#cbd5e1; }
+.sp-noitems.active  { background:#475569; color:#fff; border-color:#475569; }
+.sp-count {
+  background:rgba(0,0,0,.1); border-radius:50px;
+  padding:.05rem .45rem; font-size:.72rem;
+}
+
+/* ── Filter bar ──────────────────────────────────────────────────────────── */
+.filter-bar {
+  background:#fff; border-radius:14px; padding:1rem 1.2rem; margin-bottom:1.4rem;
+  box-shadow:0 2px 10px rgba(0,0,0,.06); display:flex; flex-wrap:wrap; gap:.75rem; align-items:center;
+}
+.filter-bar .search-wrap { flex:1; min-width:200px; position:relative; }
+.filter-bar .search-wrap i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:.85rem; pointer-events:none; }
+.filter-bar .search-wrap input {
+  width:100%; padding:.55rem .75rem .55rem 2.2rem;
+  border:1.5px solid #e2e8f0; border-radius:10px; font-size:.88rem;
+  color:#1e293b; background:#f8fafc; outline:none; transition:border-color .2s;
+}
+.filter-bar .search-wrap input:focus { border-color:#8e24aa; background:#fff; box-shadow:0 0 0 3px rgba(142,36,170,.1); }
+
+/* ── Count badge ─────────────────────────────────────────────────────────── */
+.count-line {
+  font-size:.82rem; color:#64748b; margin-bottom:1rem;
+  display:flex; align-items:center; gap:.5rem;
+}
+.count-badge { background:#f3e5f5; color:#6a1b9a; border-radius:50px; padding:.2rem .7rem; font-size:.75rem; font-weight:700; }
+
+/* ── Vendor card ─────────────────────────────────────────────────────────── */
+.vendor-card {
+  background:#fff; border-radius:16px;
+  box-shadow:0 2px 12px rgba(0,0,0,.07);
+  overflow:hidden; transition:transform .18s, box-shadow .18s;
+  display:flex; flex-direction:column;
+}
+.vendor-card:hover { transform:translateY(-3px); box-shadow:0 6px 20px rgba(0,0,0,.11); }
+
+.vendor-card-strip {
+  height:6px;
+  background: linear-gradient(90deg, #4a148c 0%, #8e24aa 100%);
+}
+
+.vendor-card-body { padding:1.2rem 1.3rem; flex:1; }
+
+.vendor-name {
+  font-size:1rem; font-weight:800; color:#1e293b; margin-bottom:.75rem;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+
+.vendor-detail {
+  display:flex; align-items:center; gap:.5rem;
+  font-size:.8rem; color:#64748b; margin-bottom:.35rem;
+}
+.vendor-detail i { width:14px; text-align:center; color:#94a3b8; font-size:.75rem; flex-shrink:0; }
+.vendor-detail span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+.vendor-card-footer {
+  padding:.85rem 1.3rem; border-top:1px solid #f1f5f9;
+  display:flex; flex-direction:column; gap:.6rem;
+}
+
+.badge-row { display:flex; gap:.4rem; flex-wrap:wrap; }
+.v-badge {
+  display:inline-flex; align-items:center; gap:.3rem;
+  padding:.22rem .65rem; border-radius:50px; font-size:.75rem; font-weight:700;
+}
+.v-badge-items { background:#e8f0fe; color:#1565c0; }
+.v-badge-pos   { background:#dcfce7; color:#15803d; }
+
+.action-row { display:flex; gap:.35rem; flex-wrap:wrap; }
+.act-btn {
+  width:30px; height:30px; border-radius:8px;
+  display:inline-flex; align-items:center; justify-content:center;
+  font-size:.78rem; border:none; cursor:pointer; transition:all .15s; text-decoration:none;
+}
+.act-view  { background:#e8f0fe; color:#1565c0; }
+.act-edit  { background:#e8f5e9; color:#2e7d32; }
+.act-items { background:#fff3e0; color:#e65100; }
+.act-po    { background:#e0f2f1; color:#00695c; }
+.act-del   { background:#fce4ec; color:#c62828; }
+.act-btn:hover { transform:scale(1.12); box-shadow:0 2px 8px rgba(0,0,0,.15); }
+
+/* ── Empty state ─────────────────────────────────────────────────────────── */
+.empty-state { text-align:center; padding:4rem 2rem; }
+.empty-icon { width:80px; height:80px; border-radius:50%; background:#f3e5f5; display:flex; align-items:center; justify-content:center; margin:0 auto 1.2rem; font-size:2rem; color:#8e24aa; }
+.empty-state h5 { color:#1e293b; font-weight:700; margin-bottom:.4rem; }
+.empty-state p  { color:#64748b; font-size:.88rem; }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-12 d-flex justify-content-between align-items-center">
-        <h2>Vendors</h2>
-        <a href="{{ url_for('purchasing.add_vendor') }}" class="btn btn-primary">
-            <i class="fas fa-plus"></i> Add New Vendor
-        </a>
+
+<!-- ── Header ───────────────────────────────────────────────────────────── -->
+<div class="vendors-header">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div>
+      <h1><i class="fas fa-building me-2" style="opacity:.85;"></i>Vendors</h1>
+      <p>Manage supplier relationships and contact information</p>
     </div>
+    <a href="{{ url_for('purchasing.add_vendor') }}" class="btn-hdr-primary">
+      <i class="fas fa-plus-circle"></i> Add Vendor
+    </a>
+  </div>
 </div>
 
-<div class="card shadow">
-    <div class="card-body">
-        {% if vendors %}
-        <div class="table-responsive">
-            <table class="table table-hover searchable-table">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Name</th>
-                        <th>Contact Person</th>
-                        <th>Email</th>
-                        <th>Phone</th>
-                        <th>Items</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for vendor in vendors %}
-                    <tr>
-                        <td>{{ vendor.id }}</td>
-                        <td>{{ vendor.name }}</td>
-                        <td>{{ vendor.contact_person or 'N/A' }}</td>
-                        <td>{{ vendor.email or 'N/A' }}</td>
-                        <td>{{ vendor.phone or 'N/A' }}</td>
-                        <td>{{ vendor.inventory_items|length }}</td>
-                        <td>
-                            <div class="btn-group btn-group-sm">
-                                <a href="{{ url_for('purchasing.view_vendor', vendor_id=vendor.id) }}" class="btn btn-outline-primary" data-bs-toggle="tooltip" title="View Details">
-                                    <i class="fas fa-eye"></i>
-                                </a>
-                                <a href="{{ url_for('purchasing.edit_vendor', vendor_id=vendor.id) }}" class="btn btn-outline-secondary" data-bs-toggle="tooltip" title="Edit Vendor">
-                                    <i class="fas fa-edit"></i>
-                                </a>
-                                <a href="{{ url_for('purchasing.view_vendor_items', vendor_id=vendor.id) }}" class="btn btn-outline-info" data-bs-toggle="tooltip" title="View Items">
-                                    <i class="fas fa-boxes"></i>
-                                </a>
-                                <a href="{{ url_for('purchasing.create_purchase_order', vendor_id=vendor.id) }}" class="btn btn-outline-success" data-bs-toggle="tooltip" title="Create PO">
-                                    <i class="fas fa-file-invoice"></i>
-                                </a>
-                                {% if vendor.inventory_items|length == 0 and vendor.purchase_orders|length == 0 %}
-                                <a href="{{ url_for('purchasing.delete_vendor', vendor_id=vendor.id) }}" class="btn btn-outline-danger delete-confirm" data-bs-toggle="tooltip" title="Delete Vendor">
-                                    <i class="fas fa-trash"></i>
-                                </a>
-                                {% endif %}
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <div class="text-center py-5">
-            <i class="fas fa-building fa-4x text-muted mb-3"></i>
-            <h4 class="text-muted">No vendors found</h4>
-            <p>Start by adding your first vendor</p>
-            <a href="{{ url_for('purchasing.add_vendor') }}" class="btn btn-primary mt-2">
-                <i class="fas fa-plus"></i> Add New Vendor
-            </a>
+<!-- ── Stat pills ────────────────────────────────────────────────────────── -->
+{% set total_count  = vendors | length %}
+{% set active_count = vendors | selectattr('inventory_items') | list | length %}
+{% set noitem_count = total_count - active_count %}
+
+<div class="stat-pills">
+  <div class="stat-pill sp-all active" data-filter="all">
+    <i class="fas fa-layer-group"></i> All Vendors
+    <span class="sp-count">{{ total_count }}</span>
+  </div>
+  <div class="stat-pill sp-active" data-filter="active">
+    <i class="fas fa-boxes"></i> Active
+    <span class="sp-count">{{ active_count }}</span>
+  </div>
+  <div class="stat-pill sp-noitems" data-filter="noitems">
+    <i class="fas fa-inbox"></i> No Items
+    <span class="sp-count">{{ noitem_count }}</span>
+  </div>
+</div>
+
+<!-- ── Filter bar ────────────────────────────────────────────────────────── -->
+<div class="filter-bar">
+  <div class="search-wrap">
+    <i class="fas fa-search"></i>
+    <input type="text" id="searchInput" placeholder="Search by name, email, contact…">
+  </div>
+</div>
+
+<!-- ── Count line ────────────────────────────────────────────────────────── -->
+<div class="count-line">
+  <span class="count-badge" id="visibleCount">{{ total_count }} vendors</span>
+</div>
+
+<!-- ── Vendor cards grid ─────────────────────────────────────────────────── -->
+{% if vendors %}
+<div class="row g-3" id="vendorGrid">
+  {% for vendor in vendors %}
+  <div class="col-12 col-md-6 col-lg-4 vendor-col"
+       data-search="{{ vendor.name | lower }} {{ (vendor.email or '') | lower }} {{ (vendor.contact_person or '') | lower }}"
+       data-items="{{ vendor.inventory_items | length }}"
+       data-pos="{{ vendor.purchase_orders | length }}">
+    <div class="vendor-card">
+      <div class="vendor-card-strip"></div>
+      <div class="vendor-card-body">
+        <div class="vendor-name" title="{{ vendor.name }}">{{ vendor.name }}</div>
+
+        {% if vendor.contact_person %}
+        <div class="vendor-detail">
+          <i class="fas fa-user"></i>
+          <span>{{ vendor.contact_person }}</span>
         </div>
         {% endif %}
+
+        {% if vendor.email %}
+        <div class="vendor-detail">
+          <i class="fas fa-envelope"></i>
+          <span>
+            <a href="mailto:{{ vendor.email }}" style="color:#1565c0; text-decoration:none;">{{ vendor.email }}</a>
+          </span>
+        </div>
+        {% endif %}
+
+        {% if vendor.phone %}
+        <div class="vendor-detail">
+          <i class="fas fa-phone"></i>
+          <span>{{ vendor.phone }}</span>
+        </div>
+        {% endif %}
+
+        {% if vendor.gst_no %}
+        <div class="vendor-detail">
+          <i class="fas fa-id-card"></i>
+          <span>GST: {{ vendor.gst_no }}</span>
+        </div>
+        {% endif %}
+
+        {% if not vendor.contact_person and not vendor.email and not vendor.phone and not vendor.gst_no %}
+        <div style="font-size:.8rem; color:#94a3b8; font-style:italic;">No contact details on file</div>
+        {% endif %}
+      </div>
+
+      <div class="vendor-card-footer">
+        <div class="badge-row">
+          <span class="v-badge v-badge-items">
+            <i class="fas fa-boxes"></i> {{ vendor.inventory_items | length }} item{{ 's' if vendor.inventory_items | length != 1 else '' }}
+          </span>
+          <span class="v-badge v-badge-pos">
+            <i class="fas fa-file-invoice"></i> {{ vendor.purchase_orders | length }} PO{{ 's' if vendor.purchase_orders | length != 1 else '' }}
+          </span>
+        </div>
+        <div class="action-row">
+          <a href="{{ url_for('purchasing.view_vendor', vendor_id=vendor.id) }}"
+             class="act-btn act-view" title="View"><i class="fas fa-eye"></i></a>
+          <a href="{{ url_for('purchasing.edit_vendor', vendor_id=vendor.id) }}"
+             class="act-btn act-edit" title="Edit"><i class="fas fa-pen"></i></a>
+          <a href="{{ url_for('purchasing.view_vendor_items', vendor_id=vendor.id) }}"
+             class="act-btn act-items" title="View Items"><i class="fas fa-boxes"></i></a>
+          <a href="{{ url_for('purchasing.create_purchase_order', vendor_id=vendor.id) }}"
+             class="act-btn act-po" title="Create PO"><i class="fas fa-file-invoice"></i></a>
+          {% if vendor.inventory_items | length == 0 and vendor.purchase_orders | length == 0 %}
+          <form method="POST" action="{{ url_for('purchasing.delete_vendor', vendor_id=vendor.id) }}"
+                style="display:inline;"
+                onsubmit="return confirm('Delete vendor {{ vendor.name }}?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="act-btn act-del" title="Delete">
+              <i class="fas fa-trash"></i>
+            </button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
     </div>
+  </div>
+  {% endfor %}
 </div>
+
+<div id="noResults" style="display:none;" class="empty-state">
+  <div class="empty-icon"><i class="fas fa-search"></i></div>
+  <h5>No vendors match your search</h5>
+  <p>Try a different name, email, or contact.</p>
+</div>
+
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon"><i class="fas fa-building"></i></div>
+  <h5>No vendors yet</h5>
+  <p>Start by adding your first vendor.</p>
+  <a href="{{ url_for('purchasing.add_vendor') }}" class="btn-hdr-primary mt-2" style="margin:0 auto;">
+    <i class="fas fa-plus-circle"></i> Add First Vendor
+  </a>
+</div>
+{% endif %}
+
 {% endblock %}
 
 {% block extra_js %}
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Initialize search functionality
-        const searchInput = document.getElementById('search-input');
-        if (searchInput) {
-            searchInput.addEventListener('input', function() {
-                const searchTerm = this.value.toLowerCase();
-                const tableRows = document.querySelectorAll('.searchable-table tbody tr');
-                
-                tableRows.forEach(row => {
-                    const text = row.textContent.toLowerCase();
-                    if (text.includes(searchTerm)) {
-                        row.style.display = '';
-                    } else {
-                        row.style.display = 'none';
-                    }
-                });
-            });
-        }
+document.addEventListener('DOMContentLoaded', function () {
+  const cols        = Array.from(document.querySelectorAll('.vendor-col'));
+  const searchInput = document.getElementById('searchInput');
+  const pills       = document.querySelectorAll('.stat-pill');
+  const noResults   = document.getElementById('noResults');
+  const countBadge  = document.getElementById('visibleCount');
+  let   activeFilter = 'all';
+
+  pills.forEach(pill => {
+    pill.addEventListener('click', () => {
+      pills.forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      activeFilter = pill.dataset.filter;
+      applyAll();
     });
+  });
+
+  searchInput && searchInput.addEventListener('input', applyAll);
+
+  function applyAll() {
+    const term = searchInput ? searchInput.value.toLowerCase() : '';
+
+    const visible = cols.filter(col => {
+      const items = parseInt(col.dataset.items, 10);
+      if (activeFilter === 'active'  && items === 0) return false;
+      if (activeFilter === 'noitems' && items > 0)   return false;
+      if (term && !col.dataset.search.includes(term)) return false;
+      return true;
+    });
+
+    cols.forEach(c => c.style.display = 'none');
+    visible.forEach(c => c.style.display = '');
+
+    if (countBadge) countBadge.textContent = visible.length + ' vendor' + (visible.length !== 1 ? 's' : '');
+    if (noResults)  noResults.style.display = visible.length === 0 ? 'block' : 'none';
+  }
+
+  applyAll();
+});
 </script>
 {% endblock %}

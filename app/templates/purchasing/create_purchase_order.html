@@ -334,7 +334,7 @@
                 }
                 
                 // Fetch matching items from the server
-                fetch(`/search_inventory_items?term=${encodeURIComponent(searchTerm)}`)
+                fetch(`/inventory/search?term=${encodeURIComponent(searchTerm)}`)
                     .then(response => response.json())
                     .then(data => {
                         resultsContainer.innerHTML = '';

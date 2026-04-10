@@ -3,7 +3,7 @@ import os
 
 from flask import (Blueprint, current_app, flash,
                    redirect, render_template, request, url_for)
-from flask_login import login_required
+from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
 from app.decorators import admin_required
@@ -57,6 +57,20 @@ def edit_user(user_id):
         flash('User updated successfully.', 'success')
         return redirect(url_for('admin.users'))
     return render_template('add_user.html', form=form, edit_mode=True, user=user)
+
+
+@admin_bp.route('/users/delete/<int:user_id>', methods=['POST'])
+@login_required
+@admin_required
+def delete_user(user_id):
+    user = User.query.get_or_404(user_id)
+    if user.id == current_user.id:
+        flash('You cannot delete your own account.', 'danger')
+        return redirect(url_for('admin.users'))
+    db.session.delete(user)
+    db.session.commit()
+    flash(f'User "{user.name}" deleted successfully.', 'success')
+    return redirect(url_for('admin.users'))
 
 
 @admin_bp.route('/settings', methods=['GET', 'POST'])
