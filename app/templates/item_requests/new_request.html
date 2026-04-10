@@ -163,7 +163,7 @@ $(document).ready(function() {
     $('#add-project-btn').on('click', function() {
         var name = prompt('Enter new project name:');
         if (name) {
-            $.post('/projects/add', {name: name}, function(resp) {
+            $.post('/projects/add', {name: name, csrf_token: '{{ csrf_token() }}'}, function(resp) {
                 if (resp.success) {
                     loadProjects(resp.id);
                 } else {
