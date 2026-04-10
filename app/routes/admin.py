@@ -1,7 +1,7 @@
 """Admin blueprint: user management, system settings."""
 import os
 
-from flask import (Blueprint, current_app, flash,
+from flask import (Blueprint, current_app, flash, g,
                    redirect, render_template, request, url_for)
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
@@ -18,7 +18,8 @@ admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 @login_required
 @admin_required
 def users():
-    return render_template('users.html', users=User.query.order_by(User.name).all())
+    return render_template('users.html',
+        users=User.query.filter_by(org_id=g.org.id).order_by(User.name).all())
 
 
 @admin_bp.route('/users/add', methods=['GET', 'POST'])
@@ -30,7 +31,8 @@ def add_user():
         if User.query.filter_by(email=form.email.data).first():
             flash('Email already registered.', 'danger')
             return render_template('add_user.html', form=form)
-        user = User(name=form.name.data, email=form.email.data, role=form.role.data)
+        user = User(name=form.name.data, email=form.email.data,
+                    role=form.role.data, org_id=g.org.id)
         user.set_password(form.password.data)
         db.session.add(user)
         db.session.commit()
@@ -43,7 +45,7 @@ def add_user():
 @login_required
 @admin_required
 def edit_user(user_id):
-    user = User.query.get_or_404(user_id)
+    user = User.query.filter_by(org_id=g.org.id, id=user_id).first_or_404()
     form = UserForm(obj=user)
     form.password.validators         = []
     form.confirm_password.validators = []
@@ -63,7 +65,7 @@ def edit_user(user_id):
 @login_required
 @admin_required
 def delete_user(user_id):
-    user = User.query.get_or_404(user_id)
+    user = User.query.filter_by(org_id=g.org.id, id=user_id).first_or_404()
     if user.id == current_user.id:
         flash('You cannot delete your own account.', 'danger')
         return redirect(url_for('admin.users'))
@@ -77,8 +79,9 @@ def delete_user(user_id):
 @login_required
 @admin_required
 def system_settings():
-    settings = SystemSettings.query.first() or SystemSettings()
-    if not settings.id:
+    settings = SystemSettings.query.filter_by(org_id=g.org.id).first()
+    if not settings:
+        settings = SystemSettings(org_id=g.org.id)
         db.session.add(settings)
         db.session.commit()
 
@@ -90,9 +93,15 @@ def system_settings():
 
         if 'organization_logo' in request.files and request.files['organization_logo'].filename:
             logo_file = request.files['organization_logo']
+            allowed   = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
+            ext       = logo_file.filename.rsplit('.', 1)[-1].lower() if '.' in logo_file.filename else ''
+            if ext not in allowed:
+                flash('Invalid logo file type. Allowed: png, jpg, jpeg, gif, webp.', 'danger')
+                return redirect(url_for('admin.system_settings'))
             logo_dir  = os.path.join(current_app.config['UPLOAD_FOLDER'], 'logos')
             os.makedirs(logo_dir, exist_ok=True)
-            fname = secure_filename(logo_file.filename)
+            import uuid as _uuid
+            fname = f'{_uuid.uuid4()}.{ext}'
             logo_file.save(os.path.join(logo_dir, fname))
             settings.organization_logo = fname
 

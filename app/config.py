@@ -39,7 +39,15 @@ def _engine_opts() -> dict:
 
 
 class Config:
-    SECRET_KEY                    = os.environ.get('SECRET_KEY', 'dev-key-CHANGE-in-production')
+    _secret = os.environ.get('SECRET_KEY', '')
+    if not _secret:
+        import warnings
+        warnings.warn(
+            'SECRET_KEY is not set. Using an insecure default — '
+            'set SECRET_KEY in your environment for production.',
+            stacklevel=2,
+        )
+    SECRET_KEY                    = _secret or 'dev-key-CHANGE-in-production'
     SQLALCHEMY_DATABASE_URI       = _db_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS     = _engine_opts()
@@ -52,6 +60,8 @@ class Config:
     SESSION_COOKIE_HTTPONLY    = True
     SESSION_COOKIE_SAMESITE    = 'Lax'
     SESSION_COOKIE_SECURE      = os.environ.get('SESSION_COOKIE_SECURE', 'false').lower() == 'true'
+
+    WTF_CSRF_TIME_LIMIT        = 3600   # CSRF tokens expire after 1 hour
 
     MAIL_SERVER         = os.environ.get('MAIL_SERVER', 'smtp.mailersend.net')
     MAIL_PORT           = int(os.environ.get('MAIL_PORT', 587))
@@ -72,6 +82,7 @@ class DevelopmentConfig(Config):
 class ProductionConfig(Config):
     DEBUG   = False
     TESTING = False
+    SESSION_COOKIE_SECURE = True   # enforce HTTPS-only cookies in production
 
 
 class TestingConfig(Config):

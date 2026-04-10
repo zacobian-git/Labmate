@@ -97,11 +97,11 @@ def notify_new_request(item_request) -> None:
         return
 
     from app.models import User, SystemSettings
-    admins = User.query.filter_by(role='admin').all()
+    admins = User.query.filter_by(org_id=item_request.org_id, role='admin').all()
     if not admins:
         return
 
-    settings = SystemSettings.query.first()
+    settings = SystemSettings.query.filter_by(org_id=item_request.org_id).first()
     org = settings.organization_name if settings else 'LABMATE'
 
     body = ''.join([
@@ -144,7 +144,7 @@ def notify_status_change(item_request, old_status: str) -> None:
         return
 
     from app.models import SystemSettings
-    settings = SystemSettings.query.first()
+    settings = SystemSettings.query.filter_by(org_id=item_request.org_id).first()
     org = settings.organization_name if settings else 'LABMATE'
 
     new_status = item_request.status
