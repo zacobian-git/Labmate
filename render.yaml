@@ -19,6 +19,8 @@ services:
           property: connectionString
       - key: FLASK_ENV
         value: production
+      - key: FLASK_APP
+        value: app.py
       - key: SESSION_COOKIE_SECURE
         value: true
       - key: MAX_CONTENT_LENGTH

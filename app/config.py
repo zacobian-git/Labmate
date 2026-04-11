@@ -53,7 +53,8 @@ class Config:
     SQLALCHEMY_ENGINE_OPTIONS     = _engine_opts()
 
     MAX_CONTENT_LENGTH  = int(os.environ.get('MAX_CONTENT_LENGTH', 16 * 1024 * 1024))
-    UPLOAD_FOLDER       = os.path.join(_ROOT, 'uploads')
+    # On read-only filesystems (e.g. Render free tier), fall back to /tmp
+    UPLOAD_FOLDER       = os.environ.get('UPLOAD_FOLDER', os.path.join(_ROOT, 'uploads'))
     ALLOWED_EXTENSIONS  = {'pdf', 'png', 'jpg', 'jpeg', 'gif', 'xlsx', 'xls', 'csv'}
 
     PERMANENT_SESSION_LIFETIME = timedelta(hours=24)

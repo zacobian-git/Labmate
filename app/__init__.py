@@ -131,8 +131,13 @@ def create_app(config_name: str | None = None) -> Flask:
     # ── Logging / dirs / seed ─────────────────────────────────────────────────
     _configure_logging(app)
     _ensure_upload_dirs(app)
-    with app.app_context():
-        _init_db(app)
+    # Only run DB seed in non-testing environments; skip if DB isn't reachable
+    if not app.testing:
+        try:
+            with app.app_context():
+                _init_db(app)
+        except Exception as e:
+            app.logger.warning(f'DB init skipped at startup: {e}')
 
     return app
 
@@ -141,25 +146,41 @@ def create_app(config_name: str | None = None) -> Flask:
 
 def _configure_logging(app: Flask) -> None:
     if not app.debug and not app.testing:
-        log_dir = os.path.join(os.path.dirname(app.root_path), 'logs')
-        os.makedirs(log_dir, exist_ok=True)
-        handler = RotatingFileHandler(
-            os.path.join(log_dir, 'labmate.log'),
-            maxBytes=10_240_000, backupCount=10)
-        handler.setFormatter(logging.Formatter(
-            '%(asctime)s %(levelname)s: %(message)s [in %(pathname)s:%(lineno)d]'))
-        handler.setLevel(logging.INFO)
-        app.logger.addHandler(handler)
+        # Try project logs/ dir first, fall back to /tmp (e.g. Render read-only fs)
+        for log_dir in (os.path.join(os.path.dirname(app.root_path), 'logs'), '/tmp/labmate_logs'):
+            try:
+                os.makedirs(log_dir, exist_ok=True)
+                handler = RotatingFileHandler(
+                    os.path.join(log_dir, 'labmate.log'),
+                    maxBytes=10_240_000, backupCount=10)
+                handler.setFormatter(logging.Formatter(
+                    '%(asctime)s %(levelname)s: %(message)s [in %(pathname)s:%(lineno)d]'))
+                handler.setLevel(logging.INFO)
+                app.logger.addHandler(handler)
+                break
+            except OSError:
+                continue
         app.logger.setLevel(logging.INFO)
         app.logger.info('LABMATE startup')
 
 
 def _ensure_upload_dirs(app: Flask) -> None:
     project_root = os.path.dirname(app.root_path)
-    os.makedirs(os.path.join(project_root, 'instance'), exist_ok=True)
+    # instance dir (only needed for SQLite; safe to skip on Postgres deployments)
+    try:
+        os.makedirs(os.path.join(project_root, 'instance'), exist_ok=True)
+    except OSError:
+        pass
+    upload_base = app.config['UPLOAD_FOLDER']
     for sub in ('', 'bills', 'logos'):
-        os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], sub), exist_ok=True)
-    os.makedirs(os.path.join(app.root_path, 'static', 'profile_pics'), exist_ok=True)
+        try:
+            os.makedirs(os.path.join(upload_base, sub), exist_ok=True)
+        except OSError:
+            pass
+    try:
+        os.makedirs(os.path.join(app.root_path, 'static', 'profile_pics'), exist_ok=True)
+    except OSError:
+        pass
 
 
 def _init_db(app: Flask) -> None:
