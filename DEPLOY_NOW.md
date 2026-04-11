@@ -28,7 +28,7 @@ git push origin main
 3. Settings:
    - Name: `labmate-web`
    - Build: `./build.sh`
-   - Start: `gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 app:app`
+   - Start: `gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 wsgi:app`
 
 ### 5. Set Environment Variables
 
