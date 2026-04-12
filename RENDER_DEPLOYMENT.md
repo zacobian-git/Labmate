@@ -54,7 +54,7 @@ git push origin main
 
    **Build & Deploy:**
    - **Build Command**: `./build.sh`
-   - **Start Command**: `gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 app:app`
+   - **Start Command**: `gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 wsgi:app`
 
    **Plan:**
    - Select **Free** (or paid for better performance)

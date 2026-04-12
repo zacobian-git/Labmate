@@ -6,7 +6,7 @@ services:
     plan: free
     branch: main
     buildCommand: "./build.sh"
-    startCommand: "gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 --access-logfile - --error-logfile - app:app"
+    startCommand: "gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 --access-logfile - --error-logfile - wsgi:app"
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
@@ -19,6 +19,8 @@ services:
           property: connectionString
       - key: FLASK_ENV
         value: production
+      - key: FLASK_APP
+        value: app.py
       - key: SESSION_COOKIE_SECURE
         value: true
       - key: MAX_CONTENT_LENGTH
