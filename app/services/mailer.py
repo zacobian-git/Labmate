@@ -134,6 +134,60 @@ def notify_new_request(item_request) -> None:
     )
 
 
+def notify_po_sent(po) -> None:
+    """Email all admin users when a purchase order is sent."""
+    if not _mail_configured():
+        return
+
+    from app.models import User, SystemSettings
+    admins = User.query.filter_by(org_id=po.org_id, role='admin').all()
+    if not admins:
+        return
+
+    settings = SystemSettings.query.filter_by(org_id=po.org_id).first()
+    org = settings.organization_name if settings else 'LABMATE'
+
+    import json as _json
+    items_html = ''
+    if po.items_json:
+        for item in _json.loads(po.items_json):
+            items_html += _field(item.get('item_name', '—'),
+                                 f"Qty: {item.get('quantity')}  |  "
+                                 f"Unit: Rs.{item.get('unit_price', 0):.2f}  |  "
+                                 f"Total: Rs.{item.get('total', 0):.2f}")
+
+    body = ''.join([
+        _field('PO Number',  po.po_number),
+        _field('Vendor',     po.vendor.name if po.vendor else '—'),
+        _field('Date',       po.date.strftime('%d %b %Y')),
+        _field('Project',    po.project.name if po.project else '—'),
+        _field('Created By', po.approved_by.name if po.approved_by else '—'),
+        '<hr style="border:none;border-top:1px solid #f1f5f9;margin:8px 0;">',
+        items_html,
+        '<hr style="border:none;border-top:1px solid #f1f5f9;margin:8px 0;">',
+        _field('Grand Total', f'Rs. {po.total:.2f}'),
+    ])
+
+    app_url = _app_url()
+    link = f'{app_url}/purchase-orders/view/{po.id}'
+    body += f'<a href="{link}" class="btn">View Purchase Order</a>'
+
+    html = _render(
+        title=f'Purchase Order {po.po_number} Sent',
+        subtitle=f'A purchase order has been submitted for your review',
+        body=body,
+        hdr_from='#0d47a1', hdr_to='#0288d1',
+        btn_color='#1565c0',
+    )
+
+    recipients = [a.email for a in admins if a.email]
+    _send(
+        subject=f'[{org}] PO Sent for Review: {po.po_number} — {po.vendor.name if po.vendor else ""}',
+        recipients=recipients,
+        html=html,
+    )
+
+
 def notify_status_change(item_request, old_status: str) -> None:
     """Send email to the requester when their request status changes."""
     if not _mail_configured():

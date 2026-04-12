@@ -135,17 +135,6 @@
                             {% endif %}
                         </div>
                         <div class="col-md-4">
-                            <label for="status" class="form-label">Status</label>
-                            {{ form.status(class="form-select") }}
-                            {% if form.status.errors %}
-                                <div class="text-danger">
-                                    {% for error in form.status.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-4">
                             <label for="payment_terms" class="form-label">Quotation No</label>
                             {{ form.quotation_number(class="form-control") }}
                             {% if form.quotation_number.errors %}
@@ -272,8 +261,24 @@
         <!-- Submit Buttons -->
         <div class="col-md-12 mb-4">
             <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                <a href="{{ url_for('purchasing.purchase_orders') }}" class="btn btn-outline-secondary">Cancel</a>
-                <button type="submit" name="save_draft" class="btn btn-secondary">Save as Draft</button>
+                <a href="{{ url_for('purchasing.purchase_orders') }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-times me-1"></i>Cancel
+                </a>
+                <button type="submit" name="action" value="draft" class="btn btn-secondary">
+                    <i class="fas fa-save me-1"></i>Save as Draft
+                </button>
+                <button type="submit" name="action" value="send"
+                        class="btn btn-primary"
+                        onclick="return confirm('Send this purchase order to admin? This cannot be edited after sending.')">
+                    <i class="fas fa-paper-plane me-1"></i>Send PO
+                </button>
+            </div>
+            <div class="text-end mt-2">
+                <small class="text-muted">
+                    <i class="fas fa-info-circle me-1"></i>
+                    <strong>Save as Draft</strong> to keep editing &nbsp;|&nbsp;
+                    <strong>Send PO</strong> to submit to admin via email
+                </small>
             </div>
         </div>
     </div>

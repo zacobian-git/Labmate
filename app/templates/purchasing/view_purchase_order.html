@@ -299,11 +299,29 @@
           <a href="{{ url_for('purchasing.edit_purchase_order', po_id=po.id) }}" class="btn-act btn-edit">
             <i class="fas fa-pen"></i> Edit
           </a>
+          <form method="POST" action="{{ url_for('purchasing.send_purchase_order', po_id=po.id) }}" style="display:inline;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-act"
+                    style="background:#dbeafe; color:#1d4ed8;"
+                    onclick="return confirm('Send this PO to admin? It cannot be edited after sending.')">
+              <i class="fas fa-paper-plane"></i> Send PO
+            </button>
+          </form>
           {% endif %}
           {% if po.status == 'sent' %}
           <a href="{{ url_for('purchasing.mark_po_received', po_id=po.id) }}" class="btn-act btn-recv">
             <i class="fas fa-check"></i> Mark as Received
           </a>
+          {% endif %}
+          {% if po.status in ('draft', 'sent') %}
+          <form method="POST" action="{{ url_for('purchasing.cancel_purchase_order', po_id=po.id) }}" style="display:inline;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-act"
+                    style="background:#fee2e2; color:#b91c1c;"
+                    onclick="return confirm('Cancel this purchase order?')">
+              <i class="fas fa-times-circle"></i> Cancel PO
+            </button>
+          </form>
           {% endif %}
         </div>
       </div>

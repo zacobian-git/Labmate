@@ -72,7 +72,7 @@
     </div>
 </div>
 
-<form method="POST" action="{{ url_for('purchasing.create_purchase_order') }}">
+<form method="POST" action="{{ url_for('purchasing.create_purchase_order') }}{% if request_ids %}?request_ids={{ request_ids }}{% endif %}">
     {{ form.hidden_tag() }}
     
     <div class="row">

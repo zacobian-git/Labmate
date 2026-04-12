@@ -143,11 +143,16 @@
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <span class="status-large s-{{ request.status }}">
         {% if request.status == 'new' %}<i class="fas fa-clock"></i>
-        {% elif request.status == 'approved' %}<i class="fas fa-check-circle"></i>
+        {% elif request.status == 'approved' %}
+          {% if not request.purchase_order_id %}
+            <i class="fas fa-check-circle"></i>
+          {% elif request.po_status == 'draft' %}
+            <i class="fas fa-file-alt"></i>
+          {% endif %}
         {% elif request.status == 'ordered' %}<i class="fas fa-shopping-cart"></i>
         {% elif request.status == 'received' %}<i class="fas fa-box"></i>
         {% elif request.status == 'denied' %}<i class="fas fa-times-circle"></i>{% endif %}
-        {{ request.status | capitalize }}
+        {{ request.display_status }}
       </span>
       <a href="{{ url_for('requests.view_requests') }}" class="btn-back">
         <i class="fas fa-arrow-left"></i> Back
@@ -382,11 +387,21 @@
     {% endif %}
 
     <!-- Create PO from approved request -->
-    {% if request.status == 'approved' and current_user.role in ['admin', 'purchase_manager'] %}
+    {% if request.status == 'approved' and not request.purchase_order_id and current_user.role in ['admin', 'purchase_manager'] %}
     <a href="{{ url_for('requests.create_po_from_request', request_id=request.id) }}"
        class="btn-action btn-po">
       <i class="fas fa-file-invoice"></i> Create Purchase Order
     </a>
+    {% endif %}
+
+    <!-- Mark as Received when ordered -->
+    {% if request.status == 'ordered' and current_user.role in ['admin', 'purchase_manager', 'staff'] %}
+    <form method="POST" action="{{ url_for('requests.mark_request_received', request_id=request.id) }}" style="display:inline;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn-action" style="background:#e8f5e9; color:#1b5e20;">
+        <i class="fas fa-check-circle"></i> Mark as Received
+      </button>
+    </form>
     {% endif %}
 
     <!-- Add to inventory when received -->

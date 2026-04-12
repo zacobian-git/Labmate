@@ -276,12 +276,33 @@
               {% endif %}
 
               {% if po.status == 'draft' %}
+              <form method="POST" action="{{ url_for('purchasing.send_purchase_order', po_id=po.id) }}"
+                    style="display:inline;"
+                    onsubmit="return confirm('Send PO {{ po.po_number }} to admin?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="act-btn" title="Send PO"
+                        style="background:#dbeafe; color:#1d4ed8;">
+                  <i class="fas fa-paper-plane"></i>
+                </button>
+              </form>
               <form method="POST" action="{{ url_for('purchasing.delete_purchase_order', po_id=po.id) }}"
                     style="display:inline;"
                     onsubmit="return confirm('Delete PO {{ po.po_number }}?')">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="act-btn act-del" title="Delete">
                   <i class="fas fa-trash"></i>
+                </button>
+              </form>
+              {% endif %}
+
+              {% if po.status in ('draft', 'sent') %}
+              <form method="POST" action="{{ url_for('purchasing.cancel_purchase_order', po_id=po.id) }}"
+                    style="display:inline;"
+                    onsubmit="return confirm('Cancel PO {{ po.po_number }}?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="act-btn" title="Cancel PO"
+                        style="background:#fee2e2; color:#b91c1c;">
+                  <i class="fas fa-times-circle"></i>
                 </button>
               </form>
               {% endif %}

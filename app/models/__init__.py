@@ -199,6 +199,7 @@ class NewItemRequest(OrgScoped, db.Model):
     tax               = db.Column(db.Float, default=0)
     project_id        = db.Column(db.Integer, db.ForeignKey('project.id'))
     company           = db.Column(db.String(100))
+    po_status         = db.Column(db.String(20))  # 'draft' or 'submitted'
 
     requester      = db.relationship('User', foreign_keys=[requester_id],
                                      backref='new_item_requests')
@@ -208,6 +209,23 @@ class NewItemRequest(OrgScoped, db.Model):
     vendor         = db.relationship('Vendor',   foreign_keys=[vendor_id])
     project        = db.relationship('Project',  foreign_keys=[project_id])
     category       = db.relationship('Category', foreign_keys=[category_id])
+
+    @property
+    def display_status(self):
+        """Return the display status based on status and PO state."""
+        if self.status == 'approved' and not self.purchase_order_id:
+            return 'Approved – Waiting for PO'
+        elif self.status == 'approved' and self.purchase_order_id and self.po_status == 'draft':
+            return 'PO Draft Saved'
+        elif self.status == 'ordered':
+            return 'Ordered'
+        elif self.status == 'received':
+            return 'Received'
+        elif self.status == 'denied':
+            return 'Denied'
+        elif self.status == 'new':
+            return 'New'
+        return self.status.capitalize()
 
     @property
     def status_color(self):

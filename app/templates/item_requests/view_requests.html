@@ -298,11 +298,16 @@
           <td>
             <span class="status-pill s-{{ req.status }}">
               {% if req.status == 'new' %}<i class="fas fa-clock"></i>
-              {% elif req.status == 'approved' %}<i class="fas fa-check"></i>
+              {% elif req.status == 'approved' %}
+                {% if not req.purchase_order_id %}
+                  <i class="fas fa-check"></i>
+                {% elif req.po_status == 'draft' %}
+                  <i class="fas fa-file-alt"></i>
+                {% endif %}
               {% elif req.status == 'ordered' %}<i class="fas fa-shopping-cart"></i>
               {% elif req.status == 'received' %}<i class="fas fa-box"></i>
               {% elif req.status == 'denied' %}<i class="fas fa-times"></i>{% endif %}
-              {{ req.status | capitalize }}
+              {{ req.display_status }}
             </span>
           </td>
 
@@ -316,9 +321,18 @@
                  class="act-btn act-edit" title="Edit"><i class="fas fa-pen"></i></a>
               {% endif %}
 
-              {% if req.status == 'approved' and current_user.role in ['admin', 'purchase_manager'] %}
+              {% if req.status == 'approved' and not req.purchase_order_id and current_user.role in ['admin', 'purchase_manager'] %}
               <a href="{{ url_for('requests.create_po_from_request', request_id=req.id) }}"
                  class="act-btn act-po" title="Create PO"><i class="fas fa-file-invoice"></i></a>
+              {% endif %}
+
+              {% if req.status == 'ordered' and current_user.role in ['admin', 'purchase_manager', 'staff'] %}
+              <form method="POST" action="{{ url_for('requests.mark_request_received', request_id=req.id) }}" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="act-btn" style="background:#e8f5e9; color:#1b5e20;" title="Mark as Received">
+                  <i class="fas fa-check-circle"></i>
+                </button>
+              </form>
               {% endif %}
 
               {% if req.status in ['new', 'approved'] and (req.requester_id == current_user.id or current_user.role == 'admin') %}

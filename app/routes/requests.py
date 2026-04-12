@@ -28,7 +28,9 @@ def _oid():
 def view_requests():
     my_requests = NewItemRequest.for_org(_oid()).filter_by(
         requester_id=current_user.id
-    ).order_by(NewItemRequest.date_requested.desc()).all()
+    ).filter(NewItemRequest.status != 'completed').order_by(
+        NewItemRequest.date_requested.desc()
+    ).all()
 
     pending_requests = []
     all_requests     = []
@@ -37,8 +39,9 @@ def view_requests():
     if current_user.has_permission(P.REQUEST_APPROVE):
         pending_requests = NewItemRequest.for_org(_oid()).filter_by(
             status='new').order_by(NewItemRequest.date_requested.desc()).all()
-        all_requests = NewItemRequest.for_org(_oid()).order_by(
-            NewItemRequest.date_requested.desc()).all()
+        all_requests = NewItemRequest.for_org(_oid()).filter(
+            NewItemRequest.status != 'completed'
+        ).order_by(NewItemRequest.date_requested.desc()).all()
     else:
         all_requests = my_requests
 
@@ -227,7 +230,10 @@ def create_po_from_request(request_id):
             total=total, company=req.company,
         )
         db.session.add(po); db.session.flush()
-        req.status = 'ordered'; req.purchase_order_id = po.id
+        # Mark request with PO ID and set po_status to 'draft'
+        req.purchase_order_id = po.id
+        req.po_status = 'draft'
+        # Keep status as 'approved' until PO is submitted
         existing = Inventory.for_org(_oid()).filter_by(
             item_name=req.item_name).first()
         if not existing:
@@ -247,7 +253,7 @@ def create_po_from_request(request_id):
             'quantity': req.quantity, 'unit_price': unit_price,
             'tax': tax, 'total': total}])
         db.session.commit()
-        flash('Purchase order created from request.', 'success')
+        flash('Purchase order created as draft from request.', 'success')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po.id))
     except Exception as e:
         db.session.rollback()
@@ -285,7 +291,7 @@ def purchase_order_request():
     project_ids = {r.project_id for r in item_requests if r.project_id}
     if len(project_ids) == 1: form.project_id.data = next(iter(project_ids))
     return render_template('item_requests/purchase_order_request.html',
-                           item_requests=item_requests, form=form)
+                           item_requests=item_requests, form=form, request_ids=ids_str)
 
 
 @requests_bp.route('/item-requests/<int:request_id>/update-status', methods=['POST'])
@@ -311,6 +317,46 @@ def update_request_status(request_id):
         return redirect(url_for('requests.add_to_inventory_prompt',
                                 request_id=request_id))
     return redirect(url_for('requests.view_request', request_id=request_id))
+
+
+@requests_bp.route('/item-requests/<int:request_id>/mark-received', methods=['POST'])
+@login_required
+@permission_required(P.INVENTORY_CREATE)
+def mark_request_received(request_id):
+    """Mark a request as received and redirect to add to inventory."""
+    item_request = NewItemRequest.for_org(_oid()).filter_by(
+        id=request_id).first_or_404()
+    
+    if item_request.status != 'ordered':
+        flash('Only ordered requests can be marked as received.', 'warning')
+        return redirect(url_for('requests.view_request', request_id=request_id))
+    
+    old_status = item_request.status
+    item_request.status = 'received'
+    item_request.date_received = datetime.utcnow()
+    db.session.commit()
+    
+    flash('Request marked as received. Please add to inventory.', 'success')
+    notify_status_change(item_request, old_status=old_status)
+    
+    return redirect(url_for('requests.add_to_inventory_prompt', request_id=request_id))
+
+
+def update_requests_on_po_submit(po_id):
+    """
+    Helper function to update all requests linked to a PO when it's submitted.
+    Called from purchasing routes when PO status changes to 'sent' or 'submitted'.
+    """
+    requests = NewItemRequest.for_org(_oid()).filter_by(
+        purchase_order_id=po_id, status='approved'
+    ).all()
+    
+    for req in requests:
+        req.status = 'ordered'
+        req.po_status = 'submitted'
+    
+    db.session.commit()
+    return len(requests)
 
 
 @requests_bp.route('/item-requests/<int:request_id>/add-to-inventory',
@@ -372,7 +418,12 @@ def add_to_inventory_prompt(request_id):
             ))
             db.session.commit()
             flash(f'"{form.item_name.data}" added to inventory.', 'success')
-        return redirect(url_for('requests.view_request', request_id=request_id))
+        
+        # Mark request as completed and remove from active list
+        item_request.status = 'completed'
+        db.session.commit()
+        
+        return redirect(url_for('requests.view_requests'))
 
     return render_template('item_requests/add_to_inventory.html',
                            form=form, item_request=item_request)

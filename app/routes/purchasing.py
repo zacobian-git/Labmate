@@ -107,6 +107,8 @@ def purchase_orders():
 @login_required
 @permission_required(P.PO_CREATE)
 def create_purchase_order(vendor_id=None):
+    from app.models import NewItemRequest
+    
     form = PurchaseOrderForm()
     if vendor_id:
         v = Vendor.for_org(_oid()).filter_by(id=vendor_id).first_or_404()
@@ -120,6 +122,16 @@ def create_purchase_order(vendor_id=None):
         now = datetime.now()
         form.po_number.data = (f'PO-{now.strftime("%Y%m")}-'
                                f'{PurchaseOrder.for_org(_oid()).count() + 1:04d}')
+    
+    # Get request_ids from query params (for batch PO creation)
+    request_ids_str = request.args.get('request_ids', '')
+    request_ids = []
+    if request_ids_str:
+        try:
+            request_ids = [int(r) for r in request_ids_str.split(',') if r.strip().isdigit()]
+        except Exception:
+            pass
+    
     if form.validate_on_submit():
         items_data, subtotal, tax = _parse_po_items(request.form)
         shipping  = float(form.shipping.data or 0)
@@ -132,13 +144,36 @@ def create_purchase_order(vendor_id=None):
             date=form.date.data, approved_by_id=current_user.id,
             items_json=json.dumps(items_data), subtotal=subtotal, tax=tax,
             shipping=shipping, total=subtotal + tax + shipping + round_off,
-            round_off=round_off, status=form.status.data, notes=form.notes.data,
+            round_off=round_off, status='draft', notes=form.notes.data,
             catalog_number=form.catalog_number.data,
             quotation_number=form.quotation_number.data,
         ))
         db.session.commit()
         po = PurchaseOrder.for_org(_oid()).order_by(PurchaseOrder.id.desc()).first()
-        flash('Purchase order created.', 'success')
+        
+        # Link item requests to this PO
+        if request_ids:
+            item_requests = NewItemRequest.for_org(_oid()).filter(
+                NewItemRequest.id.in_(request_ids)).all()
+            for req in item_requests:
+                req.purchase_order_id = po.id
+                req.po_status = 'draft'
+            db.session.commit()
+        
+        # If user clicked "Send PO", mark as sent and email admins
+        if request.form.get('action') == 'send':
+            po.status = 'sent'
+            db.session.commit()
+            
+            # Update linked item requests to 'ordered' status
+            from app.routes.requests import update_requests_on_po_submit
+            update_requests_on_po_submit(po.id)
+            
+            from app.services.mailer import notify_po_sent
+            notify_po_sent(po)
+            flash(f'Purchase order {po.po_number} saved and sent. Admins have been notified.', 'success')
+        else:
+            flash('Purchase order saved as draft.', 'success')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po.id))
     return render_template('purchasing/create_purchase_order.html',
                            form=form, inventory_items=Inventory.for_org(_oid()).all())
@@ -174,7 +209,7 @@ def edit_purchase_order(po_id):
         po.project_name = form.project_name.data; po.company = form.company.data
         po.date = form.date.data; po.catalog_number = form.catalog_number.data
         po.quotation_number = form.quotation_number.data; po.shipping = shipping
-        po.status = form.status.data; po.notes = form.notes.data
+        po.notes = form.notes.data  # status stays 'draft' — changed via send/cancel actions
         po.items_json = json.dumps(items_data); po.subtotal = subtotal; po.tax = tax
         po.total = subtotal + tax + shipping + round_off
         db.session.commit(); flash('Purchase order updated.', 'success')
@@ -216,6 +251,41 @@ def download_po_pdf(po_id):
                      download_name=f'PO_{po.po_number}.pdf', mimetype='application/pdf')
 
 
+@purchasing_bp.route('/purchase-orders/send/<int:po_id>', methods=['POST'])
+@login_required
+@permission_required(P.PO_EDIT)
+def send_purchase_order(po_id):
+    po = PurchaseOrder.for_org(_oid()).filter_by(id=po_id).first_or_404()
+    if po.status != 'draft':
+        flash('Only draft purchase orders can be sent.', 'warning')
+        return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
+    po.status = 'sent'
+    db.session.commit()
+    
+    # Update linked item requests to 'ordered' status
+    from app.routes.requests import update_requests_on_po_submit
+    updated_count = update_requests_on_po_submit(po_id)
+    
+    # Email the admin(s)
+    from app.services.mailer import notify_po_sent
+    notify_po_sent(po)
+    flash(f'Purchase order {po.po_number} has been sent and admins notified.', 'success')
+    return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
+
+
+@purchasing_bp.route('/purchase-orders/cancel/<int:po_id>', methods=['POST'])
+@login_required
+def cancel_purchase_order(po_id):
+    po = PurchaseOrder.for_org(_oid()).filter_by(id=po_id).first_or_404()
+    if po.status not in ('draft', 'sent'):
+        flash('Only draft or sent purchase orders can be cancelled.', 'warning')
+        return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
+    po.status = 'cancelled'
+    db.session.commit()
+    flash(f'Purchase order {po.po_number} has been cancelled.', 'info')
+    return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
+
+
 @purchasing_bp.route('/purchase-orders/receive/<int:po_id>')
 @login_required
 @permission_required(P.PO_RECEIVE)
@@ -240,14 +310,6 @@ def mark_po_received(po_id):
     db.session.commit()
     flash('Purchase order marked as received and inventory updated.', 'success')
     return redirect(url_for('purchasing.purchase_orders'))
-
-
-@purchasing_bp.route('/purchase-orders/history')
-@login_required
-@permission_required(P.PO_VIEW)
-def purchase_history():
-    return render_template('purchasing/purchase_history.html',
-        purchases=PurchaseOrder.for_org(_oid()).order_by(PurchaseOrder.date.desc()).all())
 
 
 @purchasing_bp.route('/purchase-orders/api')
