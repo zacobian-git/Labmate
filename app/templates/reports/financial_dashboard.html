@@ -105,11 +105,12 @@
             <div class="card-body">
                 <div class="row no-gutters align-items-center">
                     <div class="col mr-2">
-                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Pending Bills</div>
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Pending Amount</div>
                         <div class="h5 mb-0 font-weight-bold text-gray-800">₹{{ "%.2f"|format(pending_amount) }}</div>
+                        <div class="text-xs text-muted mt-1">PO total − billed amount</div>
                     </div>
                     <div class="col-auto">
-                        <i class="fas fa-clock fa-2x text-gray-300"></i>
+                        <i class="fas fa-hourglass-half fa-2x text-gray-300"></i>
                     </div>
                 </div>
             </div>

@@ -42,6 +42,7 @@
 .sc-green  { background:linear-gradient(135deg,#1b5e20,#43a047); color:#fff; }
 .sc-orange { background:linear-gradient(135deg,#e65100,#fb8c00); color:#fff; }
 .sc-blue   { background:linear-gradient(135deg,#1565c0,#1e88e5); color:#fff; }
+.sc-purple { background:linear-gradient(135deg,#4a148c,#7b1fa2); color:#fff; }
 
 /* ── Filter bar ──────────────────────────────────────────────────────────── */
 .filter-bar {
@@ -128,7 +129,7 @@
 
 <!-- ── Summary cards ─────────────────────────────────────────────────────── -->
 <div class="row g-3 mb-4">
-  <div class="col-12 col-sm-4">
+  <div class="col-12 col-sm-3">
     <div class="summary-card sc-blue">
       <div class="sc-label">Total Bills</div>
       <div class="sc-value">{{ bills | length }}</div>
@@ -136,15 +137,23 @@
       <i class="fas fa-file-invoice sc-icon"></i>
     </div>
   </div>
-  <div class="col-12 col-sm-4">
+  <div class="col-12 col-sm-3">
+    <div class="summary-card sc-purple">
+      <div class="sc-label">Total PO Value</div>
+      <div class="sc-value">Rs. {{ '%.0f'|format(total_po_amount) }}</div>
+      <div class="sc-sub">across linked POs</div>
+      <i class="fas fa-file-invoice-dollar sc-icon"></i>
+    </div>
+  </div>
+  <div class="col-12 col-sm-3">
     <div class="summary-card sc-orange">
       <div class="sc-label">Pending Amount</div>
       <div class="sc-value">Rs. {{ '%.0f'|format(pending_amount) }}</div>
-      <div class="sc-sub">awaiting payment</div>
+      <div class="sc-sub">PO total − billed amount</div>
       <i class="fas fa-hourglass-half sc-icon"></i>
     </div>
   </div>
-  <div class="col-12 col-sm-4">
+  <div class="col-12 col-sm-3">
     <div class="summary-card sc-green">
       <div class="sc-label">Paid Amount</div>
       <div class="sc-value">Rs. {{ '%.0f'|format(paid_amount) }}</div>
@@ -187,6 +196,7 @@
           <th>Tax</th>
           <th>Shipping</th>
           <th>Total Amount</th>
+          <th>Pending</th>
           <th>Status</th>
           <th style="text-align:center;">Actions</th>
         </tr>
@@ -247,6 +257,30 @@
             <strong style="color:#1b5e20; font-size:.9rem;">
               Rs. {{ '%.2f'|format(bill.total_amount) }}
             </strong>
+          </td>
+
+          <td>
+            {% if bill.purchase_order %}
+              {% set pending = bill.purchase_order.total - bill.total_amount %}
+              {% if pending > 0 %}
+                <span style="color:#e65100; font-weight:700; font-size:.85rem;">
+                  <i class="fas fa-exclamation-circle me-1"></i>
+                  Rs. {{ '%.2f'|format(pending) }}
+                </span>
+              {% elif pending < 0 %}
+                <span style="color:#c62828; font-weight:700; font-size:.85rem;">
+                  <i class="fas fa-arrow-up me-1"></i>
+                  Rs. {{ '%.2f'|format(-pending) }}
+                </span>
+              {% else %}
+                <span style="color:#2e7d32; font-weight:700; font-size:.85rem;">
+                  <i class="fas fa-check me-1"></i>
+                  Rs. 0.00
+                </span>
+              {% endif %}
+            {% else %}
+              <span style="color:#94a3b8; font-size:.82rem;">—</span>
+            {% endif %}
           </td>
 
           <td>

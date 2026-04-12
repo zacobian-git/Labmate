@@ -268,10 +268,28 @@ def get_purchase_orders_api():
 @login_required
 def bills():
     all_bills = Bill.for_org(_oid()).order_by(Bill.date.desc()).all()
+
+    # Pending = sum of (PO total - bill amount) for bills linked to a PO
+    # Falls back to bill amount for bills with no linked PO and pending payment status
+    po_pending = sum(
+        max(b.purchase_order.total - b.total_amount, 0)
+        for b in all_bills if b.purchase_order
+    )
+    non_po_pending = sum(
+        b.total_amount for b in all_bills
+        if not b.purchase_order and b.payment_status == 'pending'
+    )
+    total_po_amount   = sum(b.purchase_order.total for b in all_bills if b.purchase_order)
+    total_billed      = sum(b.total_amount for b in all_bills if b.purchase_order)
+
     return render_template('purchasing/bills.html',
-        bills=all_bills, vendors=Vendor.for_org(_oid()).all(),
-        pending_amount=sum(b.total_amount for b in all_bills if b.payment_status == 'pending'),
-        paid_amount=sum(b.total_amount for b in all_bills if b.payment_status == 'paid'))
+        bills=all_bills,
+        vendors=Vendor.for_org(_oid()).all(),
+        pending_amount=po_pending + non_po_pending,
+        paid_amount=sum(b.total_amount for b in all_bills if b.payment_status == 'paid'),
+        total_po_amount=total_po_amount,
+        total_billed=total_billed,
+    )
 
 
 @purchasing_bp.route('/bills/add', methods=['GET', 'POST'])
@@ -370,6 +388,16 @@ def financial_dashboard():
     vendors   = Vendor.for_org(_oid()).all()
     pos       = PurchaseOrder.for_org(_oid()).all()
     paid_count = sum(1 for b in all_bills if b.payment_status == 'paid')
+
+    # Correct pending: PO total - bill amount (per bill with a linked PO)
+    po_pending     = sum(max(b.purchase_order.total - b.total_amount, 0)
+                         for b in all_bills if b.purchase_order)
+    non_po_pending = sum(b.total_amount for b in all_bills
+                         if not b.purchase_order and b.payment_status == 'pending')
+    pending_amount = po_pending + non_po_pending
+    paid_amount    = sum(b.total_amount for b in all_bills if b.payment_status == 'paid')
+    total_expenses = sum(b.total_amount for b in all_bills)
+
     months, monthly_expenses = [], []
     now = datetime.now()
     for i in range(11, -1, -1):
@@ -379,10 +407,11 @@ def financial_dashboard():
         end = me - timedelta(days=1) if i > 0 else now
         monthly_expenses.append(sum(
             b.total_amount for b in all_bills if md.date() <= b.date <= end.date()))
+
     return render_template('reports/financial_dashboard.html',
-        total_expenses=sum(b.total_amount for b in all_bills),
-        pending_amount=sum(b.total_amount for b in all_bills if b.payment_status == 'pending'),
-        paid_amount=sum(b.total_amount for b in all_bills if b.payment_status == 'paid'),
+        total_expenses=total_expenses,
+        pending_amount=pending_amount,
+        paid_amount=paid_amount,
         payment_rate=int((paid_count / len(all_bills)) * 100) if all_bills else 0,
         paid_count=paid_count, pending_count=len(all_bills) - paid_count,
         months=months, monthly_expenses=monthly_expenses,
@@ -405,13 +434,14 @@ def projects():
 @purchasing_bp.route('/projects/add', methods=['POST'])
 @login_required
 def add_project():
-    name = request.form.get('name', '').strip()
+    data = request.json if request.is_json else request.form
+    name = data.get('name', '').strip()
     if not name:
         return jsonify({'success': False, 'message': 'Project name required'}), 400
     if Project.for_org(_oid()).filter_by(name=name).first():
         return jsonify({'success': False, 'message': 'Project already exists'}), 400
     project = Project(org_id=_oid(), name=name,
-                      description=request.form.get('description', ''))
+                      description=data.get('description', ''))
     db.session.add(project); db.session.commit()
     return jsonify({'success': True, 'id': project.id, 'name': project.name})
 

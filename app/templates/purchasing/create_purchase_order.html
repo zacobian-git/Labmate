@@ -91,9 +91,14 @@
                         </div>
                         <div class="col-md-4">
                             <label for="vendor_id" class="form-label">Vendor</label>
-                            {{ form.vendor_id(class="form-select") }}
+                            <div class="input-group select2-input-group">
+                                {{ form.vendor_id(class="form-select") }}
+                                <button type="button" class="btn btn-outline-primary px-3" data-bs-toggle="modal" data-bs-target="#addVendorModal" title="Add New Vendor">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            </div>
                             {% if form.vendor_id.errors %}
-                                <div class="text-danger">
+                                <div class="text-danger mt-1">
                                     {% for error in form.vendor_id.errors %}
                                         {{ error }}
                                     {% endfor %}
@@ -115,9 +120,14 @@
                     <div class="row mb-3">
                         <div class="col-md-4">
                             <label for="project_id" class="form-label">Project/Department</label>
-                            {{ form.project_id(class="form-select") }}
+                            <div class="input-group select2-input-group">
+                                {{ form.project_id(class="form-select") }}
+                                <button type="button" class="btn btn-outline-primary px-3" data-bs-toggle="modal" data-bs-target="#addProjectModal" title="Add New Project/Department">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            </div>
                             {% if form.project_id.errors %}
-                                <div class="text-danger">
+                                <div class="text-danger mt-1">
                                     {% for error in form.project_id.errors %}
                                         {{ error }}
                                     {% endfor %}
@@ -268,9 +278,80 @@
         </div>
     </div>
 </form>
+
+<!-- Add Vendor Modal -->
+<div class="modal fade" id="addVendorModal" tabindex="-1" aria-labelledby="addVendorModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content glassmorphism">
+      <div class="modal-header border-bottom-0">
+        <h5 class="modal-title fw-bold" id="addVendorModalLabel"><i class="fas fa-building text-primary me-2"></i>Add Vendor</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="addVendorForm">
+          <div class="mb-3">
+            <label class="form-label">Vendor Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="name" id="newVendorName" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Contact Person</label>
+            <input type="text" class="form-control" name="contact_person" id="newVendorContact">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Email</label>
+            <input type="email" class="form-control" name="email" id="newVendorEmail">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Phone</label>
+            <input type="text" class="form-control" name="phone" id="newVendorPhone">
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer border-top-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="saveVendorBtn">Save Vendor</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Project Modal -->
+<div class="modal fade" id="addProjectModal" tabindex="-1" aria-labelledby="addProjectModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content glassmorphism">
+      <div class="modal-header border-bottom-0">
+        <h5 class="modal-title fw-bold" id="addProjectModalLabel"><i class="fas fa-project-diagram text-primary me-2"></i>Add Project/Department</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="addProjectForm">
+          <div class="mb-3">
+            <label class="form-label">Project/Department Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="name" id="newProjectName" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Description</label>
+            <textarea class="form-control" name="description" id="newProjectDesc" rows="2"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer border-top-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="saveProjectBtn">Save Project</button>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
+<style>
+/* Adjust select2 to fit next to prepend button */
+.select2-input-group { display: flex; flex-wrap: nowrap; align-items: stretch; }
+.select2-input-group .select2-container { flex: 1 1 auto; width: auto !important; }
+.select2-input-group .select2-selection { border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; height: 100%; border-right: 0; }
+.select2-input-group button { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+</style>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         // Initialize autocomplete for the first item row
@@ -528,6 +609,85 @@
         
         function roundOffValue(value) {
             return Math.round(value * 100) / 100;
+        }
+
+        // --- Quick Add Vendor AJAX ---
+        const saveVenBtn = document.getElementById('saveVendorBtn');
+        if (saveVenBtn) {
+            saveVenBtn.addEventListener('click', function() {
+                const name = document.getElementById('newVendorName').value.trim();
+                if (!name) return alert('Vendor Name is required');
+                const payload = {
+                    name: name,
+                    contact_person: document.getElementById('newVendorContact').value.trim(),
+                    email: document.getElementById('newVendorEmail').value.trim(),
+                    phone: document.getElementById('newVendorPhone').value.trim()
+                };
+                
+                saveVenBtn.disabled = true;
+                saveVenBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+                
+                fetch("{{ url_for('purchasing.api_add_vendor') }}", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                })
+                .then(res => res.json())
+                .then(data => {
+                    saveVenBtn.disabled = false;
+                    saveVenBtn.innerHTML = 'Save Vendor';
+                    if (data.status === 'success') {
+                        const sel = document.getElementById('vendor_id');
+                        const opt = new Option(data.vendor.name, data.vendor.id, true, true);
+                        sel.appendChild(opt);
+                        if($(sel).data('select2')) { $(sel).trigger('change'); }
+                        bootstrap.Modal.getInstance(document.getElementById('addVendorModal')).hide();
+                        document.getElementById('addVendorForm').reset();
+                    } else { alert(data.message || 'Error occurred'); }
+                })
+                .catch(err => {
+                    saveVenBtn.disabled = false;
+                    saveVenBtn.innerHTML = 'Save Vendor';
+                    alert('Connection error');
+                });
+            });
+        }
+
+        // --- Quick Add Project AJAX ---
+        const saveProjBtn = document.getElementById('saveProjectBtn');
+        if (saveProjBtn) {
+            saveProjBtn.addEventListener('click', function() {
+                const name = document.getElementById('newProjectName').value.trim();
+                if (!name) return alert('Project Name is required');
+                const desc = document.getElementById('newProjectDesc').value.trim();
+                
+                saveProjBtn.disabled = true;
+                saveProjBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+                
+                fetch("{{ url_for('purchasing.add_project') }}", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ name: name, description: desc })
+                })
+                .then(res => res.json())
+                .then(data => {
+                    saveProjBtn.disabled = false;
+                    saveProjBtn.innerHTML = 'Save Project';
+                    if (data.success) {
+                        const sel = document.getElementById('project_id');
+                        const opt = new Option(data.name, data.id, true, true);
+                        sel.appendChild(opt);
+                        if($(sel).data('select2')) { $(sel).trigger('change'); }
+                        bootstrap.Modal.getInstance(document.getElementById('addProjectModal')).hide();
+                        document.getElementById('addProjectForm').reset();
+                    } else { alert(data.message || 'Error occurred'); }
+                })
+                .catch(err => {
+                    saveProjBtn.disabled = false;
+                    saveProjBtn.innerHTML = 'Save Project';
+                    alert('Connection error');
+                });
+            });
         }
     });
 </script>

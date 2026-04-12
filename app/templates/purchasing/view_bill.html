@@ -215,6 +215,9 @@
               <i class="fas fa-file-invoice me-1" style="color:#94a3b8;"></i>
               {{ bill.purchase_order.po_number }}
             </a>
+            <div style="font-size:.78rem; color:#64748b; margin-top:.3rem;">
+              PO Total: Rs. {{ '%.2f'|format(bill.purchase_order.total) }}
+            </div>
           </span>
         </div>
         {% endif %}
@@ -265,6 +268,53 @@
             <span class="alabel">TOTAL AMOUNT</span>
             <span class="avalue">Rs. {{ '%.2f'|format(bill.total_amount) }}</span>
           </div>
+          
+          {% if bill.purchase_order %}
+          <div style="margin-top:1rem; padding-top:1rem; border-top:2px dashed rgba(0,0,0,.1);">
+            <div class="amount-row" style="border:none;">
+              <span class="alabel" style="color:#1565c0;">
+                <i class="fas fa-file-invoice me-1"></i> PO Total Amount
+              </span>
+              <span class="avalue" style="color:#1565c0;">
+                Rs. {{ '%.2f'|format(bill.purchase_order.total) }}
+              </span>
+            </div>
+            <div class="amount-row" style="border:none;">
+              <span class="alabel" style="color:#1e293b;">
+                <i class="fas fa-minus-circle me-1"></i> Bill Amount
+              </span>
+              <span class="avalue" style="color:#1e293b;">
+                Rs. {{ '%.2f'|format(bill.total_amount) }}
+              </span>
+            </div>
+            {% set pending = bill.purchase_order.total - bill.total_amount %}
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:.7rem 1rem; border-radius:10px; margin-top:.6rem; {% if pending > 0 %}background:linear-gradient(135deg,#e65100,#fb8c00); color:#fff;{% else %}background:linear-gradient(135deg,#1b5e20,#2e7d32); color:#fff;{% endif %}">
+              <span style="color:rgba(255,255,255,.85); font-weight:700; font-size:.9rem;">
+                <i class="fas fa-{% if pending > 0 %}exclamation-triangle{% else %}check-circle{% endif %} me-1"></i>
+                PENDING AMOUNT
+              </span>
+              <span style="font-weight:900; font-size:1.15rem;">
+                Rs. {{ '%.2f'|format(pending if pending > 0 else 0) }}
+              </span>
+            </div>
+            {% if pending > 0 %}
+            <div style="text-align:center; margin-top:.8rem; font-size:.78rem; color:#e65100; font-weight:600;">
+              <i class="fas fa-info-circle me-1"></i>
+              Rs. {{ '%.2f'|format(pending) }} remaining to be billed
+            </div>
+            {% elif pending < 0 %}
+            <div style="text-align:center; margin-top:.8rem; font-size:.78rem; color:#c62828; font-weight:600;">
+              <i class="fas fa-exclamation-triangle me-1"></i>
+              Bill amount exceeds PO by Rs. {{ '%.2f'|format(-pending) }}
+            </div>
+            {% else %}
+            <div style="text-align:center; margin-top:.8rem; font-size:.78rem; color:#2e7d32; font-weight:600;">
+              <i class="fas fa-check-circle me-1"></i>
+              Bill matches PO amount exactly
+            </div>
+            {% endif %}
+          </div>
+          {% endif %}
         </div>
       </div>
     </div>
