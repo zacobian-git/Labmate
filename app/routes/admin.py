@@ -120,3 +120,11 @@ def system_settings():
         return redirect(url_for('admin.system_settings'))
 
     return render_template('admin/system_settings.html', settings=settings)
+
+@admin_bp.route('/audit-logs')
+@login_required
+@admin_required
+def audit_logs():
+    from app.models import AuditLog
+    logs = AuditLog.query.filter_by(org_id=g.org.id).order_by(AuditLog.timestamp.desc()).limit(200).all()
+    return render_template('admin/audit_logs.html', logs=logs)

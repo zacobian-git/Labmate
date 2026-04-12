@@ -24,7 +24,7 @@
                 <h5 class="card-title mb-0">Edit Item Information</h5>
             </div>
             <div class="card-body">
-                <form method="POST" action="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" novalidate>
+                <form method="POST" action="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" enctype="multipart/form-data" novalidate>
                     {{ form.hidden_tag() }}
                     
                     <div class="row mb-3">
@@ -150,18 +150,41 @@
                     </div>
                     
                     <div class="row mb-3">
-                        <div class="col-md-12">
+                        <div class="col-md-6">
                             <label for="company" class="form-label">Company</label>
                             {{ form.company(class="form-control", placeholder="Enter company name", value=item.company) }}
-                            {% if form.company.errors %}
-                                <div class="text-danger">
-                                    {% for error in form.company.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="barcode" class="form-label">Barcode / QR Code</label>
+                            {{ form.barcode(class="form-control", placeholder="Scan or enter barcode", value=item.barcode) }}
                         </div>
                     </div>
+
+                    <hr class="my-4">
+                    <h6 class="text-danger fw-bold"><i class="fas fa-biohazard me-2"></i>Chemical Safety & MSDS</h6>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-3 d-flex align-items-center">
+                            <div class="form-check form-switch mt-4">
+                                {{ form.is_chemical(class="form-check-input", id="is_chemical", checked=item.is_chemical) }}
+                                <label class="form-check-label fw-bold" for="is_chemical">Is Hazardous?</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="hazard_flags" class="form-label text-danger">Hazard Flags</label>
+                            {{ form.hazard_flags(class="form-select") }}
+                        </div>
+                        <div class="col-md-3">
+                            <label for="storage_reqs" class="form-label text-info">Storage Rule</label>
+                            {{ form.storage_reqs(class="form-select") }}
+                        </div>
+                        <div class="col-md-3">
+                            <label for="msds_file" class="form-label text-secondary">Upload MSDS PDF</label>
+                            {{ form.msds_file(class="form-control") }}
+                        </div>
+                    </div>
+                    
+                    <hr class="my-4">
                     
                     <div class="mb-3">
                         <label for="notes" class="form-label">Notes</label>
@@ -189,9 +212,16 @@
 {% block extra_js %}
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        // Set the selected values for category and vendor
+        // Set the selected values for category, vendor, and chemical settings
         document.getElementById('category_id').value = '{{ item.category_id }}';
         document.getElementById('vendor_id').value = '{{ item.vendor_id }}';
+        
+        {% if item.hazard_flags %}
+        document.getElementById('hazard_flags').value = '{{ item.hazard_flags }}';
+        {% endif %}
+        {% if item.storage_reqs %}
+        document.getElementById('storage_reqs').value = '{{ item.storage_reqs }}';
+        {% endif %}
     });
 </script>
 {% endblock %}

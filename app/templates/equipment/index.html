@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Equipment Control Panel{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            <h2 class="mb-0 text-primary fw-bold"><i class="fas fa-microscope me-2"></i>Equipment Control Panel</h2>
+            <a href="{{ url_for('equipment.add') }}" class="btn btn-primary shadow-sm"><i class="fas fa-plus me-2"></i>Register Equipment</a>
+        </div>
+    </div>
+    
+    <div class="row">
+        {% for eq in equipment %}
+        <div class="col-md-4 mb-4">
+            <div class="card h-100 shadow-sm border-0 {% if not eq.is_active %}bg-light{% endif %}">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h5 class="card-title text-dark fw-bold mb-0">{{ eq.name }}</h5>
+                        {% if eq.is_active %}
+                            <span class="badge bg-success rounded-pill">Active</span>
+                        {% else %}
+                            <span class="badge bg-secondary rounded-pill">Inactive</span>
+                        {% endif %}
+                    </div>
+                    <p class="text-muted small mb-3"><i class="fas fa-map-marker-alt me-1"></i>{{ eq.location or 'Unassigned' }}</p>
+                    
+                    <ul class="list-unstyled small">
+                        <li class="mb-1"><span class="text-muted">Serial:</span> <strong>{{ eq.serial_num or 'N/A' }}</strong></li>
+                        <li class="mb-1"><span class="text-muted">Last Maint:</span> <strong>{{ eq.last_maint.strftime('%Y-%m-%d') if eq.last_maint else 'Unknown' }}</strong></li>
+                        <li class="mb-1"><span class="text-muted text-danger">Next Maint:</span> <strong class="text-danger">{{ eq.next_maint.strftime('%Y-%m-%d') if eq.next_maint else 'Not Scheduled' }}</strong></li>
+                    </ul>
+                </div>
+                <div class="card-footer bg-white border-top-0 pt-0">
+                    <a href="{{ url_for('equipment.view', id=eq.id) }}" class="btn btn-outline-primary w-100">Equipment Details & Booking</a>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-12 text-center py-5">
+            <h4 class="text-muted">No equipment registered yet.</h4>
+            <p class="text-secondary">Register your lab equipment to start tracking maintenance and bookings.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

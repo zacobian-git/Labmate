@@ -127,6 +127,15 @@ class Inventory(OrgScoped, db.Model):
     updated_at        = db.Column(db.DateTime, default=datetime.utcnow,
                                   onupdate=datetime.utcnow)
 
+    # ── Barcode Tracking ──
+    barcode           = db.Column(db.String(100), index=True)
+
+    # ── Chemical Safety & MSDS ──
+    is_chemical       = db.Column(db.Boolean, default=False)
+    hazard_flags      = db.Column(db.String(255))
+    storage_reqs      = db.Column(db.String(255))
+    msds_file_path    = db.Column(db.String(255))
+
     stock_movements = db.relationship('StockMovement', backref='item', lazy=True)
 
     def __repr__(self):
@@ -323,3 +332,51 @@ class StorageLocation(OrgScoped, db.Model):
 
     def __repr__(self):
         return f'<StorageLocation {self.name}>'
+
+# ── Equipment Maintenance & Booking System ────────────────────────────────────
+
+class Equipment(OrgScoped, db.Model):
+    id         = db.Column(db.Integer, primary_key=True)
+    name       = db.Column(db.String(150), nullable=False)
+    serial_num = db.Column(db.String(100))
+    location   = db.Column(db.String(100))
+    is_active  = db.Column(db.Boolean, default=True)
+    last_maint = db.Column(db.Date)
+    next_maint = db.Column(db.Date)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    maintenances = db.relationship('EquipmentMaintenance', backref='equipment', lazy=True, cascade='all, delete-orphan')
+    bookings     = db.relationship('EquipmentBooking', backref='equipment', lazy=True, cascade='all, delete-orphan')
+
+class EquipmentMaintenance(OrgScoped, db.Model):
+    id             = db.Column(db.Integer, primary_key=True)
+    equipment_id   = db.Column(db.Integer, db.ForeignKey('equipment.id'), nullable=False)
+    date_performed = db.Column(db.Date, nullable=False)
+    performed_by   = db.Column(db.String(150))
+    notes          = db.Column(db.Text)
+    cost           = db.Column(db.Float, default=0)
+
+class EquipmentBooking(OrgScoped, db.Model):
+    id           = db.Column(db.Integer, primary_key=True)
+    equipment_id = db.Column(db.Integer, db.ForeignKey('equipment.id'), nullable=False)
+    user_id      = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    start_time   = db.Column(db.DateTime, nullable=False)
+    end_time     = db.Column(db.DateTime, nullable=False)
+    purpose      = db.Column(db.Text)
+    status       = db.Column(db.String(20), default='active')
+
+    user = db.relationship('User', foreign_keys=[user_id])
+
+# ── Audit Log (GxP Compliance) ────────────────────────────────────────────────
+
+class AuditLog(OrgScoped, db.Model):
+    id          = db.Column(db.Integer, primary_key=True)
+    user_id     = db.Column(db.Integer, db.ForeignKey('user.id'))
+    action      = db.Column(db.String(100), nullable=False)
+    target_type = db.Column(db.String(50))
+    target_id   = db.Column(db.String(50))
+    details     = db.Column(db.Text)
+    ip_address  = db.Column(db.String(50))
+    timestamp   = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    user = db.relationship('User', foreign_keys=[user_id])

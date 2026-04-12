@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Register Equipment{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-4">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">Register New Equipment</h4>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Equipment Name</label>
+                        <input type="text" name="name" class="form-control form-control-lg" required placeholder="e.g. Centrifuge 5810R">
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Serial Number</label>
+                            <input type="text" name="serial_num" class="form-control" placeholder="Optional">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Lab Location</label>
+                            <input type="text" name="location" class="form-control" placeholder="e.g. Main Genomics Lab">
+                        </div>
+                    </div>
+                    
+                    <hr class="my-4 text-muted">
+                    
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{{ url_for('equipment.index') }}" class="btn btn-light shadow-sm">Cancel</a>
+                        <button type="submit" class="btn btn-primary shadow-sm"><i class="fas fa-save me-2"></i>Save Equipment</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

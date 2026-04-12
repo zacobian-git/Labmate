@@ -49,6 +49,28 @@ class InventoryForm(FlaskForm):
     min_stock_alert  = FloatField('Minimum Stock Alert', default=5)
     notes            = TextAreaField('Notes')
     company          = StringField('Company',          validators=[Optional()])
+    
+    # ── QR Code / Tracking ──
+    barcode          = StringField('Barcode / QR Code', validators=[Optional()])
+
+    # ── Chemical Safety & MSDS ──
+    is_chemical      = BooleanField('Is Chemical / Hazardous?', default=False)
+    hazard_flags     = SelectField('Hazard Flags', choices=[
+        ('', 'None'),
+        ('Flammable', 'Flammable'),
+        ('Toxic', 'Toxic'),
+        ('Corrosive', 'Corrosive'),
+        ('Biohazard', 'Biohazard')
+    ], validators=[Optional()])
+    storage_reqs     = SelectField('Storage Requirements', choices=[
+        ('', 'Room Temperature'),
+        ('4°C', 'Store at 4°C'),
+        ('-20°C', 'Store at -20°C'),
+        ('-80°C', 'Store at -80°C'),
+        ('Dark Place', 'Store in Dark')
+    ], validators=[Optional()])
+    msds_file        = FileField('Upload MSDS (PDF)', validators=[FileAllowed(['pdf'], 'PDF only')])
+
     submit           = SubmitField('Save Item')
 
 

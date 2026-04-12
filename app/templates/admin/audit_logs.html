@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs (GxP Compliance){% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            <h2 class="mb-0 fw-bold"><i class="fas fa-clipboard-check text-primary me-2"></i>System Audit Logs</h2>
+            <button class="btn btn-outline-secondary shadow-sm"><i class="fas fa-download me-2"></i>Export CSV</button>
+        </div>
+    </div>
+    
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light text-muted small text-uppercase">
+                        <tr>
+                            <th class="ps-4">Timestamp</th>
+                            <th>User</th>
+                            <th>IP Address</th>
+                            <th>Action</th>
+                            <th>Target Entity</th>
+                            <th>Changes (JSON)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in logs %}
+                        <tr>
+                            <td class="ps-4 text-nowrap"><small class="text-muted">{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</small></td>
+                            <td><span class="badge bg-secondary">{{ log.user.name if log.user else 'System' }}</span></td>
+                            <td><small class="text-muted">{{ log.ip_address }}</small></td>
+                            <td>
+                                {% if log.action == 'INSERT' %}<span class="badge bg-success rounded-pill">CREATE</span>
+                                {% elif log.action == 'UPDATE' %}<span class="badge bg-warning text-dark rounded-pill">MODIFY</span>
+                                {% elif log.action == 'DELETE' %}<span class="badge bg-danger rounded-pill">DELETE</span>
+                                {% else %}<span class="badge bg-secondary">{{ log.action }}</span>{% endif %}
+                            </td>
+                            <td><strong>{{ log.target_type }}</strong> <small class="text-muted">#{{ log.target_id }}</small></td>
+                            <td>
+                                <button class="btn btn-sm btn-light text-muted border" type="button" data-bs-toggle="collapse" data-bs-target="#json{{ log.id }}">
+                                    View Diff
+                                </button>
+                                <div class="collapse mt-2" id="json{{ log.id }}">
+                                    <pre class="bg-dark text-light p-2 rounded small" style="max-width:300px; overflow-x:auto;">{{ log.details }}</pre>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="text-center py-5 text-muted">No audit logs recorded yet. Changes will appear here.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -46,6 +46,18 @@ def add_inventory():
     if request.method == 'POST':
         form.location.data = request.form.get('location', '').strip()
     if form.validate_on_submit():
+        # Handle file upload for msds_file
+        msds_filename = None
+        if 'msds_file' in request.files and request.files['msds_file'].filename:
+            file = request.files['msds_file']
+            ext = file.filename.rsplit('.', 1)[-1].lower()
+            if ext == 'pdf':
+                import uuid as _uuid
+                msds_filename = f'{_uuid.uuid4()}.pdf'
+                msds_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'msds')
+                os.makedirs(msds_dir, exist_ok=True)
+                file.save(os.path.join(msds_dir, msds_filename))
+
         db.session.add(Inventory(
             org_id=_oid(),
             item_name=form.item_name.data, catalog_number=form.catalog_number.data,
@@ -53,7 +65,9 @@ def add_inventory():
             quantity_in_stock=form.quantity_in_stock.data, pack_size=form.pack_size.data,
             location=form.location.data, unit_price=form.unit_price.data,
             expiry_date=form.expiry_date.data, min_stock_alert=form.min_stock_alert.data,
-            company=form.company.data,
+            company=form.company.data, barcode=form.barcode.data,
+            is_chemical=form.is_chemical.data, hazard_flags=form.hazard_flags.data,
+            storage_reqs=form.storage_reqs.data, msds_file_path=msds_filename
         ))
         db.session.commit()
         flash('Item added successfully.', 'success')
@@ -75,6 +89,22 @@ def edit_inventory(item_id):
         item.location = form.location.data; item.unit_price = form.unit_price.data
         item.expiry_date = form.expiry_date.data; item.min_stock_alert = form.min_stock_alert.data
         item.company = form.company.data
+        item.barcode = form.barcode.data
+        item.is_chemical = form.is_chemical.data
+        item.hazard_flags = form.hazard_flags.data
+        item.storage_reqs = form.storage_reqs.data
+
+        if 'msds_file' in request.files and request.files['msds_file'].filename:
+            file = request.files['msds_file']
+            ext = file.filename.rsplit('.', 1)[-1].lower()
+            if ext == 'pdf':
+                import uuid as _uuid
+                msds_filename = f'{_uuid.uuid4()}.pdf'
+                msds_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'msds')
+                os.makedirs(msds_dir, exist_ok=True)
+                file.save(os.path.join(msds_dir, msds_filename))
+                item.msds_file_path = msds_filename
+
         db.session.commit()
         flash('Item updated successfully.', 'success')
         return redirect(url_for('inventory.inventory'))

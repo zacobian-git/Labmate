@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% block title %}{{ equipment.name }} - Details{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <!-- Left Column: Details -->
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white border-bottom-0 pt-4 pb-0">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0 text-dark fw-bold">{{ equipment.name }}</h4>
+                        {% if equipment.is_active %}
+                            <span class="badge bg-success">Active Status</span>
+                        {% else %}
+                            <span class="badge bg-danger">Out of Order</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-body">
+                    <ul class="list-group list-group-flush mb-4">
+                        <li class="list-group-item px-0 d-flex justify-content-between">
+                            <span class="text-muted">Serial Number</span>
+                            <strong>{{ equipment.serial_num or 'N/A' }}</strong>
+                        </li>
+                        <li class="list-group-item px-0 d-flex justify-content-between">
+                            <span class="text-muted">Location</span>
+                            <strong>{{ equipment.location or 'N/A' }}</strong>
+                        </li>
+                    </ul>
+                    
+                    <h6 class="fw-bold mb-3">Maintenance Status</h6>
+                    <div class="alert alert-info border-0 shadow-sm rounded-3">
+                        <p class="mb-1"><small>Last Calibrated / Serviced:</small><br>
+                        <strong>{{ equipment.last_maint.strftime('%B %d, %Y') if equipment.last_maint else 'No Record' }}</strong></p>
+                        <hr class="my-2 border-primary opacity-25">
+                        <p class="mb-0 text-danger"><small>Due for Calibration:</small><br>
+                        <strong>{{ equipment.next_maint.strftime('%B %d, %Y') if equipment.next_maint else 'Not Set' }}</strong></p>
+                    </div>
+                    
+                    <button class="btn btn-warning w-100 mt-2"><i class="fas fa-tools me-2"></i>Log Maintenance</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Right Column: Booking System -->
+        <div class="col-lg-8 mb-4">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white pt-4 pb-2 border-bottom">
+                    <h5 class="mb-0 fw-bold"><i class="far fa-calendar-check text-primary me-2"></i>Machine Booking Schedule</h5>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-secondary bg-light text-muted border-0 d-flex align-items-center mb-4">
+                        <i class="fas fa-info-circle fa-2x me-3"></i>
+                        <div>
+                            <strong>Book this equipment</strong> to prevent overlapping experiments. You can reserve time blocks for specific days.
+                        </div>
+                    </div>
+                    
+                    <!-- Calendar View (Placeholder - typically uses FullCalendar.js) -->
+                    <div class="bg-light rounded text-center p-5 mb-4 border border-dashed">
+                        <i class="far fa-calendar-alt fa-4x text-muted mb-3 opacity-25"></i>
+                        <h5 class="text-muted">No bookings for this week.</h5>
+                    </div>
+                    
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#bookingModal"><i class="fas fa-clock me-2"></i>Reserve Slot</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Booking Modal -->
+<div class="modal fade" id="bookingModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title">Book {{ equipment.name }}</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form action="#" method="POST">
+             <div class="mb-3">
+                 <label class="form-label fw-bold">Date</label>
+                 <input type="date" class="form-control" name="date" required>
+             </div>
+             <div class="row">
+                 <div class="col-6 mb-3">
+                     <label class="form-label fw-bold">Start Time</label>
+                     <input type="time" class="form-control" name="start_time" required>
+                 </div>
+                 <div class="col-6 mb-3">
+                     <label class="form-label fw-bold">End Time</label>
+                     <input type="time" class="form-control" name="end_time" required>
+                 </div>
+             </div>
+             <div class="mb-3">
+                 <label class="form-label fw-bold">Purpose / Experiment</label>
+                 <textarea class="form-control" name="purpose" rows="2" required></textarea>
+             </div>
+             <div class="d-grid mt-4">
+                 <button type="submit" class="btn btn-primary btn-lg">Confirm Booking</button>
+             </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -81,12 +81,24 @@
                         </ul>
                     </li>
                     <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="equipmentDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            Equipment
+                        </a>
+                        <ul class="dropdown-menu" aria-labelledby="equipmentDropdown">
+                            <li><a class="dropdown-item" href="{{ url_for('equipment.index') }}">Machine Roster</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('equipment.add') }}">Register Equipment</a></li>
+                        </ul>
+                    </li>
+                    <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="reportsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                             Reports
                         </a>
                         <ul class="dropdown-menu" aria-labelledby="reportsDropdown">
                             <li><a class="dropdown-item" href="{{ url_for('purchasing.financial_dashboard') }}">Financial Reports</a></li>
                             <li><a class="dropdown-item" href="{{ url_for('inventory.usage_report') }}">Usage Report</a></li>
+                            {% if current_user.is_authenticated and current_user.role == 'admin' %}
+                            <li><a class="dropdown-item" href="{{ url_for('admin.audit_logs') }}">Audit Logs (GxP)</a></li>
+                            {% endif %}
                         </ul>
                     </li>
                     <li class="nav-item dropdown">

@@ -29,6 +29,11 @@ def create_app(config_name: str | None = None) -> Flask:
     limiter.init_app(app)
     mail.init_app(app)
 
+    # Initialize Audit Hooks
+    with app.app_context():
+        from app.services.audit import init_audit_hooks
+        init_audit_hooks()
+
     # ── User loader ───────────────────────────────────────────────────────────
     from app.models import User
 
@@ -79,6 +84,7 @@ def create_app(config_name: str | None = None) -> Flask:
     from app.routes.requests   import requests_bp
     from app.routes.register   import register_bp
     from app.routes.superadmin import superadmin_bp
+    from app.routes.equipment  import equipment_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
@@ -88,6 +94,7 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(requests_bp)
     app.register_blueprint(register_bp)
     app.register_blueprint(superadmin_bp)
+    app.register_blueprint(equipment_bp, url_prefix='/equipment')
 
     # ── Template filters ──────────────────────────────────────────────────────
     @app.template_filter('nl2br')

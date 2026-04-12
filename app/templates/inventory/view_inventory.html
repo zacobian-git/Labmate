@@ -16,11 +16,11 @@
             </nav>
         </div>
         <div>
-            <a href="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" class="btn btn-primary">
-                <i class="fas fa-edit"></i> Edit Item
+            <a href="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" class="btn btn-primary shadow-sm me-2">
+                <i class="fas fa-edit me-1"></i> Edit Item
             </a>
-            <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn btn-success">
-                <i class="fas fa-exchange-alt"></i> Stock Movement
+            <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn btn-success shadow-sm">
+                <i class="fas fa-exchange-alt me-1"></i> Stock Movement
             </a>
         </div>
     </div>
@@ -91,10 +91,8 @@
                     <div class="col-md-8">{{ item.updated_at.strftime('%Y-%m-%d') }}</div>
                 </div>
                 <div class="row mb-3">
-                    <div class="col-md-6">
-                        <label class="form-label fw-bold">Company:</label>
-                        <div>{{ item.company or 'N/A' }}</div>
-                    </div>
+                    <div class="col-md-4 fw-bold">Company:</div>
+                    <div class="col-md-8">{{ item.company or 'N/A' }}</div>
                 </div>
                 <div class="row mb-3">
                     <div class="col-md-4 fw-bold">Notes:</div>
@@ -102,6 +100,49 @@
                 </div>
             </div>
         </div>
+
+        {% if item.is_chemical or item.hazard_flags or item.storage_reqs %}
+        <!-- Chemical & Safety Data -->
+        <div class="card shadow mt-4 border-danger border-opacity-25 border-top border-4">
+            <div class="card-body">
+                <h5 class="card-title text-danger fw-bold mb-3"><i class="fas fa-biohazard me-2"></i>Safety & Compliance</h5>
+                
+                <div class="row mb-3">
+                    <div class="col-md-5 fw-bold text-muted">Hazard Flags:</div>
+                    <div class="col-md-7">
+                        {% if item.hazard_flags %}
+                            <span class="badge bg-danger rounded-pill px-3 py-2"><i class="fas fa-exclamation-triangle me-1"></i> {{ item.hazard_flags }}</span>
+                        {% else %}
+                            <span class="text-muted">None specified</span>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="row mb-3">
+                    <div class="col-md-5 fw-bold text-muted">Storage Requirements:</div>
+                    <div class="col-md-7">
+                        {% if item.storage_reqs %}
+                            <span class="badge bg-info text-dark rounded-pill px-3 py-2"><i class="fas fa-snowflake me-1"></i> {{ item.storage_reqs }}</span>
+                        {% else %}
+                            Standard Room Temp
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-12 mt-2">
+                        {% if item.msds_file_path %}
+                            <a href="{{ url_for('static', filename='uploads/msds/' ~ item.msds_file_path) }}" target="_blank" class="btn btn-outline-danger w-100">
+                                <i class="fas fa-file-pdf me-2"></i>View MSDS Document
+                            </a>
+                        {% else %}
+                            <button class="btn btn-light text-muted w-100 border" disabled><i class="fas fa-file-pdf me-2"></i>No MSDS Uploaded</button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
     </div>
     
     <!-- Stock Information -->
@@ -130,30 +171,42 @@
                         {% endif %}
                     </div>
                     
-                    <div class="row text-center">
-                        <div class="col-6">
+                        <div class="col-12">
                             <div class="border rounded p-3 mb-3">
                                 <h5>{{ item.min_stock_alert }}</h5>
                                 <small class="text-muted">Minimum Stock Alert</small>
                             </div>
                         </div>
-                        <div class="col-6">
-                            <div class="border rounded p-3 mb-3">
-                                <h5>₹{{ "%.2f"|format(item.quantity_in_stock * item.unit_price) if item.unit_price else 'N/A' }}</h5>
-                                <small class="text-muted">Current Value</small>
-                            </div>
-                        </div>
                     </div>
                     
-                    <div class="d-grid gap-2 mt-4">
-                        <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn btn-success">
-                            <i class="fas fa-plus-circle"></i> Add Stock
+                    <div class="d-grid gap-2 mt-2">
+                        <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn btn-success shadow-sm">
+                            <i class="fas fa-plus-circle me-1"></i> Add Stock
                         </a>
-                        <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn btn-danger">
-                            <i class="fas fa-minus-circle"></i> Remove Stock
+                        <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn btn-danger shadow-sm">
+                            <i class="fas fa-minus-circle me-1"></i> Remove Stock
                         </a>
                     </div>
                 </div>
+            </div>
+        </div>
+        
+        <!-- Tracking & Barcode -->
+        <div class="card shadow mt-4 border-0">
+            <div class="card-body text-center p-4">
+                <h6 class="fw-bold mb-3 text-muted text-uppercase letter-spacing-1">Smart Tracking</h6>
+                {% if item.barcode %}
+                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data={{ item.barcode|urlencode }}" alt="QR Code" class="img-fluid rounded border p-2 mb-2 bg-white" style="max-height: 120px;">
+                    <div class="text-muted small font-monospace user-select-all">{{ item.barcode }}</div>
+                {% else %}
+                    <div class="bg-light rounded p-4 border border-dashed mb-3">
+                        <i class="fas fa-qrcode fa-3x text-muted opacity-25 mb-2"></i>
+                        <p class="text-muted small mb-0">No barcode assigned.</p>
+                    </div>
+                {% endif %}
+                <button class="btn btn-sm btn-outline-primary mt-2" onclick="window.print()">
+                    <i class="fas fa-print me-1"></i> Print Label
+                </button>
             </div>
         </div>
     </div>
