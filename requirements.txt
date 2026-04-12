@@ -34,3 +34,6 @@ Flask-Limiter==3.5.0
 
 # Production server
 gunicorn==21.2.0
+
+# Caching
+Flask-Caching==2.3.1
