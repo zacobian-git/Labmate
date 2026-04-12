@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Help & Support{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-3 mb-4">
+        <!-- Navigation Sidebar -->
+        <div class="card shadow-sm border-0 glassmorphism sticky-top" style="top: 80px;">
+            <div class="card-body">
+                <h5 class="card-title fw-bold">Topics</h5>
+                <div class="nav flex-column nav-pills" id="v-pills-tab" role="tablist" aria-orientation="vertical">
+                    <button class="nav-link text-start active" id="v-pills-quick-tab" data-bs-toggle="pill" data-bs-target="#v-pills-quick" type="button" role="tab" aria-controls="v-pills-quick" aria-selected="true">Quick Start</button>
+                    <button class="nav-link text-start" id="v-pills-inventory-tab" data-bs-toggle="pill" data-bs-target="#v-pills-inventory" type="button" role="tab" aria-controls="v-pills-inventory" aria-selected="false">Inventory</button>
+                    <button class="nav-link text-start" id="v-pills-requests-tab" data-bs-toggle="pill" data-bs-target="#v-pills-requests" type="button" role="tab" aria-controls="v-pills-requests" aria-selected="false">Requests & POs</button>
+                    <button class="nav-link text-start" id="v-pills-equipment-tab" data-bs-toggle="pill" data-bs-target="#v-pills-equipment" type="button" role="tab" aria-controls="v-pills-equipment" aria-selected="false">Equipment</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-9 animate__animated animate__fadeIn">
+        <div class="card shadow-sm border-0 glassmorphism">
+            <div class="card-header bg-transparent border-0 pt-4 pb-0">
+                <h3 class="fw-bold"><i class="fas fa-question-circle text-info me-2"></i> How can we help?</h3>
+                <p class="text-muted">Browse the articles below or use the search bar to find answers.</p>
+                <div class="input-group mb-4 mt-3">
+                    <span class="input-group-text bg-white border-end-0"><i class="fas fa-search text-muted"></i></span>
+                    <input type="text" class="form-control border-start-0 ps-0" id="helpSearch" placeholder="Search for answers...">
+                </div>
+            </div>
+            
+            <div class="card-body">
+                <div class="tab-content" id="v-pills-tabContent">
+                    <!-- Quick Start -->
+                    <div class="tab-pane fade show active" id="v-pills-quick" role="tabpanel" aria-labelledby="v-pills-quick-tab">
+                        <h4 class="fw-bold mb-3">Quick Start Guide</h4>
+                        <div class="accordion" id="accordionQuickStart">
+                            <div class="accordion-item shadow-sm mb-2 border-0 rounded">
+                                <h2 class="accordion-header" id="headingOne">
+                                    <button class="accordion-button collapsed rounded fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="false" aria-controls="collapseOne">
+                                        Understanding Dashboard Metrics
+                                    </button>
+                                </h2>
+                                <div id="collapseOne" class="accordion-collapse collapse" aria-labelledby="headingOne" data-bs-parent="#accordionQuickStart">
+                                    <div class="accordion-body text-muted">
+                                        The main dashboard provides a holistic view of your lab's health. The top cards show total inventory count, low stock warnings, recent purchase stats, and pending approvals. The interactive charts give you a 6-month breakdown of lab operating expenses.
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item shadow-sm mb-2 border-0 rounded">
+                                <h2 class="accordion-header" id="headingTwo">
+                                    <button class="accordion-button collapsed rounded fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo">
+                                        Notification Center
+                                    </button>
+                                </h2>
+                                <div id="collapseTwo" class="accordion-collapse collapse" aria-labelledby="headingTwo" data-bs-parent="#accordionQuickStart">
+                                    <div class="accordion-body text-muted">
+                                        The bell icon in the top right will glow when you have unread notifications. Labmate automatically alerts you for items crossing their low-stock threshold, imminent expiry dates, and updates on your requested items.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Inventory -->
+                    <div class="tab-pane fade" id="v-pills-inventory" role="tabpanel" aria-labelledby="v-pills-inventory-tab">
+                        <h4 class="fw-bold mb-3">Managing Inventory</h4>
+                        <div class="accordion" id="accordionInventory">
+                            <div class="accordion-item shadow-sm mb-2 border-0 rounded">
+                                <h2 class="accordion-header" id="headingInv1">
+                                    <button class="accordion-button collapsed rounded fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseInv1" aria-expanded="false" aria-controls="collapseInv1">
+                                        Importing Existing Inventory via Excel
+                                    </button>
+                                </h2>
+                                <div id="collapseInv1" class="accordion-collapse collapse" aria-labelledby="headingInv1" data-bs-parent="#accordionInventory">
+                                    <div class="accordion-body text-muted">
+                                        You can instantly bulk-import your historical data. Go to <strong>Settings -> System Settings -> Bulk Import</strong> and upload an Excel (.xlsx or .xls) file. Make sure your column headers match the template precisely (item_name, quantity_in_stock, etc).
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="accordion-item shadow-sm mb-2 border-0 rounded">
+                                <h2 class="accordion-header" id="headingInv2">
+                                    <button class="accordion-button collapsed rounded fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseInv2" aria-expanded="false" aria-controls="collapseInv2">
+                                        Chemical Safety (MSDS)
+                                    </button>
+                                </h2>
+                                <div id="collapseInv2" class="accordion-collapse collapse" aria-labelledby="headingInv2" data-bs-parent="#accordionInventory">
+                                    <div class="accordion-body text-muted">
+                                        When adding an item, check the "Is Chemical" box. You will be prompted to attach a PDF of the Material Safety Data Sheet (MSDS). This ensures full compliance and quick accessibility for lab technicians.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Requests & POs -->
+                    <div class="tab-pane fade" id="v-pills-requests" role="tabpanel" aria-labelledby="v-pills-requests-tab">
+                        <h4 class="fw-bold mb-3">Requests & Purchasing</h4>
+                        <p class="text-muted">Staff can submit New Item Requests seamlessly. Lab Managers can approve them and instantly convert them into Purchase Orders to a vendor with just one click inside the Request Details page. When goods arrive, click "Receive Goods" on the PO to automatically inject the stock into your Lab Inventory!</p>
+                    </div>
+
+                    <!-- Equipment -->
+                    <div class="tab-pane fade" id="v-pills-equipment" role="tabpanel" aria-labelledby="v-pills-equipment-tab">
+                        <h4 class="fw-bold mb-3">Booking Equipment</h4>
+                        <p class="text-muted">Navigate to the Machine Roster, select an instrument, and click the calendar widget to reserve a time slot. The system automatically prevents double-booking for the same hours.</p>
+                    </div>
+
+                </div>
+            </div>
+            
+            <div class="card-footer bg-light border-0 py-3 text-center">
+                <p class="mb-0 text-muted small">Can't find what you're looking for?</p>
+                <a href="{{ url_for('main.feedback') }}" class="btn btn-sm btn-outline-primary mt-2 rounded-pill px-4">Contact Support</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Simple client-side search across accordions
+    document.getElementById('helpSearch').addEventListener('keyup', function() {
+        let val = this.value.toLowerCase();
+        document.querySelectorAll('.accordion-item').forEach(item => {
+            let text = item.innerText.toLowerCase();
+            item.style.display = text.includes(val) ? '' : 'none';
+        });
+    });
+</script>
+{% endblock %}

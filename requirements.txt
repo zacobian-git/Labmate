@@ -25,6 +25,7 @@ Pillow==10.2.0
 pandas==2.1.4
 openpyxl==3.1.2
 xlsxwriter==3.1.9
+xlrd==2.0.2
 
 # Environment & utilities
 python-dotenv==1.0.0

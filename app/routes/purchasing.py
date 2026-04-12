@@ -415,6 +415,31 @@ def add_project():
     db.session.add(project); db.session.commit()
     return jsonify({'success': True, 'id': project.id, 'name': project.name})
 
+@purchasing_bp.route('/api/vendors/add', methods=['POST'])
+@login_required
+@permission_required(P.VENDOR_CREATE)
+def api_add_vendor():
+    data = request.get_json()
+    name = (data.get('name') or '').strip()
+    if not name:
+        return jsonify({'status': 'error', 'message': 'Vendor name required'}), 400
+        
+    existing = Vendor.for_org(_oid()).filter_by(name=name).first()
+    if existing:
+        return jsonify({'status': 'error', 'message': 'Vendor already exists'}), 400
+        
+    vendor = Vendor(
+        org_id=_oid(), name=name,
+        contact_person=data.get('contact_person'),
+        email=data.get('email'), phone=data.get('phone')
+    )
+    db.session.add(vendor)
+    db.session.commit()
+    
+    return jsonify({
+        'status': 'success',
+        'vendor': {'id': vendor.id, 'name': vendor.name}
+    })
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 

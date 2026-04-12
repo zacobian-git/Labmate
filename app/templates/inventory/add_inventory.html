@@ -54,9 +54,14 @@
                     <div class="row mb-3">
                         <div class="col-md-6">
                             <label for="category_id" class="form-label">Category</label>
-                            {{ form.category_id(class="form-select") }}
+                            <div class="input-group select2-input-group">
+                                {{ form.category_id(class="form-select") }}
+                                <button type="button" class="btn btn-outline-primary px-3" data-bs-toggle="modal" data-bs-target="#addCategoryModal" title="Add New Category">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            </div>
                             {% if form.category_id.errors %}
-                                <div class="text-danger">
+                                <div class="text-danger mt-1">
                                     {% for error in form.category_id.errors %}
                                         {{ error }}
                                     {% endfor %}
@@ -65,9 +70,14 @@
                         </div>
                         <div class="col-md-6">
                             <label for="vendor_id" class="form-label">Vendor</label>
-                            {{ form.vendor_id(class="form-select") }}
+                            <div class="input-group select2-input-group">
+                                {{ form.vendor_id(class="form-select") }}
+                                <button type="button" class="btn btn-outline-primary px-3" data-bs-toggle="modal" data-bs-target="#addVendorModal" title="Add New Vendor">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            </div>
                             {% if form.vendor_id.errors %}
-                                <div class="text-danger">
+                                <div class="text-danger mt-1">
                                     {% for error in form.vendor_id.errors %}
                                         {{ error }}
                                     {% endfor %}
@@ -211,12 +221,168 @@
         </div>
     </div>
 </div>
+
+<!-- Add Category Modal -->
+<div class="modal fade" id="addCategoryModal" tabindex="-1" aria-labelledby="addCategoryModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content glassmorphism">
+      <div class="modal-header border-bottom-0">
+        <h5 class="modal-title fw-bold" id="addCategoryModalLabel"><i class="fas fa-tags text-primary me-2"></i>Add Category</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="addCategoryForm">
+          <div class="mb-3">
+            <label class="form-label">Category Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="name" id="newCategoryName" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Description</label>
+            <textarea class="form-control" name="description" id="newCategoryDesc" rows="2"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer border-top-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="saveCategoryBtn">Save Category</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Vendor Modal -->
+<div class="modal fade" id="addVendorModal" tabindex="-1" aria-labelledby="addVendorModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content glassmorphism">
+      <div class="modal-header border-bottom-0">
+        <h5 class="modal-title fw-bold" id="addVendorModalLabel"><i class="fas fa-building text-primary me-2"></i>Add Vendor</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="addVendorForm">
+          <div class="mb-3">
+            <label class="form-label">Vendor Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="name" id="newVendorName" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Contact Person</label>
+            <input type="text" class="form-control" name="contact_person" id="newVendorContact">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Email</label>
+            <input type="email" class="form-control" name="email" id="newVendorEmail">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Phone</label>
+            <input type="text" class="form-control" name="phone" id="newVendorPhone">
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer border-top-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="saveVendorBtn">Save Vendor</button>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
+<style>
+/* Adjust select2 to fit next to prepend button */
+.select2-input-group { display: flex; flex-wrap: nowrap; align-items: stretch; }
+.select2-input-group .select2-container { flex: 1 1 auto; width: auto !important; }
+.select2-input-group .select2-selection { border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; height: 100%; border-right: 0; }
+.select2-input-group button { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+</style>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        // Add any specific JavaScript for this page
+        
+        // --- Quick Add Category AJAX ---
+        const saveCatBtn = document.getElementById('saveCategoryBtn');
+        saveCatBtn.addEventListener('click', function() {
+            const name = document.getElementById('newCategoryName').value.trim();
+            if (!name) return alert('Category Name is required');
+            const desc = document.getElementById('newCategoryDesc').value.trim();
+            
+            saveCatBtn.disabled = true;
+            saveCatBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+            
+            fetch("{{ url_for('inventory.api_add_category') }}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: name, description: desc })
+            })
+            .then(res => res.json())
+            .then(data => {
+                saveCatBtn.disabled = false;
+                saveCatBtn.innerHTML = 'Save Category';
+                if (data.status === 'success') {
+                    // Update dropdown
+                    const sel = document.getElementById('category_id');
+                    const opt = new Option(data.category.name, data.category.id, true, true);
+                    sel.appendChild(opt);
+                    if($(sel).data('select2')) { $(sel).trigger('change'); }
+                    
+                    // Close modal and reset
+                    bootstrap.Modal.getInstance(document.getElementById('addCategoryModal')).hide();
+                    document.getElementById('addCategoryForm').reset();
+                    
+                    // Optional toast or flash could go here
+                } else {
+                    alert(data.message || 'Error occurred');
+                }
+            })
+            .catch(err => {
+                saveCatBtn.disabled = false;
+                saveCatBtn.innerHTML = 'Save Category';
+                alert('Connection error');
+            });
+        });
+
+        // --- Quick Add Vendor AJAX ---
+        const saveVenBtn = document.getElementById('saveVendorBtn');
+        saveVenBtn.addEventListener('click', function() {
+            const name = document.getElementById('newVendorName').value.trim();
+            if (!name) return alert('Vendor Name is required');
+            
+            const payload = {
+                name: name,
+                contact_person: document.getElementById('newVendorContact').value.trim(),
+                email: document.getElementById('newVendorEmail').value.trim(),
+                phone: document.getElementById('newVendorPhone').value.trim()
+            };
+            
+            saveVenBtn.disabled = true;
+            saveVenBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+            
+            fetch("{{ url_for('purchasing.api_add_vendor') }}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(data => {
+                saveVenBtn.disabled = false;
+                saveVenBtn.innerHTML = 'Save Vendor';
+                if (data.status === 'success') {
+                    const sel = document.getElementById('vendor_id');
+                    const opt = new Option(data.vendor.name, data.vendor.id, true, true);
+                    sel.appendChild(opt);
+                    if($(sel).data('select2')) { $(sel).trigger('change'); }
+                    
+                    bootstrap.Modal.getInstance(document.getElementById('addVendorModal')).hide();
+                    document.getElementById('addVendorForm').reset();
+                } else {
+                    alert(data.message || 'Error occurred');
+                }
+            })
+            .catch(err => {
+                saveVenBtn.disabled = false;
+                saveVenBtn.innerHTML = 'Save Vendor';
+                alert('Connection error');
+            });
+        });
     });
 </script>
 {% endblock %}

@@ -140,6 +140,10 @@
                             </a></li>
                             {% endif %}
                             <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{{ url_for('main.help_support') }}"><i class="fas fa-question-circle me-2 text-info"></i>Help & Support</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('main.feedback') }}"><i class="fas fa-comment-dots me-2 text-warning"></i>Provide Feedback</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('main.about') }}"><i class="fas fa-info-circle me-2 text-success"></i>About LABMATE</a></li>
+                            <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="{{ url_for('auth.logout') }}">Logout</a></li>
                         </ul>
                     </li>

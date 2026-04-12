@@ -348,23 +348,34 @@ def import_inventory():
                 os.remove(filepath)
         added = skipped = overwritten = 0
         details = []
+
+        def get_val(r, key, default=None):
+            val = r.get(key)
+            if pd.isna(val):
+                return default
+            # Handle empty strings that pandas might read
+            if isinstance(val, str) and not val.strip() and default is not None:
+                return default
+            return val
+
         for idx, row in df.iterrows():
-            name = str(row.get('item_name', '')).strip()
+            name_val = get_val(row, 'item_name', '')
+            name = str(name_val).strip()
             if not name:
                 details.append({'row': idx+2, 'action': 'Skipped',
                                  'reason': 'Missing item_name'})
                 skipped += 1; continue
+            
             existing = Inventory.for_org(_oid()).filter_by(item_name=name).first()
             if existing:
                 if overwrite:
-                    existing.catalog_number    = row.get('catalog_number')
-                    existing.quantity_in_stock = row.get('quantity_in_stock', 0)
-                    existing.unit_price        = row.get('unit_price', 0)
-                    existing.pack_size         = row.get('pack_size')
-                    existing.location          = row.get('location')
-                    expiry = row.get('expiry_date')
-                    existing.expiry_date       = None if pd.isnull(expiry) else expiry
-                    existing.min_stock_alert   = row.get('min_stock_alert', 5)
+                    existing.catalog_number    = get_val(row, 'catalog_number')
+                    existing.quantity_in_stock = get_val(row, 'quantity_in_stock', 0)
+                    existing.unit_price        = get_val(row, 'unit_price', 0)
+                    existing.pack_size         = get_val(row, 'pack_size')
+                    existing.location          = get_val(row, 'location')
+                    existing.expiry_date       = get_val(row, 'expiry_date')
+                    existing.min_stock_alert   = get_val(row, 'min_stock_alert', 5)
                     overwritten += 1
                     details.append({'row': idx+2, 'action': 'Overwritten', 'reason': ''})
                 else:
@@ -372,15 +383,15 @@ def import_inventory():
                     details.append({'row': idx+2, 'action': 'Skipped',
                                     'reason': 'Duplicate'})
                 continue
-            expiry = row.get('expiry_date')
+            
             db.session.add(Inventory(
                 org_id=_oid(), item_name=name,
-                catalog_number=row.get('catalog_number'),
-                quantity_in_stock=row.get('quantity_in_stock', 0),
-                unit_price=row.get('unit_price', 0),
-                pack_size=row.get('pack_size'), location=row.get('location'),
-                expiry_date=None if pd.isnull(expiry) else expiry,
-                min_stock_alert=row.get('min_stock_alert', 5)))
+                catalog_number=get_val(row, 'catalog_number'),
+                quantity_in_stock=get_val(row, 'quantity_in_stock', 0),
+                unit_price=get_val(row, 'unit_price', 0),
+                pack_size=get_val(row, 'pack_size'), location=get_val(row, 'location'),
+                expiry_date=get_val(row, 'expiry_date'),
+                min_stock_alert=get_val(row, 'min_stock_alert', 5)))
             added += 1
             details.append({'row': idx+2, 'action': 'Added', 'reason': ''})
         db.session.commit()
@@ -408,6 +419,28 @@ def export_inventory():
         } for i in items]).to_excel(writer, index=False)
     output.seek(0)
     return send_file(output, download_name='inventory_export.xlsx', as_attachment=True)
+
+@inventory_bp.route('/api/categories/add', methods=['POST'])
+@login_required
+@permission_required(P.INVENTORY_CREATE)
+def api_add_category():
+    data = request.get_json()
+    name = (data.get('name') or '').strip()
+    if not name:
+        return jsonify({'status': 'error', 'message': 'Name is required'}), 400
+    
+    existing = Category.for_org(_oid()).filter_by(name=name).first()
+    if existing:
+        return jsonify({'status': 'error', 'message': 'Category already exists.'}), 400
+        
+    new_cat = Category(org_id=_oid(), name=name, description=data.get('description'))
+    db.session.add(new_cat)
+    db.session.commit()
+    
+    return jsonify({
+        'status': 'success',
+        'category': {'id': new_cat.id, 'name': new_cat.name}
+    })
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────

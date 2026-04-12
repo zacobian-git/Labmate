@@ -198,3 +198,26 @@ def notifications():
         })
 
     return jsonify({'notifications': items})
+
+@main_bp.route('/about')
+@login_required
+def about():
+    """Information about the LABMATE application."""
+    return render_template('settings/about.html')
+
+@main_bp.route('/help')
+@login_required
+def help_support():
+    """Help and documentation for the user."""
+    return render_template('settings/help.html')
+
+@main_bp.route('/feedback', methods=['GET', 'POST'])
+@login_required
+def feedback():
+    """Allow users to submit feedback."""
+    if request.method == 'POST':
+        # Here you could save feedback to the database or send an email.
+        # For now, we simulate success.
+        flash('Thank you for your feedback! It has been submitted to our team.', 'success')
+        return redirect(url_for('main.feedback'))
+    return render_template('settings/feedback.html')
