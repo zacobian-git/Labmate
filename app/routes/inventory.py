@@ -9,10 +9,12 @@ from flask import (Blueprint, current_app, flash, g, jsonify,
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
+from app.decorators import permission_required
 from app.extensions import db
 from app.forms import CategoryForm, InventoryForm, StockMovementForm
 from app.models import (Category, Inventory, NewItemRequest,
                         Project, StockMovement, StorageLocation)
+from app.rbac import P
 
 inventory_bp = Blueprint('inventory', __name__, url_prefix='/inventory')
 
@@ -25,6 +27,7 @@ def _oid():
 
 @inventory_bp.route('/')
 @login_required
+@permission_required(P.INVENTORY_VIEW)
 def inventory():
     items      = Inventory.for_org(_oid()).all()
     categories = Category.for_org(_oid()).all()
@@ -41,6 +44,7 @@ def inventory():
 
 @inventory_bp.route('/add', methods=['GET', 'POST'])
 @login_required
+@permission_required(P.INVENTORY_CREATE)
 def add_inventory():
     form = _inventory_form()
     if request.method == 'POST':
@@ -77,6 +81,7 @@ def add_inventory():
 
 @inventory_bp.route('/edit/<int:item_id>', methods=['GET', 'POST'])
 @login_required
+@permission_required(P.INVENTORY_EDIT)
 def edit_inventory(item_id):
     item = Inventory.for_org(_oid()).filter_by(id=item_id).first_or_404()
     form = _inventory_form(obj=item)
@@ -113,6 +118,7 @@ def edit_inventory(item_id):
 
 @inventory_bp.route('/view/<int:item_id>')
 @login_required
+@permission_required(P.INVENTORY_VIEW)
 def view_inventory(item_id):
     item      = Inventory.for_org(_oid()).filter_by(id=item_id).first_or_404()
     movements = StockMovement.for_org(_oid()).filter_by(
@@ -122,10 +128,8 @@ def view_inventory(item_id):
 
 @inventory_bp.route('/delete/<int:item_id>', methods=['POST'])
 @login_required
+@permission_required(P.INVENTORY_DELETE)
 def delete_inventory(item_id):
-    if current_user.role not in ('admin', 'staff'):
-        flash('Access denied.', 'danger')
-        return redirect(url_for('inventory.inventory'))
     item = Inventory.for_org(_oid()).filter_by(id=item_id).first_or_404()
     db.session.delete(item); db.session.commit()
     flash('Item deleted.', 'success')
@@ -134,6 +138,7 @@ def delete_inventory(item_id):
 
 @inventory_bp.route('/stock-movement/<int:item_id>', methods=['GET', 'POST'])
 @login_required
+@permission_required(P.STOCK_MOVE)
 def stock_movement(item_id):
     item = Inventory.for_org(_oid()).filter_by(id=item_id).first_or_404()
     form = StockMovementForm()
@@ -148,7 +153,8 @@ def stock_movement(item_id):
         mv = StockMovement(
             org_id=_oid(), item_id=item.id, change_type=mv_type,
             quantity=form.quantity.data, user_id=current_user.id, reason=form.reason.data)
-        if current_user.role in ('admin', 'staff'):
+        # Roles with STOCK_APPROVE can immediately update stock; others queue for approval
+        if current_user.has_permission(P.STOCK_APPROVE):
             mv.approved = True; mv.approved_by_id = current_user.id
             item.quantity_in_stock += form.quantity.data if mv_type == 'add' else -form.quantity.data
             flash('Stock movement recorded and inventory updated.', 'success')
@@ -163,6 +169,7 @@ def stock_movement(item_id):
 
 @inventory_bp.route('/categories')
 @login_required
+@permission_required(P.CATEGORY_VIEW)
 def categories():
     return render_template('inventory/categories.html',
                            categories=Category.for_org(_oid()).all())
@@ -170,10 +177,8 @@ def categories():
 
 @inventory_bp.route('/categories/add', methods=['GET', 'POST'])
 @login_required
+@permission_required(P.CATEGORY_CREATE)
 def add_category():
-    if current_user.role not in ('admin', 'staff'):
-        flash('Access denied.', 'danger')
-        return redirect(url_for('inventory.categories'))
     form = CategoryForm()
     if form.validate_on_submit():
         db.session.add(Category(org_id=_oid(),
@@ -186,6 +191,7 @@ def add_category():
 
 @inventory_bp.route('/categories/view/<int:category_id>')
 @login_required
+@permission_required(P.CATEGORY_VIEW)
 def view_category(category_id):
     category = Category.for_org(_oid()).filter_by(id=category_id).first_or_404()
     return render_template('inventory/view_category.html', category=category,
@@ -195,10 +201,8 @@ def view_category(category_id):
 
 @inventory_bp.route('/categories/edit/<int:category_id>', methods=['GET', 'POST'])
 @login_required
+@permission_required(P.CATEGORY_EDIT)
 def edit_category(category_id):
-    if current_user.role not in ('admin', 'staff'):
-        flash('Access denied.', 'danger')
-        return redirect(url_for('inventory.categories'))
     category = Category.for_org(_oid()).filter_by(id=category_id).first_or_404()
     form = CategoryForm(obj=category)
     if form.validate_on_submit():
@@ -210,10 +214,8 @@ def edit_category(category_id):
 
 @inventory_bp.route('/categories/delete/<int:category_id>', methods=['POST'])
 @login_required
+@permission_required(P.CATEGORY_DELETE)
 def delete_category(category_id):
-    if current_user.role not in ('admin', 'staff'):
-        flash('Access denied.', 'danger')
-        return redirect(url_for('inventory.categories'))
     category = Category.for_org(_oid()).filter_by(id=category_id).first_or_404()
     if category.inventory_items:
         flash('Cannot delete a category that has inventory items.', 'danger')
@@ -227,6 +229,7 @@ def delete_category(category_id):
 
 @inventory_bp.route('/report')
 @login_required
+@permission_required(P.REPORT_INVENTORY)
 def inventory_report():
     items = Inventory.for_org(_oid()).all(); today = date.today()
     return render_template('inventory/report.html', inventory_items=items,
@@ -238,6 +241,7 @@ def inventory_report():
 
 @inventory_bp.route('/usage-report')
 @login_required
+@permission_required(P.REPORT_USAGE)
 def usage_report():
     return render_template('inventory/usage_report.html',
         usage_data=StockMovement.for_org(_oid()).order_by(
@@ -246,6 +250,7 @@ def usage_report():
 
 @inventory_bp.route('/expiry-report')
 @login_required
+@permission_required(P.REPORT_EXPIRY)
 def expiry_report():
     today = date.today()
     upcoming = Inventory.for_org(_oid()).filter(
@@ -259,6 +264,7 @@ def expiry_report():
 
 @inventory_bp.route('/low-stock')
 @login_required
+@permission_required(P.INVENTORY_VIEW)
 def low_stock():
     return render_template('inventory/low_stock.html',
         inventory_items=Inventory.for_org(_oid()).filter(
@@ -268,10 +274,8 @@ def low_stock():
 
 @inventory_bp.route('/request-low-stock/<int:item_id>', methods=['POST'])
 @login_required
+@permission_required(P.REQUEST_CREATE)
 def request_low_stock_item(item_id):
-    if current_user.role not in ('admin', 'staff'):
-        flash('Access denied.', 'danger')
-        return redirect(url_for('main.index'))
     item = Inventory.for_org(_oid()).filter_by(id=item_id).first_or_404()
     item_name = request.form.get('item_name')
     quantity  = request.form.get('quantity')
@@ -304,6 +308,7 @@ def request_low_stock_item(item_id):
 
 @inventory_bp.route('/search')
 @login_required
+@permission_required(P.INVENTORY_VIEW)
 def search_items():
     term  = request.args.get('term', '')
     items = Inventory.for_org(_oid()).filter(
@@ -317,6 +322,7 @@ def search_items():
 
 @inventory_bp.route('/import', methods=['GET', 'POST'])
 @login_required
+@permission_required(P.INVENTORY_IMPORT)
 def import_inventory():
     if request.method == 'POST':
         file = request.files.get('file')
@@ -386,6 +392,7 @@ def import_inventory():
 
 @inventory_bp.route('/export')
 @login_required
+@permission_required(P.INVENTORY_EXPORT)
 def export_inventory():
     items  = Inventory.for_org(_oid()).all()
     output = BytesIO()

@@ -8,6 +8,7 @@ from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db
+from app.rbac import RBACMixin
 
 
 # ── Tenant mixin ──────────────────────────────────────────────────────────────
@@ -45,14 +46,29 @@ class Organisation(db.Model):
 
 # ── User ──────────────────────────────────────────────────────────────────────
 
-class User(UserMixin, db.Model):
+class User(RBACMixin, UserMixin, db.Model):
+    """
+    Application user.
+
+    Inherits from :class:`~app.rbac.RBACMixin` for fine-grained permission
+    helpers (``user.can(P.INVENTORY_EDIT)``, ``user.role_label``, etc.).
+
+    Roles (stored in ``role`` column)
+    ----------------------------------
+    super_admin     – platform-level omnipotent (cross-org)
+    admin           – full access within their organisation
+    lab_manager     – full access except user management / system settings
+    purchase_manager– purchasing + inventory view focus
+    staff           – operational day-to-day, no critical delete / billing
+    viewer          – read-only across inventory and purchase orders
+    """
     id              = db.Column(db.Integer, primary_key=True)
     org_id          = db.Column(db.Integer, db.ForeignKey('organisation.id'),
                                 nullable=False, index=True)
     name            = db.Column(db.String(100), nullable=False)
     email           = db.Column(db.String(100), unique=True, nullable=False, index=True)
     password_hash   = db.Column(db.String(200), nullable=False)
-    # Roles: super_admin | admin | staff | purchase_manager | viewer
+    # Roles: super_admin | admin | lab_manager | purchase_manager | staff | viewer
     role            = db.Column(db.String(20), nullable=False, default='viewer')
     profile_picture = db.Column(db.String(255))
     phone           = db.Column(db.String(30))
@@ -67,9 +83,7 @@ class User(UserMixin, db.Model):
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
 
-    @property
-    def is_super_admin(self):
-        return self.role == 'super_admin'
+    # is_super_admin, can(), has_permission(), role_label, etc. come from RBACMixin
 
     def __repr__(self):
         return f'<User {self.email}>'
@@ -366,6 +380,37 @@ class EquipmentBooking(OrgScoped, db.Model):
     status       = db.Column(db.String(20), default='active')
 
     user = db.relationship('User', foreign_keys=[user_id])
+
+
+# ── Dynamic Role-Permission Store ──────────────────────────────────────────────
+
+class RolePermission(db.Model):
+    """
+    Dynamic role-permission mapping — the DB backing for RBAC.
+
+    Seeded from ``app.rbac.ROLE_PERMISSIONS`` on first boot.
+    Managed via the admin Permission Matrix panel at /admin/permissions.
+
+    ``super_admin`` is NOT stored here (it bypasses all checks).
+    """
+    __tablename__ = 'role_permission'
+
+    id         = db.Column(db.Integer, primary_key=True)
+    role       = db.Column(db.String(30), nullable=False, index=True)
+    permission = db.Column(db.String(100), nullable=False, index=True)
+    granted_at = db.Column(db.DateTime, default=datetime.utcnow)
+    granted_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+
+    __table_args__ = (
+        db.UniqueConstraint('role', 'permission', name='uq_role_permission'),
+    )
+
+    grantor = db.relationship('User', foreign_keys=[granted_by],
+                              backref='granted_permissions')
+
+    def __repr__(self):
+        return f'<RolePermission {self.role}:{self.permission}>'
+
 
 # ── Audit Log (GxP Compliance) ────────────────────────────────────────────────
 

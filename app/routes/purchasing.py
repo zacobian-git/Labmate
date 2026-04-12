@@ -10,11 +10,12 @@ from flask import (Blueprint, current_app, flash, g, jsonify,
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
-from app.decorators import roles_required
+from app.decorators import permission_required, roles_required
 from app.extensions import db
 from app.forms import BillForm, PurchaseOrderForm, VendorForm
 from app.models import (Bill, Inventory, Project, PurchaseOrder,
                         PurchaseOrderItem, StockMovement, SystemSettings, Vendor)
+from app.rbac import P
 
 purchasing_bp = Blueprint('purchasing', __name__)
 
@@ -34,7 +35,7 @@ def vendors():
 
 @purchasing_bp.route('/vendors/add', methods=['GET', 'POST'])
 @login_required
-@roles_required('admin', 'purchase_manager')
+@permission_required(P.VENDOR_CREATE)
 def add_vendor():
     form = VendorForm()
     if form.validate_on_submit():
@@ -68,7 +69,7 @@ def view_vendor_items(vendor_id):
 
 @purchasing_bp.route('/vendors/edit/<int:vendor_id>', methods=['GET', 'POST'])
 @login_required
-@roles_required('admin', 'purchase_manager')
+@permission_required(P.VENDOR_EDIT)
 def edit_vendor(vendor_id):
     vendor = Vendor.for_org(_oid()).filter_by(id=vendor_id).first_or_404()
     form   = VendorForm(obj=vendor)
@@ -83,7 +84,7 @@ def edit_vendor(vendor_id):
 
 @purchasing_bp.route('/vendors/delete/<int:vendor_id>', methods=['POST'])
 @login_required
-@roles_required('admin', 'purchase_manager')
+@permission_required(P.VENDOR_DELETE)
 def delete_vendor(vendor_id):
     vendor = Vendor.for_org(_oid()).filter_by(id=vendor_id).first_or_404()
     db.session.delete(vendor); db.session.commit()
@@ -104,7 +105,7 @@ def purchase_orders():
 @purchasing_bp.route('/purchase-orders/create', defaults={'vendor_id': None}, methods=['GET', 'POST'])
 @purchasing_bp.route('/purchase-orders/create/<int:vendor_id>', methods=['GET', 'POST'])
 @login_required
-@roles_required('admin', 'purchase_manager')
+@permission_required(P.PO_CREATE)
 def create_purchase_order(vendor_id=None):
     form = PurchaseOrderForm()
     if vendor_id:
@@ -153,7 +154,7 @@ def view_purchase_order(po_id):
 
 @purchasing_bp.route('/purchase-orders/edit/<int:po_id>', methods=['GET', 'POST'])
 @login_required
-@roles_required('admin', 'purchase_manager')
+@permission_required(P.PO_EDIT)
 def edit_purchase_order(po_id):
     po = PurchaseOrder.for_org(_oid()).filter_by(id=po_id).first_or_404()
     if po.status != 'draft':
@@ -184,7 +185,7 @@ def edit_purchase_order(po_id):
 
 @purchasing_bp.route('/purchase-orders/delete/<int:po_id>', methods=['POST'])
 @login_required
-@roles_required('admin', 'purchase_manager')
+@permission_required(P.PO_DELETE)
 def delete_purchase_order(po_id):
     po = PurchaseOrder.for_org(_oid()).filter_by(id=po_id).first_or_404()
     if po.status != 'draft':
@@ -217,7 +218,7 @@ def download_po_pdf(po_id):
 
 @purchasing_bp.route('/purchase-orders/receive/<int:po_id>')
 @login_required
-@roles_required('admin', 'purchase_manager', 'staff')
+@permission_required(P.PO_RECEIVE)
 def mark_po_received(po_id):
     po = PurchaseOrder.for_org(_oid()).filter_by(id=po_id).first_or_404()
     if po.status != 'sent':
@@ -243,7 +244,7 @@ def mark_po_received(po_id):
 
 @purchasing_bp.route('/purchase-orders/history')
 @login_required
-@roles_required('admin', 'purchase_manager')
+@permission_required(P.PO_VIEW)
 def purchase_history():
     return render_template('purchasing/purchase_history.html',
         purchases=PurchaseOrder.for_org(_oid()).order_by(PurchaseOrder.date.desc()).all())
@@ -363,6 +364,7 @@ def download_bill_file(bill_id):
 
 @purchasing_bp.route('/reports/financial')
 @login_required
+@permission_required(P.REPORT_FINANCIAL)
 def financial_dashboard():
     all_bills = Bill.for_org(_oid()).all()
     vendors   = Vendor.for_org(_oid()).all()

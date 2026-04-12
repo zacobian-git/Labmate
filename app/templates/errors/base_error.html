@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block code %}Error{% endblock %} – LABMATE</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    /* Animated background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse at 20% 50%, #1e3a5f22 0%, transparent 60%),
+                  radial-gradient(ellipse at 80% 20%, #3730a322 0%, transparent 60%),
+                  radial-gradient(ellipse at 60% 80%, #0e7490 0%, transparent 60%);
+      opacity: 0.4;
+      z-index: 0;
+    }
+    .container {
+      position: relative; z-index: 1;
+      text-align: center;
+      padding: 2rem;
+      max-width: 560px;
+      width: 100%;
+    }
+    .error-code {
+      font-size: clamp(5rem, 20vw, 10rem);
+      font-weight: 900;
+      line-height: 1;
+      background: {% block code_gradient %}linear-gradient(135deg, #6366f1, #8b5cf6){% endblock %};
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: .5rem;
+    }
+    .error-icon {
+      font-size: 3rem;
+      margin-bottom: 1rem;
+      opacity: .7;
+    }
+    .error-title {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #f1f5f9;
+      margin-bottom: .75rem;
+    }
+    .error-msg {
+      color: #94a3b8;
+      font-size: 1rem;
+      line-height: 1.6;
+      margin-bottom: 2rem;
+    }
+    .actions { display: flex; gap: .75rem; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: .4rem;
+      padding: .65rem 1.4rem; border-radius: 10px;
+      font-weight: 700; font-size: .9rem;
+      text-decoration: none; cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn:hover   { opacity: .87; transform: translateY(-1px); }
+    .btn:active  { transform: translateY(0); }
+    .btn-primary { background: linear-gradient(135deg, #6366f1, #818cf8); color: #fff; border: none; }
+    .btn-ghost   { background: transparent; border: 1px solid #334155; color: #94a3b8; }
+    .btn-ghost:hover { border-color: #94a3b8; color: #e2e8f0; }
+    .divider     { margin: 2rem auto; width: 60px; height: 2px;
+                   background: linear-gradient(90deg, transparent, #334155, transparent); }
+    .tip { font-size: .8rem; color: #64748b; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="error-icon">{% block icon %}<i class="fas fa-circle-exclamation"></i>{% endblock %}</div>
+    <div class="error-code">{% block code_text %}Error{% endblock %}</div>
+    <div class="error-title">{% block title_text %}Something went wrong{% endblock %}</div>
+    <p class="error-msg">{% block message %}An unexpected error occurred.{% endblock %}</p>
+    <div class="actions">
+      <a href="javascript:history.back()" class="btn btn-ghost">
+        <i class="fas fa-arrow-left"></i> Go Back
+      </a>
+      <a href="/" class="btn btn-primary">
+        <i class="fas fa-home"></i> Dashboard
+      </a>
+    </div>
+    <div class="divider"></div>
+    <p class="tip">{% block tip %}If this keeps happening, please contact your system administrator.{% endblock %}</p>
+  </div>
+</body>
+</html>

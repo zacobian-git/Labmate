@@ -1,0 +1,10 @@
+{% extends "errors/base_error.html" %}
+{% block icon %}<i class="fas fa-triangle-exclamation" style="color:#f97316;"></i>{% endblock %}
+{% block code_text %}400{% endblock %}
+{% block code_gradient %}linear-gradient(135deg, #f97316, #f59e0b){% endblock %}
+{% block title_text %}Bad Request{% endblock %}
+{% block message %}
+  The server couldn't understand your request. This is usually caused by
+  malformed input, an expired form submission, or a missing required field.
+{% endblock %}
+{% block tip %}If you submitted a form, please go back and try again.{% endblock %}

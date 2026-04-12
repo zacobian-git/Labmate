@@ -24,8 +24,11 @@ class UserForm(FlaskForm):
     password         = PasswordField('Password',         validators=[DataRequired(), Length(min=8)])
     confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password')])
     role = SelectField('Role', choices=[
-        ('admin', 'Admin'), ('staff', 'Lab Staff'),
-        ('purchase_manager', 'Purchase Manager'), ('viewer', 'Viewer'),
+        ('admin', 'Admin'),
+        ('lab_manager', 'Lab Manager'),
+        ('purchase_manager', 'Purchase Manager'),
+        ('staff', 'Lab Staff'),
+        ('viewer', 'Viewer'),
     ])
     submit = SubmitField('Save User')
 

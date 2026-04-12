@@ -1,16 +1,10 @@
-{% extends "base.html" %}
-
-{% block title %}Page Not Found{% endblock %}
-
-{% block content %}
-<div class="container mt-5">
-    <div class="row justify-content-center">
-        <div class="col-md-6 text-center">
-            <h1 class="display-1">404</h1>
-            <h2>Page Not Found</h2>
-            <p class="lead">The page you're looking for doesn't exist.</p>
-            <a href="{{ url_for('main.index') }}" class="btn btn-primary">Go to Home</a>
-        </div>
-    </div>
-</div>
+{% extends "errors/base_error.html" %}
+{% block icon %}<i class="fas fa-compass" style="color:#0ea5e9;"></i>{% endblock %}
+{% block code_text %}404{% endblock %}
+{% block code_gradient %}linear-gradient(135deg, #0ea5e9, #6366f1){% endblock %}
+{% block title_text %}Page Not Found{% endblock %}
+{% block message %}
+  The page you're looking for doesn't exist or may have been moved.
+  Double-check the URL or navigate back to the dashboard.
 {% endblock %}
+{% block tip %}URL: <code style="color:#64748b; font-size:.78rem;">{{ request.path }}</code>{% endblock %}

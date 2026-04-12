@@ -6,11 +6,12 @@ from flask import (Blueprint, current_app, flash, g,
                    redirect, render_template, request, url_for)
 from flask_login import current_user, login_required
 
-from app.decorators import roles_required
+from app.decorators import permission_required, roles_required
 from app.extensions import db
 from app.forms import NewItemRequestForm, PurchaseOrderForm
 from app.models import (Category, Inventory, NewItemRequest,
                         Project, PurchaseOrder, PurchaseOrderItem, Vendor)
+from app.rbac import P
 from app.services.mailer import notify_new_request, notify_status_change
 
 requests_bp = Blueprint('requests', __name__)
@@ -19,6 +20,8 @@ requests_bp = Blueprint('requests', __name__)
 def _oid():
     return g.org.id
 
+
+# ── List / view requests ──────────────────────────────────────────────────────
 
 @requests_bp.route('/item-requests')
 @login_required
@@ -30,7 +33,8 @@ def view_requests():
     pending_requests = []
     all_requests     = []
 
-    if current_user.role in ('admin', 'purchase_manager'):
+    # Roles with approval power see all requests
+    if current_user.has_permission(P.REQUEST_APPROVE):
         pending_requests = NewItemRequest.for_org(_oid()).filter_by(
             status='new').order_by(NewItemRequest.date_requested.desc()).all()
         all_requests = NewItemRequest.for_org(_oid()).order_by(
@@ -40,16 +44,32 @@ def view_requests():
 
     from app.models import User
     requesters = (User.query.filter_by(org_id=_oid()).order_by(User.name).all()
-                  if current_user.role in ('admin', 'purchase_manager') else [])
+                  if current_user.has_permission(P.REQUEST_APPROVE) else [])
 
     return render_template('item_requests/view_requests.html',
         my_requests=my_requests, pending_requests=pending_requests,
         all_requests=all_requests, requesters=requesters)
 
 
+@requests_bp.route('/item-requests/<int:request_id>')
+@login_required
+def view_request(request_id):
+    item_request = NewItemRequest.for_org(_oid()).filter_by(
+        id=request_id).first_or_404()
+    # Owner OR someone with approve/view permission
+    if (current_user.id != item_request.requester_id and
+            not current_user.has_any_permission(P.REQUEST_APPROVE, P.REQUEST_VIEW)):
+        flash('Access denied.', 'danger')
+        return redirect(url_for('requests.view_requests'))
+    return render_template('item_requests/view_request_details.html',
+                           request=item_request)
+
+
+# ── Create request ────────────────────────────────────────────────────────────
+
 @requests_bp.route('/item-requests/create', methods=['GET', 'POST'])
 @login_required
-@roles_required('admin', 'staff')
+@permission_required(P.REQUEST_CREATE)
 def create_request():
     form = _request_form()
     if request.method == 'POST':
@@ -97,22 +117,11 @@ def create_request():
     return render_template('item_requests/batch_request.html', form=form)
 
 
-@requests_bp.route('/item-requests/<int:request_id>')
-@login_required
-def view_request(request_id):
-    item_request = NewItemRequest.for_org(_oid()).filter_by(
-        id=request_id).first_or_404()
-    if (current_user.id != item_request.requester_id and
-            current_user.role not in ('admin', 'purchase_manager')):
-        flash('Access denied.', 'danger')
-        return redirect(url_for('requests.view_requests'))
-    return render_template('item_requests/view_request_details.html',
-                           request=item_request)
-
+# ── Approve / Deny (admin, lab_manager, purchase_manager hold REQUEST_APPROVE) ─
 
 @requests_bp.route('/item-requests/<int:request_id>/approve', methods=['POST'])
 @login_required
-@roles_required('admin')
+@permission_required(P.REQUEST_APPROVE)
 def approve_request(request_id):
     item_request = NewItemRequest.for_org(_oid()).filter_by(
         id=request_id).first_or_404()
@@ -129,7 +138,7 @@ def approve_request(request_id):
 
 @requests_bp.route('/item-requests/<int:request_id>/deny', methods=['POST'])
 @login_required
-@roles_required('admin')
+@permission_required(P.REQUEST_APPROVE)
 def deny_request(request_id):
     item_request = NewItemRequest.for_org(_oid()).filter_by(
         id=request_id).first_or_404()
@@ -144,13 +153,16 @@ def deny_request(request_id):
     return redirect(url_for('requests.view_request', request_id=request_id))
 
 
+# ── Edit / Delete request ─────────────────────────────────────────────────────
+
 @requests_bp.route('/item-requests/<int:request_id>/edit', methods=['GET', 'POST'])
 @login_required
 def edit_request(request_id):
     item_request = NewItemRequest.for_org(_oid()).filter_by(
         id=request_id).first_or_404()
-    if (current_user.id != item_request.requester_id and
-            current_user.role != 'admin'):
+    is_owner = (current_user.id == item_request.requester_id)
+    can_edit = current_user.has_any_permission(P.REQUEST_APPROVE, P.REQUEST_CREATE)
+    if not (is_owner or can_edit):
         flash('Access denied.', 'danger')
         return redirect(url_for('requests.view_requests'))
     if item_request.status != 'new':
@@ -179,8 +191,9 @@ def edit_request(request_id):
 def delete_request(request_id):
     item_request = NewItemRequest.for_org(_oid()).filter_by(
         id=request_id).first_or_404()
-    if (current_user.id != item_request.requester_id and
-            current_user.role != 'admin'):
+    is_owner = (current_user.id == item_request.requester_id)
+    can_delete = current_user.has_permission(P.REQUEST_DELETE)
+    if not (is_owner or can_delete):
         flash('Access denied.', 'danger')
         return redirect(url_for('requests.view_requests'))
     if item_request.status not in ('new', 'approved'):
@@ -191,9 +204,11 @@ def delete_request(request_id):
     return redirect(url_for('requests.view_requests'))
 
 
+# ── PO creation from request ──────────────────────────────────────────────────
+
 @requests_bp.route('/item-requests/<int:request_id>/create-po')
 @login_required
-@roles_required('admin', 'purchase_manager')
+@permission_required(P.PO_CREATE)
 def create_po_from_request(request_id):
     req = NewItemRequest.for_org(_oid()).filter_by(id=request_id).first_or_404()
     if req.status != 'approved':
@@ -275,7 +290,7 @@ def purchase_order_request():
 
 @requests_bp.route('/item-requests/<int:request_id>/update-status', methods=['POST'])
 @login_required
-@roles_required('admin', 'purchase_manager')
+@permission_required(P.REQUEST_APPROVE)
 def update_request_status(request_id):
     item_request = NewItemRequest.for_org(_oid()).filter_by(
         id=request_id).first_or_404()
@@ -301,7 +316,7 @@ def update_request_status(request_id):
 @requests_bp.route('/item-requests/<int:request_id>/add-to-inventory',
                    methods=['GET', 'POST'])
 @login_required
-@roles_required('admin', 'purchase_manager', 'staff')
+@permission_required(P.INVENTORY_CREATE)
 def add_to_inventory_prompt(request_id):
     from app.forms import InventoryForm
     from app.models import StorageLocation

@@ -1,16 +1,10 @@
-{% extends "base.html" %}
-
-{% block title %}Server Error{% endblock %}
-
-{% block content %}
-<div class="container mt-5">
-    <div class="row justify-content-center">
-        <div class="col-md-6 text-center">
-            <h1 class="display-1">500</h1>
-            <h2>Internal Server Error</h2>
-            <p class="lead">Something went wrong on our end. Please try again later.</p>
-            <a href="{{ url_for('main.index') }}" class="btn btn-primary">Go to Home</a>
-        </div>
-    </div>
-</div>
+{% extends "errors/base_error.html" %}
+{% block icon %}<i class="fas fa-server" style="color:#f59e0b;"></i>{% endblock %}
+{% block code_text %}500{% endblock %}
+{% block code_gradient %}linear-gradient(135deg, #f59e0b, #ef4444){% endblock %}
+{% block title_text %}Server Error{% endblock %}
+{% block message %}
+  Something unexpected happened on our end. The error has been logged
+  and our team has been notified. Please try again in a moment.
 {% endblock %}
+{% block tip %}Error reference: <code style="color:#64748b; font-size:.78rem;">{{ now.strftime('%Y%m%d-%H%M%S') }}</code>{% endblock %}

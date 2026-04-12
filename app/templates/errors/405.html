@@ -1,0 +1,10 @@
+{% extends "errors/base_error.html" %}
+{% block icon %}<i class="fas fa-xmark-circle" style="color:#8b5cf6;"></i>{% endblock %}
+{% block code_text %}405{% endblock %}
+{% block code_gradient %}linear-gradient(135deg, #8b5cf6, #6366f1){% endblock %}
+{% block title_text %}Method Not Allowed{% endblock %}
+{% block message %}
+  The HTTP method used for this request is not supported by this endpoint.
+  This usually happens when a form is double-submitted or a URL is accessed directly.
+{% endblock %}
+{% block tip %}Please go back and try again from the correct page.{% endblock %}

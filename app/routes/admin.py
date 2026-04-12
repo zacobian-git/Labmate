@@ -6,13 +6,16 @@ from flask import (Blueprint, current_app, flash, g,
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
-from app.decorators import admin_required
+from app.decorators import admin_required, permission_required
 from app.extensions import db
 from app.forms import UserForm
 from app.models import SystemSettings, User
+from app.rbac import P
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 
+
+# ── User Management (admin only) ──────────────────────────────────────────────
 
 @admin_bp.route('/users')
 @login_required
@@ -75,9 +78,12 @@ def delete_user(user_id):
     return redirect(url_for('admin.users'))
 
 
+# ── System Settings (admin + lab_manager) ─────────────────────────────────────
+# lab_manager role has P.SYSTEM_SETTINGS permission; admin has it too.
+
 @admin_bp.route('/settings', methods=['GET', 'POST'])
 @login_required
-@admin_required
+@permission_required(P.SYSTEM_SETTINGS)
 def system_settings():
     settings = SystemSettings.query.filter_by(org_id=g.org.id).first()
     if not settings:
@@ -121,10 +127,14 @@ def system_settings():
 
     return render_template('admin/system_settings.html', settings=settings)
 
+
+# ── Audit Logs (admin + lab_manager) ──────────────────────────────────────────
+
 @admin_bp.route('/audit-logs')
 @login_required
-@admin_required
+@permission_required(P.AUDIT_LOG_VIEW)
 def audit_logs():
     from app.models import AuditLog
-    logs = AuditLog.query.filter_by(org_id=g.org.id).order_by(AuditLog.timestamp.desc()).limit(200).all()
+    logs = AuditLog.query.filter_by(org_id=g.org.id).order_by(
+        AuditLog.timestamp.desc()).limit(200).all()
     return render_template('admin/audit_logs.html', logs=logs)

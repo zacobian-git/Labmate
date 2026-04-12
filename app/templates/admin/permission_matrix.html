@@ -1,0 +1,662 @@
+{% extends "base.html" %}
+{% block title %}Permission Matrix – LABMATE{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ── Design tokens ─────────────────────────────────────────────────────────── */
+:root {
+  --pm-bg:        #0f172a;
+  --pm-surface:   #1e293b;
+  --pm-border:    #334155;
+  --pm-text:      #e2e8f0;
+  --pm-muted:     #94a3b8;
+  --pm-radius:    14px;
+  --pm-header-h:  56px;
+  --col-admin:       #6366f1;
+  --col-lab_manager: #0ea5e9;
+  --col-purchase_manager: #10b981;
+  --col-staff:       #f59e0b;
+  --col-viewer:      #94a3b8;
+}
+
+.pm-page { background: var(--pm-bg); min-height: 100vh; padding: 2rem 0 6rem; }
+
+/* ── Page header ───────────────────────────────────────────────────────────── */
+.pm-hero          { padding: 0 1.5rem 2rem; }
+.pm-hero h1       { font-size: 1.75rem; font-weight: 800; color: var(--pm-text);
+                    letter-spacing: -.5px; display: flex; align-items: center; gap:.6rem; }
+.pm-hero p        { color: var(--pm-muted); margin: .3rem 0 0; font-size: .92rem; }
+.pm-hero .badge-admin { background: linear-gradient(135deg,#6366f1,#818cf8);
+                    color: #fff; font-size: .68rem; padding: .3em .7em;
+                    border-radius: 50px; letter-spacing: .5px; vertical-align: middle; }
+
+/* ── Role stat cards ───────────────────────────────────────────────────────── */
+.role-stats       { display: flex; gap: 1rem; padding: 0 1.5rem 1.5rem;
+                    flex-wrap: wrap; }
+.role-stat-card   { background: var(--pm-surface); border: 1px solid var(--pm-border);
+                    border-radius: 12px; padding: .9rem 1.2rem; flex: 1; min-width: 140px;
+                    position: relative; overflow: hidden; transition: transform .18s, box-shadow .18s; }
+.role-stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.role-stat-card::before { content:''; position:absolute; top:0; left:0; width:4px;
+                    height:100%; border-radius: 4px 0 0 4px; }
+
+{% for role in assignable_roles %}
+.role-stat-card.r-{{ role }}::before { background: var(--col-{{ role }}); }
+.role-stat-card.r-{{ role }} .count  { color: var(--col-{{ role }}); }
+{% endfor %}
+
+.role-stat-card .label    { font-size: .72rem; color: var(--pm-muted); text-transform: uppercase;
+                            letter-spacing: .5px; font-weight: 700; }
+.role-stat-card .count    { font-size: 2rem; font-weight: 900; line-height: 1.1; }
+.role-stat-card .sub      { font-size: .72rem; color: var(--pm-muted); margin-top: .1rem; }
+.role-stat-card .name     { font-size: .85rem; font-weight: 700; color: var(--pm-text);
+                            margin-bottom: .3rem; }
+
+/* ── Toolbar ───────────────────────────────────────────────────────────────── */
+.pm-toolbar { display: flex; gap: .75rem; padding: 0 1.5rem 1rem; flex-wrap: wrap;
+              align-items: center; }
+.pm-toolbar .search-box { background: var(--pm-surface); border: 1px solid var(--pm-border);
+                          color: var(--pm-text); border-radius: 8px; padding: .5rem .9rem;
+                          font-size: .875rem; outline: none; transition: border-color .15s;
+                          width: 220px; }
+.pm-toolbar .search-box:focus { border-color: #6366f1; }
+.pm-toolbar .search-box::placeholder { color: var(--pm-muted); }
+.btn-tool   { background: var(--pm-surface); border: 1px solid var(--pm-border);
+              color: var(--pm-text); border-radius: 8px; padding: .5rem 1rem;
+              font-size: .82rem; font-weight: 600; cursor: pointer;
+              transition: all .15s; display: inline-flex; align-items: center; gap: .4rem; }
+.btn-tool:hover { background: #334155; }
+.btn-tool.danger:hover { border-color: #ef4444; color: #f87171; }
+
+/* ── Matrix wrapper ────────────────────────────────────────────────────────── */
+.matrix-card   { margin: 0 1.5rem; background: var(--pm-surface);
+                 border: 1px solid var(--pm-border); border-radius: var(--pm-radius);
+                 overflow: hidden; box-shadow: 0 4px 32px rgba(0,0,0,.4); }
+.matrix-scroll { overflow-x: auto; max-height: calc(100vh - 340px); overflow-y: auto; }
+
+/* ── Table ─────────────────────────────────────────────────────────────────── */
+.perm-table    { width: 100%; border-collapse: separate; border-spacing: 0;
+                 font-size: .84rem; }
+.perm-table th, .perm-table td { padding: 0; border-bottom: 1px solid var(--pm-border); }
+
+/* sticky column header + cell */
+.perm-table th:first-child,
+.perm-table td:first-child   { position: sticky; left: 0; background: var(--pm-surface);
+                                z-index: 3; min-width: 200px; box-shadow: 2px 0 8px rgba(0,0,0,.3); }
+
+/* sticky header row */
+.perm-table thead th { position: sticky; top: 0; z-index: 4;
+                       background: var(--pm-surface); }
+.perm-table thead th:first-child { z-index: 5; }
+
+/* Column header cells */
+.role-header   { padding: 1rem .6rem; text-align: center; min-width: 130px;
+                 border-left: 1px solid var(--pm-border); }
+.role-header .rh-name  { font-size: .8rem; font-weight: 800; letter-spacing: .3px;
+                          display: block; margin-bottom: .3rem; }
+.role-header .rh-count { font-size: 1.3rem; font-weight: 900; display: block; line-height: 1; }
+.role-header .rh-sub   { font-size: .65rem; color: var(--pm-muted); display: block; margin: .2rem 0; }
+.role-header .toggle-all-btn { font-size: .65rem; background: rgba(255,255,255,.07);
+                                 border: 1px solid var(--pm-border); color: var(--pm-muted);
+                                 border-radius: 5px; padding: .15rem .5rem; cursor: pointer;
+                                 transition: all .15s; margin-top: .3rem; }
+.role-header .toggle-all-btn:hover { border-color: currentColor; color: var(--pm-text); }
+
+{% for role in assignable_roles %}
+.role-col-{{ role }} .rh-name  { color: var(--col-{{ role }}); }
+.role-col-{{ role }} .rh-count { color: var(--col-{{ role }}); }
+{% endfor %}
+
+/* First cell – permission name */
+.perm-name-cell { padding: .55rem 1rem; min-width: 200px; color: var(--pm-text);
+                  font-size: .82rem; }
+.perm-name-cell span { display: block; font-weight: 500; }
+.perm-name-cell small { color: var(--pm-muted); font-size: .7rem; font-family: monospace; }
+
+/* Group separator rows */
+.group-row td  { background: #16213e; color: #7dd3fc; font-size: .72rem; font-weight: 800;
+                 letter-spacing: 1px; text-transform: uppercase; padding: .55rem 1rem;
+                 border-top: 1px solid #1e3a5f; }
+.group-row td:first-child { position: sticky; left: 0; z-index: 3; }
+
+/* Checkbox cells */
+.check-cell    { text-align: center; border-left: 1px solid var(--pm-border);
+                 padding: .45rem .4rem; }
+
+/* ── Custom toggle switch ──────────────────────────────────────────────────── */
+.toggle-wrap { display: inline-flex; align-items: center; justify-content: center; }
+.toggle-cb   { position: absolute; opacity: 0; width: 0; height: 0; }
+.toggle-pill { display: inline-block; width: 36px; height: 20px; background: #2d3748;
+               border: 1.5px solid var(--pm-border); border-radius: 20px;
+               cursor: pointer; transition: background .18s, border-color .18s;
+               position: relative; }
+.toggle-pill::after { content: ''; position: absolute; top: 2px; left: 2px;
+                      width: 14px; height: 14px; border-radius: 50%; background: #64748b;
+                      transition: transform .18s, background .18s; }
+.toggle-cb:checked + .toggle-pill { border-color: currentColor; }
+.toggle-cb:checked + .toggle-pill::after { transform: translateX(16px); background: currentColor; }
+
+{% for role in assignable_roles %}
+.col-{{ role }} .toggle-cb:checked + .toggle-pill {
+  background: color-mix(in srgb, var(--col-{{ role }}) 15%, transparent);
+  border-color: var(--col-{{ role }});
+  color: var(--col-{{ role }});
+}
+{% endfor %}
+
+/* Row highlight */
+.perm-row:hover td { background: rgba(255,255,255,.03); }
+.perm-row.filtered-out { display: none; }
+.perm-row.is-dirty td { background: rgba(99,102,241,.06); }
+
+/* ── Save bar ──────────────────────────────────────────────────────────────── */
+.save-bar    { position: fixed; bottom: 0; left: 0; right: 0; z-index: 1000;
+               background: rgba(15,23,42,.95); backdrop-filter: blur(12px);
+               border-top: 1px solid var(--pm-border); padding: .8rem 1.5rem;
+               display: flex; align-items: center; gap: 1rem;
+               transform: translateY(100%); transition: transform .25s ease;
+               box-shadow: 0 -4px 24px rgba(0,0,0,.5); }
+.save-bar.visible { transform: translateY(0); }
+.save-bar .dirty-info { color: var(--pm-muted); font-size: .85rem; flex: 1; }
+.save-bar .dirty-info strong { color: #facc15; }
+.btn-save    { background: linear-gradient(135deg, #6366f1, #818cf8);
+               color: #fff; border: none; border-radius: 9px;
+               padding: .6rem 1.6rem; font-weight: 700; font-size: .875rem;
+               cursor: pointer; display: flex; align-items: center; gap: .5rem;
+               transition: opacity .15s, transform .1s; }
+.btn-save:hover    { opacity: .9; transform: translateY(-1px); }
+.btn-save:active   { transform: translateY(0); }
+.btn-save:disabled { opacity: .5; cursor: not-allowed; }
+.btn-discard { background: transparent; border: 1px solid var(--pm-border);
+               color: var(--pm-muted); border-radius: 9px;
+               padding: .6rem 1.2rem; font-weight: 600; font-size: .875rem;
+               cursor: pointer; transition: all .15s; }
+.btn-discard:hover { border-color: #94a3b8; color: var(--pm-text); }
+
+/* ── Toast ─────────────────────────────────────────────────────────────────── */
+#toast-container { position: fixed; top: 1rem; right: 1rem; z-index: 2000;
+                   display: flex; flex-direction: column; gap: .6rem; }
+.toast-msg { background: var(--pm-surface); border: 1px solid var(--pm-border);
+             color: var(--pm-text); border-radius: 10px; padding: .75rem 1.1rem;
+             font-size: .84rem; min-width: 260px; max-width: 360px;
+             box-shadow: 0 8px 24px rgba(0,0,0,.5);
+             animation: toastIn .25s ease; display: flex; align-items: center; gap: .6rem; }
+.toast-msg.success { border-color: #10b981; }
+.toast-msg.error   { border-color: #ef4444; }
+.toast-msg .ti  { width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+                  display: flex; align-items: center; justify-content: center; font-size: .7rem; }
+.toast-msg.success .ti { background: rgba(16,185,129,.2); color: #10b981; }
+.toast-msg.error   .ti { background: rgba(239,68,68,.2);   color: #ef4444; }
+@keyframes toastIn { from { opacity: 0; transform: translateX(20px); }
+                     to   { opacity: 1; transform: translateX(0); } }
+
+/* ── Confirmation modal ────────────────────────────────────────────────────── */
+.pm-overlay  { position: fixed; inset: 0; background: rgba(0,0,0,.7);
+               backdrop-filter: blur(4px); z-index: 1500;
+               display: flex; align-items: center; justify-content: center;
+               opacity: 0; pointer-events: none; transition: opacity .2s; }
+.pm-overlay.open { opacity: 1; pointer-events: all; }
+.pm-modal    { background: var(--pm-surface); border: 1px solid var(--pm-border);
+               border-radius: 16px; padding: 2rem; max-width: 440px; width: 90%;
+               box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+.pm-modal h3 { font-size: 1.1rem; font-weight: 800; color: var(--pm-text);
+               margin: 0 0 .6rem; }
+.pm-modal p  { color: var(--pm-muted); font-size: .875rem; margin: 0 0 1.5rem; }
+.pm-modal .actions { display: flex; gap: .75rem; justify-content: flex-end; }
+
+/* ── Progress bar ──────────────────────────────────────────────────────────── */
+.pm-progress-bar { height: 3px; background: var(--pm-border); border-radius: 2px;
+                   margin: .5rem 0 0; overflow: hidden; }
+.pm-progress-fill { height: 100%; background: linear-gradient(90deg, #6366f1, #10b981);
+                    width: 0; transition: width .3s ease; border-radius: 2px; }
+
+/* Responsive */
+@media (max-width: 600px) {
+  .pm-hero h1 { font-size: 1.3rem; }
+  .role-stats { flex-direction: column; }
+  .pm-toolbar .search-box { width: 100%; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pm-page">
+  <div id="toast-container"></div>
+
+  <!-- ── Hero Header ─────────────────────────────────────────────────────── -->
+  <div class="pm-hero">
+    <h1>
+      <i class="fas fa-shield-alt" style="color:#6366f1;"></i>
+      Permission Matrix
+      <span class="badge-admin">ADMIN ONLY</span>
+    </h1>
+    <p>Assign or revoke permissions per role. Changes save to the database and take effect immediately — no restart needed.</p>
+  </div>
+
+  <!-- ── Role stat cards ───────────────────────────────────────────────────── -->
+  <div class="role-stats">
+    {% for role in assignable_roles %}
+    <div class="role-stat-card r-{{ role }}">
+      <div class="name">{{ role_labels[role] }}</div>
+      <div class="count" id="stat-count-{{ role }}">{{ role_counts[role] }}</div>
+      <div class="sub">of {{ total_perms }} permissions</div>
+      <div class="sub" style="margin-top:.4rem; font-size:.68rem;">
+        <i class="fas fa-clock me-1"></i>{{ last_changed[role] }}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- ── Toolbar ───────────────────────────────────────────────────────────── -->
+  <div class="pm-toolbar">
+    <input type="text" class="search-box" id="permSearch"
+           placeholder="&#128269;  Search permissions…"
+           oninput="filterPerms(this.value)">
+    <button class="btn-tool" onclick="expandAll()">
+      <i class="fas fa-expand-alt"></i> Expand Groups
+    </button>
+    <button class="btn-tool" onclick="collapseAll()">
+      <i class="fas fa-compress-alt"></i> Collapse
+    </button>
+    <button class="btn-tool danger" onclick="openResetModal()">
+      <i class="fas fa-undo"></i> Reset Role…
+    </button>
+    <span style="margin-left:auto; color:var(--pm-muted); font-size:.78rem;">
+      <i class="fas fa-info-circle me-1"></i>
+      Ctrl+S to save &nbsp;|&nbsp; Changes auto-highlight dirty rows
+    </span>
+  </div>
+
+  <!-- ── Matrix ────────────────────────────────────────────────────────────── -->
+  <div class="matrix-card">
+    <div class="matrix-scroll">
+      <table class="perm-table" id="permTable">
+        <thead>
+          <tr>
+            <th>
+              <div style="padding:.8rem 1rem; color:var(--pm-muted); font-size:.72rem;
+                          text-transform:uppercase; letter-spacing:.5px; font-weight:700;">
+                Permission
+              </div>
+            </th>
+            {% for role in assignable_roles %}
+            <th class="role-col-{{ role }}">
+              <div class="role-header">
+                <span class="rh-name">{{ role_labels[role] }}</span>
+                <span class="rh-count" id="col-count-{{ role }}">{{ role_counts[role] }}</span>
+                <span class="rh-sub">active</span>
+                <br>
+                <button class="toggle-all-btn" onclick="toggleAllForRole('{{ role }}')"
+                        id="toggle-all-{{ role }}" title="Toggle all permissions for {{ role_labels[role] }}">
+                  Select all
+                </button>
+              </div>
+            </th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody id="permBody">
+
+          {% for group_name, perms in permission_groups.items() %}
+          {% set gid = loop.index %}
+          {# ── Group header row ── #}
+          <tr class="group-row" data-group="{{ gid }}">
+            <td colspan="{{ assignable_roles|length + 1 }}"
+                style="cursor:pointer;"
+                onclick="toggleGroup({{ gid }})">
+              <span id="grp-icon-{{ gid }}">▾</span>
+              {{ group_name }}
+              <small style="font-weight:400; opacity:.6; margin-left:.5rem;">
+                ({{ perms|length }} permissions)
+              </small>
+            </td>
+          </tr>
+
+          {# ── Permission rows ── #}
+          {% for perm in perms %}
+          <tr class="perm-row" data-group-id="{{ gid }}"
+              data-perm-row="{{ perm }}">
+            <td class="perm-name-cell">
+              <span>{{ permission_labels.get(perm, perm) }}</span>
+              <small>{{ perm }}</small>
+            </td>
+            {% for role in assignable_roles %}
+            <td class="check-cell col-{{ role }}">
+              <label class="toggle-wrap">
+                <input type="checkbox"
+                       class="toggle-cb perm-checkbox"
+                       id="cb-{{ role }}-{{ perm | replace(':', '_') | replace('/', '_') }}"
+                       data-role="{{ role }}"
+                       data-perm="{{ perm }}"
+                       {% if perm in role_permissions[role] %}checked{% endif %}
+                       onchange="onPermChange(this)">
+                <span class="toggle-pill"></span>
+              </label>
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+
+          {% endfor %}
+
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Progress bar shown during save -->
+    <div class="pm-progress-bar" id="progressBar" style="display:none;">
+      <div class="pm-progress-fill" id="progressFill"></div>
+    </div>
+  </div><!-- /matrix-card -->
+</div><!-- /pm-page -->
+
+<!-- ── Save bar (floats at bottom when there are unsaved changes) ─────────── -->
+<div class="save-bar" id="saveBar">
+  <div class="dirty-info">
+    <strong><span id="dirtyCount">0</span> role(s)</strong> have unsaved changes
+  </div>
+  <button class="btn-discard" onclick="discardChanges()">
+    <i class="fas fa-times me-1"></i>Discard
+  </button>
+  <button class="btn-save" id="saveBtn" onclick="saveAllChanges()">
+    <i class="fas fa-save me-1" id="saveIcon"></i>
+    <span id="saveBtnText">Save All Changes</span>
+  </button>
+</div>
+
+<!-- ── Reset confirmation modal ───────────────────────────────────────────── -->
+<div class="pm-overlay" id="resetOverlay">
+  <div class="pm-modal">
+    <h3><i class="fas fa-undo me-2" style="color:#f59e0b;"></i>Reset Role Permissions</h3>
+    <p>Select a role to reset to factory defaults. This will overwrite any custom changes you've made to that role.</p>
+    <select id="resetRoleSelect" style="width:100%; background:var(--pm-bg); color:var(--pm-text);
+            border:1px solid var(--pm-border); border-radius:8px; padding:.5rem .8rem;
+            font-size:.875rem; margin-bottom:1.5rem; outline:none;">
+      {% for role in assignable_roles %}
+      <option value="{{ role }}">{{ role_labels[role] }}</option>
+      {% endfor %}
+    </select>
+    <div class="actions">
+      <button class="btn-discard" onclick="closeResetModal()">Cancel</button>
+      <button class="btn-save" style="background:linear-gradient(135deg,#ef4444,#f87171);"
+              onclick="resetRole()">
+        <i class="fas fa-undo me-1"></i>Reset
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ── State tracking ──────────────────────────────────────────────────────────
+const ORIG_STATE  = {};   // role → Set<perm>  (snapshot at page load)
+const CURR_STATE  = {};   // role → Set<perm>  (live state)
+let   dirtyRoles  = new Set();
+let   isSaving    = false;
+
+// ── Initialise state from rendered checkboxes ───────────────────────────────
+(function init() {
+  document.querySelectorAll('.perm-checkbox').forEach(cb => {
+    const { role, perm } = cb.dataset;
+    if (!ORIG_STATE[role]) { ORIG_STATE[role] = new Set(); CURR_STATE[role] = new Set(); }
+    if (cb.checked) { ORIG_STATE[role].add(perm); CURR_STATE[role].add(perm); }
+  });
+})();
+
+// ── Checkbox change handler ─────────────────────────────────────────────────
+function onPermChange(cb) {
+  const { role, perm } = cb.dataset;
+  if (cb.checked) CURR_STATE[role].add(perm);
+  else            CURR_STATE[role].delete(perm);
+
+  // Mark row as dirty
+  const row = cb.closest('tr');
+  row.classList.toggle('is-dirty',
+    !setsEqual(CURR_STATE[role], ORIG_STATE[role]));
+
+  updateColCount(role);
+  refreshDirtyState();
+}
+
+function setsEqual(a, b) {
+  if (a.size !== b.size) return false;
+  for (const x of a) if (!b.has(x)) return false;
+  return true;
+}
+
+function updateColCount(role) {
+  const el = document.getElementById('col-count-' + role);
+  if (el) el.textContent = CURR_STATE[role].size;
+}
+
+function refreshDirtyState() {
+  dirtyRoles.clear();
+  for (const role of Object.keys(CURR_STATE)) {
+    if (!setsEqual(CURR_STATE[role], ORIG_STATE[role])) dirtyRoles.add(role);
+  }
+  const bar     = document.getElementById('saveBar');
+  const counter = document.getElementById('dirtyCount');
+  counter.textContent = dirtyRoles.size;
+  bar.classList.toggle('visible', dirtyRoles.size > 0);
+
+  // Update toggle-all button labels
+  for (const role of Object.keys(CURR_STATE)) {
+    const btn = document.getElementById('toggle-all-' + role);
+    if (!btn) continue;
+    const total = document.querySelectorAll(`.perm-checkbox[data-role="${role}"]`).length;
+    btn.textContent = CURR_STATE[role].size === total ? 'Deselect all' : 'Select all';
+  }
+}
+
+// ── Toggle all in a column ──────────────────────────────────────────────────
+function toggleAllForRole(role) {
+  const boxes = document.querySelectorAll(`.perm-checkbox[data-role="${role}"]`);
+  const total = boxes.length;
+  const checked = CURR_STATE[role].size;
+  const doCheck = checked < total;
+  boxes.forEach(cb => {
+    if (cb.offsetParent === null) return; // skip hidden (filtered)
+    cb.checked = doCheck;
+    if (doCheck) CURR_STATE[role].add(cb.dataset.perm);
+    else         CURR_STATE[role].delete(cb.dataset.perm);
+    cb.closest('tr').classList.toggle('is-dirty',
+      !setsEqual(CURR_STATE[role], ORIG_STATE[role]));
+  });
+  updateColCount(role);
+  refreshDirtyState();
+}
+
+// ── Search / filter ─────────────────────────────────────────────────────────
+function filterPerms(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('.perm-row').forEach(row => {
+    const name = row.querySelector('.perm-name-cell')?.textContent?.toLowerCase() || '';
+    row.classList.toggle('filtered-out', q.length > 0 && !name.includes(q));
+  });
+}
+
+// ── Group collapse / expand ─────────────────────────────────────────────────
+const groupState = {};
+function toggleGroup(gid) {
+  const rows = document.querySelectorAll(`.perm-row[data-group-id="${gid}"]`);
+  const icon = document.getElementById(`grp-icon-${gid}`);
+  groupState[gid] = !groupState[gid];
+  rows.forEach(r => r.style.display = groupState[gid] ? 'none' : '');
+  if (icon) icon.textContent = groupState[gid] ? '▸' : '▾';
+}
+function expandAll()  { document.querySelectorAll('.group-row').forEach(r => {
+  const gid = r.dataset.group; groupState[gid] = false;
+  document.querySelectorAll(`.perm-row[data-group-id="${gid}"]`).forEach(pr => pr.style.display = '');
+  const ic = document.getElementById(`grp-icon-${gid}`); if(ic) ic.textContent = '▾';
+}); }
+function collapseAll() { document.querySelectorAll('.group-row').forEach(r => {
+  const gid = r.dataset.group; groupState[gid] = true;
+  document.querySelectorAll(`.perm-row[data-group-id="${gid}"]`).forEach(pr => pr.style.display = 'none');
+  const ic = document.getElementById(`grp-icon-${gid}`); if(ic) ic.textContent = '▸';
+}); }
+
+// ── Save all dirty roles ────────────────────────────────────────────────────
+async function saveAllChanges() {
+  if (isSaving || dirtyRoles.size === 0) return;
+  isSaving = true;
+
+  const btn     = document.getElementById('saveBtn');
+  const icon    = document.getElementById('saveIcon');
+  const label   = document.getElementById('saveBtnText');
+  const progBar = document.getElementById('progressBar');
+  const fill    = document.getElementById('progressFill');
+
+  btn.disabled  = true;
+  icon.className = 'fas fa-spinner fa-spin me-1';
+  label.textContent = 'Saving…';
+  progBar.style.display = 'block';
+
+  const roles    = [...dirtyRoles];
+  let   saved    = 0;
+  let   failures = [];
+
+  for (const role of roles) {
+    try {
+      const res = await fetch(`/admin/api/permissions/role/${role}`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json',
+                   'X-CSRFToken':  getCsrf() },
+        body: JSON.stringify({ permissions: [...CURR_STATE[role]] }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        // Commit: update ORIG_STATE snapshot
+        ORIG_STATE[role] = new Set(CURR_STATE[role]);
+        // Clear dirty row highlights for this role
+        document.querySelectorAll(`.perm-checkbox[data-role="${role}"]`)
+          .forEach(cb => cb.closest('tr')?.classList.remove('is-dirty'));
+        saved++;
+      } else {
+        failures.push(`${role}: ${data.error}`);
+      }
+    } catch (e) {
+      failures.push(`${role}: network error`);
+    }
+
+    // Progress bar
+    fill.style.width = `${Math.round(((saved + failures.length) / roles.length) * 100)}%`;
+  }
+
+  // Update stat badges via stats API
+  try {
+    const sr = await fetch('/admin/api/permissions/stats');
+    const sd = await sr.json();
+    if (sd.success) {
+      for (const [role, stat] of Object.entries(sd.stats)) {
+        const el = document.getElementById('stat-count-' + role);
+        if (el) el.textContent = stat.count;
+      }
+    }
+  } catch(_) {}
+
+  // Feedback
+  if (saved > 0)
+    showToast(`✓ Saved permissions for ${saved} role(s). Changes are live.`, 'success');
+  failures.forEach(msg => showToast(msg, 'error'));
+
+  // Reset save bar
+  setTimeout(() => {
+    fill.style.width = '0';
+    progBar.style.display = 'none';
+  }, 600);
+
+  isSaving     = false;
+  btn.disabled = false;
+  icon.className = 'fas fa-save me-1';
+  label.textContent = 'Save All Changes';
+  refreshDirtyState();
+}
+
+// ── Discard changes ─────────────────────────────────────────────────────────
+function discardChanges() {
+  document.querySelectorAll('.perm-checkbox').forEach(cb => {
+    const { role, perm } = cb.dataset;
+    const shouldBeChecked = ORIG_STATE[role]?.has(perm) || false;
+    cb.checked = shouldBeChecked;
+    if (shouldBeChecked) CURR_STATE[role].add(perm);
+    else                 CURR_STATE[role].delete(perm);
+    cb.closest('tr')?.classList.remove('is-dirty');
+  });
+  for (const role of Object.keys(CURR_STATE)) updateColCount(role);
+  refreshDirtyState();
+  showToast('Changes discarded.', 'success');
+}
+
+// ── Reset modal ─────────────────────────────────────────────────────────────
+function openResetModal()  { document.getElementById('resetOverlay').classList.add('open'); }
+function closeResetModal() { document.getElementById('resetOverlay').classList.remove('open'); }
+
+async function resetRole() {
+  const role = document.getElementById('resetRoleSelect').value;
+  closeResetModal();
+  try {
+    const res  = await fetch(`/admin/api/permissions/reset/${role}`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': getCsrf() },
+    });
+    const data = await res.json();
+    if (!data.success) { showToast(data.error, 'error'); return; }
+
+    // Sync checkboxes for this role
+    const newPerms = new Set(data.permissions);
+    document.querySelectorAll(`.perm-checkbox[data-role="${role}"]`).forEach(cb => {
+      const checked = newPerms.has(cb.dataset.perm);
+      cb.checked = checked;
+      if (checked) CURR_STATE[role].add(cb.dataset.perm);
+      else         CURR_STATE[role].delete(cb.dataset.perm);
+      cb.closest('tr')?.classList.remove('is-dirty');
+    });
+    ORIG_STATE[role] = new Set(newPerms);
+    updateColCount(role);
+    refreshDirtyState();
+
+    const el = document.getElementById('stat-count-' + role);
+    if (el) el.textContent = newPerms.size;
+
+    showToast(`✓ ${document.querySelector(`option[value="${role}"]`)?.textContent} reset to defaults.`, 'success');
+  } catch(e) {
+    showToast('Network error. Please try again.', 'error');
+  }
+}
+
+// ── Toast notifications ─────────────────────────────────────────────────────
+function showToast(msg, type = 'success') {
+  const c   = document.getElementById('toast-container');
+  const div = document.createElement('div');
+  div.className = 'toast-msg ' + type;
+  div.innerHTML  = `<div class="ti"><i class="fas ${type==='success'?'fa-check':'fa-times'}"></i></div>
+                    <span>${msg}</span>`;
+  c.appendChild(div);
+  setTimeout(() => div.remove(), 4000);
+}
+
+// ── CSRF token helper ───────────────────────────────────────────────────────
+function getCsrf() {
+  const m = document.cookie.match(/csrftoken=([^;]+)/);
+  if (m) return m[1];
+  // Flask-WTF stores it in the meta tag when using @csrf
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  return meta ? meta.content : '';
+}
+
+// ── Keyboard shortcut ───────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    e.preventDefault();
+    saveAllChanges();
+  }
+  if (e.key === 'Escape') closeResetModal();
+});
+
+// ── Close modal on overlay click ────────────────────────────────────────────
+document.getElementById('resetOverlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeResetModal();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "errors/base_error.html" %}
+{% block icon %}<i class="fas fa-gauge-high" style="color:#f59e0b;"></i>{% endblock %}
+{% block code_text %}429{% endblock %}
+{% block code_gradient %}linear-gradient(135deg, #f59e0b, #10b981){% endblock %}
+{% block title_text %}Too Many Requests{% endblock %}
+{% block message %}
+  You're making too many requests. Please wait a moment before trying again.
+  This limit exists to protect the system from automated abuse.
+{% endblock %}
+{% block tip %}Your access will automatically restore shortly.{% endblock %}
