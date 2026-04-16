@@ -309,7 +309,7 @@
           data-expiring="{{ 'true' if item.is_expiring else 'false' }}"
           class="inv-row {% if item.is_out_stock %}row-out{% elif item.is_low_stock %}row-low{% elif item.is_expiring %}row-expiry{% endif %}"
         >
-          <td style="color:#94a3b8; font-size:.8rem; font-weight:600;">{{ loop.index }}</td>
+          <td class="row-index" style="color:#94a3b8; font-size:.8rem; font-weight:600;">{{ loop.index }}</td>
 
           <!-- Item name + catalog -->
           <td>
@@ -481,7 +481,13 @@ document.addEventListener('DOMContentLoaded', function () {
     // Hide all, then show visible in sorted order
     const tbody = document.querySelector('#invTable tbody');
     rows.forEach(r => r.style.display = 'none');
-    visible.forEach(r => { r.style.display = ''; tbody.appendChild(r); });
+    visible.forEach((r, idx) => { 
+      r.style.display = ''; 
+      tbody.appendChild(r);
+      // Update displayed row number
+      const indexCell = r.querySelector('.row-index');
+      if (indexCell) indexCell.textContent = idx + 1;
+    });
 
     // Update count badge
     if (countBadge) countBadge.textContent = visible.length + ' item' + (visible.length !== 1 ? 's' : '');

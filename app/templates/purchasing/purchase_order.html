@@ -218,7 +218,7 @@
           data-date="{{ po.date.strftime('%Y-%m-%d') }}"
           data-total="{{ po.total }}">
 
-          <td style="color:#94a3b8; font-size:.8rem; font-weight:600;">{{ loop.index }}</td>
+          <td class="row-index" style="color:#94a3b8; font-size:.8rem; font-weight:600;">{{ loop.index }}</td>
 
           <td>
             <a href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}"
@@ -387,7 +387,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const tbody = document.querySelector('#poTable tbody');
     rows.forEach(r => r.style.display = 'none');
-    visible.forEach(r => { r.style.display = ''; tbody.appendChild(r); });
+    visible.forEach((r, idx) => { 
+      r.style.display = ''; 
+      tbody.appendChild(r);
+      const indexCell = r.querySelector('.row-index');
+      if (indexCell) indexCell.textContent = idx + 1;
+    });
 
     if (countBadge) countBadge.textContent = visible.length + ' order' + (visible.length !== 1 ? 's' : '');
     if (noResults)  noResults.style.display = visible.length === 0 ? 'block' : 'none';

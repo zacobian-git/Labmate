@@ -208,7 +208,7 @@
           data-search="{{ (bill.bill_number or '') | lower }} {{ (bill.supplier.name if bill.supplier else '') | lower }} {{ (bill.purchase_order.po_number if bill.purchase_order else '') | lower }}"
           data-status="{{ bill.payment_status }}"
         >
-          <td style="color:#94a3b8; font-size:.75rem;">{{ bill.id }}</td>
+          <td class="row-index" style="color:#94a3b8; font-size:.8rem; font-weight:600;">{{ loop.index }}</td>
 
           <td>
             <a href="{{ url_for('purchasing.view_bill', bill_id=bill.id) }}"
@@ -359,7 +359,11 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     rows.forEach(r => r.style.display = 'none');
-    visible.forEach(r => r.style.display = '');
+    visible.forEach((r, idx) => { 
+      r.style.display = ''; 
+      const indexCell = r.querySelector('.row-index');
+      if (indexCell) indexCell.textContent = idx + 1;
+    });
     if (countBadge) countBadge.textContent = visible.length + ' bill' + (visible.length !== 1 ? 's' : '');
     if (noResults)  noResults.style.display = visible.length === 0 ? 'block' : 'none';
   }
