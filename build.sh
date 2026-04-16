@@ -7,7 +7,7 @@ echo "==> Installing Python dependencies..."
 pip install --upgrade pip
 pip install -r requirements.txt
 
-echo "==> Running database migrations..."
-flask db upgrade
+echo "==> Running lightweight verification..."
+python -m compileall app
 
-echo "==> Build complete!"
+echo "==> Build complete (no Flask-Migrate step configured)."

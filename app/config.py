@@ -5,20 +5,48 @@ DATABASE_URL points directly to the Supabase PostgreSQL instance.
 Supabase-specific env vars: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
 """
 import os
+import warnings
 from datetime import timedelta
 from dotenv import load_dotenv
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 load_dotenv(os.path.join(_ROOT, '.env'))
 
 # ── Database URL ───────────────────────────────────────────────────────────────
 def _db_url() -> str:
-    url = os.environ.get('DATABASE_URL', '').strip()
+    # Prefer an explicit pooler URL when provided (better compatibility on
+    # platforms that may not have IPv6 connectivity to db.<ref>.supabase.co).
+    pooler = (
+        os.environ.get('DATABASE_URL_POOLER', '').strip() or
+        os.environ.get('SUPABASE_POOLER_URL', '').strip()
+    )
+    url = pooler or os.environ.get('DATABASE_URL', '').strip()
     if not url:
         raise ValueError("DATABASE_URL environment variable is required. Please set it in your .env file to point to your Supabase PostgreSQL database.")
     
     if url.startswith('postgres://'):
         url = url.replace('postgres://', 'postgresql://', 1)
+
+    # Ensure SSL mode for Supabase/Postgres unless explicitly overridden.
+    parts = urlsplit(url)
+    params = dict(parse_qsl(parts.query, keep_blank_values=True))
+    params.setdefault('sslmode', 'require')
+    url = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), parts.fragment))
+
+    # Helpful warning for Render + direct Supabase hostname without pooler.
+    if (
+        os.environ.get('RENDER') and
+        not pooler and
+        '.supabase.co' in parts.netloc and
+        'pooler.supabase.com' not in parts.netloc
+    ):
+        warnings.warn(
+            'Using direct Supabase DB host on Render. If you see IPv6/network '
+            'errors, set DATABASE_URL_POOLER to your Supabase pooler connection string.',
+            stacklevel=2,
+        )
+
     return url
 
 # ── Engine options — auto-tuned per dialect ────────────────────────────────────
@@ -89,6 +117,10 @@ class Config:
     # ── Static assets ─────────────────────────────────────────────────────────
     SEND_FILE_MAX_AGE_DEFAULT = 31_536_000   # 1 year for static files
 
+    # Startup DB bootstrap (create_all + compatibility patch + seed).
+    # Keep disabled by default in hosted/prod environments unless explicitly enabled.
+    AUTO_INIT_DB = os.environ.get('AUTO_INIT_DB', 'false').lower() == 'true'
+
 
 class DevelopmentConfig(Config):
     DEBUG                     = True
@@ -96,6 +128,7 @@ class DevelopmentConfig(Config):
     SQLALCHEMY_RECORD_QUERIES = True    # enable slow-query logging in dev
     CACHE_TYPE                = 'SimpleCache'
     MAIL_SUPPRESS_SEND        = True    # don't actually send mail in dev
+    AUTO_INIT_DB              = True
 
 
 class ProductionConfig(Config):
@@ -116,6 +149,7 @@ class TestingConfig(Config):
     WTF_CSRF_ENABLED           = False
     CACHE_TYPE                 = 'NullCache'
     MAIL_SUPPRESS_SEND         = True
+    AUTO_INIT_DB               = False
 
 
 config = {

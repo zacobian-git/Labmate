@@ -237,12 +237,14 @@ def create_app(config_name: str | None = None) -> Flask:
     # ── Logging / dirs / seed ─────────────────────────────────────────────────
     _configure_logging(app)
     _ensure_upload_dirs(app)
-    if not app.testing:
+    if not app.testing and app.config.get('AUTO_INIT_DB', False):
         try:
             with app.app_context():
                 _init_db(app)
         except Exception as e:
             app.logger.warning(f'DB init skipped at startup: {e}')
+    elif not app.testing:
+        app.logger.info('AUTO_INIT_DB is disabled; skipping startup DB bootstrap.')
 
     return app
 
