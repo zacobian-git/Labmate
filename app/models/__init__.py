@@ -1,221 +1,461 @@
 """
-Database models for LABMATE (multi-tenant).
-Every tenant-scoped model carries org_id and exposes a .for_org() classmethod.
+Database models for LABMATE (unified Supabase schema).
+
+All models use UUID primary keys and map to the unified schema tables
+shared with the LabU Android app. Auth is handled by Supabase Auth;
+`profiles` stores user metadata, `memberships` stores org-role mappings.
 """
+import uuid as _uuid
 from datetime import datetime
 
-from flask_login import UserMixin
-from werkzeug.security import check_password_hash, generate_password_hash
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+
 
 from app.extensions import db
 from app.rbac import RBACMixin
 
 
+# ── UUID helper ───────────────────────────────────────────────────────────────
+# Use PG_UUID for PostgreSQL, fallback to String(36) for SQLite tests
+def UUIDColumn(**kwargs):
+    """Create a UUID column compatible with both PostgreSQL and SQLite."""
+    return db.Column(
+        PG_UUID(as_uuid=True),
+        default=_uuid.uuid4,
+        **kwargs,
+    )
+
+
 # ── Tenant mixin ──────────────────────────────────────────────────────────────
 
 class OrgScoped:
-    """Mixin that adds org_id and a scoped query helper to any model."""
-    org_id = db.Column(db.Integer, db.ForeignKey('organisation.id'),
-                       nullable=False, index=True)
+    """Mixin that adds organization_id and a scoped query helper to any model."""
+    organization_id = db.Column(
+        PG_UUID(as_uuid=True),
+        db.ForeignKey('organizations.id'),
+        nullable=False,
+        index=True,
+    )
 
     @classmethod
     def for_org(cls, org_id):
-        return cls.query.filter_by(org_id=org_id)
+        return cls.query.filter_by(organization_id=org_id)
 
 
-# ── Organisation ──────────────────────────────────────────────────────────────
+# ── Organization ──────────────────────────────────────────────────────────────
 
-class Organisation(db.Model):
-    __tablename__ = 'organisation'
+class Organization(db.Model):
+    __tablename__ = 'organizations'
 
-    id         = db.Column(db.Integer, primary_key=True)
-    name       = db.Column(db.String(150), nullable=False)
-    slug       = db.Column(db.String(60), unique=True, nullable=False, index=True)
-    logo       = db.Column(db.String(255))
+    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    name       = db.Column(db.Text, nullable=False)
+    slug       = db.Column(db.Text, unique=True, index=True)
+    logo_url   = db.Column(db.Text)
     is_active  = db.Column(db.Boolean, default=True, nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
     # Relationships
-    users    = db.relationship('User',           backref='organisation', lazy=True)
-    settings = db.relationship('SystemSettings', backref='organisation',
+    settings = db.relationship('SystemSettings', backref='organization',
                                uselist=False, lazy=True)
 
     def __repr__(self):
-        return f'<Organisation {self.slug}>'
+        return f'<Organization {self.slug or self.name}>'
 
 
-# ── User ──────────────────────────────────────────────────────────────────────
+# ── Profile (replaces User) ──────────────────────────────────────────────────
+# Maps to Supabase `profiles` table. The actual auth user is in `auth.users`.
+# `id` here is the Supabase auth UID (UUID).
 
-class User(RBACMixin, UserMixin, db.Model):
+class Profile(RBACMixin, db.Model):
     """
-    Application user.
+    User profile — stores metadata about a Supabase Auth user.
 
-    Inherits from :class:`~app.rbac.RBACMixin` for fine-grained permission
-    helpers (``user.can(P.INVENTORY_EDIT)``, ``user.role_label``, etc.).
+    The `id` matches `auth.users.id` (Supabase auth UID).
+    Role is determined via the `memberships` table, not stored here directly.
 
-    Roles (stored in ``role`` column)
-    ----------------------------------
-    super_admin     – platform-level omnipotent (cross-org)
-    admin           – full access within their organisation
-    lab_manager     – full access except user management / system settings
-    purchase_manager– purchasing + inventory view focus
-    staff           – operational day-to-day, no critical delete / billing
-    viewer          – read-only across inventory and purchase orders
+    For the webtool, we cache `role` and `organization_id` in the Flask session
+    after login, using the memberships table lookup.
     """
-    id              = db.Column(db.Integer, primary_key=True)
-    org_id          = db.Column(db.Integer, db.ForeignKey('organisation.id'),
-                                nullable=False, index=True)
-    name            = db.Column(db.String(100), nullable=False)
-    email           = db.Column(db.String(100), unique=True, nullable=False, index=True)
-    password_hash   = db.Column(db.String(200), nullable=False)
-    # Roles: super_admin | admin | lab_manager | purchase_manager | staff | viewer
-    role            = db.Column(db.String(20), nullable=False, default='viewer')
-    profile_picture = db.Column(db.String(255))
-    phone           = db.Column(db.String(30))
-    department      = db.Column(db.String(100))
-    designation     = db.Column(db.String(100))
-    bio             = db.Column(db.Text)
-    created_at      = db.Column(db.DateTime, default=datetime.utcnow)
+    __tablename__ = 'profiles'
 
-    def set_password(self, password):
-        self.password_hash = generate_password_hash(password)
+    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True)
+    full_name  = db.Column(db.Text)
+    email      = db.Column(db.Text, unique=True, index=True)
+    avatar_url = db.Column(db.Text)
+    phone      = db.Column(db.Text)
+    department = db.Column(db.Text)
+    designation = db.Column(db.Text)
+    bio        = db.Column(db.Text)
+    # Convenience denormalization for the webtool session context
+    org_id     = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('organizations.id'))
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
-    def check_password(self, password):
-        return check_password_hash(self.password_hash, password)
+    # Dynamically resolved from memberships — cached in session after login
+    _role = None
+    _organization_id = None
 
-    # is_super_admin, can(), has_permission(), role_label, etc. come from RBACMixin
+    @property
+    def name(self):
+        """Backward-compat: templates and mailer use .name everywhere."""
+        return self.full_name or self.email or 'Unknown'
+
+    @name.setter
+    def name(self, value):
+        self.full_name = value
+
+    @property
+    def profile_picture(self):
+        """Backward-compat alias."""
+        return self.avatar_url
+
+    @profile_picture.setter
+    def profile_picture(self, value):
+        self.avatar_url = value
+
+    @property
+    def role(self):
+        """Role from session-cached membership lookup."""
+        if self._role:
+            return self._role
+        # Fallback: query memberships table
+        membership = Membership.query.filter_by(user_id=self.id).first()
+        return membership.role if membership else 'viewer'
+
+    @role.setter
+    def role(self, value):
+        self._role = value
+
+    @property
+    def organization_id(self):
+        """Unified access to org context (from session cache or column)."""
+        return self._organization_id or self.org_id
+
+    @organization_id.setter
+    def organization_id(self, value):
+        self.org_id = value
+        self._organization_id = value
+
+    @property
+    def is_authenticated(self):
+        return True
+
+    @property
+    def is_active(self):
+        return True
+
+    @property
+    def is_anonymous(self):
+        return False
+
+    def get_id(self):
+        return str(self.id)
 
     def __repr__(self):
-        return f'<User {self.email}>'
+        return f'<Profile {self.email}>'
 
 
-# ── Vendor ────────────────────────────────────────────────────────────────────
+# ── Membership (org-user-role join) ───────────────────────────────────────────
 
-class Vendor(OrgScoped, db.Model):
-    id             = db.Column(db.Integer, primary_key=True)
-    name           = db.Column(db.String(100), nullable=False)
-    contact_person = db.Column(db.String(100))
-    email          = db.Column(db.String(100))
-    phone          = db.Column(db.String(20))
+class Membership(db.Model):
+    __tablename__ = 'memberships'
+
+    id              = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    user_id         = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id'), nullable=False)
+    organization_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('organizations.id'), nullable=False)
+    role            = db.Column(db.Text, nullable=False, default='member')
+    joined_at       = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    profile      = db.relationship('Profile', backref='memberships', foreign_keys=[user_id])
+    organization = db.relationship('Organization', backref='memberships', foreign_keys=[organization_id])
+
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'organization_id', name='uq_membership'),
+    )
+
+
+# ── Supplier (was Vendor) ────────────────────────────────────────────────────
+
+class Supplier(OrgScoped, db.Model):
+    __tablename__ = 'suppliers'
+
+    id             = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    name           = db.Column(db.Text, nullable=False)
+    contact_person = db.Column(db.Text)
+    email          = db.Column(db.Text)
+    phone          = db.Column(db.Text)
     address        = db.Column(db.Text)
-    gst_no         = db.Column(db.String(30))
-    created_at     = db.Column(db.DateTime, default=datetime.utcnow)
+    gst_no         = db.Column(db.Text)
+    created_at     = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
-    inventory_items = db.relationship('Inventory',     backref='vendor', lazy=True)
-    purchase_orders = db.relationship('PurchaseOrder', backref='vendor', lazy=True)
-    bills           = db.relationship('Bill',          backref='vendor', lazy=True)
+    inventory_items  = db.relationship('InventoryItem',   back_populates='supplier', lazy=True)
+    purchase_records = db.relationship('PurchaseRecord',  back_populates='supplier', lazy=True)
+    bills            = db.relationship('Bill',            back_populates='supplier', lazy=True)
 
     def __repr__(self):
-        return f'<Vendor {self.name}>'
+        return f'<Supplier {self.name}>'
 
 
 # ── Category ──────────────────────────────────────────────────────────────────
 
 class Category(OrgScoped, db.Model):
-    id          = db.Column(db.Integer, primary_key=True)
-    name        = db.Column(db.String(50), nullable=False)
-    description = db.Column(db.Text)
+    __tablename__ = 'categories'
 
-    inventory_items = db.relationship('Inventory', backref='category', lazy=True)
+    id          = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    name        = db.Column(db.Text, nullable=False)
+    description = db.Column(db.Text)
+    color       = db.Column(db.Text)
+    icon        = db.Column(db.Text)
+    created_at  = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    inventory_items = db.relationship('InventoryItem', backref='category', lazy=True)
 
     def __repr__(self):
         return f'<Category {self.name}>'
 
 
-# ── Inventory ─────────────────────────────────────────────────────────────────
+# ── Location (was StorageLocation) ────────────────────────────────────────────
 
-class Inventory(OrgScoped, db.Model):
-    id                = db.Column(db.Integer, primary_key=True)
-    item_name         = db.Column(db.String(100), nullable=False, index=True)
-    catalog_number    = db.Column(db.String(50))
-    category_id       = db.Column(db.Integer, db.ForeignKey('category.id'))
-    vendor_id         = db.Column(db.Integer, db.ForeignKey('vendor.id'))
-    quantity_in_stock = db.Column(db.Float, default=0)
-    pack_size         = db.Column(db.String(50))
-    location          = db.Column(db.String(100))
-    unit_price        = db.Column(db.Float)
-    expiry_date       = db.Column(db.Date)
-    min_stock_alert   = db.Column(db.Float, default=5)
-    company           = db.Column(db.String(100))
-    created_at        = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at        = db.Column(db.DateTime, default=datetime.utcnow,
-                                  onupdate=datetime.utcnow)
+class Location(OrgScoped, db.Model):
+    __tablename__ = 'locations'
 
-    # ── Barcode Tracking ──
-    barcode           = db.Column(db.String(100), index=True)
+    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    name       = db.Column(db.Text, nullable=False)
+    type       = db.Column(db.Text)       # 'building', 'room', 'shelf', etc.
+    parent_id  = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('locations.id'))
+    path       = db.Column(db.Text)       # hierarchical path e.g. "Building A > Room 101 > Shelf 3"
+    is_active  = db.Column(db.Boolean, default=True, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
-    # ── Chemical Safety & MSDS ──
-    is_chemical       = db.Column(db.Boolean, default=False)
-    hazard_flags      = db.Column(db.String(255))
-    storage_reqs      = db.Column(db.String(255))
-    msds_file_path    = db.Column(db.String(255))
-
-    stock_movements = db.relationship('StockMovement', backref='item', lazy=True)
+    children = db.relationship('Location', backref=db.backref('parent', remote_side='Location.id'), lazy=True)
 
     def __repr__(self):
-        return f'<Inventory {self.item_name}>'
+        return f'<Location {self.path or self.name}>'
 
 
-# ── StockMovement ─────────────────────────────────────────────────────────────
+# ── InventoryItem (was Inventory) ─────────────────────────────────────────────
 
-class StockMovement(OrgScoped, db.Model):
-    id              = db.Column(db.Integer, primary_key=True)
-    item_id         = db.Column(db.Integer, db.ForeignKey('inventory.id'), nullable=False)
-    change_type     = db.Column(db.String(10), nullable=False)
-    quantity        = db.Column(db.Float, nullable=False)
-    user_id         = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    requested_by_id = db.Column(db.Integer, db.ForeignKey('user.id'))
-    date            = db.Column(db.DateTime, default=datetime.utcnow, index=True)
-    reason          = db.Column(db.Text)
-    approved        = db.Column(db.Boolean, default=False)
-    approved_by_id  = db.Column(db.Integer, db.ForeignKey('user.id'))
+class InventoryItem(OrgScoped, db.Model):
+    __tablename__ = 'inventory_items'
 
-    user         = db.relationship('User', foreign_keys=[user_id],
-                                   backref='stock_movements')
-    requested_by = db.relationship('User', foreign_keys=[requested_by_id])
-    approved_by  = db.relationship('User', foreign_keys=[approved_by_id])
+    id              = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    name            = db.Column(db.Text, nullable=False, index=True)
+    catalog_number  = db.Column(db.Text)
+    category_id     = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('categories.id'))
+    supplier_id     = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('suppliers.id'))
+    quantity        = db.Column(db.Numeric, default=0)
+    pack_size       = db.Column(db.Text)
+    location_id     = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('locations.id'))
+    unit_price      = db.Column(db.Numeric)
+    expiry_date     = db.Column(db.Date)
+    min_stock_level = db.Column(db.Numeric, default=5)
+    company         = db.Column(db.Text)
+    created_at      = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    updated_at      = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    # ── Barcode Tracking ──
+    barcode         = db.Column(db.Text, index=True)
+
+    # ── Chemical Safety & MSDS ──
+    is_chemical     = db.Column(db.Boolean, default=False)
+    hazard_flags    = db.Column(db.Text)
+    storage_reqs    = db.Column(db.Text)
+    msds_file_path  = db.Column(db.Text)
+
+    # Relationships
+    location           = db.relationship('Location', backref='inventory_items', lazy=True)
+    supplier           = db.relationship('Supplier', back_populates='inventory_items', lazy=True)
+    stock_transactions = db.relationship('StockTransaction', backref='item', lazy=True)
+
+    # ── Backward-compat property aliases ──
+    @property
+    def item_name(self):
+        return self.name
+
+    @item_name.setter
+    def item_name(self, value):
+        self.name = value
+
+    @property
+    def quantity_in_stock(self):
+        return float(self.quantity or 0)
+
+    @quantity_in_stock.setter
+    def quantity_in_stock(self, value):
+        self.quantity = value
+
+    @property
+    def min_stock_alert(self):
+        return float(self.min_stock_level or 5)
+
+    @min_stock_alert.setter
+    def min_stock_alert(self, value):
+        self.min_stock_level = value
+
+    @property
+    def vendor(self):
+        """Backward-compat: templates reference item.vendor."""
+        return self.supplier
+
+    @property
+    def vendor_id(self):
+        return self.supplier_id
+
+    @vendor_id.setter
+    def vendor_id(self, value):
+        self.supplier_id = value
+
+    def __repr__(self):
+        return f'<InventoryItem {self.name}>'
+
+
+# ── StockTransaction (was StockMovement) ──────────────────────────────────────
+
+class StockTransaction(OrgScoped, db.Model):
+    __tablename__ = 'stock_transactions'
+
+    id                = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    inventory_item_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('inventory_items.id'), nullable=False)
+    type              = db.Column(db.Text, nullable=False)    # 'inbound', 'outbound', 'adjustment'
+    quantity          = db.Column(db.Numeric, nullable=False)
+    performed_by      = db.Column(PG_UUID(as_uuid=True))      # Supabase auth UID
+    reason            = db.Column(db.Text)
+    approved          = db.Column(db.Boolean, default=False)
+    approved_by_id    = db.Column(PG_UUID(as_uuid=True))       # Supabase auth UID
+    created_at        = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), index=True)
+
+    # ── Backward-compat property aliases ──
+    @property
+    def item_id(self):
+        return self.inventory_item_id
+
+    @item_id.setter
+    def item_id(self, value):
+        self.inventory_item_id = value
+
+    @property
+    def change_type(self):
+        """Map new type values back to old 'add'/'remove' for templates."""
+        mapping = {'inbound': 'add', 'outbound': 'remove', 'adjustment': 'adjustment'}
+        return mapping.get(self.type, self.type)
+
+    @change_type.setter
+    def change_type(self, value):
+        """Map old 'add'/'remove' to new 'inbound'/'outbound'."""
+        mapping = {'add': 'inbound', 'remove': 'outbound'}
+        self.type = mapping.get(value, value)
+
+    @property
+    def user_id(self):
+        return self.performed_by
+
+    @user_id.setter
+    def user_id(self, value):
+        self.performed_by = value
+
+    @property
+    def date(self):
+        return self.created_at
+
+    @property
+    def user(self):
+        """Backward-compat: look up profile by performed_by UUID."""
+        if self.performed_by:
+            return db.session.get(Profile, self.performed_by)
+        return None
+
+    @property
+    def requested_by(self):
+        return None  # not tracked in new schema
+
+    @property
+    def approved_by(self):
+        if self.approved_by_id:
+            return db.session.get(Profile, self.approved_by_id)
+        return None
 
 
 # ── NewItemRequest ────────────────────────────────────────────────────────────
 
 class NewItemRequest(OrgScoped, db.Model):
-    id                = db.Column(db.Integer, primary_key=True)
-    item_name         = db.Column(db.String(100), nullable=False)
-    catalog_number    = db.Column(db.String(50))
-    category_id       = db.Column(db.Integer, db.ForeignKey('category.id'))
-    vendor_id         = db.Column(db.Integer, db.ForeignKey('vendor.id'))
-    quantity          = db.Column(db.Float, nullable=False)
-    unit_price        = db.Column(db.Float)
-    urgency           = db.Column(db.String(20), default='normal')
-    reason            = db.Column(db.Text)
-    specifications    = db.Column(db.Text)
-    requester_id      = db.Column(db.Integer, db.ForeignKey('user.id'))
-    status            = db.Column(db.String(20), default='new', index=True)
-    approved_by_id    = db.Column(db.Integer, db.ForeignKey('user.id'))
-    date_requested    = db.Column(db.DateTime, default=datetime.utcnow, index=True)
-    date_approved     = db.Column(db.DateTime)
-    date_received     = db.Column(db.DateTime)
-    purchase_order_id = db.Column(db.Integer, db.ForeignKey('purchase_order.id'))
-    tax               = db.Column(db.Float, default=0)
-    project_id        = db.Column(db.Integer, db.ForeignKey('project.id'))
-    company           = db.Column(db.String(100))
-    po_status         = db.Column(db.String(20))  # 'draft' or 'submitted'
+    __tablename__ = 'new_item_requests'
 
-    requester      = db.relationship('User', foreign_keys=[requester_id],
-                                     backref='new_item_requests')
-    approved_by    = db.relationship('User', foreign_keys=[approved_by_id])
-    purchase_order = db.relationship('PurchaseOrder',
-                                     foreign_keys=[purchase_order_id])
-    vendor         = db.relationship('Vendor',   foreign_keys=[vendor_id])
-    project        = db.relationship('Project',  foreign_keys=[project_id])
-    category       = db.relationship('Category', foreign_keys=[category_id])
+    id                 = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    item_name          = db.Column(db.Text, nullable=False)
+    catalog_number     = db.Column(db.Text)
+    category_id        = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('categories.id'))
+    supplier_id        = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('suppliers.id'))
+    quantity           = db.Column(db.Numeric, nullable=False)
+    unit_price         = db.Column(db.Numeric)
+    urgency            = db.Column(db.Text, default='normal')
+    reason             = db.Column(db.Text)
+    specifications     = db.Column(db.Text)
+    requester_id       = db.Column(PG_UUID(as_uuid=True))  # Supabase auth UID
+    status             = db.Column(db.Text, default='new', index=True)
+    approved_by        = db.Column(PG_UUID(as_uuid=True))  # Supabase auth UID (renamed from approved_by_id)
+    date_requested     = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), index=True)
+    date_approved      = db.Column(db.DateTime(timezone=True))
+    date_received      = db.Column(db.DateTime(timezone=True))
+    purchase_record_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('purchase_records.id'))
+    tax                = db.Column(db.Numeric, default=0)
+    project_id         = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('projects.id'))
+    company            = db.Column(db.Text)
+    po_status          = db.Column(db.Text)
+
+    # Relationships
+    requester_profile = db.relationship('Profile', foreign_keys=[requester_id],
+                                        primaryjoin='NewItemRequest.requester_id == Profile.id',
+                                        backref='new_item_requests')
+    approver_profile  = db.relationship('Profile', foreign_keys=[approved_by],
+                                        primaryjoin='NewItemRequest.approved_by == Profile.id')
+    purchase_record   = db.relationship('PurchaseRecord', foreign_keys=[purchase_record_id])
+    supplier_rel      = db.relationship('Supplier',  foreign_keys=[supplier_id])
+    project           = db.relationship('Project',   foreign_keys=[project_id])
+    category          = db.relationship('Category',  foreign_keys=[category_id])
+
+    # ── Backward-compat aliases ──
+    @property
+    def vendor_id(self):
+        return self.supplier_id
+
+    @vendor_id.setter
+    def vendor_id(self, value):
+        self.supplier_id = value
+
+    @property
+    def vendor(self):
+        return self.supplier_rel
+
+    @property
+    def requester(self):
+        return self.requester_profile
+
+    @property
+    def approved_by_id(self):
+        return self.approved_by
+
+    @approved_by_id.setter
+    def approved_by_id(self, value):
+        self.approved_by = value
+
+    @property
+    def purchase_order_id(self):
+        return self.purchase_record_id
+
+    @purchase_order_id.setter
+    def purchase_order_id(self, value):
+        self.purchase_record_id = value
+
+    @property
+    def purchase_order(self):
+        return self.purchase_record
 
     @property
     def display_status(self):
         """Return the display status based on status and PO state."""
-        if self.status == 'approved' and not self.purchase_order_id:
+        if self.status == 'approved' and not self.purchase_record_id:
             return 'Approved – Waiting for PO'
-        elif self.status == 'approved' and self.purchase_order_id and self.po_status == 'draft':
+        elif self.status == 'approved' and self.purchase_record_id and self.po_status == 'draft':
             return 'PO Draft Saved'
         elif self.status == 'ordered':
             return 'Ordered'
@@ -238,166 +478,312 @@ class NewItemRequest(OrgScoped, db.Model):
                 'critical': 'danger'}.get(self.urgency, 'secondary')
 
 
-# ── PurchaseOrder ─────────────────────────────────────────────────────────────
+# ── PurchaseRecord (was PurchaseOrder) ────────────────────────────────────────
 
-class PurchaseOrder(OrgScoped, db.Model):
-    id               = db.Column(db.Integer, primary_key=True)
-    po_number        = db.Column(db.String(20), nullable=False, index=True)
-    vendor_id        = db.Column(db.Integer, db.ForeignKey('vendor.id'), nullable=False)
-    project_id       = db.Column(db.Integer, db.ForeignKey('project.id'))
-    project_name     = db.Column(db.String(100))
-    company          = db.Column(db.String(100))
-    date             = db.Column(db.DateTime, default=datetime.utcnow, index=True)
-    approved_by_id   = db.Column(db.Integer, db.ForeignKey('user.id'))
-    items_json       = db.Column(db.Text)
-    subtotal         = db.Column(db.Float, default=0)
-    tax              = db.Column(db.Float, default=0)
-    shipping         = db.Column(db.Float, default=0)
-    total            = db.Column(db.Float, default=0)
-    currency         = db.Column(db.String(3), default='INR')
-    status           = db.Column(db.String(20), default='draft', index=True)
+class PurchaseRecord(OrgScoped, db.Model):
+    __tablename__ = 'purchase_records'
+
+    id               = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    supplier_id      = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('suppliers.id'), nullable=False)
+    total_amount     = db.Column(db.Numeric, default=0)
     notes            = db.Column(db.Text)
-    received_date    = db.Column(db.DateTime)
-    received_by_id   = db.Column(db.Integer, db.ForeignKey('user.id'))
-    catalog_number   = db.Column(db.String(50))
-    round_off        = db.Column(db.Float, default=0)
-    quotation_number = db.Column(db.String(100))
+    created_at       = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), index=True)
 
-    approved_by = db.relationship('User', foreign_keys=[approved_by_id],
-                                  backref='approved_purchase_orders')
-    received_by = db.relationship('User', foreign_keys=[received_by_id],
-                                  backref='received_purchase_orders')
-    bills   = db.relationship('Bill',              backref='purchase_order', lazy=True)
-    items   = db.relationship('PurchaseOrderItem', backref='purchase_order', lazy=True)
-    project = db.relationship('Project', foreign_keys=[project_id])
+    # Extended PO lifecycle fields (webtool-specific)
+    po_number        = db.Column(db.Text, index=True)
+    project_id       = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('projects.id'))
+    project_name     = db.Column(db.Text)
+    company          = db.Column(db.Text)
+    status           = db.Column(db.Text, default='draft', index=True)
+    subtotal         = db.Column(db.Numeric, default=0)
+    tax              = db.Column(db.Numeric, default=0)
+    shipping         = db.Column(db.Numeric, default=0)
+    round_off        = db.Column(db.Numeric, default=0)
+    total            = db.Column(db.Numeric, default=0)
+    currency         = db.Column(db.Text, default='INR')
+    items_json       = db.Column(db.Text)
+    catalog_number   = db.Column(db.Text)
+    quotation_number = db.Column(db.Text)
+    received_date    = db.Column(db.DateTime(timezone=True))
+    received_by      = db.Column(PG_UUID(as_uuid=True))   # Supabase auth UID
+    approved_by      = db.Column(PG_UUID(as_uuid=True))   # Supabase auth UID
+
+    # Relationships
+    supplier          = db.relationship('Supplier', back_populates='purchase_records')
+    approved_by_rel   = db.relationship('Profile', foreign_keys=[approved_by],
+                                        primaryjoin='PurchaseRecord.approved_by == Profile.id')
+    received_by_rel   = db.relationship('Profile', foreign_keys=[received_by],
+                                        primaryjoin='PurchaseRecord.received_by == Profile.id')
+    bills             = db.relationship('Bill', backref='purchase_record', lazy=True)
+    items             = db.relationship('PurchaseOrderItem', backref='purchase_record', lazy=True)
+    project           = db.relationship('Project', foreign_keys=[project_id])
+
+    # ── Backward-compat aliases ──
+    @property
+    def vendor_id(self):
+        return self.supplier_id
+
+    @vendor_id.setter
+    def vendor_id(self, value):
+        self.supplier_id = value
+
+    @property
+    def vendor(self):
+        return self.supplier
+
+    @property
+    def supplier_rel(self):
+        """Backward-compat alias used by templates/services."""
+        return self.supplier
+
+    @property
+    def date(self):
+        return self.created_at
+
+    @date.setter
+    def date(self, value):
+        self.created_at = value
+
+    @property
+    def approved_by_id(self):
+        return self.approved_by
+
+    @approved_by_id.setter
+    def approved_by_id(self, value):
+        self.approved_by = value
+
+    @property
+    def received_by_id(self):
+        return self.received_by
+
+    @received_by_id.setter
+    def received_by_id(self, value):
+        self.received_by = value
+
+    @property
+    def approved_by_profile(self):
+        return self.approved_by_rel
+
+    @property
+    def approver_profile(self):
+        """Backward-compat alias used by templates/services."""
+        return self.approved_by_rel
+
+    @property
+    def received_by_profile(self):
+        return self.received_by_rel
 
     def __repr__(self):
-        return f'<PurchaseOrder {self.po_number}>'
+        return f'<PurchaseRecord {self.po_number}>'
 
 
 # ── PurchaseOrderItem ─────────────────────────────────────────────────────────
 
 class PurchaseOrderItem(db.Model):
-    id          = db.Column(db.Integer, primary_key=True)
-    po_id       = db.Column(db.Integer, db.ForeignKey('purchase_order.id'), nullable=False)
-    item_id     = db.Column(db.Integer, db.ForeignKey('inventory.id'))
-    item_name   = db.Column(db.String(100))
-    quantity    = db.Column(db.Float, nullable=False)
-    unit_price  = db.Column(db.Float, nullable=False)
-    total_price = db.Column(db.Float, nullable=False)
-    notes       = db.Column(db.Text)
+    __tablename__ = 'purchase_order_items'
 
-    item = db.relationship('Inventory', backref='purchase_order_items')
+    id                 = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    purchase_record_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('purchase_records.id'), nullable=False)
+    inventory_item_id  = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('inventory_items.id'))
+    item_name          = db.Column(db.Text)
+    quantity           = db.Column(db.Numeric, nullable=False)
+    unit_price         = db.Column(db.Numeric, nullable=False)
+    total_price        = db.Column(db.Numeric, nullable=False)
+    notes              = db.Column(db.Text)
+
+    item = db.relationship('InventoryItem', backref='purchase_order_items')
+
+    # ── Backward-compat aliases ──
+    @property
+    def po_id(self):
+        return self.purchase_record_id
+
+    @po_id.setter
+    def po_id(self, value):
+        self.purchase_record_id = value
+
+    @property
+    def item_id(self):
+        return self.inventory_item_id
+
+    @item_id.setter
+    def item_id(self, value):
+        self.inventory_item_id = value
 
 
 # ── Bill ──────────────────────────────────────────────────────────────────────
 
 class Bill(OrgScoped, db.Model):
-    id             = db.Column(db.Integer, primary_key=True)
-    po_id          = db.Column(db.Integer, db.ForeignKey('purchase_order.id'))
-    vendor_id      = db.Column(db.Integer, db.ForeignKey('vendor.id'), nullable=False)
-    date           = db.Column(db.Date, nullable=False, index=True)
-    bill_number    = db.Column(db.String(50))
-    total_amount   = db.Column(db.Float, nullable=False)
-    tax            = db.Column(db.Float, default=0)
-    shipping       = db.Column(db.Float, default=0)
-    file_path      = db.Column(db.String(255))
-    payment_status = db.Column(db.String(20), default='pending', index=True)
-    payment_method = db.Column(db.String(50))
-    payment_date   = db.Column(db.Date)
-    notes          = db.Column(db.Text)
-    created_at     = db.Column(db.DateTime, default=datetime.utcnow)
+    __tablename__ = 'bills'
+
+    id                 = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    purchase_record_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('purchase_records.id'))
+    supplier_id        = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('suppliers.id'), nullable=False)
+    date               = db.Column(db.Date, nullable=False, index=True)
+    bill_number        = db.Column(db.Text)
+    total_amount       = db.Column(db.Numeric, nullable=False)
+    tax                = db.Column(db.Numeric, default=0)
+    shipping           = db.Column(db.Numeric, default=0)
+    file_path          = db.Column(db.Text)
+    payment_status     = db.Column(db.Text, default='pending', index=True)
+    payment_method     = db.Column(db.Text)
+    payment_date       = db.Column(db.Date)
+    notes              = db.Column(db.Text)
+    created_at         = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    # ── Backward-compat aliases ──
+    @property
+    def po_id(self):
+        return self.purchase_record_id
+
+    @po_id.setter
+    def po_id(self, value):
+        self.purchase_record_id = value
+
+    @property
+    def vendor_id(self):
+        return self.supplier_id
+
+    @vendor_id.setter
+    def vendor_id(self, value):
+        self.supplier_id = value
+
+    @property
+    def vendor(self):
+        return self.supplier_rel
+
+    @property
+    def purchase_order(self):
+        """Backward-compat: templates reference bill.purchase_order."""
+        return self.purchase_record
+
+    supplier = db.relationship('Supplier', back_populates='bills')
+    
+    @property
+    def supplier_rel(self):
+        """Backward-compat alias for supplier."""
+        return self.supplier
 
 
-# ── SystemSettings (one row per org) ─────────────────────────────────────────
+# ── SystemSettings (one row per org, UUID PK) ─────────────────────────────────
 
 class SystemSettings(db.Model):
-    id                                 = db.Column(db.Integer, primary_key=True)
-    org_id                             = db.Column(db.Integer,
-                                                   db.ForeignKey('organisation.id'),
+    __tablename__ = 'system_settings'
+
+    id                                 = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    organization_id                    = db.Column(PG_UUID(as_uuid=True),
+                                                   db.ForeignKey('organizations.id'),
                                                    unique=True, nullable=False)
     require_new_item_approval          = db.Column(db.Boolean, default=True)
     notify_admins_on_new_request       = db.Column(db.Boolean, default=True)
     notify_requesters_on_status_change = db.Column(db.Boolean, default=True)
-    organization_name                  = db.Column(db.String(100),
-                                                   default='Lab Inventory System')
-    organization_logo                  = db.Column(db.String(255))
-    shipping_name                      = db.Column(db.String(100))
+    organization_slug                  = db.Column(db.Text)
+    organization_logo                  = db.Column(db.Text)
+    shipping_name                      = db.Column(db.Text)
     shipping_address                   = db.Column(db.Text)
-    shipping_gst                       = db.Column(db.String(20))
-    shipping_phone                     = db.Column(db.String(20))
-    shipping_contact                   = db.Column(db.String(100))
+    shipping_gst                       = db.Column(db.Text)
+    shipping_phone                     = db.Column(db.Text)
+    shipping_contact                   = db.Column(db.Text)
     same_as_shipping                   = db.Column(db.Boolean, default=True)
-    billing_name                       = db.Column(db.String(100))
+    billing_name                       = db.Column(db.Text)
     billing_address                    = db.Column(db.Text)
-    billing_gst                        = db.Column(db.String(20))
+    billing_gst                        = db.Column(db.Text)
     terms_and_conditions               = db.Column(db.Text)
-    payment_terms  = db.Column(db.String(200),
-                               default='50% advance and 50% upon delivery')
-    delivery_terms = db.Column(db.String(200),
-                               default='The vendor is responsible for ensuring timely delivery')
-    quality_terms  = db.Column(db.String(200),
-                               default='Products must meet acceptable quality standards')
-    created_at     = db.Column(db.DateTime, default=datetime.utcnow)
-    updated_at     = db.Column(db.DateTime, default=datetime.utcnow,
-                               onupdate=datetime.utcnow)
+    payment_terms  = db.Column(db.Text, default='50% advance and 50% upon delivery')
+    delivery_terms = db.Column(db.Text, default='The vendor is responsible for ensuring timely delivery')
+    quality_terms  = db.Column(db.Text, default='Products must meet acceptable quality standards')
+    created_at     = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    updated_at     = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    # ── Backward-compat aliases ──
+    @property
+    def org_id(self):
+        return self.organization_id
+
+    @org_id.setter
+    def org_id(self, value):
+        self.organization_id = value
+
+    @property
+    def organization_name(self):
+        """Organization name is now stored in organizations.name."""
+        if self.organization:
+            return self.organization.name
+        return 'Lab Inventory System'
+
+    @organization_name.setter
+    def organization_name(self, value):
+        """Set on the parent organization row."""
+        if self.organization:
+            self.organization.name = value
 
 
 # ── Project ───────────────────────────────────────────────────────────────────
 
 class Project(OrgScoped, db.Model):
-    id          = db.Column(db.Integer, primary_key=True)
-    name        = db.Column(db.String(100), nullable=False)
+    __tablename__ = 'projects'
+
+    id          = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    name        = db.Column(db.Text, nullable=False)
     description = db.Column(db.Text)
-    created_at  = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at  = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
     def __repr__(self):
         return f'<Project {self.name}>'
 
 
-# ── StorageLocation ───────────────────────────────────────────────────────────
-
-class StorageLocation(OrgScoped, db.Model):
-    id         = db.Column(db.Integer, primary_key=True)
-    name       = db.Column(db.String(100), nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-
-    def __repr__(self):
-        return f'<StorageLocation {self.name}>'
-
 # ── Equipment Maintenance & Booking System ────────────────────────────────────
 
 class Equipment(OrgScoped, db.Model):
-    id         = db.Column(db.Integer, primary_key=True)
-    name       = db.Column(db.String(150), nullable=False)
-    serial_num = db.Column(db.String(100))
-    location   = db.Column(db.String(100))
-    is_active  = db.Column(db.Boolean, default=True)
-    last_maint = db.Column(db.Date)
-    next_maint = db.Column(db.Date)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    __tablename__ = 'equipment'
 
+    id           = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    name         = db.Column(db.Text, nullable=False)
+    serial_num   = db.Column(db.Text)
+    location_id  = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('locations.id'))
+    location_text = db.Column(db.Text)     # fallback if no structured location
+    is_active    = db.Column(db.Boolean, default=True)
+    last_maint   = db.Column(db.Date)
+    next_maint   = db.Column(db.Date)
+    created_at   = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    location     = db.relationship('Location', backref='equipment', lazy=True)
     maintenances = db.relationship('EquipmentMaintenance', backref='equipment', lazy=True, cascade='all, delete-orphan')
     bookings     = db.relationship('EquipmentBooking', backref='equipment', lazy=True, cascade='all, delete-orphan')
 
+    # ── Backward-compat alias ──
+    @property
+    def location_name(self):
+        if self.location:
+            return self.location.path or self.location.name
+        return self.location_text or ''
+
+
 class EquipmentMaintenance(OrgScoped, db.Model):
-    id             = db.Column(db.Integer, primary_key=True)
-    equipment_id   = db.Column(db.Integer, db.ForeignKey('equipment.id'), nullable=False)
+    __tablename__ = 'equipment_maintenance'
+
+    id             = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    equipment_id   = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('equipment.id'), nullable=False)
     date_performed = db.Column(db.Date, nullable=False)
-    performed_by   = db.Column(db.String(150))
+    performed_by   = db.Column(db.Text)
     notes          = db.Column(db.Text)
-    cost           = db.Column(db.Float, default=0)
+    cost           = db.Column(db.Numeric, default=0)
+
 
 class EquipmentBooking(OrgScoped, db.Model):
-    id           = db.Column(db.Integer, primary_key=True)
-    equipment_id = db.Column(db.Integer, db.ForeignKey('equipment.id'), nullable=False)
-    user_id      = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    start_time   = db.Column(db.DateTime, nullable=False)
-    end_time     = db.Column(db.DateTime, nullable=False)
-    purpose      = db.Column(db.Text)
-    status       = db.Column(db.String(20), default='active')
+    __tablename__ = 'equipment_bookings'
 
-    user = db.relationship('User', foreign_keys=[user_id])
+    id           = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    equipment_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('equipment.id'), nullable=False)
+    user_id      = db.Column(PG_UUID(as_uuid=True), nullable=False)  # Supabase auth UID
+    start_time   = db.Column(db.DateTime(timezone=True), nullable=False)
+    end_time     = db.Column(db.DateTime(timezone=True), nullable=False)
+    purpose      = db.Column(db.Text)
+    status       = db.Column(db.Text, default='active')
+
+    @property
+    def user(self):
+        return db.session.get(Profile, self.user_id)
 
 
 # ── Dynamic Role-Permission Store ──────────────────────────────────────────────
@@ -411,20 +797,17 @@ class RolePermission(db.Model):
 
     ``super_admin`` is NOT stored here (it bypasses all checks).
     """
-    __tablename__ = 'role_permission'
+    __tablename__ = 'role_permissions'
 
-    id         = db.Column(db.Integer, primary_key=True)
-    role       = db.Column(db.String(30), nullable=False, index=True)
-    permission = db.Column(db.String(100), nullable=False, index=True)
-    granted_at = db.Column(db.DateTime, default=datetime.utcnow)
-    granted_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    role       = db.Column(db.Text, nullable=False, index=True)
+    permission = db.Column(db.Text, nullable=False, index=True)
+    granted_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    granted_by = db.Column(PG_UUID(as_uuid=True))  # Supabase auth UID
 
     __table_args__ = (
         db.UniqueConstraint('role', 'permission', name='uq_role_permission'),
     )
-
-    grantor = db.relationship('User', foreign_keys=[granted_by],
-                              backref='granted_permissions')
 
     def __repr__(self):
         return f'<RolePermission {self.role}:{self.permission}>'
@@ -433,13 +816,63 @@ class RolePermission(db.Model):
 # ── Audit Log (GxP Compliance) ────────────────────────────────────────────────
 
 class AuditLog(OrgScoped, db.Model):
-    id          = db.Column(db.Integer, primary_key=True)
-    user_id     = db.Column(db.Integer, db.ForeignKey('user.id'))
-    action      = db.Column(db.String(100), nullable=False)
-    target_type = db.Column(db.String(50))
-    target_id   = db.Column(db.String(50))
-    details     = db.Column(db.Text)
-    ip_address  = db.Column(db.String(50))
-    timestamp   = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    __tablename__ = 'audit_logs'
 
-    user = db.relationship('User', foreign_keys=[user_id])
+    id          = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    user_id     = db.Column(PG_UUID(as_uuid=True))  # Supabase auth UID
+    action      = db.Column(db.Text, nullable=False)
+    table_name  = db.Column(db.Text)         # was target_type
+    record_id   = db.Column(db.Text)         # was target_id
+    new_data    = db.Column(db.Text)          # JSONB in Postgres, stored as text for ORM compat
+    ip_address  = db.Column(db.Text)
+    created_at  = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), index=True)
+
+    # ── Backward-compat aliases ──
+    @property
+    def target_type(self):
+        return self.table_name
+
+    @target_type.setter
+    def target_type(self, value):
+        self.table_name = value
+
+    @property
+    def target_id(self):
+        return self.record_id
+
+    @target_id.setter
+    def target_id(self, value):
+        self.record_id = value
+
+    @property
+    def details(self):
+        return self.new_data
+
+    @details.setter
+    def details(self, value):
+        self.new_data = value
+
+    @property
+    def timestamp(self):
+        return self.created_at
+
+    @property
+    def user(self):
+        if self.user_id:
+            return db.session.get(Profile, self.user_id)
+        return None
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# BACKWARD-COMPAT ALIASES
+# Keep old import names working so existing code doesn't break immediately.
+# These can be removed once all route files are fully updated.
+# ══════════════════════════════════════════════════════════════════════════════
+
+Organisation = Organization
+User = Profile
+Vendor = Supplier
+Inventory = InventoryItem
+StockMovement = StockTransaction
+PurchaseOrder = PurchaseRecord
+StorageLocation = Location

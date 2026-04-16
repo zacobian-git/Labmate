@@ -28,22 +28,22 @@
                     
                     <div class="row mb-3">
                         <div class="col-md-6">
-                            <label for="vendor_id" class="form-label">Vendor</label>
-                            {{ form.vendor_id(class="form-select", id="vendor_id") }}
-                            {% if form.vendor_id.errors %}
+                            <label for="supplier_id" class="form-label">Supplier</label>
+                            {{ form.supplier_id(class="form-select", id="supplier_id") }}
+                            {% if form.supplier_id.errors %}
                                 <div class="text-danger">
-                                    {% for error in form.vendor_id.errors %}
+                                    {% for error in form.supplier_id.errors %}
                                         {{ error }}
                                     {% endfor %}
                                 </div>
                             {% endif %}
                         </div>
                         <div class="col-md-6">
-                            <label for="po_id" class="form-label">Related Purchase Order (Optional)</label>
-                            {{ form.po_id(class="form-select", id="po_id") }}
-                            {% if form.po_id.errors %}
+                            <label for="purchase_record_id" class="form-label">Related Purchase Order (Optional)</label>
+                            {{ form.purchase_record_id(class="form-select", id="purchase_record_id") }}
+                            {% if form.purchase_record_id.errors %}
                                 <div class="text-danger">
-                                    {% for error in form.po_id.errors %}
+                                    {% for error in form.purchase_record_id.errors %}
                                         {{ error }}
                                     {% endfor %}
                                 </div>
@@ -196,12 +196,12 @@
             todayHighlight: true
         });
         
-        // Filter purchase orders by selected vendor
-        $("#vendor_id").change(function() {
-            var vendorId = $(this).val();
-            if (vendorId) {
-                $.getJSON("/get_purchase_orders?vendor_id=" + vendorId, function(data) {
-                    var $poSelect = $("#po_id");
+        // Filter purchase orders by selected supplier
+        $("#supplier_id").change(function() {
+            var supplierId = $(this).val();
+            if (supplierId) {
+                $.getJSON("/get_purchase_orders?supplier_id=" + supplierId, function(data) {
+                    var $poSelect = $("#purchase_record_id");
                     $poSelect.empty();
                     $poSelect.append($('<option>', {value: 0, text: 'None'}));
                     $.each(data, function(index, po) {
@@ -212,7 +212,7 @@
                     });
                 });
             } else {
-                $("#po_id").empty().append($('<option>', {value: 0, text: 'None'}));
+                $("#purchase_record_id").empty().append($('<option>', {value: 0, text: 'None'}));
             }
         });
         
@@ -230,7 +230,7 @@
         // Trigger change on page load
         $("#payment_status").trigger("change");
         // Trigger change on page load in case of form re-render
-        $("#vendor_id").trigger("change");
+        $("#supplier_id").trigger("change");
     });
 </script>
 {% endblock %}

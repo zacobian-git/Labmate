@@ -2,13 +2,14 @@
 Super-admin panel — accessible only to users with role='super_admin'.
 Manages organisations across the entire platform.
 """
+import uuid
 from functools import wraps
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
-from flask_login import current_user, login_required
+from app.auth import current_user, login_required
 
 from app.extensions import db
-from app.models import Organisation, SystemSettings, User
+from app.models import Organization, Profile
 
 superadmin_bp = Blueprint('superadmin', __name__, url_prefix='/superadmin')
 
@@ -27,8 +28,8 @@ def super_admin_required(f):
 @login_required
 @super_admin_required
 def dashboard():
-    orgs  = Organisation.query.order_by(Organisation.name).all()
-    users = User.query.count()
+    orgs  = Organization.query.order_by(Organization.name).all()
+    users = Profile.query.count()
     return render_template('superadmin/dashboard.html', orgs=orgs, total_users=users)
 
 
@@ -36,15 +37,15 @@ def dashboard():
 @login_required
 @super_admin_required
 def organisations():
-    orgs = Organisation.query.order_by(Organisation.name).all()
+    orgs = Organization.query.order_by(Organization.name).all()
     return render_template('superadmin/organisations.html', orgs=orgs)
 
 
-@superadmin_bp.route('/organisations/<int:org_id>/toggle', methods=['POST'])
+@superadmin_bp.route('/organisations/<uuid:org_id>/toggle', methods=['POST'])
 @login_required
 @super_admin_required
 def toggle_org(org_id):
-    org = Organisation.query.get_or_404(org_id)
+    org = Organization.query.get_or_404(org_id)
     org.is_active = not org.is_active
     db.session.commit()
     state = 'activated' if org.is_active else 'suspended'
@@ -56,5 +57,5 @@ def toggle_org(org_id):
 @login_required
 @super_admin_required
 def all_users():
-    users = User.query.order_by(User.org_id, User.name).all()
+    users = Profile.query.order_by(Profile.organization_id, Profile.full_name).all()
     return render_template('superadmin/users.html', users=users)

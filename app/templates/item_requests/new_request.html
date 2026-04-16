@@ -15,9 +15,9 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
-                                    {{ form.item_name.label(class="form-label fw-bold") }}
-                                    {{ form.item_name(class="form-control form-control-lg", placeholder="Enter item name", required=True) }}
-                                    {% for error in form.item_name.errors %}
+                                    {{ form.name.label(class="form-label fw-bold") }}
+                                    {{ form.name(class="form-control form-control-lg", placeholder="Enter item name", required=True) }}
+                                    {% for error in form.name.errors %}
                                         <div class="text-danger small">{{ error }}</div>
                                     {% endfor %}
                                 </div>
@@ -42,9 +42,9 @@
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
-                                    {{ form.vendor_id.label(class="form-label fw-bold") }}
-                                    {{ form.vendor_id(class="form-select form-select-lg", required=True) }}
-                                    {% for error in form.vendor_id.errors %}
+                                    {{ form.supplier_id.label(class="form-label fw-bold") }}
+                                    {{ form.supplier_id(class="form-select form-select-lg", required=True) }}
+                                    {% for error in form.supplier_id.errors %}
                                         <div class="text-danger small">{{ error }}</div>
                                     {% endfor %}
                                 </div>

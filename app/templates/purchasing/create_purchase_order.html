@@ -90,16 +90,16 @@
                             <small class="form-text text-muted">Auto-generated</small>
                         </div>
                         <div class="col-md-4">
-                            <label for="vendor_id" class="form-label">Vendor</label>
+                            <label for="supplier_id" class="form-label">Supplier</label>
                             <div class="input-group select2-input-group">
-                                {{ form.vendor_id(class="form-select") }}
-                                <button type="button" class="btn btn-outline-primary px-3" data-bs-toggle="modal" data-bs-target="#addVendorModal" title="Add New Vendor">
+                                {{ form.supplier_id(class="form-select") }}
+                                <button type="button" class="btn btn-outline-primary px-3" data-bs-toggle="modal" data-bs-target="#addSupplierModal" title="Add New Supplier">
                                     <i class="fas fa-plus"></i>
                                 </button>
                             </div>
-                            {% if form.vendor_id.errors %}
-                                <div class="text-danger mt-1">
-                                    {% for error in form.vendor_id.errors %}
+                            {% if form.supplier_id.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.supplier_id.errors %}
                                         {{ error }}
                                     {% endfor %}
                                 </div>
@@ -285,11 +285,11 @@
 </form>
 
 <!-- Add Vendor Modal -->
-<div class="modal fade" id="addVendorModal" tabindex="-1" aria-labelledby="addVendorModalLabel" aria-hidden="true">
+<div class="modal fade" id="addSupplierModal" tabindex="-1" aria-labelledby="addSupplierModalLabel" aria-hidden="true">
   <div class="modal-dialog">
     <div class="modal-content glassmorphism">
       <div class="modal-header border-bottom-0">
-        <h5 class="modal-title fw-bold" id="addVendorModalLabel"><i class="fas fa-building text-primary me-2"></i>Add Vendor</h5>
+        <h5 class="modal-title fw-bold" id="addSupplierModalLabel"><i class="fas fa-building text-primary me-2"></i>Add Supplier</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
@@ -642,11 +642,11 @@
                     saveVenBtn.disabled = false;
                     saveVenBtn.innerHTML = 'Save Vendor';
                     if (data.status === 'success') {
-                        const sel = document.getElementById('vendor_id');
+                        const sel = document.getElementById('supplier_id');
                         const opt = new Option(data.vendor.name, data.vendor.id, true, true);
                         sel.appendChild(opt);
                         if($(sel).data('select2')) { $(sel).trigger('change'); }
-                        bootstrap.Modal.getInstance(document.getElementById('addVendorModal')).hide();
+                        bootstrap.Modal.getInstance(document.getElementById('addSupplierModal')).hide();
                         document.getElementById('addVendorForm').reset();
                     } else { alert(data.message || 'Error occurred'); }
                 })

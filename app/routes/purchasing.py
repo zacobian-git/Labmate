@@ -7,17 +7,17 @@ from io import BytesIO
 
 from flask import (Blueprint, current_app, flash, g, jsonify,
                    redirect, render_template, request, send_file, url_for)
-from flask_login import current_user, login_required
+from app.auth import current_user, login_required
 from werkzeug.utils import secure_filename
 
 from app.decorators import permission_required, roles_required
 from app.extensions import db
 from app.forms import BillForm, PurchaseOrderForm, VendorForm
-from app.models import (Bill, Inventory, Project, PurchaseOrder,
-                        PurchaseOrderItem, StockMovement, SystemSettings, Vendor)
+from app.models import (Bill, InventoryItem, Project, PurchaseRecord,
+                        StockTransaction, SystemSettings, Supplier)
 from app.rbac import P
 
-purchasing_bp = Blueprint('purchasing', __name__)
+purchasing_bp = Blueprint('purchasing', __name__, url_prefix='/purchasing')
 
 
 def _oid():
@@ -30,7 +30,7 @@ def _oid():
 @login_required
 def vendors():
     return render_template('purchasing/vendors.html',
-                           vendors=Vendor.for_org(_oid()).order_by(Vendor.name).all())
+                           vendors=Supplier.for_org(_oid()).order_by(Supplier.name).all())
 
 
 @purchasing_bp.route('/vendors/add', methods=['GET', 'POST'])
@@ -39,56 +39,56 @@ def vendors():
 def add_vendor():
     form = VendorForm()
     if form.validate_on_submit():
-        if Vendor.for_org(_oid()).filter(
-                db.func.lower(Vendor.name) == form.name.data.strip().lower()).first():
-            flash('A vendor with this name already exists.', 'warning')
+        if Supplier.for_org(_oid()).filter(
+                db.func.lower(Supplier.name) == form.name.data.strip().lower()).first():
+            flash('A supplier with this name already exists.', 'warning')
             return render_template('purchasing/add_vendor.html', form=form)
-        db.session.add(Vendor(
-            org_id=_oid(), name=form.name.data,
+        db.session.add(Supplier(
+            organization_id=_oid(), name=form.name.data,
             contact_person=form.contact_person.data, email=form.email.data,
             phone=form.phone.data, address=form.address.data, gst_no=form.gst_no.data))
-        db.session.commit(); flash('Vendor added.', 'success')
+        db.session.commit(); flash('Supplier added.', 'success')
         return redirect(url_for('purchasing.vendors'))
     return render_template('purchasing/add_vendor.html', form=form)
 
 
-@purchasing_bp.route('/vendors/view/<int:vendor_id>')
+@purchasing_bp.route('/vendors/view/<uuid:vendor_id>')
 @login_required
 def view_vendor(vendor_id):
     return render_template('purchasing/view_vendor.html',
-                           vendor=Vendor.for_org(_oid()).filter_by(id=vendor_id).first_or_404())
+                           vendor=Supplier.for_org(_oid()).filter_by(id=vendor_id).first_or_404())
 
 
-@purchasing_bp.route('/vendors/items/<int:vendor_id>')
+@purchasing_bp.route('/vendors/items/<uuid:vendor_id>')
 @login_required
 def view_vendor_items(vendor_id):
-    vendor = Vendor.for_org(_oid()).filter_by(id=vendor_id).first_or_404()
+    vendor = Supplier.for_org(_oid()).filter_by(id=vendor_id).first_or_404()
     return render_template('purchasing/vendor_items.html', vendor=vendor,
-                           items=Inventory.for_org(_oid()).filter_by(vendor_id=vendor_id).all())
+                           items=InventoryItem.for_org(_oid()).filter_by(supplier_id=vendor_id).all())
 
 
-@purchasing_bp.route('/vendors/edit/<int:vendor_id>', methods=['GET', 'POST'])
+@purchasing_bp.route('/vendors/edit/<uuid:vendor_id>', methods=['GET', 'POST'])
 @login_required
 @permission_required(P.VENDOR_EDIT)
 def edit_vendor(vendor_id):
-    vendor = Vendor.for_org(_oid()).filter_by(id=vendor_id).first_or_404()
+    vendor = Supplier.for_org(_oid()).filter_by(id=vendor_id).first_or_404()
     form   = VendorForm(obj=vendor)
     if form.validate_on_submit():
         vendor.name = form.name.data; vendor.contact_person = form.contact_person.data
         vendor.email = form.email.data; vendor.phone = form.phone.data
         vendor.address = form.address.data; vendor.gst_no = form.gst_no.data
-        db.session.commit(); flash('Vendor updated.', 'success')
+        db.session.commit(); flash('Supplier updated.', 'success')
         return redirect(url_for('purchasing.vendors'))
     return render_template('purchasing/edit_vendor.html', form=form, vendor=vendor)
 
 
-@purchasing_bp.route('/vendors/delete/<int:vendor_id>', methods=['POST'])
+@purchasing_bp.route('/vendors/delete/<uuid:vendor_id>', methods=['POST'])
 @login_required
 @permission_required(P.VENDOR_DELETE)
 def delete_vendor(vendor_id):
-    vendor = Vendor.for_org(_oid()).filter_by(id=vendor_id).first_or_404()
+    vendor = Supplier.for_org(_oid()).filter_by(id=vendor_id).first_or_404()
     db.session.delete(vendor); db.session.commit()
-    flash('Vendor deleted.', 'success')
+    flash('Supplier deleted.', 'success')
     return redirect(url_for('purchasing.vendors'))
 
 
@@ -97,38 +97,39 @@ def delete_vendor(vendor_id):
 @purchasing_bp.route('/purchase-orders')
 @login_required
 def purchase_orders():
+    org_id = _oid()
     return render_template('purchasing/purchase_order.html',
-        purchase_orders=PurchaseOrder.for_org(_oid()).order_by(PurchaseOrder.date.desc()).all(),
-        vendors=Vendor.for_org(_oid()).all())
+        purchase_orders=PurchaseRecord.for_org(org_id).order_by(PurchaseRecord.created_at.desc()).all(),
+        vendors=Supplier.for_org(org_id).all())
 
 
 @purchasing_bp.route('/purchase-orders/create', defaults={'vendor_id': None}, methods=['GET', 'POST'])
-@purchasing_bp.route('/purchase-orders/create/<int:vendor_id>', methods=['GET', 'POST'])
+@purchasing_bp.route('/purchase-orders/create/<uuid:vendor_id>', methods=['GET', 'POST'])
 @login_required
 @permission_required(P.PO_CREATE)
 def create_purchase_order(vendor_id=None):
     from app.models import NewItemRequest
-    
+    org_id = _oid()
     form = PurchaseOrderForm()
     if vendor_id:
-        v = Vendor.for_org(_oid()).filter_by(id=vendor_id).first_or_404()
-        form.vendor_id.choices = [(v.id, v.name)]; form.vendor_id.data = v.id
+        v = Supplier.for_org(org_id).filter_by(id=vendor_id).first_or_404()
+        form.supplier_id.choices = [(str(v.id), v.name)]; form.supplier_id.data = str(v.id)
     else:
-        form.vendor_id.choices = [(v.id, v.name)
-                                  for v in Vendor.for_org(_oid()).order_by(Vendor.name).all()]
-    form.project_id.choices = ([(0, 'Select Project')] +
-                                [(p.id, p.name) for p in Project.for_org(_oid()).all()])
+        form.supplier_id.choices = [(str(v.id), v.name)
+                                  for v in Supplier.for_org(org_id).order_by(Supplier.name).all()]
+    form.project_id.choices = ([("0", 'Select Project')] +
+                                [(str(p.id), p.name) for p in Project.for_org(org_id).all()])
     if not form.po_number.data:
         now = datetime.now()
         form.po_number.data = (f'PO-{now.strftime("%Y%m")}-'
-                               f'{PurchaseOrder.for_org(_oid()).count() + 1:04d}')
+                               f'{PurchaseRecord.for_org(org_id).count() + 1:04d}')
     
     # Get request_ids from query params (for batch PO creation)
     request_ids_str = request.args.get('request_ids', '')
     request_ids = []
     if request_ids_str:
         try:
-            request_ids = [int(r) for r in request_ids_str.split(',') if r.strip().isdigit()]
+            request_ids = [uuid.UUID(r.strip()) for r in request_ids_str.split(',') if r.strip()]
         except Exception:
             pass
     
@@ -136,27 +137,35 @@ def create_purchase_order(vendor_id=None):
         items_data, subtotal, tax = _parse_po_items(request.form)
         shipping  = float(form.shipping.data or 0)
         round_off = float(request.form.get('round_off', 0) or 0)
-        db.session.add(PurchaseOrder(
-            org_id=_oid(), po_number=form.po_number.data,
-            vendor_id=form.vendor_id.data,
-            project_id=form.project_id.data if form.project_id.data != 0 else None,
-            project_name=form.project_name.data, company=form.company.data,
-            date=form.date.data, approved_by_id=current_user.id,
-            items_json=json.dumps(items_data), subtotal=subtotal, tax=tax,
-            shipping=shipping, total=subtotal + tax + shipping + round_off,
-            round_off=round_off, status='draft', notes=form.notes.data,
+        db.session.add(PurchaseRecord(
+            organization_id=org_id, 
+            po_number=form.po_number.data,
+            supplier_id=uuid.UUID(form.supplier_id.data),
+            project_id=uuid.UUID(form.project_id.data) if form.project_id.data != "0" else None,
+            project_name=form.project_name.data, 
+            company=form.company.data,
+            created_at=form.date.data, 
+            approved_by=current_user.id,
+            items_json=json.dumps(items_data), 
+            subtotal=subtotal, 
+            tax=tax,
+            shipping=shipping, 
+            total_amount=subtotal + tax + shipping + round_off,
+            round_off=round_off, 
+            status='draft', 
+            notes=form.notes.data,
             catalog_number=form.catalog_number.data,
             quotation_number=form.quotation_number.data,
         ))
         db.session.commit()
-        po = PurchaseOrder.for_org(_oid()).order_by(PurchaseOrder.id.desc()).first()
+        po = PurchaseRecord.for_org(org_id).order_by(PurchaseRecord.created_at.desc()).first()
         
         # Link item requests to this PO
         if request_ids:
-            item_requests = NewItemRequest.for_org(_oid()).filter(
+            item_requests = NewItemRequest.for_org(org_id).filter(
                 NewItemRequest.id.in_(request_ids)).all()
             for req in item_requests:
-                req.purchase_order_id = po.id
+                req.purchase_record_id = po.id
                 req.po_status = 'draft'
             db.session.commit()
         
@@ -176,53 +185,61 @@ def create_purchase_order(vendor_id=None):
             flash('Purchase order saved as draft.', 'success')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po.id))
     return render_template('purchasing/create_purchase_order.html',
-                           form=form, inventory_items=Inventory.for_org(_oid()).all())
+                           form=form, inventory_items=InventoryItem.for_org(org_id).all())
 
 
-@purchasing_bp.route('/purchase-orders/view/<int:po_id>')
+@purchasing_bp.route('/purchase-orders/view/<uuid:po_id>')
 @login_required
 def view_purchase_order(po_id):
-    po = PurchaseOrder.for_org(_oid()).filter_by(id=po_id).first_or_404()
+    po = PurchaseRecord.for_org(_oid()).filter_by(id=po_id).first_or_404()
     return render_template('purchasing/view_purchase_order.html', po=po,
                            items=json.loads(po.items_json) if po.items_json else [])
 
 
-@purchasing_bp.route('/purchase-orders/edit/<int:po_id>', methods=['GET', 'POST'])
+@purchasing_bp.route('/purchase-orders/edit/<uuid:po_id>', methods=['GET', 'POST'])
 @login_required
 @permission_required(P.PO_EDIT)
 def edit_purchase_order(po_id):
-    po = PurchaseOrder.for_org(_oid()).filter_by(id=po_id).first_or_404()
+    org_id = _oid()
+    po = PurchaseRecord.for_org(org_id).filter_by(id=po_id).first_or_404()
     if po.status != 'draft':
         flash('Only draft purchase orders can be edited.', 'danger')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
     form = PurchaseOrderForm(obj=po)
-    form.vendor_id.choices  = [(v.id, v.name) for v in Vendor.for_org(_oid()).all()]
-    form.project_id.choices = ([(0, 'Select Project')] +
-                                [(p.id, p.name) for p in Project.for_org(_oid()).all()])
+    form.supplier_id.choices  = [(str(v.id), v.name) for v in Supplier.for_org(org_id).all()]
+    form.project_id.choices = ([("0", 'Select Project')] +
+                                [(str(p.id), p.name) for p in Project.for_org(org_id).all()])
+    
+    # Manual form population for select fields that were int or renamed
+    if request.method == 'GET':
+        form.supplier_id.data = str(po.supplier_id)
+        form.project_id.data = str(po.project_id) if po.project_id else "0"
+        form.date.data = po.created_at
+
     po_items = json.loads(po.items_json) if po.items_json else []
     if form.validate_on_submit():
         items_data, subtotal, tax = _parse_po_items(request.form)
         shipping  = float(form.shipping.data or 0)
         round_off = float(request.form.get('round_off', 0) or 0)
-        po.vendor_id = form.vendor_id.data
-        po.project_id = form.project_id.data if form.project_id.data != 0 else None
+        po.supplier_id = uuid.UUID(form.supplier_id.data)
+        po.project_id = uuid.UUID(form.project_id.data) if form.project_id.data != "0" else None
         po.project_name = form.project_name.data; po.company = form.company.data
-        po.date = form.date.data; po.catalog_number = form.catalog_number.data
+        po.created_at = form.date.data; po.catalog_number = form.catalog_number.data
         po.quotation_number = form.quotation_number.data; po.shipping = shipping
         po.notes = form.notes.data  # status stays 'draft' — changed via send/cancel actions
         po.items_json = json.dumps(items_data); po.subtotal = subtotal; po.tax = tax
-        po.total = subtotal + tax + shipping + round_off
+        po.total_amount = subtotal + tax + shipping + round_off
         db.session.commit(); flash('Purchase order updated.', 'success')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
     return render_template('purchasing/edit_purchase_order.html',
                            form=form, po=po, po_items=po_items)
 
 
-@purchasing_bp.route('/purchase-orders/delete/<int:po_id>', methods=['POST'])
+@purchasing_bp.route('/purchase-orders/delete/<uuid:po_id>', methods=['POST'])
 @login_required
 @permission_required(P.PO_DELETE)
 def delete_purchase_order(po_id):
-    po = PurchaseOrder.for_org(_oid()).filter_by(id=po_id).first_or_404()
+    po = PurchaseRecord.for_org(_oid()).filter_by(id=po_id).first_or_404()
     if po.status != 'draft':
         flash('Only draft purchase orders can be deleted.', 'danger')
         return redirect(url_for('purchasing.purchase_orders'))
@@ -230,7 +247,9 @@ def delete_purchase_order(po_id):
         flash('Cannot delete — purchase order has associated bills.', 'danger')
         return redirect(url_for('purchasing.purchase_orders'))
     try:
-        PurchaseOrderItem.query.filter_by(po_id=po_id).delete()
+        # PurchaseOrderItem doesn't have OrgScoped, but purchase_record_id is enough
+        from app.models import PurchaseOrderItem
+        PurchaseOrderItem.query.filter_by(purchase_record_id=po_id).delete()
         db.session.delete(po); db.session.commit()
         flash('Purchase order deleted.', 'success')
     except Exception as e:
@@ -240,22 +259,23 @@ def delete_purchase_order(po_id):
     return redirect(url_for('purchasing.purchase_orders'))
 
 
-@purchasing_bp.route('/purchase-orders/download/<int:po_id>')
+@purchasing_bp.route('/purchase-orders/download/<uuid:po_id>')
 @login_required
 def download_po_pdf(po_id):
-    po       = PurchaseOrder.for_org(_oid()).filter_by(id=po_id).first_or_404()
-    settings = SystemSettings.query.filter_by(org_id=_oid()).first()
+    org_id = _oid()
+    po       = PurchaseRecord.for_org(org_id).filter_by(id=po_id).first_or_404()
+    settings = SystemSettings.query.filter_by(organization_id=org_id).first()
     from app.services.pdf import generate_enhanced_po_pdf
     buffer = generate_enhanced_po_pdf(po, settings, return_data=True)
     return send_file(buffer, as_attachment=True,
                      download_name=f'PO_{po.po_number}.pdf', mimetype='application/pdf')
 
 
-@purchasing_bp.route('/purchase-orders/send/<int:po_id>', methods=['POST'])
+@purchasing_bp.route('/purchase-orders/send/<uuid:po_id>', methods=['POST'])
 @login_required
 @permission_required(P.PO_EDIT)
 def send_purchase_order(po_id):
-    po = PurchaseOrder.for_org(_oid()).filter_by(id=po_id).first_or_404()
+    po = PurchaseRecord.for_org(_oid()).filter_by(id=po_id).first_or_404()
     if po.status != 'draft':
         flash('Only draft purchase orders can be sent.', 'warning')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
@@ -273,10 +293,10 @@ def send_purchase_order(po_id):
     return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
 
 
-@purchasing_bp.route('/purchase-orders/cancel/<int:po_id>', methods=['POST'])
+@purchasing_bp.route('/purchase-orders/cancel/<uuid:po_id>', methods=['POST'])
 @login_required
 def cancel_purchase_order(po_id):
-    po = PurchaseOrder.for_org(_oid()).filter_by(id=po_id).first_or_404()
+    po = PurchaseRecord.for_org(_oid()).filter_by(id=po_id).first_or_404()
     if po.status not in ('draft', 'sent'):
         flash('Only draft or sent purchase orders can be cancelled.', 'warning')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
@@ -286,28 +306,30 @@ def cancel_purchase_order(po_id):
     return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
 
 
-@purchasing_bp.route('/purchase-orders/receive/<int:po_id>')
+@purchasing_bp.route('/purchase-orders/receive/<uuid:po_id>')
 @login_required
 @permission_required(P.PO_RECEIVE)
 def mark_po_received(po_id):
-    po = PurchaseOrder.for_org(_oid()).filter_by(id=po_id).first_or_404()
+    org_id = _oid()
+    po = PurchaseRecord.for_org(org_id).filter_by(id=po_id).first_or_404()
     if po.status != 'sent':
         flash('Only sent purchase orders can be marked as received.', 'warning')
         return redirect(url_for('purchasing.purchase_orders'))
     po.status = 'received'; po.received_date = datetime.utcnow()
-    po.received_by_id = current_user.id
+    po.received_by = current_user.id
     if po.items_json:
         for item_data in json.loads(po.items_json):
-            inv = Inventory.for_org(_oid()).filter_by(
-                id=item_data.get('item_id')).first()
+            item_id = item_data.get('item_id')
+            if not item_id: continue
+            inv = InventoryItem.for_org(org_id).filter_by(id=uuid.UUID(str(item_id))).first()
             if inv:
                 qty = float(item_data.get('quantity', 0))
-                inv.quantity_in_stock += qty
-                db.session.add(StockMovement(
-                    org_id=_oid(), item_id=inv.id, change_type='add', quantity=qty,
-                    user_id=current_user.id, reason=f'Received from PO #{po.po_number}',
-                    approved=True, approved_by_id=current_user.id))
-    db.session.commit()
+                inv.quantity += qty
+                db.session.add(StockTransaction(
+                    organization_id=org_id, inventory_item_id=inv.id, type='inbound', quantity=qty,
+                    performed_by=current_user.id, reason=f'Received from PO #{po.po_number}',
+                    approved=True, approved_by=current_user.id))
+        db.session.commit()
     flash('Purchase order marked as received and inventory updated.', 'success')
     return redirect(url_for('purchasing.purchase_orders'))
 
@@ -315,13 +337,14 @@ def mark_po_received(po_id):
 @purchasing_bp.route('/purchase-orders/api')
 @login_required
 def get_purchase_orders_api():
+    org_id = _oid()
     vendor_id = request.args.get('vendor_id')
     if not vendor_id:
         return jsonify([])
-    pos = PurchaseOrder.for_org(_oid()).filter_by(vendor_id=vendor_id).order_by(
-        PurchaseOrder.date.desc()).all()
-    return jsonify([{'id': po.id, 'po_number': po.po_number,
-                     'date': po.date.strftime('%Y-%m-%d')} for po in pos])
+    pos = PurchaseRecord.for_org(org_id).filter_by(supplier_id=uuid.UUID(vendor_id)).order_by(
+        PurchaseRecord.created_at.desc()).all()
+    return jsonify([{'id': str(po.id), 'po_number': po.po_number,
+                     'date': po.created_at.strftime('%Y-%m-%d')} for po in pos])
 
 
 # ── Bills ─────────────────────────────────────────────────────────────────────
@@ -329,24 +352,25 @@ def get_purchase_orders_api():
 @purchasing_bp.route('/bills')
 @login_required
 def bills():
-    all_bills = Bill.for_org(_oid()).order_by(Bill.date.desc()).all()
+    org_id = _oid()
+    all_bills = Bill.for_org(org_id).order_by(Bill.date.desc()).all()
 
     # Pending = sum of (PO total - bill amount) for bills linked to a PO
     # Falls back to bill amount for bills with no linked PO and pending payment status
     po_pending = sum(
-        max(b.purchase_order.total - b.total_amount, 0)
-        for b in all_bills if b.purchase_order
+        max(b.purchase_record.total_amount - b.total_amount, 0)
+        for b in all_bills if b.purchase_record
     )
     non_po_pending = sum(
         b.total_amount for b in all_bills
-        if not b.purchase_order and b.payment_status == 'pending'
+        if not b.purchase_record and b.payment_status == 'pending'
     )
-    total_po_amount   = sum(b.purchase_order.total for b in all_bills if b.purchase_order)
-    total_billed      = sum(b.total_amount for b in all_bills if b.purchase_order)
+    total_po_amount   = sum(b.purchase_record.total_amount for b in all_bills if b.purchase_record)
+    total_billed      = sum(b.total_amount for b in all_bills if b.purchase_record)
 
     return render_template('purchasing/bills.html',
         bills=all_bills,
-        vendors=Vendor.for_org(_oid()).all(),
+        vendors=Supplier.for_org(org_id).all(),
         pending_amount=po_pending + non_po_pending,
         paid_amount=sum(b.total_amount for b in all_bills if b.payment_status == 'paid'),
         total_po_amount=total_po_amount,
@@ -357,16 +381,18 @@ def bills():
 @purchasing_bp.route('/bills/add', methods=['GET', 'POST'])
 @login_required
 def add_bill():
+    org_id = _oid()
     form    = BillForm()
-    vendors = Vendor.for_org(_oid()).order_by(Vendor.name).all()
-    pos     = PurchaseOrder.for_org(_oid()).order_by(PurchaseOrder.date.desc()).all()
-    form.vendor_id.choices = [(v.id, v.name) for v in vendors]
-    form.po_id.choices     = ([(0, 'None')] +
-                               [(po.id, f'{po.po_number} - {po.vendor.name}') for po in pos])
+    vendors = Supplier.for_org(org_id).order_by(Supplier.name).all()
+    pos     = PurchaseRecord.for_org(org_id).order_by(PurchaseRecord.created_at.desc()).all()
+    form.supplier_id.choices = [(str(v.id), v.name) for v in vendors]
+    form.purchase_record_id.choices = ([("0", 'None')] +
+                                [(str(po.id), f'{po.po_number} - {po.supplier.name}') for po in pos])
     if form.validate_on_submit():
         db.session.add(Bill(
-            org_id=_oid(), vendor_id=form.vendor_id.data,
-            po_id=form.po_id.data if form.po_id.data and form.po_id.data > 0 else None,
+            organization_id=org_id, 
+            supplier_id=uuid.UUID(form.supplier_id.data),
+            purchase_record_id=uuid.UUID(form.purchase_record_id.data) if form.purchase_record_id.data and form.purchase_record_id.data != "0" else None,
             date=form.date.data, bill_number=form.bill_number.data,
             total_amount=form.total_amount.data, tax=form.tax.data,
             shipping=form.shipping.data, payment_status=form.payment_status.data,
@@ -380,30 +406,36 @@ def add_bill():
                            form=form, vendors=vendors, purchase_orders=pos)
 
 
-@purchasing_bp.route('/bills/view/<int:bill_id>')
+@purchasing_bp.route('/bills/view/<uuid:bill_id>')
 @login_required
 def view_bill(bill_id):
     return render_template('purchasing/view_bill.html',
                            bill=Bill.for_org(_oid()).filter_by(id=bill_id).first_or_404())
 
 
-@purchasing_bp.route('/bills/edit/<int:bill_id>', methods=['GET', 'POST'])
+@purchasing_bp.route('/bills/edit/<uuid:bill_id>', methods=['GET', 'POST'])
 @login_required
 def edit_bill(bill_id):
-    bill = Bill.for_org(_oid()).filter_by(id=bill_id).first_or_404()
+    org_id = _oid()
+    bill = Bill.for_org(org_id).filter_by(id=bill_id).first_or_404()
     form = BillForm(obj=bill)
-    form.vendor_id.choices = [(v.id, v.name) for v in Vendor.for_org(_oid()).all()]
-    form.po_id.choices     = ([(0, 'None')] +
-                               [(po.id, f'PO-{po.po_number} ({po.date.strftime("%Y-%m-%d")})')
-                                for po in PurchaseOrder.for_org(_oid()).order_by(
-                                    PurchaseOrder.date.desc()).all()])
+    form.supplier_id.choices = [(str(v.id), v.name) for v in Supplier.for_org(org_id).all()]
+    form.purchase_record_id.choices     = ([("0", 'None')] +
+                                [(str(po.id), f'PO-{po.po_number} ({po.created_at.strftime("%Y-%m-%d")})')
+                                 for po in PurchaseRecord.for_org(org_id).order_by(
+                                     PurchaseRecord.created_at.desc()).all()])
+    
+    if request.method == 'GET':
+        form.supplier_id.data = str(bill.supplier_id)
+        form.purchase_record_id.data = str(bill.purchase_record_id) if bill.purchase_record_id else "0"
+
     if form.validate_on_submit():
         if form.bill_file.data:
             if bill.file_path and os.path.exists(bill.file_path):
                 os.remove(bill.file_path)
             bill.file_path = _save_bill_file(form.bill_file.data)
-        bill.vendor_id = form.vendor_id.data
-        bill.po_id = form.po_id.data if form.po_id.data and form.po_id.data > 0 else None
+        bill.supplier_id = uuid.UUID(form.supplier_id.data)
+        bill.purchase_record_id = uuid.UUID(form.purchase_record_id.data) if form.purchase_record_id.data and form.purchase_record_id.data != "0" else None
         bill.date = form.date.data; bill.bill_number = form.bill_number.data
         bill.total_amount = form.total_amount.data; bill.tax = form.tax.data
         bill.shipping = form.shipping.data; bill.payment_status = form.payment_status.data
@@ -417,7 +449,7 @@ def edit_bill(bill_id):
     return render_template('purchasing/edit_bill.html', form=form, bill=bill)
 
 
-@purchasing_bp.route('/bills/delete/<int:bill_id>', methods=['POST'])
+@purchasing_bp.route('/bills/delete/<uuid:bill_id>', methods=['POST'])
 @login_required
 @roles_required('admin')
 def delete_bill(bill_id):
@@ -429,7 +461,7 @@ def delete_bill(bill_id):
     return redirect(url_for('purchasing.bills'))
 
 
-@purchasing_bp.route('/bills/download/<int:bill_id>')
+@purchasing_bp.route('/bills/download/<uuid:bill_id>')
 @login_required
 def download_bill_file(bill_id):
     bill = Bill.for_org(_oid()).filter_by(id=bill_id).first_or_404()
@@ -446,16 +478,17 @@ def download_bill_file(bill_id):
 @login_required
 @permission_required(P.REPORT_FINANCIAL)
 def financial_dashboard():
-    all_bills = Bill.for_org(_oid()).all()
-    vendors   = Vendor.for_org(_oid()).all()
-    pos       = PurchaseOrder.for_org(_oid()).all()
+    org_id = _oid()
+    all_bills = Bill.for_org(org_id).all()
+    vendors   = Supplier.for_org(org_id).all()
+    pos       = PurchaseRecord.for_org(org_id).all()
     paid_count = sum(1 for b in all_bills if b.payment_status == 'paid')
 
     # Correct pending: PO total - bill amount (per bill with a linked PO)
-    po_pending     = sum(max(b.purchase_order.total - b.total_amount, 0)
-                         for b in all_bills if b.purchase_order)
+    po_pending     = sum(max(b.purchase_record.total_amount - b.total_amount, 0)
+                         for b in all_bills if b.purchase_record)
     non_po_pending = sum(b.total_amount for b in all_bills
-                         if not b.purchase_order and b.payment_status == 'pending')
+                         if not b.purchase_record and b.payment_status == 'pending')
     pending_amount = po_pending + non_po_pending
     paid_amount    = sum(b.total_amount for b in all_bills if b.payment_status == 'paid')
     total_expenses = sum(b.total_amount for b in all_bills)
@@ -478,9 +511,9 @@ def financial_dashboard():
         paid_count=paid_count, pending_count=len(all_bills) - paid_count,
         months=months, monthly_expenses=monthly_expenses,
         vendor_names=[v.name for v in vendors],
-        vendor_expenses=[sum(po.total for po in pos if po.vendor_id == v.id)
+        vendor_expenses=[sum(po.total_amount for po in pos if po.supplier_id == v.id)
                          for v in vendors],
-        recent_bills=Bill.for_org(_oid()).order_by(Bill.date.desc()).limit(10).all(),
+        recent_bills=Bill.for_org(org_id).order_by(Bill.date.desc()).limit(10).all(),
         vendors=vendors)
 
 
@@ -489,39 +522,41 @@ def financial_dashboard():
 @purchasing_bp.route('/projects', methods=['GET'])
 @login_required
 def projects():
-    return jsonify([{'id': p.id, 'name': p.name}
+    return jsonify([{'id': str(p.id), 'name': p.name}
                     for p in Project.for_org(_oid()).order_by(Project.name).all()])
 
 
 @purchasing_bp.route('/projects/add', methods=['POST'])
 @login_required
 def add_project():
+    org_id = _oid()
     data = request.json if request.is_json else request.form
     name = data.get('name', '').strip()
     if not name:
         return jsonify({'success': False, 'message': 'Project name required'}), 400
-    if Project.for_org(_oid()).filter_by(name=name).first():
+    if Project.for_org(org_id).filter_by(name=name).first():
         return jsonify({'success': False, 'message': 'Project already exists'}), 400
-    project = Project(org_id=_oid(), name=name,
+    project = Project(organization_id=org_id, name=name,
                       description=data.get('description', ''))
     db.session.add(project); db.session.commit()
-    return jsonify({'success': True, 'id': project.id, 'name': project.name})
+    return jsonify({'success': True, 'id': str(project.id), 'name': project.name})
 
 @purchasing_bp.route('/api/vendors/add', methods=['POST'])
 @login_required
 @permission_required(P.VENDOR_CREATE)
 def api_add_vendor():
+    org_id = _oid()
     data = request.get_json()
     name = (data.get('name') or '').strip()
     if not name:
-        return jsonify({'status': 'error', 'message': 'Vendor name required'}), 400
+        return jsonify({'status': 'error', 'message': 'Supplier name required'}), 400
         
-    existing = Vendor.for_org(_oid()).filter_by(name=name).first()
+    existing = Supplier.for_org(org_id).filter_by(name=name).first()
     if existing:
-        return jsonify({'status': 'error', 'message': 'Vendor already exists'}), 400
+        return jsonify({'status': 'error', 'message': 'Supplier already exists'}), 400
         
-    vendor = Vendor(
-        org_id=_oid(), name=name,
+    vendor = Supplier(
+        organization_id=org_id, name=name,
         contact_person=data.get('contact_person'),
         email=data.get('email'), phone=data.get('phone')
     )
@@ -530,7 +565,7 @@ def api_add_vendor():
     
     return jsonify({
         'status': 'success',
-        'vendor': {'id': vendor.id, 'name': vendor.name}
+        'vendor': {'id': str(vendor.id), 'name': vendor.name}
     })
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -540,13 +575,14 @@ def _parse_po_items(form_data):
     for key in form_data:
         if key.startswith('items[') and key.endswith('][item_id]'):
             idx   = key.split('[')[1].split(']')[0]
+            item_id_raw = form_data.get(f'items[{idx}][item_id]')
             qty   = float(form_data.get(f'items[{idx}][quantity]', 0))
             price = float(form_data.get(f'items[{idx}][unit_price]', 0))
             tax_r = float(form_data.get(f'items[{idx}][tax]', 0))
             sub   = qty * price; item_tax = sub * tax_r / 100
             subtotal += sub; tax_total += item_tax
             items_data.append({
-                'item_id':       form_data.get(f'items[{idx}][item_id]'),
+                'item_id':       str(uuid.UUID(item_id_raw)) if item_id_raw and item_id_raw != 'None' else None,
                 'item_name':     form_data.get(f'items[{idx}][item_name]'),
                 'catalog_number':form_data.get(f'items[{idx}][catalog_number]'),
                 'company':       form_data.get(f'items[{idx}][company]', ''),

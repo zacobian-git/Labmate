@@ -5,12 +5,12 @@
 {% block content %}
 <div class="row mb-4">
     <div class="col-md-12">
-        <h2>Edit Inventory Item: {{ item.item_name }}</h2>
+        <h2>Edit Inventory Item: {{ item.name }}</h2>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
                 <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
                 <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}">{{ item.item_name }}</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}">{{ item.name }}</a></li>
                 <li class="breadcrumb-item active">Edit</li>
             </ol>
         </nav>
@@ -29,11 +29,11 @@
                     
                     <div class="row mb-3">
                         <div class="col-md-6">
-                            <label for="item_name" class="form-label">Item Name</label>
-                            {{ form.item_name(class="form-control", placeholder="Enter item name", value=item.item_name) }}
-                            {% if form.item_name.errors %}
+                            <label for="name" class="form-label">Item Name</label>
+                            {{ form.name(class="form-control", placeholder="Enter item name", value=item.name) }}
+                            {% if form.name.errors %}
                                 <div class="text-danger">
-                                    {% for error in form.item_name.errors %}
+                                    {% for error in form.name.errors %}
                                         {{ error }}
                                     {% endfor %}
                                 </div>
@@ -70,16 +70,16 @@
                             {% endif %}
                         </div>
                         <div class="col-md-6">
-                            <label for="vendor_id" class="form-label">Vendor</label>
+                            <label for="supplier_id" class="form-label">Supplier</label>
                             <div class="input-group select2-input-group">
-                                {{ form.vendor_id(class="form-select") }}
-                                <button type="button" class="btn btn-outline-primary px-3" data-bs-toggle="modal" data-bs-target="#addVendorModal" title="Add New Vendor">
+                                {{ form.supplier_id(class="form-select") }}
+                                <button type="button" class="btn btn-outline-primary px-3" data-bs-toggle="modal" data-bs-target="#addSupplierModal" title="Add New Supplier">
                                     <i class="fas fa-plus"></i>
                                 </button>
                             </div>
-                            {% if form.vendor_id.errors %}
+                            {% if form.supplier_id.errors %}
                                 <div class="text-danger mt-1">
-                                    {% for error in form.vendor_id.errors %}
+                                    {% for error in form.supplier_id.errors %}
                                         {{ error }}
                                     {% endfor %}
                                 </div>
@@ -89,11 +89,11 @@
                     
                     <div class="row mb-3">
                         <div class="col-md-4">
-                            <label for="quantity_in_stock" class="form-label">Quantity in Stock</label>
-                            {{ form.quantity_in_stock(class="form-control", placeholder="Enter quantity", value=item.quantity_in_stock) }}
-                            {% if form.quantity_in_stock.errors %}
+                            <label for="quantity" class="form-label">Quantity</label>
+                            {{ form.quantity(class="form-control", placeholder="Enter quantity", value=item.quantity) }}
+                            {% if form.quantity.errors %}
                                 <div class="text-danger">
-                                    {% for error in form.quantity_in_stock.errors %}
+                                    {% for error in form.quantity.errors %}
                                         {{ error }}
                                     {% endfor %}
                                 </div>
@@ -247,11 +247,11 @@
 </div>
 
 <!-- Add Vendor Modal -->
-<div class="modal fade" id="addVendorModal" tabindex="-1" aria-labelledby="addVendorModalLabel" aria-hidden="true">
+<div class="modal fade" id="addSupplierModal" tabindex="-1" aria-labelledby="addSupplierModalLabel" aria-hidden="true">
   <div class="modal-dialog">
     <div class="modal-content glassmorphism">
       <div class="modal-header border-bottom-0">
-        <h5 class="modal-title fw-bold" id="addVendorModalLabel"><i class="fas fa-building text-primary me-2"></i>Add Vendor</h5>
+        <h5 class="modal-title fw-bold" id="addSupplierModalLabel"><i class="fas fa-building text-primary me-2"></i>Add Supplier</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
@@ -296,7 +296,7 @@
     document.addEventListener('DOMContentLoaded', function() {
         // Set the selected values for category, vendor, and chemical settings
         document.getElementById('category_id').value = '{{ item.category_id }}';
-        document.getElementById('vendor_id').value = '{{ item.vendor_id }}';
+        document.getElementById('supplier_id').value = '{{ item.supplier_id }}';
         
         {% if item.hazard_flags %}
         document.getElementById('hazard_flags').value = '{{ item.hazard_flags }}';
@@ -365,11 +365,11 @@
                 saveVenBtn.disabled = false;
                 saveVenBtn.innerHTML = 'Save Vendor';
                 if (data.status === 'success') {
-                    const sel = document.getElementById('vendor_id');
+                    const sel = document.getElementById('supplier_id');
                     const opt = new Option(data.vendor.name, data.vendor.id, true, true);
                     sel.appendChild(opt);
                     if($(sel).data('select2')) { $(sel).trigger('change'); }
-                    bootstrap.Modal.getInstance(document.getElementById('addVendorModal')).hide();
+                    bootstrap.Modal.getInstance(document.getElementById('addSupplierModal')).hide();
                     document.getElementById('addVendorForm').reset();
                 } else { alert(data.message || 'Error occurred'); }
             })

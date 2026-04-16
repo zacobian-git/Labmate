@@ -21,11 +21,11 @@
         <tbody>
             {% for item in inventory_items %}
             <tr>
-                <td>{{ item.item_name }}</td>
+                <td>{{ item.name }}</td>
                 <td>{{ item.catalog_number }}</td>
                 <td>{{ item.category.name if item.category else '' }}</td>
-                <td>{{ item.vendor.name if item.vendor else '' }}</td>
-                <td>{{ item.quantity_in_stock }}</td>
+                <td>{{ item.supplier.name if item.supplier else '' }}</td>
+                <td>{{ item.quantity }}</td>
                 <td>{{ item.min_stock_alert }}</td>
                 <td>
                     <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#requestModal{{ item.id }}">
@@ -37,7 +37,7 @@
                         <div class="modal-content">
                           <form method="post" action="{{ url_for('inventory.request_low_stock_item', item_id=item.id) }}">
                             <div class="modal-header">
-                              <h5 class="modal-title" id="requestModalLabel{{ item.id }}">Request Item: {{ item.item_name }}</h5>
+                              <h5 class="modal-title" id="requestModalLabel{{ item.id }}">Request Item: {{ item.name }}</h5>
                               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                             </div>
                             <div class="modal-body">
@@ -45,7 +45,7 @@
                                 <div class="col-md-6">
                                   <div class="mb-3">
                                     <label for="item_name{{ item.id }}" class="form-label">Item Name</label>
-                                    <input type="text" class="form-control" id="item_name{{ item.id }}" name="item_name" value="{{ item.item_name }}" required>
+                                    <input type="text" class="form-control" id="item_name{{ item.id }}" name="name" value="{{ item.name }}" required>
                                   </div>
                                 </div>
                                 <div class="col-md-6">
@@ -67,8 +67,8 @@
                                 <div class="col-md-6">
                                   <div class="mb-3">
                                     <label class="form-label">Vendor</label>
-                                    <input type="text" class="form-control" value="{{ item.vendor.name if item.vendor else '' }}" readonly>
-                                    <input type="hidden" name="vendor_id" value="{{ item.vendor_id }}">
+                                    <input type="text" class="form-control" value="{{ item.supplier.name if item.supplier else '' }}" readonly>
+                                    <input type="hidden" name="supplier_id" value="{{ item.supplier_id }}">
                                   </div>
                                 </div>
                               </div>
@@ -121,7 +121,7 @@
                               
                               <div class="mb-3">
                                 <label for="reason{{ item.id }}" class="form-label">Reason</label>
-                                <textarea class="form-control" id="reason{{ item.id }}" name="reason" rows="2" required>Low stock (current: {{ item.quantity_in_stock }})</textarea>
+                                    <textarea class="form-control" id="reason{{ item.id }}" name="reason" rows="2" required>Low stock (current: {{ item.quantity }})</textarea>
                               </div>
                               
                               <div class="mb-3">

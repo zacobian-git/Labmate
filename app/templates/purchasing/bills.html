@@ -205,7 +205,7 @@
         {% for bill in bills %}
         <tr
           class="bill-row"
-          data-search="{{ (bill.bill_number or '') | lower }} {{ (bill.vendor.name if bill.vendor else '') | lower }} {{ (bill.purchase_order.po_number if bill.purchase_order else '') | lower }}"
+          data-search="{{ (bill.bill_number or '') | lower }} {{ (bill.supplier.name if bill.supplier else '') | lower }} {{ (bill.purchase_order.po_number if bill.purchase_order else '') | lower }}"
           data-status="{{ bill.payment_status }}"
         >
           <td style="color:#94a3b8; font-size:.75rem;">{{ bill.id }}</td>
@@ -218,7 +218,7 @@
           </td>
 
           <td>
-            <div style="font-weight:600; color:#1e293b;">{{ bill.vendor.name if bill.vendor else '—' }}</div>
+            <div style="font-weight:600; color:#1e293b;">{{ bill.supplier.name if bill.supplier else '—' }}</div>
           </td>
 
           <td>

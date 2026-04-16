@@ -40,16 +40,16 @@ class CategoryForm(FlaskForm):
 
 
 class InventoryForm(FlaskForm):
-    item_name        = StringField('Item Name',       validators=[DataRequired()])
+    name             = StringField('Item Name',       validators=[DataRequired()])
     catalog_number   = StringField('Catalog Number')
-    category_id      = SelectField('Category',        coerce=int, validators=[DataRequired()])
-    vendor_id        = SelectField('Vendor',          coerce=int, validators=[DataRequired()])
-    quantity_in_stock = FloatField('Quantity in Stock', default=0)
+    category_id      = SelectField('Category',        coerce=str, validators=[DataRequired()])
+    supplier_id      = SelectField('Supplier',        coerce=str, validators=[DataRequired()])
+    quantity         = FloatField('Quantity',        default=0)
     pack_size        = StringField('Pack Size')
-    location         = StringField('Storage Location', validators=[Optional()])
+    location_id      = SelectField('Storage Location', coerce=str, validators=[Optional()])
     unit_price       = FloatField('Unit Price',        validators=[Optional()])
     expiry_date      = DateField('Expiry Date', format='%Y-%m-%d', validators=[Optional()])
-    min_stock_alert  = FloatField('Minimum Stock Alert', default=5)
+    min_stock_level  = FloatField('Min Stock Level',  default=5)
     notes            = TextAreaField('Notes')
     company          = StringField('Company',          validators=[Optional()])
     
@@ -76,6 +76,19 @@ class InventoryForm(FlaskForm):
 
     submit           = SubmitField('Save Item')
 
+    # Backward-compat aliases used by legacy routes/templates
+    @property
+    def item_name(self):
+        return self.name
+
+    @property
+    def min_stock_alert(self):
+        return self.min_stock_level
+
+    @property
+    def location(self):
+        return self.location_id
+
 
 class StockMovementForm(FlaskForm):
     quantity = FloatField('Quantity', validators=[DataRequired()])
@@ -84,29 +97,37 @@ class StockMovementForm(FlaskForm):
 
 
 class VendorForm(FlaskForm):
-    name           = StringField('Vendor Name', validators=[DataRequired()])
+    name           = StringField('Supplier Name', validators=[DataRequired()])
     contact_person = StringField('Contact Person')
     email          = StringField('Email', validators=[Optional(), Email()])
     phone          = StringField('Phone')
     address        = TextAreaField('Address')
     gst_no         = StringField('GST No.')
-    submit         = SubmitField('Save Vendor')
+    submit         = SubmitField('Save Supplier')
+
+
+# Backward-compat alias
+SupplierForm = VendorForm
 
 
 class PurchaseOrderForm(FlaskForm):
     po_number        = StringField('PO Number', render_kw={'readonly': True})
-    vendor_id        = SelectField('Vendor',  coerce=int, validators=[DataRequired()])
+    supplier_id      = SelectField('Supplier',  coerce=str, validators=[DataRequired()])
     date             = DateField('Date', format='%Y-%m-%d', default=date.today)
-    project_id       = SelectField('Project', coerce=int, validators=[Optional()])
+    project_id       = SelectField('Project', coerce=str, validators=[Optional()])
     project_name     = StringField('Project/Department')
     company          = StringField('Company')
     status           = SelectField('Status', choices=[
-        ('draft', 'Draft'), ('sent', 'Sent'),
-        ('received', 'Received'), ('cancelled', 'Cancelled'),
+        ('draft', 'Draft'), 
+        ('approved', 'Approved'),
+        ('submitted', 'Submitted'),
+        ('received', 'Received'), 
+        ('cancelled', 'Cancelled'),
     ], default='draft')
     subtotal         = FloatField('Subtotal (₹)', default=0)
     tax              = FloatField('Tax (₹)',      default=0)
     shipping         = FloatField('Shipping (₹)', default=0)
+    round_off        = FloatField('Round Off (₹)', default=0)
     total            = FloatField('Total (₹)',    default=0)
     currency         = SelectField('Currency', choices=[('INR', 'Indian Rupees')], default='INR')
     notes            = TextAreaField('Notes')
@@ -116,10 +137,10 @@ class PurchaseOrderForm(FlaskForm):
 
 
 class NewItemRequestForm(FlaskForm):
-    item_name      = StringField('Item Name',     validators=[DataRequired()])
+    name           = StringField('Item Name',     validators=[DataRequired()])
     catalog_number = StringField('Catalog Number')
-    category_id    = SelectField('Category',      coerce=int, validators=[DataRequired()])
-    vendor_id      = SelectField('Vendor',        coerce=int, validators=[DataRequired()])
+    category_id    = SelectField('Category',      coerce=str, validators=[DataRequired()])
+    supplier_id    = SelectField('Supplier',      coerce=str, validators=[DataRequired()])
     quantity       = FloatField('Quantity',        validators=[DataRequired(), NumberRange(min=0.1)])
     unit_price     = FloatField('Estimated Unit Price', validators=[Optional()])
     tax            = FloatField('Estimated Tax (%)',    validators=[Optional(), NumberRange(min=0, max=100)], default=0)
@@ -129,20 +150,29 @@ class NewItemRequestForm(FlaskForm):
     ], default='normal')
     reason         = TextAreaField('Reason for Request', validators=[DataRequired()])
     specifications = TextAreaField('Item Specifications')
-    project_id     = SelectField('Project', coerce=int, validators=[Optional()])
+    project_id     = SelectField('Project', coerce=str, validators=[Optional()])
     company        = StringField('Company')
     submit         = SubmitField('Submit Request')
+
+    # Backward-compat alias used by request routes
+    @property
+    def item_name(self):
+        return self.name
 
 
 class BillForm(FlaskForm):
     bill_number    = StringField('Bill/Invoice Number')
-    vendor_id      = SelectField('Vendor',          coerce=int, validators=[DataRequired()])
-    po_id          = SelectField('Purchase Order',  coerce=int, validators=[Optional()], choices=[])
+    supplier_id    = SelectField('Supplier',       coerce=str, validators=[DataRequired()])
+    purchase_record_id = SelectField('Purchase Record',  coerce=str, validators=[Optional()], choices=[])
     date           = DateField('Date', format='%Y-%m-%d', default=date.today, validators=[DataRequired()])
     total_amount   = FloatField('Total Amount',     validators=[DataRequired()])
     tax            = FloatField('Tax',    default=0)
     shipping       = FloatField('Shipping', default=0)
-    payment_status = SelectField('Payment Status', choices=[('pending', 'Pending'), ('paid', 'Paid')], default='pending')
+    payment_status = SelectField('Payment Status', choices=[
+        ('pending', 'Pending'), 
+        ('partial', 'Partial'), 
+        ('paid', 'Paid')
+    ], default='pending')
     payment_method = StringField('Payment Method')
     payment_date   = DateField('Payment Date', format='%Y-%m-%d', validators=[Optional()])
     notes          = TextAreaField('Notes')

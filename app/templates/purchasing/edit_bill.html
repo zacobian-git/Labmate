@@ -27,20 +27,20 @@
                     {{ form.hidden_tag() }}
                     <div class="row mb-3">
                         <div class="col-md-6">
-                            <label for="vendor_id" class="form-label">Vendor</label>
-                            {{ form.vendor_id(class="form-select", id="vendor_id") }}
-                            {% if form.vendor_id.errors %}
+                            <label for="supplier_id" class="form-label">Supplier</label>
+                            {{ form.supplier_id(class="form-select", id="supplier_id") }}
+                            {% if form.supplier_id.errors %}
                                 <div class="text-danger">
-                                    {% for error in form.vendor_id.errors %}{{ error }}{% endfor %}
+                                    {% for error in form.supplier_id.errors %}{{ error }}{% endfor %}
                                 </div>
                             {% endif %}
                         </div>
                         <div class="col-md-6">
-                            <label for="po_id" class="form-label">Related Purchase Order (Optional)</label>
-                            {{ form.po_id(class="form-select", id="po_id") }}
-                            {% if form.po_id.errors %}
+                            <label for="purchase_record_id" class="form-label">Related Purchase Order (Optional)</label>
+                            {{ form.purchase_record_id(class="form-select", id="purchase_record_id") }}
+                            {% if form.purchase_record_id.errors %}
                                 <div class="text-danger">
-                                    {% for error in form.po_id.errors %}{{ error }}{% endfor %}
+                                    {% for error in form.purchase_record_id.errors %}{{ error }}{% endfor %}
                                 </div>
                             {% endif %}
                         </div>

@@ -1,31 +1,28 @@
 """
-Configuration — single source of truth is DATABASE_URL in .env
+Configuration — Supabase-era LabMate.
+
+DATABASE_URL points directly to the Supabase PostgreSQL instance.
+Supabase-specific env vars: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
 """
 import os
 from datetime import timedelta
+from dotenv import load_dotenv
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+load_dotenv(os.path.join(_ROOT, '.env'))
 
 # ── Database URL ───────────────────────────────────────────────────────────────
 def _db_url() -> str:
     url = os.environ.get('DATABASE_URL', '').strip()
     if not url:
-        url = f'sqlite:///{os.path.join(_ROOT, "instance", "lab_inventory.db")}'
-    elif url.startswith('sqlite:///') and not url.startswith('sqlite:////'):
-        relative = url[len('sqlite:///'):]
-        url = f'sqlite:///{os.path.join(_ROOT, relative)}'
+        raise ValueError("DATABASE_URL environment variable is required. Please set it in your .env file to point to your Supabase PostgreSQL database.")
+    
     if url.startswith('postgres://'):
         url = url.replace('postgres://', 'postgresql://', 1)
     return url
 
 # ── Engine options — auto-tuned per dialect ────────────────────────────────────
 def _engine_opts() -> dict:
-    url = _db_url()
-    if url.startswith('sqlite'):
-        return {
-            'pool_pre_ping': True,
-            'connect_args':  {'check_same_thread': False, 'timeout': 30},
-        }
     return {
         'pool_pre_ping':  True,
         'pool_recycle':   300,
@@ -58,6 +55,11 @@ class Config:
     SQLALCHEMY_ENGINE_OPTIONS      = _engine_opts()
     SQLALCHEMY_RECORD_QUERIES      = False
 
+    # ── Supabase ──────────────────────────────────────────────────────────────
+    SUPABASE_URL              = os.environ.get('SUPABASE_URL', '')
+    SUPABASE_ANON_KEY         = os.environ.get('SUPABASE_ANON_KEY', '')
+    SUPABASE_SERVICE_ROLE_KEY = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
+
     # ── Uploads ───────────────────────────────────────────────────────────────
     MAX_CONTENT_LENGTH  = int(os.environ.get('MAX_CONTENT_LENGTH', 16 * 1024 * 1024))
     UPLOAD_FOLDER       = os.environ.get('UPLOAD_FOLDER', os.path.join(_ROOT, 'uploads'))
@@ -69,9 +71,6 @@ class Config:
     SESSION_COOKIE_SAMESITE     = 'Lax'
     SESSION_COOKIE_SECURE       = os.environ.get('SESSION_COOKIE_SECURE', 'false').lower() == 'true'
     SESSION_COOKIE_NAME         = '__labmate_session'
-    REMEMBER_COOKIE_DURATION    = timedelta(days=7)
-    REMEMBER_COOKIE_HTTPONLY    = True
-    REMEMBER_COOKIE_SECURE      = SESSION_COOKIE_SECURE
 
     # ── Caching ───────────────────────────────────────────────────────────────
     CACHE_TYPE          = 'SimpleCache'
@@ -114,8 +113,6 @@ class TestingConfig(Config):
     TESTING                    = True
     DEBUG                      = True
     SESSION_COOKIE_SECURE      = False
-    SQLALCHEMY_DATABASE_URI    = 'sqlite:///:memory:'
-    SQLALCHEMY_ENGINE_OPTIONS  = {'pool_pre_ping': True}
     WTF_CSRF_ENABLED           = False
     CACHE_TYPE                 = 'NullCache'
     MAIL_SUPPRESS_SEND         = True

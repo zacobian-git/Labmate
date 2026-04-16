@@ -297,12 +297,12 @@
       <tbody>
         {% for item in inventory_items %}
         <tr
-          data-name="{{ item.item_name | lower }}"
+          data-name="{{ item.name | lower }}"
           data-catalog="{{ (item.catalog_number or '') | lower }}"
-          data-vendor="{{ (item.vendor.name if item.vendor else '') | lower }}"
+          data-supplier="{{ (item.supplier.name if item.supplier else '') | lower }}"
           data-location="{{ (item.location or '') | lower }}"
           data-category="{{ item.category_id or '' }}"
-          data-qty="{{ item.quantity_in_stock }}"
+          data-qty="{{ item.quantity }}"
           data-expiry="{{ item.expiry_date.strftime('%Y-%m-%d') if item.expiry_date else '9999-12-31' }}"
           data-low="{{ 'true' if item.is_low_stock else 'false' }}"
           data-out="{{ 'true' if item.is_out_stock else 'false' }}"
@@ -314,7 +314,7 @@
           <!-- Item name + catalog -->
           <td>
             <div class="item-name-cell">
-              <div class="name">{{ item.item_name }}</div>
+              <div class="name">{{ item.name }}</div>
               {% if item.catalog_number %}
               <div class="cat"><i class="fas fa-barcode me-1"></i>{{ item.catalog_number }}</div>
               {% endif %}
@@ -329,7 +329,7 @@
             {% else %}<span style="color:#94a3b8;">—</span>{% endif %}
           </td>
 
-          <td>{{ item.vendor.name if item.vendor else '—' }}</td>
+          <td>{{ item.supplier.name if item.supplier else '—' }}</td>
           <td>{{ item.company or '—' }}</td>
           <td>
             {% if item.location %}
@@ -345,9 +345,9 @@
             {% if item.is_out_stock %}
               <span class="qty-badge qty-out"><i class="fas fa-times-circle"></i> Out</span>
             {% elif item.is_low_stock %}
-              <span class="qty-badge qty-low"><i class="fas fa-exclamation-triangle"></i> {{ item.quantity_in_stock }}</span>
+              <span class="qty-badge qty-low"><i class="fas fa-exclamation-triangle"></i> {{ item.quantity }}</span>
             {% else %}
-              <span class="qty-badge qty-ok"><i class="fas fa-check-circle"></i> {{ item.quantity_in_stock }}</span>
+              <span class="qty-badge qty-ok"><i class="fas fa-check-circle"></i> {{ item.quantity }}</span>
             {% endif %}
           </td>
 
@@ -385,7 +385,7 @@
               <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}"
                  class="act-btn act-stock" title="Stock Movement"><i class="fas fa-exchange-alt"></i></a>
               <form method="POST" action="{{ url_for('inventory.delete_inventory', item_id=item.id) }}"
-                    style="display:inline;" onsubmit="return confirm('Delete {{ item.item_name }}?')">
+                    style="display:inline;" onsubmit="return confirm('Delete {{ item.name }}?')">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="act-btn act-del" title="Delete">
                   <i class="fas fa-trash"></i>

@@ -25,7 +25,7 @@
             <div class="card-body">
                 <div class="row mb-3">
                     <div class="col-md-4 fw-bold">Item Name:</div>
-                    <div class="col-md-8">{{ item.item_name }}</div>
+                    <div class="col-md-8">{{ item.name }}</div>
                 </div>
                 <div class="row mb-3">
                     <div class="col-md-4 fw-bold">Catalog Number:</div>
@@ -38,8 +38,8 @@
                 <div class="row mb-3">
                     <div class="col-md-4 fw-bold">Current Stock:</div>
                     <div class="col-md-8">
-                        <span class="fs-4 {% if item.quantity_in_stock <= item.min_stock_alert %}text-danger{% endif %}">
-                            {{ item.quantity_in_stock }}
+                        <span class="fs-4 {% if item.quantity <= item.min_stock_alert %}text-danger{% endif %}">
+                            {{ item.quantity }}
                         </span>
                         {{ item.pack_size }}
                     </div>
@@ -175,7 +175,7 @@
         const quantityInput = document.getElementById('quantity');
         const removeRadio = document.getElementById('remove');
         const stockWarning = document.getElementById('stock-warning');
-        const currentStock = {{ item.quantity_in_stock }};
+        const currentStock = {{ item.quantity }};
         
         function checkStockLevel() {
             if (removeRadio.checked && parseFloat(quantityInput.value) > currentStock) {

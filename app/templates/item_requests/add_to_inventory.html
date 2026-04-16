@@ -108,7 +108,7 @@
   <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
     <div>
       <h1><i class="fas fa-boxes me-2" style="opacity:.85;"></i>Add to Inventory</h1>
-      <p>Request #{{ item_request.id }} — {{ item_request.item_name }} has been marked as received</p>
+      <p>Request #{{ item_request.id }} — {{ item_request.name }} has been marked as received</p>
     </div>
     <a href="{{ url_for('requests.view_request', request_id=item_request.id) }}" class="btn-back">
       <i class="fas fa-arrow-left"></i> Back to Request
@@ -146,8 +146,8 @@
       <div class="row g-3">
         <div class="col-12 col-md-6">
           <label class="field-label">Item Name <span style="color:#e53935;">*</span></label>
-          {{ form.item_name(class="form-input prefilled") }}
-          {% for e in form.item_name.errors %}
+          {{ form.name(class="form-input prefilled") }}
+          {% for e in form.name.errors %}
             <div style="color:#e53935; font-size:.78rem; margin-top:.25rem;">{{ e }}</div>
           {% endfor %}
         </div>
@@ -167,9 +167,9 @@
           {% endfor %}
         </div>
         <div class="col-12 col-md-6">
-          <label class="field-label">Vendor <span style="color:#e53935;">*</span></label>
-          {{ form.vendor_id(class="form-input prefilled") }}
-          {% for e in form.vendor_id.errors %}
+          <label class="field-label">Supplier <span style="color:#e53935;">*</span></label>
+          {{ form.supplier_id(class="form-input prefilled") }}
+          {% for e in form.supplier_id.errors %}
             <div style="color:#e53935; font-size:.78rem; margin-top:.25rem;">{{ e }}</div>
           {% endfor %}
         </div>
@@ -178,9 +178,9 @@
       <!-- Row 3 -->
       <div class="row g-3 mt-1">
         <div class="col-12 col-md-4">
-          <label class="field-label">Quantity in Stock <span style="color:#e53935;">*</span></label>
-          {{ form.quantity_in_stock(class="form-input prefilled") }}
-          {% for e in form.quantity_in_stock.errors %}
+          <label class="field-label">Quantity <span style="color:#e53935;">*</span></label>
+          {{ form.quantity(class="form-input prefilled") }}
+          {% for e in form.quantity.errors %}
             <div style="color:#e53935; font-size:.78rem; margin-top:.25rem;">{{ e }}</div>
           {% endfor %}
         </div>

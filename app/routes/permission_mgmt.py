@@ -12,12 +12,12 @@ POST /admin/api/permissions/reset/<role> → reset role to static defaults
 GET  /admin/api/permissions/stats        → JSON: per-role counts + last-changed
 """
 from __future__ import annotations
-
 from datetime import datetime
+import uuid
 
 from flask import (Blueprint, abort, current_app, g, jsonify,
                    render_template, request)
-from flask_login import current_user, login_required
+from app.auth import current_user, login_required
 
 from app.decorators import admin_required
 from app.extensions import db
@@ -55,13 +55,16 @@ def _log_permission_change(role: str, granted: set, revoked: set) -> None:
         from app.models import AuditLog
         if not (granted or revoked):
             return
+        
+        org_id = g.org.id if g.get('org') else current_user.organization_id
+        
         db.session.add(AuditLog(
-            org_id=g.org.id if g.get('org') else current_user.org_id,
+            organization_id=org_id,
             user_id=current_user.id,
             action='update_permissions',
-            target_type='role',
-            target_id=role,
-            details=(
+            table_name='role',
+            record_id=role,
+            new_data=(
                 f"Granted: {sorted(granted) or 'none'}. "
                 f"Revoked: {sorted(revoked) or 'none'}."
             ),

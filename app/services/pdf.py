@@ -125,7 +125,7 @@ def _draw_page(canvas, doc, po, settings, logo_path):
     
     canvas.setFont('Helvetica', 10)
     canvas.setFillColor(MID_GREY)
-    po_date = po.date.strftime('%d %b %Y') if hasattr(po.date, 'strftime') else str(po.date)
+    po_date = po.created_at.strftime('%d %b %Y') if hasattr(po.created_at, 'strftime') else str(po.created_at)
     canvas.drawRightString(right_end, band_y + 10 * mm, f"Date: {po_date}")
 
     # Bottom border of header
@@ -271,8 +271,8 @@ def generate_enhanced_po_pdf(po, settings, return_data=False):
     bill_gst  = _g(settings, 'billing_gst')   or _g(settings, 'shipping_gst')
 
     vendor_blk = _addr_block('VENDOR / SUPPLIER',
-        _g(po.vendor, 'name'), _g(po.vendor, 'address'),
-        _g(po.vendor, 'gst_no'), _g(po.vendor, 'phone'), _g(po.vendor, 'email'),
+        _g(po.supplier, 'name'), _g(po.supplier, 'address'),
+        _g(po.supplier, 'gst_no'), _g(po.supplier, 'phone'), _g(po.supplier, 'email'),
         st, col_w)
     ship_blk = _addr_block('SHIP TO',
         _g(settings, 'organization_name'), _g(settings, 'shipping_address'),

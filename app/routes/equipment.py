@@ -1,18 +1,23 @@
 from flask import Blueprint, render_template, request, flash, redirect, url_for, g
-from flask_login import login_required, current_user
+from app.auth import login_required, current_user
 from app.models import Equipment, EquipmentMaintenance, EquipmentBooking
 from app.extensions import db
 from datetime import datetime
+import uuid
 
 equipment_bp = Blueprint('equipment', __name__)
 
 def _oid():
-    return getattr(g, 'org', None).id if getattr(g, 'org', None) else 1
+    return g.org.id if g.get('org') else None
 
 @equipment_bp.route('/')
 @login_required
 def index():
-    equip_list = Equipment.for_org(_oid()).all()
+    org_id = _oid()
+    if not org_id:
+        flash('No organization context.', 'danger')
+        return redirect(url_for('main.index'))
+    equip_list = Equipment.for_org(org_id).all()
     return render_template('equipment/index.html', equipment=equip_list)
 
 @equipment_bp.route('/add', methods=['GET', 'POST'])
@@ -24,10 +29,10 @@ def add():
         location = request.form.get('location')
         
         eq = Equipment(
-            org_id=_oid(),
+            organization_id=_oid(),
             name=name,
             serial_num=serial_num,
-            location=location
+            location_text=location
         )
         db.session.add(eq)
         db.session.commit()
@@ -35,7 +40,7 @@ def add():
         return redirect(url_for('equipment.index'))
     return render_template('equipment/add.html')
 
-@equipment_bp.route('/view/<int:id>')
+@equipment_bp.route('/view/<uuid:id>')
 @login_required
 def view(id):
     eq = Equipment.for_org(_oid()).filter_by(id=id).first_or_404()

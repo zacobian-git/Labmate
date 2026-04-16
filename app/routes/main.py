@@ -1,16 +1,16 @@
 """Main blueprint: dashboard, profile, notifications, health check."""
 import os
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from flask import (Blueprint, current_app, flash, g, jsonify,
                    redirect, render_template, request, url_for)
-from flask_login import current_user, login_required
+from app.auth import current_user, login_required
 from werkzeug.utils import secure_filename
 
 from app.extensions import db
-from app.models import (Bill, Category, Inventory, NewItemRequest,
-                        PurchaseOrder, StockMovement, User)
+from app.models import (Bill, Category, InventoryItem, NewItemRequest,
+                         PurchaseRecord, StockTransaction, Profile)
 
 main_bp = Blueprint('main', __name__)
 
@@ -21,12 +21,14 @@ def index():
         return redirect(url_for('auth.login'))
     if not g.get('org'):
         return redirect(url_for('auth.login'))
-    total_items      = Inventory.for_org(g.org.id).count()
-    low_stock_count  = Inventory.for_org(g.org.id).filter(
-        Inventory.quantity_in_stock <= Inventory.min_stock_alert).count()
-    recent_purchases = PurchaseOrder.for_org(g.org.id).order_by(
-        PurchaseOrder.date.desc()).limit(5).all()
-    pending_approvals = NewItemRequest.for_org(g.org.id).filter_by(status='new').count()
+    
+    org_id = g.org.id
+    total_items      = InventoryItem.for_org(org_id).count()
+    low_stock_count  = InventoryItem.for_org(org_id).filter(
+        InventoryItem.quantity <= InventoryItem.min_stock_level).count()
+    recent_purchases = PurchaseRecord.for_org(org_id).order_by(
+        PurchaseRecord.created_at.desc()).limit(5).all()
+    pending_approvals = NewItemRequest.for_org(org_id).filter_by(status='new').count()
 
     monthly_expenses, monthly_labels = [], []
     today = date.today()
@@ -38,44 +40,50 @@ def index():
                  else date(yr, mo + 1, 1) - timedelta(days=1))
         monthly_labels.append(start.strftime('%b'))
         monthly_expenses.append(sum(
-            b.total_amount for b in Bill.for_org(g.org.id).filter(
+            float(b.total_amount) for b in Bill.for_org(org_id).filter(
                 Bill.date >= start, Bill.date <= end)))
 
-    categories      = Category.for_org(g.org.id).all()
+    categories      = Category.for_org(org_id).all()
     category_labels = [c.name for c in categories] or ['No Data']
     category_totals = [len(c.inventory_items) for c in categories] or [1]
 
-    expiring_soon_count = Inventory.for_org(g.org.id).filter(
-        Inventory.expiry_date.isnot(None),
-        Inventory.expiry_date > today,
-        Inventory.expiry_date <= today + timedelta(days=30),
+    expiring_soon_count = InventoryItem.for_org(org_id).filter(
+        InventoryItem.expiry_date.isnot(None),
+        InventoryItem.expiry_date > today,
+        InventoryItem.expiry_date <= today + timedelta(days=30),
     ).count()
 
-    two_days_ago    = datetime.utcnow() - timedelta(days=2)
+    two_days_ago    = datetime.now(timezone.utc) - timedelta(days=2)
     recent_activity = []
-    for m in StockMovement.for_org(g.org.id).filter(
-            StockMovement.date >= two_days_ago).order_by(
-            StockMovement.date.desc()).limit(5):
-        action = 'Added' if m.change_type == 'add' else 'Removed'
+    for m in StockTransaction.for_org(org_id).filter(
+            StockTransaction.created_at >= two_days_ago).order_by(
+            StockTransaction.created_at.desc()).limit(5):
+        action = 'Added' if m.type == 'inbound' else 'Removed'
+        performer = m.user.full_name if m.user else 'Unknown'
         recent_activity.append({
             'message': f"{action} <strong>{m.quantity}</strong> of "
                        f"<strong>{m.item.item_name}</strong> by "
-                       f"<strong>{m.user.name}</strong>",
-            'time': m.date.strftime('%Y-%m-%d %H:%M')})
-    for req in NewItemRequest.for_org(g.org.id).filter(
+                       f"<strong>{performer}</strong>",
+            'time': m.created_at.strftime('%Y-%m-%d %H:%M')})
+    
+    for req in NewItemRequest.for_org(org_id).filter(
             NewItemRequest.date_requested >= two_days_ago).order_by(
             NewItemRequest.date_requested.desc()).limit(5):
+        requester_name = req.requester_profile.full_name if req.requester_profile else 'Unknown'
         recent_activity.append({
             'message': f"New item request: <strong>{req.item_name}</strong> "
-                       f"by <strong>{req.requester.name}</strong>",
+                       f"by <strong>{requester_name}</strong>",
             'time': req.date_requested.strftime('%Y-%m-%d %H:%M')})
-    for po in PurchaseOrder.for_org(g.org.id).filter(
-            PurchaseOrder.date >= two_days_ago).order_by(
-            PurchaseOrder.date.desc()).limit(5):
+    
+    for po in PurchaseRecord.for_org(org_id).filter(
+            PurchaseRecord.created_at >= two_days_ago).order_by(
+            PurchaseRecord.created_at.desc()).limit(5):
+        vendor_name = po.supplier_rel.name if po.supplier_rel else 'Unknown Vendor'
         recent_activity.append({
             'message': f"Purchase order <strong>#{po.po_number}</strong> "
-                       f"created for <strong>{po.vendor.name}</strong>",
-            'time': po.date.strftime('%Y-%m-%d %H:%M')})
+                       f"created for <strong>{vendor_name}</strong>",
+            'time': po.created_at.strftime('%Y-%m-%d %H:%M')})
+    
     recent_activity.sort(key=lambda x: x['time'], reverse=True)
 
     return render_template('index.html',
@@ -93,7 +101,7 @@ def health_check():
         from sqlalchemy import text
         db.session.execute(text('SELECT 1'))
         return jsonify({'status': 'healthy', 'database': 'connected',
-                        'timestamp': datetime.utcnow().isoformat()}), 200
+                        'timestamp': datetime.now(timezone.utc).isoformat()}), 200
     except Exception as e:
         current_app.logger.error(f'Health check failed: {e}')
         return jsonify({'status': 'unhealthy', 'error': str(e)}), 500
@@ -110,13 +118,14 @@ def profile():
                 os.makedirs(upload_dir, exist_ok=True)
                 filename = (str(uuid.uuid4()) +
                             os.path.splitext(secure_filename(file.filename))[1])
-                if current_user.profile_picture:
-                    old = os.path.join(upload_dir, current_user.profile_picture)
+                if current_user.avatar_url:
+                    old = os.path.join(upload_dir, current_user.avatar_url)
                     if os.path.exists(old):
                         os.remove(old)
                 file.save(os.path.join(upload_dir, filename))
-                current_user.profile_picture = filename
-        current_user.name        = request.form.get('name', current_user.name)
+                current_user.avatar_url = filename
+        
+        current_user.full_name   = request.form.get('name', current_user.full_name)
         current_user.email       = request.form.get('email', current_user.email)
         current_user.phone       = request.form.get('phone')
         current_user.department  = request.form.get('department')
@@ -131,20 +140,22 @@ def profile():
 @main_bp.route('/notifications')
 @login_required
 def notifications():
-    now, today, items = datetime.utcnow(), date.today(), []
+    now, today, items = datetime.now(timezone.utc), date.today(), []
+    org_id = g.org.id
 
     if current_user.role in ('admin', 'purchase_manager'):
-        for req in NewItemRequest.for_org(g.org.id).filter_by(status='new').order_by(
+        for req in NewItemRequest.for_org(org_id).filter_by(status='new').order_by(
                 NewItemRequest.date_requested.desc()).limit(20):
+            requester_name = req.requester_profile.full_name if req.requester_profile else 'Unknown'
             items.append({
                 'message': f'New item request: <strong>{req.item_name}</strong>'
-                           f' by {req.requester.name}',
+                           f' by {requester_name}',
                 'url':  url_for('requests.view_request', request_id=req.id),
                 'time': req.date_requested.strftime('%b %d, %H:%M'),
                 'type': 'request',
             })
 
-    for req in NewItemRequest.for_org(g.org.id).filter_by(
+    for req in NewItemRequest.for_org(org_id).filter_by(
             requester_id=current_user.id, status='approved').order_by(
             NewItemRequest.date_approved.desc()).limit(10):
         items.append({
@@ -154,7 +165,7 @@ def notifications():
             'type': 'approved',
         })
 
-    for req in NewItemRequest.for_org(g.org.id).filter_by(
+    for req in NewItemRequest.for_org(org_id).filter_by(
             requester_id=current_user.id, status='denied').order_by(
             NewItemRequest.date_approved.desc()).limit(10):
         items.append({
@@ -164,7 +175,7 @@ def notifications():
             'type': 'denied',
         })
 
-    for req in NewItemRequest.for_org(g.org.id).filter_by(
+    for req in NewItemRequest.for_org(org_id).filter_by(
             requester_id=current_user.id, status='received').order_by(
             NewItemRequest.date_received.desc()).limit(10):
         items.append({
@@ -175,20 +186,20 @@ def notifications():
         })
 
     if current_user.role in ('admin', 'staff', 'purchase_manager'):
-        for item in Inventory.for_org(g.org.id).filter(
-                Inventory.quantity_in_stock <= Inventory.min_stock_alert).limit(15):
+        for item in InventoryItem.for_org(org_id).filter(
+                InventoryItem.quantity <= InventoryItem.min_stock_level).limit(15):
             items.append({
                 'message': f'Low stock: <strong>{item.item_name}</strong>'
-                           f' ({item.quantity_in_stock} left)',
+                           f' ({item.quantity} left)',
                 'url':  url_for('inventory.low_stock'),
                 'time': now.strftime('%b %d, %H:%M'),
                 'type': 'low_stock',
             })
 
-    for item in Inventory.for_org(g.org.id).filter(
-            Inventory.expiry_date.isnot(None),
-            Inventory.expiry_date > today,
-            Inventory.expiry_date <= today + timedelta(days=30)).limit(15):
+    for item in InventoryItem.for_org(org_id).filter(
+            InventoryItem.expiry_date.isnot(None),
+            InventoryItem.expiry_date > today,
+            InventoryItem.expiry_date <= today + timedelta(days=30)).limit(15):
         items.append({
             'message': f'Expiring soon: <strong>{item.item_name}</strong>'
                        f' ({item.expiry_date.strftime("%d %b %Y")})',
@@ -216,8 +227,6 @@ def help_support():
 def feedback():
     """Allow users to submit feedback."""
     if request.method == 'POST':
-        # Here you could save feedback to the database or send an email.
-        # For now, we simulate success.
         flash('Thank you for your feedback! It has been submitted to our team.', 'success')
         return redirect(url_for('main.feedback'))
     return render_template('settings/feedback.html')

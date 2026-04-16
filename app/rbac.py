@@ -289,6 +289,8 @@ PERMISSION_GROUPS: dict[str, list[str]] = {
 
 # ── 5. DB-backed permission resolution (with request-level cache) ──────────────
 
+# ── 5. DB-backed permission resolution (with request-level cache) ──────────────
+
 def _all_perm_strings() -> frozenset:
     """All known permission strings (from class P)."""
     return frozenset(
@@ -327,11 +329,6 @@ def _ensure_perm_cache() -> None:
 def get_db_permissions(role: str) -> frozenset:
     """
     Return the permission frozenset for *role*.
-
-    Priority order:
-    1. super_admin → all permissions (always bypasses DB)
-    2. DB (if seeded and inside a request context)
-    3. Static ``ROLE_PERMISSIONS`` fallback
     """
     if role == "super_admin":
         return _all_perm_strings()
@@ -340,7 +337,7 @@ def get_db_permissions(role: str) -> frozenset:
         from flask import g, has_request_context
         if has_request_context():
             _ensure_perm_cache()
-            if g._perm_seeded:
+            if getattr(g, "_perm_seeded", False):
                 return g._perm_cache.get(role, frozenset())
         # Outside request context or DB not seeded → static defaults
         return ROLE_PERMISSIONS.get(role, frozenset())
@@ -349,11 +346,7 @@ def get_db_permissions(role: str) -> frozenset:
 
 
 def invalidate_permission_cache() -> None:
-    """
-    Clear the request-level permission cache.
-    Call after updating ``RolePermission`` rows so the rest of the
-    current request reflects the new grants immediately.
-    """
+    """Clear the request-level permission cache."""
     try:
         from flask import g
         if hasattr(g, "_perm_cache"):
@@ -361,15 +354,12 @@ def invalidate_permission_cache() -> None:
         if hasattr(g, "_perm_seeded"):
             del g._perm_seeded
     except RuntimeError:
-        pass  # no app context – nothing to clear
+        pass
 
 
-def seed_permissions_to_db(granted_by_id: int | None = None) -> int:
+def seed_permissions_to_db(granted_by_id: str | uuid.UUID | None = None) -> int:
     """
-    Seed the ``role_permission`` table from the static ``ROLE_PERMISSIONS``
-    config.  Safe to call repeatedly – skips roles that already have rows.
-
-    Returns the number of rows inserted.
+    Seed the ``role_permissions`` table from static defaults.
     """
     from app.extensions import db
     from app.models import RolePermission
@@ -377,10 +367,10 @@ def seed_permissions_to_db(granted_by_id: int | None = None) -> int:
     inserted = 0
     for role, perms in ROLE_PERMISSIONS.items():
         if role == "super_admin":
-            continue   # super_admin is not stored in the DB
+            continue
         existing_count = RolePermission.query.filter_by(role=role).count()
         if existing_count > 0:
-            continue   # already seeded for this role
+            continue
         for perm in perms:
             db.session.add(RolePermission(
                 role=role,
@@ -393,33 +383,11 @@ def seed_permissions_to_db(granted_by_id: int | None = None) -> int:
     return inserted
 
 
-# ── 6. Static helper wrappers (backward-compatible; use DB path inside requests)
-
-def get_permissions(role: str) -> set[str]:
-    return set(get_db_permissions(role))
-
-
-def role_has_permission(role: str, permission: str) -> bool:
-    return permission in get_db_permissions(role)
-
-
-def role_has_any(role: str, *permissions: str) -> bool:
-    granted = get_db_permissions(role)
-    return bool(granted.intersection(permissions))
-
-
-def role_has_all(role: str, *permissions: str) -> bool:
-    granted = get_db_permissions(role)
-    return all(p in granted for p in permissions)
-
-
-# ── 7. User model mixin ───────────────────────────────────────────────────────
+# ── 6. User model mixin ───────────────────────────────────────────────────────
 
 class RBACMixin:
     """
-    Mixin for the SQLAlchemy ``User`` model.
-    All permission checks now go through ``get_db_permissions()`` so that
-    changes made in the admin Permission Matrix take effect immediately.
+    Mixin for the Profile model.
     """
 
     @property
@@ -443,12 +411,10 @@ class RBACMixin:
     def role_label(self) -> str:
         return ROLE_LABELS.get(self.role, self.role.replace("_", " ").title())
 
-    # ── granular permission checks (DB-backed) ─────────────────────────────
     def can(self, permission: str) -> bool:
-        """Return True if the user's role grants *permission* (reads DB)."""
         if self.is_super_admin:
             return True
-        return role_has_permission(self.role, permission)
+        return permission in get_db_permissions(self.role)
 
     def has_permission(self, permission: str) -> bool:
         return self.can(permission)
@@ -456,13 +422,15 @@ class RBACMixin:
     def has_any_permission(self, *permissions: str) -> bool:
         if self.is_super_admin:
             return True
-        return role_has_any(self.role, *permissions)
+        granted = get_db_permissions(self.role)
+        return any(p in granted for p in permissions)
 
     def has_all_permissions(self, *permissions: str) -> bool:
         if self.is_super_admin:
             return True
-        return role_has_all(self.role, *permissions)
+        granted = get_db_permissions(self.role)
+        return all(p in granted for p in permissions)
 
     @property
     def permissions(self) -> set[str]:
-        return get_permissions(self.role)
+        return set(get_db_permissions(self.role))

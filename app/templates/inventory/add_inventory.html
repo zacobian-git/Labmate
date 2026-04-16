@@ -28,11 +28,11 @@
                     
                     <div class="row mb-3">
                         <div class="col-md-6">
-                            <label for="item_name" class="form-label">Item Name</label>
-                            {{ form.item_name(class="form-control", placeholder="Enter item name") }}
-                            {% if form.item_name.errors %}
+                            <label for="name" class="form-label">Item Name</label>
+                            {{ form.name(class="form-control", placeholder="Enter item name") }}
+                            {% if form.name.errors %}
                                 <div class="text-danger">
-                                    {% for error in form.item_name.errors %}
+                                    {% for error in form.name.errors %}
                                         {{ error }}
                                     {% endfor %}
                                 </div>
@@ -69,16 +69,16 @@
                             {% endif %}
                         </div>
                         <div class="col-md-6">
-                            <label for="vendor_id" class="form-label">Vendor</label>
+                            <label for="supplier_id" class="form-label">Supplier</label>
                             <div class="input-group select2-input-group">
-                                {{ form.vendor_id(class="form-select") }}
-                                <button type="button" class="btn btn-outline-primary px-3" data-bs-toggle="modal" data-bs-target="#addVendorModal" title="Add New Vendor">
+                                {{ form.supplier_id(class="form-select") }}
+                                <button type="button" class="btn btn-outline-primary px-3" data-bs-toggle="modal" data-bs-target="#addSupplierModal" title="Add New Supplier">
                                     <i class="fas fa-plus"></i>
                                 </button>
                             </div>
-                            {% if form.vendor_id.errors %}
+                            {% if form.supplier_id.errors %}
                                 <div class="text-danger mt-1">
-                                    {% for error in form.vendor_id.errors %}
+                                    {% for error in form.supplier_id.errors %}
                                         {{ error }}
                                     {% endfor %}
                                 </div>
@@ -88,11 +88,11 @@
                     
                     <div class="row mb-3">
                         <div class="col-md-4">
-                            <label for="quantity_in_stock" class="form-label">Quantity in Stock</label>
-                            {{ form.quantity_in_stock(class="form-control", placeholder="Enter quantity") }}
-                            {% if form.quantity_in_stock.errors %}
+                            <label for="quantity" class="form-label">Quantity in Stock</label>
+                            {{ form.quantity(class="form-control", placeholder="Enter quantity") }}
+                            {% if form.quantity.errors %}
                                 <div class="text-danger">
-                                    {% for error in form.quantity_in_stock.errors %}
+                                    {% for error in form.quantity.errors %}
                                         {{ error }}
                                     {% endfor %}
                                 </div>
@@ -250,37 +250,37 @@
   </div>
 </div>
 
-<!-- Add Vendor Modal -->
-<div class="modal fade" id="addVendorModal" tabindex="-1" aria-labelledby="addVendorModalLabel" aria-hidden="true">
+<!-- Add Supplier Modal -->
+<div class="modal fade" id="addSupplierModal" tabindex="-1" aria-labelledby="addSupplierModalLabel" aria-hidden="true">
   <div class="modal-dialog">
     <div class="modal-content glassmorphism">
       <div class="modal-header border-bottom-0">
-        <h5 class="modal-title fw-bold" id="addVendorModalLabel"><i class="fas fa-building text-primary me-2"></i>Add Vendor</h5>
+        <h5 class="modal-title fw-bold" id="addSupplierModalLabel"><i class="fas fa-building text-primary me-2"></i>Add Supplier</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <form id="addVendorForm">
+        <form id="addSupplierForm">
           <div class="mb-3">
-            <label class="form-label">Vendor Name <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" name="name" id="newVendorName" required>
+            <label class="form-label">Supplier Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="name" id="newSupplierName" required>
           </div>
           <div class="mb-3">
             <label class="form-label">Contact Person</label>
-            <input type="text" class="form-control" name="contact_person" id="newVendorContact">
+            <input type="text" class="form-control" name="contact_person" id="newSupplierContact">
           </div>
           <div class="mb-3">
             <label class="form-label">Email</label>
-            <input type="email" class="form-control" name="email" id="newVendorEmail">
+            <input type="email" class="form-control" name="email" id="newSupplierEmail">
           </div>
           <div class="mb-3">
             <label class="form-label">Phone</label>
-            <input type="text" class="form-control" name="phone" id="newVendorPhone">
+            <input type="text" class="form-control" name="phone" id="newSupplierPhone">
           </div>
         </form>
       </div>
       <div class="modal-footer border-top-0">
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-primary" id="saveVendorBtn">Save Vendor</button>
+        <button type="button" class="btn btn-primary" id="saveSupplierBtn">Save Supplier</button>
       </div>
     </div>
   </div>
@@ -340,21 +340,21 @@
             });
         });
 
-        // --- Quick Add Vendor AJAX ---
-        const saveVenBtn = document.getElementById('saveVendorBtn');
-        saveVenBtn.addEventListener('click', function() {
-            const name = document.getElementById('newVendorName').value.trim();
-            if (!name) return alert('Vendor Name is required');
+        // --- Quick Add Supplier AJAX ---
+        const saveSuppBtn = document.getElementById('saveSupplierBtn');
+        saveSuppBtn.addEventListener('click', function() {
+            const name = document.getElementById('newSupplierName').value.trim();
+            if (!name) return alert('Supplier Name is required');
             
             const payload = {
                 name: name,
-                contact_person: document.getElementById('newVendorContact').value.trim(),
-                email: document.getElementById('newVendorEmail').value.trim(),
-                phone: document.getElementById('newVendorPhone').value.trim()
+                contact_person: document.getElementById('newSupplierContact').value.trim(),
+                email: document.getElementById('newSupplierEmail').value.trim(),
+                phone: document.getElementById('newSupplierPhone').value.trim()
             };
             
-            saveVenBtn.disabled = true;
-            saveVenBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+            saveSuppBtn.disabled = true;
+            saveSuppBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
             
             fetch("{{ url_for('purchasing.api_add_vendor') }}", {
                 method: "POST",
@@ -363,23 +363,23 @@
             })
             .then(res => res.json())
             .then(data => {
-                saveVenBtn.disabled = false;
-                saveVenBtn.innerHTML = 'Save Vendor';
+                saveSuppBtn.disabled = false;
+                saveSuppBtn.innerHTML = 'Save Supplier';
                 if (data.status === 'success') {
-                    const sel = document.getElementById('vendor_id');
+                    const sel = document.getElementById('supplier_id');
                     const opt = new Option(data.vendor.name, data.vendor.id, true, true);
                     sel.appendChild(opt);
                     if($(sel).data('select2')) { $(sel).trigger('change'); }
                     
-                    bootstrap.Modal.getInstance(document.getElementById('addVendorModal')).hide();
-                    document.getElementById('addVendorForm').reset();
+                    bootstrap.Modal.getInstance(document.getElementById('addSupplierModal')).hide();
+                    document.getElementById('addSupplierForm').reset();
                 } else {
                     alert(data.message || 'Error occurred');
                 }
             })
             .catch(err => {
-                saveVenBtn.disabled = false;
-                saveVenBtn.innerHTML = 'Save Vendor';
+                saveSuppBtn.disabled = false;
+                saveSuppBtn.innerHTML = 'Save Supplier';
                 alert('Connection error');
             });
         });

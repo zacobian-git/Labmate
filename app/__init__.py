@@ -5,14 +5,16 @@ Application factory — optimized for security, performance, and reliability.
 import logging
 import os
 import time
+import uuid
 from logging.handlers import RotatingFileHandler
 
 from flask import Flask, g, jsonify, render_template, request
-from flask_login import current_user
+from app.auth import current_user
 from markupsafe import Markup
+from sqlalchemy import inspect, text
 
 from app.config import config
-from app.extensions import cache, csrf, db, limiter, login_manager, mail, migrate
+from app.extensions import cache, csrf, db, limiter, mail
 
 
 def create_app(config_name: str | None = None) -> Flask:
@@ -24,8 +26,6 @@ def create_app(config_name: str | None = None) -> Flask:
 
     # ── Extensions ────────────────────────────────────────────────────────────
     db.init_app(app)
-    login_manager.init_app(app)
-    migrate.init_app(app, db)
     csrf.init_app(app)
     limiter.init_app(app)
     mail.init_app(app)
@@ -40,34 +40,14 @@ def create_app(config_name: str | None = None) -> Flask:
         from app.services.audit import init_audit_hooks
         init_audit_hooks()
 
-    # ── User loader ───────────────────────────────────────────────────────────
-    from app.models import User
-
-    @login_manager.user_loader
-    def load_user(user_id):
-        try:
-            return db.session.get(User, int(user_id))
-        except (ValueError, TypeError):
-            return None
-
     # ── Request lifecycle hooks ───────────────────────────────────────────────
-    from app.models import Organisation, SystemSettings
+    from app.auth import load_user_from_session
 
     @app.before_request
-    def load_org():
-        """Attach the current user's organisation + settings to Flask g."""
-        g.org      = None
-        g.settings = None
-        g._req_start = time.monotonic()   # for slow-request logging
-
-        if current_user.is_authenticated and not current_user.is_super_admin:
-            try:
-                g.org = db.session.get(Organisation, current_user.org_id)
-                if g.org:
-                    g.settings = SystemSettings.query.filter_by(
-                        org_id=g.org.id).first()
-            except Exception as exc:
-                app.logger.warning(f'load_org error: {exc}')
+    def before_request_hooks():
+        """Attach user, organisation, and start-timer to Flask g."""
+        g._req_start = time.monotonic()
+        load_user_from_session()
 
     @app.after_request
     def after_request_hooks(response):
@@ -103,7 +83,7 @@ def create_app(config_name: str | None = None) -> Flask:
         if not request.cookies.get('csrftoken'):
             from flask_wtf.csrf import generate_csrf
             response.set_cookie('csrftoken', generate_csrf(),
-                                samesite='Lax', httponly=False)
+                                 samesite='Lax', httponly=False)
 
         # 3. Slow-request logging (warn if > 2 s)
         start = g.get('_req_start')
@@ -178,12 +158,12 @@ def create_app(config_name: str | None = None) -> Flask:
         return dt.strftime('%d %b %Y')
 
     # ── Context processors ────────────────────────────────────────────────────
-    from datetime import datetime
+    from datetime import datetime, timezone
     from app.rbac import P as _P
 
     @app.context_processor
     def inject_globals():
-        from flask_login import current_user as _cu
+        from app.auth import current_user as _cu
         from flask_wtf.csrf import generate_csrf
 
         def _can(perm):
@@ -192,9 +172,10 @@ def create_app(config_name: str | None = None) -> Flask:
             return _cu.can(perm)
 
         return {
-            'now':        datetime.utcnow(),
+            'now':        datetime.now(timezone.utc),
             'g_org':      g.get('org'),
             'g_settings': g.get('settings'),
+            'current_user': _cu,
             'P':          _P,
             'can':        _can,
             'csrf_token': generate_csrf,   # callable: {{ csrf_token() }}
@@ -336,39 +317,33 @@ def _ensure_upload_dirs(app: Flask) -> None:
 
 def _init_db(app: Flask) -> None:
     """Create tables and seed defaults if the DB is empty."""
-    from app.models import Category, Organisation, SystemSettings, User
+    from app.models import Category, Organization, SystemSettings
     try:
         db.create_all()
+        _ensure_schema_compat_columns(app)
 
-        org = Organisation.query.filter_by(slug='default').first()
+        org = Organization.query.filter_by(slug='default').first()
         if not org:
-            org = Organisation(name='Lab Inventory System', slug='default')
+            org = Organization(name='Lab Inventory System', slug='default')
             db.session.add(org)
             db.session.flush()
             app.logger.info('Default organisation created')
 
-        if not SystemSettings.query.filter_by(org_id=org.id).first():
-            db.session.add(SystemSettings(org_id=org.id,
-                                          organization_name=org.name))
+        if not SystemSettings.query.filter_by(organization_id=org.id).first():
+            db.session.add(SystemSettings(organization_id=org.id,
+                                          organization_slug=org.slug))
 
-        if not User.query.filter_by(email='admin@example.com').first():
-            admin = User(org_id=org.id, name='Admin',
-                         email='admin@example.com', role='admin')
-            admin.set_password('ChangeMe123!')
-            db.session.add(admin)
-            app.logger.info('Default admin user created (⚠️  change password!)')
-
-        if Category.query.filter_by(org_id=org.id).count() == 0:
+        if Category.for_org(org.id).count() == 0:
             db.session.add_all([
-                Category(org_id=org.id, name='Chemicals',
+                Category(organization_id=org.id, name='Chemicals',
                          description='Laboratory chemicals and reagents'),
-                Category(org_id=org.id, name='Glassware',
+                Category(organization_id=org.id, name='Glassware',
                          description='Laboratory glassware'),
-                Category(org_id=org.id, name='Instruments',
+                Category(organization_id=org.id, name='Instruments',
                          description='Laboratory instruments and equipment'),
-                Category(org_id=org.id, name='Consumables',
+                Category(organization_id=org.id, name='Consumables',
                          description='Consumable laboratory supplies'),
-                Category(org_id=org.id, name='Safety',
+                Category(organization_id=org.id, name='Safety',
                          description='Safety equipment and supplies'),
             ])
 
@@ -384,6 +359,105 @@ def _init_db(app: Flask) -> None:
             app.logger.info(f'Seeded {n} role-permission rows')
     except Exception as e:
         app.logger.warning(f'Permission seed skipped: {e}')
+
+
+def _ensure_schema_compat_columns(app: Flask) -> None:
+    """
+    Backfill known columns for older databases.
+
+    `db.create_all()` creates missing tables but does not ALTER existing tables.
+    """
+    column_specs = {
+        'profiles': {
+            'created_at': {
+                'postgresql': "TIMESTAMPTZ NOT NULL DEFAULT NOW()",
+                'default': "DATETIME DEFAULT CURRENT_TIMESTAMP",
+            },
+            'updated_at': {
+                'postgresql': "TIMESTAMPTZ NOT NULL DEFAULT NOW()",
+                'default': "DATETIME DEFAULT CURRENT_TIMESTAMP",
+            },
+        },
+        'inventory_items': {
+            'unit_price': {
+                'postgresql': "NUMERIC",
+                'default': "NUMERIC",
+            },
+            'msds_file_path': {
+                'postgresql': "TEXT",
+                'default': "TEXT",
+            },
+        },
+        'stock_transactions': {
+            'approved': {
+                'postgresql': "BOOLEAN DEFAULT FALSE",
+                'default': "BOOLEAN DEFAULT 0",
+            },
+            'approved_by_id': {
+                'postgresql': "UUID",
+                'default': "TEXT",
+            },
+        },
+        'purchase_records': {
+            'total_amount': {
+                'postgresql': "NUMERIC DEFAULT 0",
+                'default': "NUMERIC DEFAULT 0",
+            },
+            'project_name': {
+                'postgresql': "TEXT",
+                'default': "TEXT",
+            },
+            'company': {
+                'postgresql': "TEXT",
+                'default': "TEXT",
+            },
+            'total': {
+                'postgresql': "NUMERIC DEFAULT 0",
+                'default': "NUMERIC DEFAULT 0",
+            },
+            'items_json': {
+                'postgresql': "TEXT",
+                'default': "TEXT",
+            },
+            'catalog_number': {
+                'postgresql': "TEXT",
+                'default': "TEXT",
+            },
+        },
+        'audit_logs': {
+            'ip_address': {
+                'postgresql': "TEXT",
+                'default': "TEXT",
+            },
+        },
+    }
+
+    inspector = inspect(db.engine)
+    existing_tables = set(inspector.get_table_names())
+    dialect = db.engine.dialect.name
+    added_columns = []
+
+    for table_name, spec in column_specs.items():
+        if table_name not in existing_tables:
+            continue
+        existing_cols = {c['name'] for c in inspector.get_columns(table_name)}
+        for column_name, type_defs in spec.items():
+            if column_name in existing_cols:
+                continue
+            ddl_type = type_defs.get(dialect, type_defs['default'])
+            ddl = (
+                f"ALTER TABLE {table_name} "
+                f"ADD COLUMN {column_name} {ddl_type}"
+            )
+            db.session.execute(text(ddl))
+            added_columns.append(f'{table_name}.{column_name}')
+
+    if added_columns:
+        db.session.commit()
+        app.logger.info(
+            "Schema compatibility: added missing columns: %s",
+            ', '.join(added_columns),
+        )
 
 
 # ── Required import for 413 handler ──────────────────────────────────────────

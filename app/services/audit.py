@@ -4,18 +4,18 @@ Listens to SQLAlchemy events and reliably creates an entry in AuditLog for track
 """
 import json
 from flask import request
-from flask_login import current_user
+from app.auth import current_user
 from sqlalchemy import event
 from sqlalchemy.orm import object_session
 from app.extensions import db
-from app.models import AuditLog, Inventory, PurchaseOrder, Bill, StockMovement, Equipment
+from app.models import AuditLog, InventoryItem, PurchaseRecord, Bill, StockTransaction, Equipment
 
 # Models to track automatically
-TRACKED_MODELS = (Inventory, PurchaseOrder, Bill, StockMovement, Equipment)
+TRACKED_MODELS = (InventoryItem, PurchaseRecord, Bill, StockTransaction, Equipment)
 
 def _get_user_id():
     try:
-        if current_user and not current_user.is_anonymous:
+        if current_user and current_user.is_authenticated:
             return current_user.id
     except RuntimeError:
         pass
@@ -72,11 +72,11 @@ def log_audit_event(mapper, connection, target, action):
         AuditLog.__table__.insert(),
         {
             'user_id': _get_user_id(),
-            'org_id': getattr(target, 'org_id', 1), # Best effort
+            'organization_id': getattr(target, 'organization_id', None),
             'action': action,
-            'target_type': target.__class__.__name__,
-            'target_id': str(target_id_val) if target_id_val else None,
-            'details': json.dumps(changes),
+            'table_name': target.__class__.__name__,
+            'record_id': str(target_id_val) if target_id_val else None,
+            'new_data': json.dumps(changes),
             'ip_address': _get_ip()
         }
     )

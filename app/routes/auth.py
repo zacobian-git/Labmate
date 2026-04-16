@@ -1,14 +1,12 @@
-"""Authentication blueprint: login, logout — hardened."""
+"""Authentication blueprint: login, logout — Supabase Auth."""
 from urllib.parse import urlparse
 
 from flask import (Blueprint, flash, redirect, render_template,
                    request, session, url_for)
-from flask_login import (current_user, login_required,
-                         login_user, logout_user)
 
+from app.auth import current_user, sign_in, sign_out, store_session
 from app.extensions import limiter
 from app.forms import LoginForm
-from app.models import User
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -31,19 +29,43 @@ def login():
     form = LoginForm()
     if form.validate_on_submit():
         email = (form.email.data or '').strip().lower()
-        user  = User.query.filter_by(email=email).first()
 
-        if user and user.check_password(form.password.data):
-            # Rotate session ID to prevent session fixation attacks
+        # Authenticate via Supabase Auth
+        auth_data = sign_in(email, form.password.data)
+
+        if auth_data:
+            # Load profile and membership from DB
+            from app.models import Membership, Profile
+            from app.extensions import db
+            import uuid
+            uid = uuid.UUID(auth_data['user_id'])
+            profile = db.session.get(Profile, uid)
+
+            if not profile:
+                # Auto-create profile if it doesn't exist yet
+                # (Supabase Auth user exists but no profile row)
+                profile = Profile(
+                    id=uid,
+                    full_name=email.split('@')[0].title(),
+                    email=email,
+                )
+                db.session.add(profile)
+                db.session.commit()
+
+            # Get membership for role and org
+            membership = Membership.query.filter_by(user_id=uid).first()
+
+            # Store session data
             session.clear()
-            login_user(user, remember=form.remember_me.data
-                       if hasattr(form, 'remember_me') else False)
+            store_session(auth_data, profile=profile, membership=membership)
+
             from flask import current_app
+            role = membership.role if membership else 'viewer'
             current_app.logger.info(
-                f'Login: user={user.email} role={user.role} '
+                f'Login: user={email} role={role} '
                 f'ip={request.remote_addr}'
             )
-            flash(f'Welcome back, {user.name}!', 'success')
+            flash(f'Welcome back, {profile.full_name}!', 'success')
             return redirect(_safe_next(request.args.get('next')))
 
         # Constant-time failure message (same for unknown email / wrong password)
@@ -53,13 +75,12 @@ def login():
 
 
 @auth_bp.route('/logout')
-@login_required
 def logout():
     from flask import current_app
-    current_app.logger.info(
-        f'Logout: user={current_user.email} ip={request.remote_addr}'
-    )
-    logout_user()
-    session.clear()
+    if current_user.is_authenticated:
+        current_app.logger.info(
+            f'Logout: user={current_user.email} ip={request.remote_addr}'
+        )
+    sign_out()
     flash('You have been logged out.', 'info')
     return redirect(url_for('auth.login'))

@@ -34,7 +34,7 @@
                             <tbody>
                                 {% for movement in usage_data %}
                                 <tr>
-                                    <td>{{ movement.item.item_name }}</td>
+                                    <td>{{ movement.item.name }}</td>
                                     <td><span class="badge bg-info fs-6">{{ movement.quantity }}</span></td>
                                     <td>{{ movement.date.strftime('%Y-%m-%d') }}</td>
                                 </tr>

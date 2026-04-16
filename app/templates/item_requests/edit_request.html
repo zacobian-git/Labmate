@@ -6,8 +6,8 @@
     <form method="POST">
         {{ form.hidden_tag() }}
         <div class="mb-3">
-            {{ form.item_name.label(class="form-label") }}
-            {{ form.item_name(class="form-control") }}
+            {{ form.name.label(class="form-label") }}
+            {{ form.name(class="form-control") }}
         </div>
         <div class="mb-3">
             {{ form.catalog_number.label(class="form-label") }}
@@ -18,8 +18,8 @@
             {{ form.category_id(class="form-select") }}
         </div>
         <div class="mb-3">
-            {{ form.vendor_id.label(class="form-label") }}
-            {{ form.vendor_id(class="form-select") }}
+            {{ form.supplier_id.label(class="form-label") }}
+            {{ form.supplier_id(class="form-select") }}
         </div>
         <div class="mb-3">
             {{ form.quantity.label(class="form-label") }}

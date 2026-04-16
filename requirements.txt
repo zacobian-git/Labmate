@@ -3,7 +3,6 @@ Flask==3.0.0
 Werkzeug==3.0.1
 
 # Auth & forms
-Flask-Login==0.6.3
 Flask-WTF==1.2.1
 WTForms==3.1.1
 email-validator==2.1.0
@@ -13,16 +12,18 @@ Flask-Mail==0.9.1
 
 # Database
 Flask-SQLAlchemy==3.1.1
-Flask-Migrate==4.0.5
 SQLAlchemy==2.0.44
-psycopg2-binary==2.9.9
+psycopg2-binary==2.9.11
+
+# Supabase
+supabase==2.13.0
 
 # PDF generation
 reportlab==4.0.9
-Pillow==10.2.0
+Pillow>=11.0.0
 
 # Data import/export
-pandas==2.1.4
+pandas>=2.2.0
 openpyxl==3.1.2
 xlsxwriter==3.1.9
 xlrd==2.0.2
@@ -38,3 +39,6 @@ gunicorn==21.2.0
 
 # Caching
 Flask-Caching==2.3.1
+
+# JWT token handling
+PyJWT==2.8.0

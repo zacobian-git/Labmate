@@ -197,7 +197,7 @@
       <tbody>
         {% for po in purchases %}
         <tr class="ph-row"
-          data-search="{{ po.po_number | lower }} {{ (po.vendor.name if po.vendor else '') | lower }} {{ (po.project.name if po.project else '') | lower }}"
+          data-search="{{ po.po_number | lower }} {{ (po.supplier.name if po.supplier else '') | lower }} {{ (po.project.name if po.project else '') | lower }}"
           data-status="{{ po.status }}"
           data-date="{{ po.date.strftime('%Y-%m-%d') }}">
 
@@ -210,7 +210,7 @@
             </a>
           </td>
 
-          <td style="font-weight:600; color:#1e293b;">{{ po.vendor.name if po.vendor else '—' }}</td>
+          <td style="font-weight:600; color:#1e293b;">{{ po.supplier.name if po.supplier else '—' }}</td>
 
           <td style="color:#64748b; font-size:.82rem;">{{ po.project.name if po.project else '—' }}</td>
 

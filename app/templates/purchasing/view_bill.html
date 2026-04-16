@@ -147,7 +147,7 @@
         Bill {% if bill.bill_number %}#{{ bill.bill_number }}{% else %}#{{ bill.id }}{% endif %}
       </h1>
       <p>
-        {{ bill.vendor.name if bill.vendor else 'Unknown Vendor' }}
+        {{ bill.supplier.name if bill.supplier else 'Unknown Supplier' }}
         &mdash; {{ bill.date.strftime('%d %B %Y') }}
       </p>
     </div>
@@ -191,9 +191,9 @@
         <div class="field-row">
           <span class="field-label">Vendor</span>
           <span class="field-value">
-            <a href="{{ url_for('purchasing.view_vendor', vendor_id=bill.vendor.id) }}"
+            <a href="{{ url_for('purchasing.view_supplier', supplier_id=bill.supplier.id) }}"
                style="color:#1565c0; font-weight:700; text-decoration:none;">
-              <i class="fas fa-building me-1" style="color:#94a3b8;"></i>{{ bill.vendor.name }}
+              <i class="fas fa-building me-1" style="color:#94a3b8;"></i>{{ bill.supplier.name }}
             </a>
           </span>
         </div>
@@ -367,39 +367,39 @@
       </div>
       <div class="info-card-body">
         <div style="font-weight:800; font-size:.95rem; color:#1e293b; margin-bottom:.8rem;">
-          {{ bill.vendor.name }}
+          {{ bill.supplier.name }}
         </div>
-        {% if bill.vendor.contact_person %}
+        {% if bill.supplier.contact_person %}
         <div class="vendor-detail">
-          <i class="fas fa-user"></i> {{ bill.vendor.contact_person }}
+          <i class="fas fa-user"></i> {{ bill.supplier.contact_person }}
         </div>
         {% endif %}
-        {% if bill.vendor.email %}
+        {% if bill.supplier.email %}
         <div class="vendor-detail">
           <i class="fas fa-envelope"></i>
-          <a href="mailto:{{ bill.vendor.email }}" style="color:#1565c0; text-decoration:none;">
-            {{ bill.vendor.email }}
+          <a href="mailto:{{ bill.supplier.email }}" style="color:#1565c0; text-decoration:none;">
+            {{ bill.supplier.email }}
           </a>
         </div>
         {% endif %}
-        {% if bill.vendor.phone %}
+        {% if bill.supplier.phone %}
         <div class="vendor-detail">
-          <i class="fas fa-phone"></i> {{ bill.vendor.phone }}
+          <i class="fas fa-phone"></i> {{ bill.supplier.phone }}
         </div>
         {% endif %}
-        {% if bill.vendor.gst_no %}
+        {% if bill.supplier.gst_no %}
         <div class="vendor-detail">
-          <i class="fas fa-id-card"></i> GST: {{ bill.vendor.gst_no }}
+          <i class="fas fa-id-card"></i> GST: {{ bill.supplier.gst_no }}
         </div>
         {% endif %}
-        {% if bill.vendor.address %}
+        {% if bill.supplier.address %}
         <div class="vendor-detail" style="align-items:flex-start;">
           <i class="fas fa-map-marker-alt" style="margin-top:.2rem;"></i>
-          <span>{{ bill.vendor.address }}</span>
+          <span>{{ bill.supplier.address }}</span>
         </div>
         {% endif %}
         <div style="margin-top:.8rem;">
-          <a href="{{ url_for('purchasing.view_vendor', vendor_id=bill.vendor.id) }}"
+          <a href="{{ url_for('purchasing.view_supplier', supplier_id=bill.supplier.id) }}"
              class="btn-act btn-dl" style="font-size:.78rem; padding:.35rem .85rem;">
             <i class="fas fa-external-link-alt"></i> View Vendor Profile
           </a>

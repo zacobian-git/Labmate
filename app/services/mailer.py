@@ -96,12 +96,20 @@ def notify_new_request(item_request) -> None:
     if not _mail_configured():
         return
 
-    from app.models import User, SystemSettings
-    admins = User.query.filter_by(org_id=item_request.org_id, role='admin').all()
+    from app.models import Membership, Profile, SystemSettings
+    admins = (
+        Profile.query
+        .join(Membership, Membership.user_id == Profile.id)
+        .filter(Membership.organization_id == item_request.organization_id)
+        .filter(Membership.role.in_(('admin', 'super_admin')))
+        .all()
+    )
     if not admins:
         return
 
-    settings = SystemSettings.query.filter_by(org_id=item_request.org_id).first()
+    settings = SystemSettings.query.filter_by(
+        organization_id=item_request.organization_id
+    ).first()
     org = settings.organization_name if settings else 'LABMATE'
 
     body = ''.join([
@@ -109,18 +117,18 @@ def notify_new_request(item_request) -> None:
         _field('Catalog No.',  item_request.catalog_number or '—'),
         _field('Quantity',     str(item_request.quantity)),
         _field('Urgency',      item_request.urgency.capitalize()),
-        _field('Requested By', item_request.requester.name),
+        _field('Requested By', item_request.requester_profile.full_name if item_request.requester_profile else '—'),
         _field('Reason',       (item_request.reason or '—')[:200]),
-        _field('Vendor',       item_request.vendor.name if item_request.vendor else '—'),
+        _field('Vendor',       item_request.supplier_rel.name if item_request.supplier_rel else '—'),
     ])
 
     app_url = _app_url()
-    link = f'{app_url}/item-requests/{item_request.id}'
+    link = f'{app_url}/requests/item-requests/{item_request.id}'
     body += f'<a href="{link}" class="btn">View Request</a>'
 
     html = _render(
         title='New Item Request Submitted',
-        subtitle=f'{item_request.requester.name} has submitted a new item request',
+        subtitle=f'{item_request.requester_profile.full_name if item_request.requester_profile else "A user"} has submitted a new item request',
         body=body,
         hdr_from='#1a237e', hdr_to='#1e88e5',
         btn_color='#1565c0',
@@ -139,12 +147,20 @@ def notify_po_sent(po) -> None:
     if not _mail_configured():
         return
 
-    from app.models import User, SystemSettings
-    admins = User.query.filter_by(org_id=po.org_id, role='admin').all()
+    from app.models import Membership, Profile, SystemSettings
+    admins = (
+        Profile.query
+        .join(Membership, Membership.user_id == Profile.id)
+        .filter(Membership.organization_id == po.organization_id)
+        .filter(Membership.role.in_(('admin', 'super_admin')))
+        .all()
+    )
     if not admins:
         return
 
-    settings = SystemSettings.query.filter_by(org_id=po.org_id).first()
+    settings = SystemSettings.query.filter_by(
+        organization_id=po.organization_id
+    ).first()
     org = settings.organization_name if settings else 'LABMATE'
 
     import json as _json
@@ -156,20 +172,23 @@ def notify_po_sent(po) -> None:
                                  f"Unit: Rs.{item.get('unit_price', 0):.2f}  |  "
                                  f"Total: Rs.{item.get('total', 0):.2f}")
 
+    vendor_name = po.supplier.name if po.supplier else '—'
+    creator_name = po.approved_by_profile.full_name if po.approved_by_profile else '—'
+
     body = ''.join([
         _field('PO Number',  po.po_number),
-        _field('Vendor',     po.vendor.name if po.vendor else '—'),
-        _field('Date',       po.date.strftime('%d %b %Y')),
+        _field('Vendor',     vendor_name),
+        _field('Date',       po.created_at.strftime('%d %b %Y')),
         _field('Project',    po.project.name if po.project else '—'),
-        _field('Created By', po.approved_by.name if po.approved_by else '—'),
+        _field('Created By', creator_name),
         '<hr style="border:none;border-top:1px solid #f1f5f9;margin:8px 0;">',
         items_html,
         '<hr style="border:none;border-top:1px solid #f1f5f9;margin:8px 0;">',
-        _field('Grand Total', f'Rs. {po.total:.2f}'),
+        _field('Grand Total', f'Rs. {po.total_amount:.2f}'),
     ])
 
     app_url = _app_url()
-    link = f'{app_url}/purchase-orders/view/{po.id}'
+    link = f'{app_url}/purchasing/view/{po.id}'
     body += f'<a href="{link}" class="btn">View Purchase Order</a>'
 
     html = _render(
@@ -182,7 +201,7 @@ def notify_po_sent(po) -> None:
 
     recipients = [a.email for a in admins if a.email]
     _send(
-        subject=f'[{org}] PO Sent for Review: {po.po_number} — {po.vendor.name if po.vendor else ""}',
+        subject=f'[{org}] PO Sent for Review: {po.po_number} — {vendor_name if vendor_name != "—" else ""}',
         recipients=recipients,
         html=html,
     )
@@ -193,12 +212,14 @@ def notify_status_change(item_request, old_status: str) -> None:
     if not _mail_configured():
         return
 
-    requester = item_request.requester
+    requester = item_request.requester_profile
     if not requester or not requester.email:
         return
 
     from app.models import SystemSettings
-    settings = SystemSettings.query.filter_by(org_id=item_request.org_id).first()
+    settings = SystemSettings.query.filter_by(
+        organization_id=item_request.organization_id
+    ).first()
     org = settings.organization_name if settings else 'LABMATE'
 
     new_status = item_request.status
@@ -228,14 +249,14 @@ def notify_status_change(item_request, old_status: str) -> None:
         _field('New Status',  _status_badge(new_status)),
     ])
 
-    if item_request.approved_by and new_status in ('approved', 'denied'):
-        body += _field('Reviewed By', item_request.approved_by.name)
+    if item_request.approver_profile and new_status in ('approved', 'denied'):
+        body += _field('Reviewed By', item_request.approver_profile.full_name)
 
-    if item_request.purchase_order_id and new_status == 'ordered':
-        body += _field('Purchase Order', item_request.purchase_order.po_number)
+    if item_request.purchase_record_id and new_status == 'ordered':
+        body += _field('Purchase Order', item_request.purchase_record.po_number)
 
     app_url = _app_url()
-    link = f'{app_url}/item-requests/{item_request.id}'
+    link = f'{app_url}/requests/item-requests/{item_request.id}'
     body += f'<a href="{link}" class="btn">View Request</a>'
 
     html = _render(

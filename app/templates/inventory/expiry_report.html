@@ -39,9 +39,9 @@
                 <tbody>
                     {% for item_data in items %}
                     <tr class="{% if item_data.days_remaining <= 7 %}table-danger{% elif item_data.days_remaining <= 15 %}table-warning{% else %}table-info{% endif %}">
-                        <td>{{ item_data.item.item_name }}</td>
+                        <td>{{ item_data.item.name }}</td>
                         <td>{{ item_data.item.category.name }}</td>
-                        <td>{{ item_data.item.quantity_in_stock }} {{ item_data.item.pack_size }}</td>
+                        <td>{{ item_data.item.quantity }} {{ item_data.item.pack_size }}</td>
                         <td>{{ item_data.item.location }}</td>
                         <td>{{ item_data.item.expiry_date.strftime('%Y-%m-%d') }}</td>
                         <td>

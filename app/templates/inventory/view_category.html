@@ -65,14 +65,14 @@
                 <tbody>
                     {% for item in items %}
                     <tr>
-                        <td>{{ item.item_name }}</td>
+                        <td>{{ item.name }}</td>
                         <td>{{ item.catalog_number }}</td>
-                        <td>{{ item.vendor.name }}</td>
+                        <td>{{ item.supplier.name }}</td>
                         <td>
-                            {% if item.quantity_in_stock <= item.min_stock_alert %}
-                            <span class="text-danger fw-bold">{{ item.quantity_in_stock }}</span>
+                            {% if item.quantity <= item.min_stock_alert %}
+                            <span class="text-danger fw-bold">{{ item.quantity }}</span>
                             {% else %}
-                            {{ item.quantity_in_stock }}
+                            {{ item.quantity }}
                             {% endif %}
                             {{ item.pack_size }}
                         </td>

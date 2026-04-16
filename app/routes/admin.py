@@ -3,13 +3,13 @@ import os
 
 from flask import (Blueprint, current_app, flash, g,
                    redirect, render_template, request, url_for)
-from flask_login import current_user, login_required
+from app.auth import current_user, login_required
 from werkzeug.utils import secure_filename
 
 from app.decorators import admin_required, permission_required
 from app.extensions import db
 from app.forms import UserForm
-from app.models import SystemSettings, User
+from app.models import SystemSettings, Profile, Membership
 from app.rbac import P
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
@@ -21,60 +21,75 @@ admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 @login_required
 @admin_required
 def users():
-    return render_template('users.html',
-        users=User.query.filter_by(org_id=g.org.id).order_by(User.name).all())
+    from app.models import Membership
+    org_id = g.org.id
+    # Get all users who have a membership in this org
+    memberships = Membership.query.filter_by(organization_id=org_id).all()
+    users_list = [m.profile for m in memberships]
+    users_list.sort(key=lambda u: u.full_name or u.email)
+    return render_template('users.html', users=users_list)
 
 
 @admin_bp.route('/users/add', methods=['GET', 'POST'])
 @login_required
 @admin_required
 def add_user():
+    org_id = g.org.id
     form = UserForm()
     if form.validate_on_submit():
-        if User.query.filter_by(email=form.email.data).first():
+        if Profile.query.filter_by(email=form.email.data).first():
             flash('Email already registered.', 'danger')
             return render_template('add_user.html', form=form)
-        user = User(name=form.name.data, email=form.email.data,
-                    role=form.role.data, org_id=g.org.id)
-        user.set_password(form.password.data)
+        user = Profile(full_name=form.name.data, email=form.email.data,
+                    role=form.role.data, organization_id=org_id)
+        # Note: In Supabase-integrated LabMate, users should ideally be invited via Supabase Auth.
+        # This just creates the profile record.
         db.session.add(user)
         db.session.commit()
-        flash('User added successfully.', 'success')
+        flash('User profile added successfully.', 'success')
         return redirect(url_for('admin.users'))
     return render_template('add_user.html', form=form)
 
 
-@admin_bp.route('/users/edit/<int:user_id>', methods=['GET', 'POST'])
+@admin_bp.route('/users/edit/<uuid:user_id>', methods=['GET', 'POST'])
 @login_required
 @admin_required
 def edit_user(user_id):
-    user = User.query.filter_by(org_id=g.org.id, id=user_id).first_or_404()
+    org_id = g.org.id
+    # Get the user and verify they have a membership in this org
+    membership = Membership.query.filter_by(user_id=user_id, organization_id=org_id).first_or_404()
+    user = membership.profile
     form = UserForm(obj=user)
+    # Manual form mapping for field names that changed
+    if request.method == 'GET':
+        form.name.data = user.full_name
+    
     form.password.validators         = []
     form.confirm_password.validators = []
     if form.validate_on_submit():
-        user.name  = form.name.data
+        user.full_name  = form.name.data
         user.email = form.email.data
-        user.role  = form.role.data
-        if form.password.data:
-            user.set_password(form.password.data)
+        membership.role = form.role.data
         db.session.commit()
-        flash('User updated successfully.', 'success')
+        flash('User profile updated successfully.', 'success')
         return redirect(url_for('admin.users'))
     return render_template('add_user.html', form=form, edit_mode=True, user=user)
 
 
-@admin_bp.route('/users/delete/<int:user_id>', methods=['POST'])
+@admin_bp.route('/users/delete/<uuid:user_id>', methods=['POST'])
 @login_required
 @admin_required
 def delete_user(user_id):
-    user = User.query.filter_by(org_id=g.org.id, id=user_id).first_or_404()
+    org_id = g.org.id
+    membership = Membership.query.filter_by(user_id=user_id, organization_id=org_id).first_or_404()
+    user = membership.profile
     if user.id == current_user.id:
         flash('You cannot delete your own account.', 'danger')
         return redirect(url_for('admin.users'))
-    db.session.delete(user)
+    # Just remove the membership; the profile record remains for other orgs
+    db.session.delete(membership)
     db.session.commit()
-    flash(f'User "{user.name}" deleted successfully.', 'success')
+    flash(f'User "{user.full_name}" removed from organization.', 'success')
     return redirect(url_for('admin.users'))
 
 
@@ -85,9 +100,10 @@ def delete_user(user_id):
 @login_required
 @permission_required(P.SYSTEM_SETTINGS)
 def system_settings():
-    settings = SystemSettings.query.filter_by(org_id=g.org.id).first()
+    org_id = g.org.id
+    settings = SystemSettings.query.filter_by(organization_id=org_id).first()
     if not settings:
-        settings = SystemSettings(org_id=g.org.id)
+        settings = SystemSettings(organization_id=org_id)
         db.session.add(settings)
         db.session.commit()
 
@@ -95,7 +111,11 @@ def system_settings():
         settings.require_new_item_approval          = 'require_new_item_approval'          in request.form
         settings.notify_admins_on_new_request       = 'notify_admins_on_new_request'       in request.form
         settings.notify_requesters_on_status_change = 'notify_requesters_on_status_change' in request.form
-        settings.organization_name = request.form.get('organization_name', '')
+        
+        # Organization name is stored on organizations table, not system_settings
+        org_name = request.form.get('organization_name', '')
+        if org_name and g.org:
+            g.org.name = org_name
 
         if 'organization_logo' in request.files and request.files['organization_logo'].filename:
             logo_file = request.files['organization_logo']
@@ -135,6 +155,6 @@ def system_settings():
 @permission_required(P.AUDIT_LOG_VIEW)
 def audit_logs():
     from app.models import AuditLog
-    logs = AuditLog.query.filter_by(org_id=g.org.id).order_by(
-        AuditLog.timestamp.desc()).limit(200).all()
+    logs = AuditLog.query.filter_by(organization_id=g.org.id).order_by(
+        AuditLog.created_at.desc()).limit(200).all()
     return render_template('admin/audit_logs.html', logs=logs)

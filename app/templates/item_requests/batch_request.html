@@ -87,7 +87,7 @@
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
                                     <label>Item Name</label>
-                                    <input type="text" class="form-control" name="item_name_1" required>
+                                    <input type="text" class="form-control" name="name_1" required>
                                 </div>
                             </div>
                             <div class="col-md-6">
@@ -111,9 +111,9 @@
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group mb-3">
-                                    <label>Vendor</label>
-                                    <select class="form-control" name="vendor_id_1" required>
-                                        {% for id, name in form.vendor_id.choices %}
+                                    <label>Supplier</label>
+                                    <select class="form-control" name="supplier_id_1" required>
+                                        {% for id, name in form.supplier_id.choices %}
                                         <option value="{{ id }}">{{ name }}</option>
                                         {% endfor %}
                                     </select>
@@ -198,7 +198,7 @@ window.nextItemIndex = 2; // Always increment for new items
 function addItem() {
     const container = document.getElementById('itemsContainer');
     const categoryOptions = document.querySelector('select[name="category_id_1"]').innerHTML;
-    const vendorOptions = document.querySelector('select[name="vendor_id_1"]').innerHTML;
+    const vendorOptions = document.querySelector('select[name="supplier_id_1"]').innerHTML;
     const idx = window.nextItemIndex;
 
     const newRow = document.createElement('div');
@@ -237,7 +237,7 @@ function addItem() {
             <div class="col-md-6">
                 <div class="form-group mb-3">
                     <label>Item Name</label>
-                    <input type="text" class="form-control" name="item_name_${idx}" required>
+                    <input type="text" class="form-control" name="name_${idx}" required>
                 </div>
             </div>
             <div class="col-md-6">
@@ -259,7 +259,7 @@ function addItem() {
             <div class="col-md-6">
                 <div class="form-group mb-3">
                     <label>Vendor</label>
-                    <select class="form-control" name="vendor_id_${idx}" required>
+                    <select class="form-control" name="supplier_id_${idx}" required>
                         ${vendorOptions}
                     </select>
                 </div>

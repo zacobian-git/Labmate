@@ -7,7 +7,7 @@
         <label for="item_id">Item</label>
         <select class="form-control" id="item_id" name="item_id" required>
             {% for item in inventory_items %}
-            <option value="{{ item.id }}">{{ item.item_name }} ({{ item.quantity_in_stock }} in stock)</option>
+            <option value="{{ item.id }}">{{ item.name }} ({{ item.quantity }} in stock)</option>
             {% endfor %}
         </select>
     </div>
