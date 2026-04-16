@@ -137,7 +137,7 @@ def create_purchase_order(vendor_id=None):
         items_data, subtotal, tax = _parse_po_items(request.form)
         shipping  = float(form.shipping.data or 0)
         round_off = float(request.form.get('round_off', 0) or 0)
-        db.session.add(PurchaseRecord(
+        po = PurchaseRecord(
             organization_id=org_id, 
             po_number=form.po_number.data,
             supplier_id=uuid.UUID(form.supplier_id.data),
@@ -156,9 +156,9 @@ def create_purchase_order(vendor_id=None):
             notes=form.notes.data,
             catalog_number=form.catalog_number.data,
             quotation_number=form.quotation_number.data,
-        ))
+        )
+        db.session.add(po)
         db.session.commit()
-        po = PurchaseRecord.for_org(org_id).order_by(PurchaseRecord.created_at.desc()).first()
         
         # Link item requests to this PO
         if request_ids:
@@ -306,7 +306,7 @@ def cancel_purchase_order(po_id):
     return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
 
 
-@purchasing_bp.route('/purchase-orders/receive/<uuid:po_id>')
+@purchasing_bp.route('/purchase-orders/receive/<uuid:po_id>', methods=['POST'])
 @login_required
 @permission_required(P.PO_RECEIVE)
 def mark_po_received(po_id):
@@ -329,7 +329,7 @@ def mark_po_received(po_id):
                     organization_id=org_id, inventory_item_id=inv.id, type='inbound', quantity=qty,
                     performed_by=current_user.id, reason=f'Received from PO #{po.po_number}',
                     approved=True, approved_by=current_user.id))
-        db.session.commit()
+    db.session.commit()
     flash('Purchase order marked as received and inventory updated.', 'success')
     return redirect(url_for('purchasing.purchase_orders'))
 

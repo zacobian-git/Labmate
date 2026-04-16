@@ -309,7 +309,7 @@
           data-expiring="{{ 'true' if item.is_expiring else 'false' }}"
           class="inv-row {% if item.is_out_stock %}row-out{% elif item.is_low_stock %}row-low{% elif item.is_expiring %}row-expiry{% endif %}"
         >
-          <td style="color:#94a3b8; font-size:.75rem;">{{ item.id }}</td>
+          <td style="color:#94a3b8; font-size:.8rem; font-weight:600;">{{ loop.index }}</td>
 
           <!-- Item name + catalog -->
           <td>

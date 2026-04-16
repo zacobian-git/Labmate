@@ -28,6 +28,7 @@
                             {% endif %}
                         </div>
                         <form method="POST" action="{{ url_for('main.profile') }}" enctype="multipart/form-data" class="w-100 mt-3">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <div class="mb-3 text-center">
                                 <label for="profile_picture" class="form-label fw-semibold">Change Profile Picture</label>
                                 <input type="file" class="form-control" name="profile_picture" id="profile_picture" accept="image/*">
