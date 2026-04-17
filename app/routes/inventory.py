@@ -16,6 +16,7 @@ from app.forms import CategoryForm, InventoryForm, StockMovementForm
 from app.models import (Category, InventoryItem, NewItemRequest,
                          Project, StockTransaction, Location, Supplier)
 from app.rbac import P
+from app.services.mailer import notify_low_stock
 
 inventory_bp = Blueprint('inventory', __name__, url_prefix='/inventory')
 
@@ -51,15 +52,16 @@ def add_inventory():
     form = _inventory_form()
     if form.validate_on_submit():
         # Handle file upload for msds_file
-        msds_filename = None
+        msds_path = None
         if 'msds_file' in request.files and request.files['msds_file'].filename:
+            from app.services.storage import StorageService
             file = request.files['msds_file']
-            ext = file.filename.rsplit('.', 1)[-1].lower()
-            if ext == 'pdf':
-                msds_filename = f'{uuid.uuid4()}.pdf'
-                msds_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'msds')
-                os.makedirs(msds_dir, exist_ok=True)
-                file.save(os.path.join(msds_dir, msds_filename))
+            # Using org_id for structured pathing as requested: msds/{org_id}/filename
+            msds_path = StorageService.upload_file(file, 'msds', str(_oid()))
+            if msds_path:
+                flash('MSDS document uploaded successfully.', 'info')
+            else:
+                flash('Failed to upload MSDS document. Please try again.', 'warning')
 
         new_item = InventoryItem(
             organization_id=_oid(),
@@ -78,7 +80,7 @@ def add_inventory():
             is_chemical=form.is_chemical.data, 
             hazard_flags=form.hazard_flags.data,
             storage_reqs=form.storage_reqs.data, 
-            msds_file_path=msds_filename
+            msds_file_path=msds_path
         )
         db.session.add(new_item)
         db.session.commit()
@@ -121,14 +123,20 @@ def edit_inventory(item_id):
         item.storage_reqs = form.storage_reqs.data
 
         if 'msds_file' in request.files and request.files['msds_file'].filename:
+            from app.services.storage import StorageService
             file = request.files['msds_file']
-            ext = file.filename.rsplit('.', 1)[-1].lower()
-            if ext == 'pdf':
-                msds_filename = f'{uuid.uuid4()}.pdf'
-                msds_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'msds')
-                os.makedirs(msds_dir, exist_ok=True)
-                file.save(os.path.join(msds_dir, msds_filename))
-                item.msds_file_path = msds_filename
+            
+            # Delete old MSDS if it exists on Supabase
+            if item.msds_file_path and '/' in item.msds_file_path:
+                StorageService.delete_file('msds', item.msds_file_path)
+            
+            # Upload new MSDS
+            msds_path = StorageService.upload_file(file, 'msds', str(_oid()))
+            if msds_path:
+                item.msds_file_path = msds_path
+                flash('MSDS document updated successfully.', 'info')
+            else:
+                flash('Failed to update MSDS document. Please try again.', 'warning')
 
         db.session.commit()
         flash('Item updated successfully.', 'success')
@@ -188,7 +196,13 @@ def stock_movement(item_id):
         if current_user.can(P.STOCK_APPROVE):
             mv.approved = True
             mv.approved_by = current_user.id
+            old_qty = item.quantity
             item.quantity += form.quantity.data if mv_type == 'add' else -form.quantity.data
+            
+            # Trigger low stock alert if it just dropped below min level
+            if mv_type == 'remove' and item.quantity <= item.min_stock_level < old_qty:
+                notify_low_stock(item)
+                
             flash('Stock movement recorded and inventory updated.', 'success')
         else:
             flash('Stock movement request submitted for approval.', 'success')

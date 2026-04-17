@@ -1,0 +1,65 @@
+{
+  "nodes": [
+    {
+      "id": "app_services_audit_init_audit_hooks",
+      "label": "init_audit_hooks()",
+      "file_type": "code",
+      "source_file": "app/services/audit.py"
+    },
+    {
+      "id": "app_services_mailer_notify_new_request",
+      "label": "notify_new_request()",
+      "file_type": "code",
+      "source_file": "app/services/mailer.py"
+    },
+    {
+      "id": "app_services_pdf_generate_enhanced_po_pdf",
+      "label": "generate_enhanced_po_pdf()",
+      "file_type": "code",
+      "source_file": "app/services/pdf.py"
+    },
+    {
+      "id": "requirements_txt",
+      "label": "Requirements",
+      "file_type": "document",
+      "source_file": "requirements.txt"
+    }
+  ],
+  "edges": [
+    {
+      "source": "app_services_audit_init_audit_hooks",
+      "target": "app_models_inventory_item",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "app/services/audit.py"
+    },
+    {
+      "source": "app_services_audit_init_audit_hooks",
+      "target": "app_models_audit_log",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "app/services/audit.py"
+    },
+    {
+      "source": "app_services_mailer_notify_new_request",
+      "target": "app_models_profile",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "app/services/mailer.py"
+    },
+    {
+      "source": "app_services_pdf_generate_enhanced_po_pdf",
+      "target": "app_models_purchase_record",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "app/services/pdf.py"
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

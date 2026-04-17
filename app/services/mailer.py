@@ -273,6 +273,87 @@ def notify_status_change(item_request, old_status: str) -> None:
     )
 
 
+def notify_low_stock(item) -> None:
+    """Send email to all admin users when an item's stock falls below its minimum level."""
+    if not _mail_configured():
+        return
+
+    from app.models import Membership, Profile, SystemSettings
+    admins = (
+        Profile.query
+        .join(Membership, Membership.user_id == Profile.id)
+        .filter(Membership.organization_id == item.organization_id)
+        .filter(Membership.role.in_(('admin', 'super_admin')))
+        .all()
+    )
+    if not admins:
+        return
+
+    settings = SystemSettings.query.filter_by(
+        organization_id=item.organization_id
+    ).first()
+    org = settings.organization_name if settings else 'LABMATE'
+
+    body = ''.join([
+        _field('Item Name',      item.name),
+        _field('Catalog No.',    item.catalog_number or '—'),
+        _field('Current Qty',    f'<span style="color:#d32f2f; font-weight:700;">{item.quantity}</span>'),
+        _field('Min Stock Level', str(item.min_stock_level)),
+        _field('Category',       item.category.name if item.category else '—'),
+        _field('Location',       item.location.name if item.location else '—'),
+    ])
+
+    app_url = _app_url()
+    link = f'{app_url}/inventory/view/{item.id}'
+    body += f'<a href="{link}" class="btn">View Item in Inventory</a>'
+
+    html = _render(
+        title='Low Stock Alert',
+        subtitle=f'An item in your inventory is running low',
+        body=body,
+        hdr_from='#c62828', hdr_to='#ef5350',
+        btn_color='#d32f2f',
+    )
+
+    recipients = [a.email for a in admins if a.email]
+    _send(
+        subject=f'[{org}] Low Stock Alert: {item.name}',
+        recipients=recipients,
+        html=html,
+    )
+
+
+def notify_user_invited(email: str, inviter_name: str, org_name: str) -> None:
+    """Send an invitation email to a newly added user."""
+    if not _mail_configured():
+        return
+
+    body = (
+        f'<p>Hello,</p>'
+        f'<p><strong>{inviter_name}</strong> has added you to the '
+        f'<strong>{org_name}</strong> organization on LABMATE.</p>'
+        f'<p>LABMATE is a smart laboratory inventory management system that '
+        f'helps your team track reagents, manage purchase orders, and monitor stock levels.</p>'
+    )
+
+    app_url = _app_url()
+    body += f'<a href="{app_url}/login" class="btn">Access LABMATE</a>'
+
+    html = _render(
+        title='Welcome to LABMATE',
+        subtitle=f'You have been added to {org_name}',
+        body=body,
+        hdr_from='#4527a0', hdr_to='#7e57c2',
+        btn_color='#5e35b1',
+    )
+
+    _send(
+        subject=f'Welcome to LABMATE — You have been added to {org_name}',
+        recipients=[email],
+        html=html,
+    )
+
+
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _mail_configured() -> bool:

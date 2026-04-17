@@ -419,6 +419,11 @@
           <div style="font-size:.85rem; font-weight:700; color:#1e293b; margin-bottom:.8rem;">
             Bill document attached
           </div>
+          {% if bill.file_url and bill.file_url.startswith('http') %}
+            <a href="{{ bill.file_url }}" target="_blank" class="btn btn-act btn-dl">
+              <i class="fas fa-external-link-alt"></i> View Online
+            </a>
+          {% endif %}
           <a href="{{ url_for('purchasing.download_bill_file', bill_id=bill.id) }}"
              class="btn-act btn-dl">
             <i class="fas fa-download"></i> Download File

@@ -54,6 +54,16 @@ class Organization(db.Model):
     is_active  = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
+    @property
+    def logo(self):
+        """Returns the public URL for the logo from Supabase Storage."""
+        if not self.logo_url:
+            return None
+        if '/' in self.logo_url:
+            from app.services.storage import StorageService
+            return StorageService.get_url('logos', self.logo_url)
+        return self.logo_url
+
     # Relationships
     settings = db.relationship('SystemSettings', backref='organization',
                                uselist=False, lazy=True)
@@ -106,7 +116,14 @@ class Profile(RBACMixin, db.Model):
 
     @property
     def profile_picture(self):
-        """Backward-compat alias."""
+        """Returns the public URL for the avatar from Supabase Storage."""
+        if not self.avatar_url:
+            return None
+        # If it's a Supabase path (structured with slashes), get URL from service
+        if '/' in self.avatar_url:
+            from app.services.storage import StorageService
+            return StorageService.get_url('avatars', self.avatar_url)
+        # Fallback for old local files (backward compatibility)
         return self.avatar_url
 
     @profile_picture.setter
@@ -261,6 +278,14 @@ class InventoryItem(OrgScoped, db.Model):
     hazard_flags    = db.Column(db.Text)
     storage_reqs    = db.Column(db.Text)
     msds_file_path  = db.Column(db.Text)
+
+    @property
+    def msds_url(self):
+        """Returns a signed URL for the MSDS file."""
+        if not self.msds_file_path:
+            return None
+        from app.services.storage import StorageService
+        return StorageService.get_url('msds', self.msds_file_path)
 
     # Relationships
     location           = db.relationship('Location', backref='inventory_items', lazy=True)
@@ -626,6 +651,14 @@ class Bill(OrgScoped, db.Model):
     shipping           = db.Column(db.Numeric, default=0)
     file_path          = db.Column(db.Text)
     payment_status     = db.Column(db.Text, default='pending', index=True)
+
+    @property
+    def file_url(self):
+        """Returns a signed URL for the bill file."""
+        if not self.file_path:
+            return None
+        from app.services.storage import StorageService
+        return StorageService.get_url('bills', self.file_path)
     payment_method     = db.Column(db.Text)
     payment_date       = db.Column(db.Date)
     notes              = db.Column(db.Text)
@@ -679,6 +712,16 @@ class SystemSettings(db.Model):
     notify_requesters_on_status_change = db.Column(db.Boolean, default=True)
     organization_slug                  = db.Column(db.Text)
     organization_logo                  = db.Column(db.Text)
+    
+    @property
+    def logo_url(self):
+        """Returns the public URL for the organization logo."""
+        if not self.organization_logo:
+            return None
+        if '/' in self.organization_logo:
+            from app.services.storage import StorageService
+            return StorageService.get_url('logos', self.organization_logo)
+        return self.organization_logo
     shipping_name                      = db.Column(db.Text)
     shipping_address                   = db.Column(db.Text)
     shipping_gst                       = db.Column(db.Text)

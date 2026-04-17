@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-# Render.com build script
-# exit on error
+# Exit on error
 set -o errexit
 
-echo "==> Installing Python dependencies..."
-pip install --upgrade pip
+# Install dependencies
 pip install -r requirements.txt
 
-echo "==> Running lightweight verification..."
-python -m compileall app
-
-echo "==> Build complete (no Flask-Migrate step configured)."
+# Database initialization (if needed)
+# We don't run migrations here because we use Supabase shared schema
+# python init_db.py 

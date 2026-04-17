@@ -61,36 +61,36 @@ def _engine_opts() -> dict:
 
 
 class Config:
-    # ── Security ───────────────────────────────────────────────────────────────
-    _secret = os.environ.get('SECRET_KEY', '').strip()
-    if not _secret:
-        import warnings, secrets
-        warnings.warn(
-            'SECRET_KEY is not set. Using a random key — sessions will not '
-            'persist across restarts. Set SECRET_KEY in your .env file.',
-            stacklevel=2,
-        )
-        _secret = secrets.token_hex(32)
+    # ── Core ──
+    SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-key-for-labmate-123')
+    
+    # ── Database ──
+    # Default to DATABASE_URL (for Render/PostgreSQL), fallback to SQLite
+    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL')
+    if SQLALCHEMY_DATABASE_URI and SQLALCHEMY_DATABASE_URI.startswith('postgres://'):
+        SQLALCHEMY_DATABASE_URI = SQLALCHEMY_DATABASE_URI.replace('postgres://', 'postgresql://', 1)
+    
+    if not SQLALCHEMY_DATABASE_URI:
+        # Development fallback
+        instance_path = os.path.join(os.getcwd(), 'instance')
+        os.makedirs(instance_path, exist_ok=True)
+        SQLALCHEMY_DATABASE_URI = f"sqlite:///{os.path.join(instance_path, 'lab_inventory.db')}"
 
-    SECRET_KEY                    = _secret
-    WTF_CSRF_TIME_LIMIT           = 3600           # CSRF tokens expire in 1 h
-    WTF_CSRF_SSL_STRICT           = False          # set True behind HTTPS proxy
-    WTF_CSRF_HEADERS              = ['X-CSRFToken', 'X-CSRF-Token']  # AJAX header names
-
-    # ── Database ──────────────────────────────────────────────────────────────
-    SQLALCHEMY_DATABASE_URI        = _db_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_ENGINE_OPTIONS      = _engine_opts()
-    SQLALCHEMY_RECORD_QUERIES      = False
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_pre_ping": True,
+        "pool_recycle": 300,
+    }
 
-    # ── Supabase ──────────────────────────────────────────────────────────────
-    SUPABASE_URL              = os.environ.get('SUPABASE_URL', '')
-    SUPABASE_ANON_KEY         = os.environ.get('SUPABASE_ANON_KEY', '')
-    SUPABASE_SERVICE_ROLE_KEY = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
+    # ── Supabase ──
+    SUPABASE_URL      = os.environ.get('SUPABASE_URL')
+    SUPABASE_ANON_KEY = os.environ.get('SUPABASE_ANON_KEY')
+    SUPABASE_SERVICE_ROLE_KEY = os.environ.get('SUPABASE_SERVICE_ROLE_KEY')
 
-    # ── Uploads ───────────────────────────────────────────────────────────────
-    MAX_CONTENT_LENGTH  = int(os.environ.get('MAX_CONTENT_LENGTH', 16 * 1024 * 1024))
-    UPLOAD_FOLDER       = os.environ.get('UPLOAD_FOLDER', os.path.join(_ROOT, 'uploads'))
+    # ── Uploads ──
+    # Note: Using Supabase Storage now, but kept for legacy local fallbacks if needed
+    UPLOAD_FOLDER = os.path.join(os.getcwd(), 'static', 'uploads')
+    MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB limit
     ALLOWED_EXTENSIONS  = {'pdf', 'png', 'jpg', 'jpeg', 'gif', 'xlsx', 'xls', 'csv'}
 
     # ── Session ───────────────────────────────────────────────────────────────
@@ -104,13 +104,12 @@ class Config:
     CACHE_TYPE          = 'SimpleCache'
     CACHE_DEFAULT_TIMEOUT = 300          # 5 minutes
 
-    # ── Mail ──────────────────────────────────────────────────────────────────
-    MAIL_SERVER         = os.environ.get('MAIL_SERVER', 'smtp.mailersend.net')
-    MAIL_PORT           = int(os.environ.get('MAIL_PORT', 587))
-    MAIL_USE_TLS        = os.environ.get('MAIL_USE_TLS', 'true').lower() == 'true'
-    MAIL_USE_SSL        = os.environ.get('MAIL_USE_SSL', 'false').lower() == 'true'
-    MAIL_USERNAME       = os.environ.get('MAIL_USERNAME')
-    MAIL_PASSWORD       = os.environ.get('MAIL_PASSWORD')
+    # ── Mail ──
+    MAIL_SERVER = os.environ.get('MAIL_SERVER', 'smtp.gmail.com')
+    MAIL_PORT = int(os.environ.get('MAIL_PORT', 587))
+    MAIL_USE_TLS = os.environ.get('MAIL_USE_TLS', 'True').lower() == 'true'
+    MAIL_USERNAME = os.environ.get('MAIL_USERNAME')
+    MAIL_PASSWORD = os.environ.get('MAIL_PASSWORD')
     MAIL_DEFAULT_SENDER = os.environ.get('MAIL_DEFAULT_SENDER')
     MAIL_SUPPRESS_SEND  = False
 

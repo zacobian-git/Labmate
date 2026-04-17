@@ -114,16 +114,16 @@ def profile():
         if 'profile_picture' in request.files:
             file = request.files['profile_picture']
             if file and file.filename:
-                upload_dir = os.path.join(current_app.root_path, 'static', 'profile_pics')
-                os.makedirs(upload_dir, exist_ok=True)
-                filename = (str(uuid.uuid4()) +
-                            os.path.splitext(secure_filename(file.filename))[1])
-                if current_user.avatar_url:
-                    old = os.path.join(upload_dir, current_user.avatar_url)
-                    if os.path.exists(old):
-                        os.remove(old)
-                file.save(os.path.join(upload_dir, filename))
-                current_user.avatar_url = filename
+                from app.services.storage import StorageService
+                
+                # Delete old avatar if it was on Supabase
+                if current_user.avatar_url and '/' in current_user.avatar_url:
+                    StorageService.delete_file('avatars', current_user.avatar_url)
+                
+                # Upload new avatar
+                path = StorageService.upload_file(file, 'avatars', str(current_user.id))
+                if path:
+                    current_user.avatar_url = path
         
         current_user.full_name   = request.form.get('name', current_user.full_name)
         current_user.email       = request.form.get('email', current_user.email)

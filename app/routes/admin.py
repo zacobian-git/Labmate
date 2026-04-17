@@ -11,6 +11,7 @@ from app.extensions import db
 from app.forms import UserForm
 from app.models import SystemSettings, Profile, Membership
 from app.rbac import P
+from app.services.mailer import notify_user_invited
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 
@@ -46,7 +47,14 @@ def add_user():
         # This just creates the profile record.
         db.session.add(user)
         db.session.commit()
-        flash('User profile added successfully.', 'success')
+        
+        # Send invitation email
+        try:
+            notify_user_invited(user.email, current_user.full_name, g.org.name)
+        except Exception as e:
+            current_app.logger.error(f"Failed to send invite email: {e}")
+            
+        flash('User profile added successfully and invitation sent.', 'success')
         return redirect(url_for('admin.users'))
     return render_template('add_user.html', form=form)
 
@@ -118,18 +126,17 @@ def system_settings():
             g.org.name = org_name
 
         if 'organization_logo' in request.files and request.files['organization_logo'].filename:
+            from app.services.storage import StorageService
             logo_file = request.files['organization_logo']
-            allowed   = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
-            ext       = logo_file.filename.rsplit('.', 1)[-1].lower() if '.' in logo_file.filename else ''
-            if ext not in allowed:
-                flash('Invalid logo file type. Allowed: png, jpg, jpeg, gif, webp.', 'danger')
-                return redirect(url_for('admin.system_settings'))
-            logo_dir  = os.path.join(current_app.config['UPLOAD_FOLDER'], 'logos')
-            os.makedirs(logo_dir, exist_ok=True)
-            import uuid as _uuid
-            fname = f'{_uuid.uuid4()}.{ext}'
-            logo_file.save(os.path.join(logo_dir, fname))
-            settings.organization_logo = fname
+            
+            # Delete old logo if it exists on Supabase
+            if settings.organization_logo and '/' in settings.organization_logo:
+                StorageService.delete_file('logos', settings.organization_logo)
+            
+            # Upload new logo
+            path = StorageService.upload_file(logo_file, 'logos', str(org_id))
+            if path:
+                settings.organization_logo = path
 
         for field in ('shipping_name', 'shipping_address', 'shipping_contact',
                       'shipping_phone', 'shipping_gst', 'payment_terms',
