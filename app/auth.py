@@ -83,6 +83,40 @@ def sign_out() -> None:
     session.clear()
 
 
+def reset_password_for_email(email: str) -> bool:
+    """
+    Send a password reset email to the specified user.
+    """
+    try:
+        sb = get_supabase()
+        # Redirect URL where user goes after clicking link
+        # This should point back to our /reset-password route
+        redirect_url = url_for('auth.reset_password', _external=True)
+        sb.auth.reset_password_for_email(email, {"redirect_to": redirect_url})
+        return True
+    except Exception as e:
+        logger.warning(f'Supabase reset_password_for_email failed: {e}')
+    return False
+
+
+def update_user_password(password: str, access_token: str | None = None) -> bool:
+    """
+    Update the password for the current user.
+    If access_token is provided, use it to authenticate first.
+    """
+    try:
+        sb = get_supabase()
+        if access_token:
+            # Set session manually using the token from the reset link
+            sb.auth.set_session(access_token, "") # refresh_token not strictly needed for this
+        
+        sb.auth.update_user({"password": password})
+        return True
+    except Exception as e:
+        logger.warning(f'Supabase update_user_password failed: {e}')
+    return False
+
+
 # ── Session management ────────────────────────────────────────────────────────
 
 def store_session(auth_data: dict, profile=None, membership=None) -> None:
@@ -135,6 +169,13 @@ class _CurrentUserProxy:
             if name == 'permissions':      return set()
             raise AttributeError(f"Anonymous user has no attribute '{name}'")
         return getattr(user, name)
+
+    def __setattr__(self, name, value):
+        user = g.get('current_user')
+        if user:
+            setattr(user, name, value)
+        else:
+            super().__setattr__(name, value)
 
     def __bool__(self):
         return g.get('current_user') is not None

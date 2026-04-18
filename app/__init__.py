@@ -60,6 +60,12 @@ def create_app(config_name: str | None = None) -> Flask:
                                    message='Your organisation has been suspended.'), 403
 
         # 2. Security headers (comprehensive)
+        supabase_url = app.config.get('SUPABASE_URL', '')
+        supabase_domain = ''
+        if supabase_url:
+            from urllib.parse import urlsplit
+            supabase_domain = urlsplit(supabase_url).netloc
+
         csp = (
             "default-src 'self'; "
             "script-src 'self' 'unsafe-inline' 'unsafe-eval' "
@@ -67,8 +73,8 @@ def create_app(config_name: str | None = None) -> Flask:
             "style-src 'self' 'unsafe-inline' "
             "  cdn.jsdelivr.net cdnjs.cloudflare.com fonts.googleapis.com; "
             "font-src 'self' cdnjs.cloudflare.com fonts.gstatic.com; "
-            "img-src 'self' data: blob:; "
-            "connect-src 'self'; "
+            f"img-src 'self' data: blob: {supabase_domain}; "
+            f"connect-src 'self' {supabase_url}; "
             "frame-ancestors 'none';"
         )
         h = response.headers
@@ -115,6 +121,7 @@ def create_app(config_name: str | None = None) -> Flask:
     from app.routes.superadmin      import superadmin_bp
     from app.routes.equipment       import equipment_bp
     from app.routes.permission_mgmt import perm_mgmt_bp
+    from app.routes.storage         import storage_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
@@ -126,6 +133,7 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(superadmin_bp)
     app.register_blueprint(equipment_bp, url_prefix='/equipment')
     app.register_blueprint(perm_mgmt_bp)
+    app.register_blueprint(storage_bp)
 
     # ── Template filters ──────────────────────────────────────────────────────
     @app.template_filter('nl2br')
@@ -213,6 +221,12 @@ def create_app(config_name: str | None = None) -> Flask:
         from flask import flash, redirect
         flash('File too large. Maximum size is 16 MB.', 'danger')
         return redirect(request.referrer or url_for('main.index'))
+
+    @app.errorhandler(429)
+    def too_many_requests(e):
+        if _is_api():
+            return jsonify(error='Too many requests'), 429
+        return render_template('errors/429.html', error=e), 429
 
     @app.errorhandler(500)
     def server_error(e):

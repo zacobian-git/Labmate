@@ -431,8 +431,9 @@ def edit_bill(bill_id):
 
     if form.validate_on_submit():
         if form.bill_file.data:
-            if bill.file_path and os.path.exists(bill.file_path):
-                os.remove(bill.file_path)
+            from app.services.storage import StorageService
+            if bill.file_path and '/' in bill.file_path:
+                StorageService.delete_file('bills', bill.file_path)
             bill.file_path = _save_bill_file(form.bill_file.data)
         bill.supplier_id = uuid.UUID(form.supplier_id.data)
         bill.purchase_record_id = uuid.UUID(form.purchase_record_id.data) if form.purchase_record_id.data and form.purchase_record_id.data != "0" else None
@@ -454,8 +455,9 @@ def edit_bill(bill_id):
 @roles_required('admin')
 def delete_bill(bill_id):
     bill = Bill.for_org(_oid()).filter_by(id=bill_id).first_or_404()
-    if bill.file_path and os.path.exists(bill.file_path):
-        os.remove(bill.file_path)
+    if bill.file_path and '/' in bill.file_path:
+        from app.services.storage import StorageService
+        StorageService.delete_file('bills', bill.file_path)
     db.session.delete(bill); db.session.commit()
     flash('Bill deleted.', 'success')
     return redirect(url_for('purchasing.bills'))
@@ -465,11 +467,23 @@ def delete_bill(bill_id):
 @login_required
 def download_bill_file(bill_id):
     bill = Bill.for_org(_oid()).filter_by(id=bill_id).first_or_404()
-    if not bill.file_path or not os.path.exists(bill.file_path):
+    if not bill.file_path:
         flash('Bill file not found.', 'danger')
         return redirect(request.referrer or url_for('purchasing.bills'))
-    return send_file(bill.file_path, as_attachment=True,
-                     download_name=os.path.basename(bill.file_path))
+    
+    # If it's a Supabase path, redirect to signed URL
+    if '/' in bill.file_path:
+        url = bill.file_url
+        if url:
+            return redirect(url)
+    
+    # Fallback for old local files
+    if os.path.exists(bill.file_path):
+        return send_file(bill.file_path, as_attachment=True,
+                         download_name=os.path.basename(bill.file_path))
+    
+    flash('Bill file not found.', 'danger')
+    return redirect(request.referrer or url_for('purchasing.bills'))
 
 
 # ── Financial Dashboard ───────────────────────────────────────────────────────
@@ -595,9 +609,6 @@ def _parse_po_items(form_data):
 def _save_bill_file(file_field):
     if not file_field:
         return None
-    upload_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'bills')
-    os.makedirs(upload_dir, exist_ok=True)
-    path = os.path.join(upload_dir,
-                        f'{uuid.uuid4()}_{secure_filename(file_field.filename)}')
-    file_field.save(path)
-    return path
+    from app.services.storage import StorageService
+    # Using org_id for structured pathing: bills/{org_id}/filename
+    return StorageService.upload_file(file_field, 'bills', str(_oid()))

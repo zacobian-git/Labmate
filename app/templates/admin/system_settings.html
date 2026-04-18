@@ -60,7 +60,14 @@
                             <label for="organization_logo" class="form-label">Organization Logo</label>
                             <input type="file" class="form-control" id="organization_logo" name="organization_logo">
                             {% if settings.organization_logo %}
-                            <small class="form-text text-muted">Current logo: {{ settings.organization_logo }}</small>
+                                <div class="mt-2">
+                                    {% if settings.logo_url and settings.logo_url.startswith('http') %}
+                                        <img src="{{ settings.logo_url }}" alt="Logo" style="max-height: 50px;">
+                                    {% else %}
+                                        <img src="{{ url_for('static', filename='uploads/logos/' ~ settings.organization_logo) }}" alt="Logo" style="max-height: 50px;">
+                                    {% endif %}
+                                    <small class="form-text text-muted d-block">Current logo: {{ settings.organization_logo }}</small>
+                                </div>
                             {% endif %}
                         </div>
                     </div>
