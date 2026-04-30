@@ -17,7 +17,7 @@ class StorageService:
     # Bucket names as defined in Supabase
     BUCKETS = {
         'avatars': 'avatars',
-        'logos': 'logos',
+        'logos': 'org-logos',
         'msds': 'msds',
         'bills': 'bills'
     }

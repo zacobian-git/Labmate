@@ -19,7 +19,7 @@
             <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th>ID</th>
+                        <th>#</th>
                         <th>Name</th>
                         <th>Description</th>
                         <th>Items Count</th>
@@ -29,7 +29,7 @@
                 <tbody>
                     {% for category in categories %}
                     <tr>
-                        <td>{{ category.id }}</td>
+                        <td>{{ loop.index }}</td>
                         <td>{{ category.name }}</td>
                         <td>{{ category.description or 'N/A' }}</td>
                         <td>{{ category.inventory_items|length }}</td>
