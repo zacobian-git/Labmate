@@ -525,6 +525,7 @@ class PurchaseRecord(OrgScoped, db.Model):
     shipping         = db.Column(db.Numeric, default=0)
     round_off        = db.Column(db.Numeric, default=0)
     total            = db.Column(db.Numeric, default=0)
+    quantity         = db.Column(db.Numeric, nullable=False, default=0)
     currency         = db.Column(db.Text, default='INR')
     items_json       = db.Column(db.Text)
     catalog_number   = db.Column(db.Text)

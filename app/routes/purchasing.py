@@ -135,8 +135,20 @@ def create_purchase_order(vendor_id=None):
     
     if form.validate_on_submit():
         items_data, subtotal, tax = _parse_po_items(request.form)
+
+        # ── Input validation ─────────────────────────────────────
+        if not items_data:
+            return jsonify({'error': 'At least one item is required to create a purchase order.'}), 400
+        for idx, item in enumerate(items_data):
+            if item.get('quantity') is None or item['quantity'] <= 0:
+                return jsonify({'error': f'Item {idx + 1} is missing a valid quantity.'}), 400
+            if item.get('unit_price') is None or item['unit_price'] < 0:
+                return jsonify({'error': f'Item {idx + 1} is missing a valid unit_price.'}), 400
+
         shipping  = float(form.shipping.data or 0)
         round_off = float(request.form.get('round_off', 0) or 0)
+        total_quantity = sum(item['quantity'] for item in items_data)
+        computed_total = subtotal + tax + shipping + round_off
         po = PurchaseRecord(
             organization_id=org_id, 
             po_number=form.po_number.data,
@@ -150,15 +162,23 @@ def create_purchase_order(vendor_id=None):
             subtotal=subtotal, 
             tax=tax,
             shipping=shipping, 
-            total_amount=subtotal + tax + shipping + round_off,
+            total_amount=computed_total,
+            total=computed_total,
+            quantity=total_quantity,
             round_off=round_off, 
             status='draft', 
             notes=form.notes.data,
             catalog_number=form.catalog_number.data,
             quotation_number=form.quotation_number.data,
         )
-        db.session.add(po)
-        db.session.commit()
+
+        try:
+            db.session.add(po)
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            current_app.logger.error(f'Error creating purchase order: {e}')
+            return jsonify({'error': 'An internal error occurred while saving the purchase order.'}), 500
         
         # Link item requests to this PO
         if request_ids:
@@ -229,6 +249,8 @@ def edit_purchase_order(po_id):
         po.notes = form.notes.data  # status stays 'draft' — changed via send/cancel actions
         po.items_json = json.dumps(items_data); po.subtotal = subtotal; po.tax = tax
         po.total_amount = subtotal + tax + shipping + round_off
+        po.total = po.total_amount
+        po.quantity = sum(item['quantity'] for item in items_data)
         db.session.commit(); flash('Purchase order updated.', 'success')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
     return render_template('purchasing/edit_purchase_order.html',
