@@ -191,7 +191,7 @@ def create_purchase_order(vendor_id=None):
         
         # If user clicked "Send PO", mark as sent and email admins
         if request.form.get('action') == 'send':
-            po.status = 'sent'
+            po.status = 'submitted'
             db.session.commit()
             
             # Update linked item requests to 'ordered' status
@@ -301,7 +301,7 @@ def send_purchase_order(po_id):
     if po.status != 'draft':
         flash('Only draft purchase orders can be sent.', 'warning')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
-    po.status = 'sent'
+    po.status = 'submitted'
     db.session.commit()
     
     # Update linked item requests to 'ordered' status
@@ -319,7 +319,7 @@ def send_purchase_order(po_id):
 @login_required
 def cancel_purchase_order(po_id):
     po = PurchaseRecord.for_org(_oid()).filter_by(id=po_id).first_or_404()
-    if po.status not in ('draft', 'sent'):
+    if po.status not in ('draft', 'submitted'):
         flash('Only draft or sent purchase orders can be cancelled.', 'warning')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
     po.status = 'cancelled'
@@ -334,8 +334,8 @@ def cancel_purchase_order(po_id):
 def mark_po_received(po_id):
     org_id = _oid()
     po = PurchaseRecord.for_org(org_id).filter_by(id=po_id).first_or_404()
-    if po.status != 'sent':
-        flash('Only sent purchase orders can be marked as received.', 'warning')
+    if po.status != 'submitted':
+        flash('Only submitted purchase orders can be marked as received.', 'warning')
         return redirect(url_for('purchasing.purchase_orders'))
     po.status = 'received'; po.received_date = datetime.utcnow()
     po.received_by = current_user.id

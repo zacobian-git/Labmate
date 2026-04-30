@@ -163,8 +163,8 @@
     <div class="d-flex align-items-center gap-2 flex-wrap">
       {% if po.status == 'draft' %}
         <span class="status-badge s-draft"><i class="fas fa-pencil-alt"></i> Draft</span>
-      {% elif po.status == 'sent' %}
-        <span class="status-badge s-sent"><i class="fas fa-paper-plane"></i> Sent</span>
+      {% elif po.status == 'submitted' %}
+        <span class="status-badge s-sent"><i class="fas fa-paper-plane"></i> Submitted</span>
       {% elif po.status == 'received' %}
         <span class="status-badge s-received"><i class="fas fa-check-circle"></i> Received</span>
       {% elif po.status == 'cancelled' %}
@@ -245,8 +245,8 @@
           <span class="field-value">
             {% if po.status == 'draft' %}
               <span class="status-badge s-draft" style="font-size:.78rem; padding:.2rem .65rem;"><i class="fas fa-pencil-alt"></i> Draft</span>
-            {% elif po.status == 'sent' %}
-              <span class="status-badge s-sent" style="font-size:.78rem; padding:.2rem .65rem;"><i class="fas fa-paper-plane"></i> Sent</span>
+            {% elif po.status == 'submitted' %}
+              <span class="status-badge s-sent" style="font-size:.78rem; padding:.2rem .65rem;"><i class="fas fa-paper-plane"></i> Submitted</span>
             {% elif po.status == 'received' %}
               <span class="status-badge s-received" style="font-size:.78rem; padding:.2rem .65rem;"><i class="fas fa-check-circle"></i> Received</span>
             {% elif po.status == 'cancelled' %}
@@ -308,7 +308,7 @@
             </button>
           </form>
           {% endif %}
-          {% if po.status == 'sent' %}
+          {% if po.status == 'submitted' %}
           <form method="POST" action="{{ url_for('purchasing.mark_po_received', po_id=po.id) }}" style="display:inline;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn-act btn-recv"
@@ -317,7 +317,7 @@
             </button>
           </form>
           {% endif %}
-          {% if po.status in ('draft', 'sent') %}
+          {% if po.status in ('draft', 'submitted') %}
           <form method="POST" action="{{ url_for('purchasing.cancel_purchase_order', po_id=po.id) }}" style="display:inline;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn-act"
