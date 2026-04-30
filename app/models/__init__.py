@@ -510,7 +510,6 @@ class PurchaseRecord(OrgScoped, db.Model):
 
     id               = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
     supplier_id      = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('suppliers.id'), nullable=False)
-    inventory_item_id= db.Column(PG_UUID(as_uuid=True), db.ForeignKey('inventory_items.id'), nullable=True)
     total_amount     = db.Column(db.Numeric, default=0)
     notes            = db.Column(db.Text)
     created_at       = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), index=True)

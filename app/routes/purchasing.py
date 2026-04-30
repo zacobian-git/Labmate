@@ -137,25 +137,11 @@ def create_purchase_order(vendor_id=None):
         items_data, subtotal, tax = _parse_po_items(request.form)
         shipping  = float(form.shipping.data or 0)
         round_off = float(request.form.get('round_off', 0) or 0)
-        
-        # Determine inventory_item_id (required by mobile app schema NOT NULL constraint)
-        first_item_id = None
-        for item in items_data:
-            if item.get('item_id'):
-                first_item_id = uuid.UUID(item['item_id'])
-                break
-        if not first_item_id:
-            # Fallback to satisfy DB constraint if PO has no items or custom items
-            dummy = InventoryItem.for_org(org_id).first()
-            if dummy:
-                first_item_id = dummy.id
-
         po = PurchaseRecord(
             organization_id=org_id, 
             po_number=form.po_number.data,
             supplier_id=uuid.UUID(form.supplier_id.data),
-            inventory_item_id=first_item_id,
-            project_id=uuid.UUID(form.project_id.data) if form.project_id.data and form.project_id.data not in ("0", "None") else None,
+            project_id=uuid.UUID(form.project_id.data) if form.project_id.data != "0" else None,
             project_name=form.project_name.data, 
             company=form.company.data,
             created_at=form.date.data, 
@@ -235,20 +221,8 @@ def edit_purchase_order(po_id):
         items_data, subtotal, tax = _parse_po_items(request.form)
         shipping  = float(form.shipping.data or 0)
         round_off = float(request.form.get('round_off', 0) or 0)
-        
-        first_item_id = None
-        for item in items_data:
-            if item.get('item_id'):
-                first_item_id = uuid.UUID(item['item_id'])
-                break
-        if not first_item_id:
-            dummy = InventoryItem.for_org(org_id).first()
-            if dummy:
-                first_item_id = dummy.id
-                
         po.supplier_id = uuid.UUID(form.supplier_id.data)
-        po.inventory_item_id = first_item_id
-        po.project_id = uuid.UUID(form.project_id.data) if form.project_id.data and form.project_id.data not in ("0", "None") else None
+        po.project_id = uuid.UUID(form.project_id.data) if form.project_id.data != "0" else None
         po.project_name = form.project_name.data; po.company = form.company.data
         po.created_at = form.date.data; po.catalog_number = form.catalog_number.data
         po.quotation_number = form.quotation_number.data; po.shipping = shipping
@@ -616,9 +590,9 @@ def _parse_po_items(form_data):
         if key.startswith('items[') and key.endswith('][item_id]'):
             idx   = key.split('[')[1].split(']')[0]
             item_id_raw = form_data.get(f'items[{idx}][item_id]')
-            qty   = float(form_data.get(f'items[{idx}][quantity]', 0) or 0)
-            price = float(form_data.get(f'items[{idx}][unit_price]', 0) or 0)
-            tax_r = float(form_data.get(f'items[{idx}][tax]', 0) or 0)
+            qty   = float(form_data.get(f'items[{idx}][quantity]', 0))
+            price = float(form_data.get(f'items[{idx}][unit_price]', 0))
+            tax_r = float(form_data.get(f'items[{idx}][tax]', 0))
             sub   = qty * price; item_tax = sub * tax_r / 100
             subtotal += sub; tax_total += item_tax
             items_data.append({
