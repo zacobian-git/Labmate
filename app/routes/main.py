@@ -18,7 +18,7 @@ main_bp = Blueprint('main', __name__)
 @main_bp.route('/')
 def index():
     if not current_user.is_authenticated:
-        return redirect(url_for('auth.login'))
+        return render_template('landing.html', hide_navbar=True)
     if not g.get('org'):
         return redirect(url_for('auth.login'))
     

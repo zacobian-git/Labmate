@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+{% block title %}Welcome to LABMATE{% endblock %}
+
+{% block extra_css %}
+<style>
+/* Override base layout for full-bleed landing page */
+body, html {
+    background: #0f172a !important;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+main .container-fluid.mt-4.mb-5 {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100%;
+}
+
+.landing-hero {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    position: relative;
+    padding: 4rem 2rem;
+    overflow: hidden;
+    color: #f8fafc;
+}
+
+/* Background elements */
+.landing-bg-shape {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    z-index: 0;
+    opacity: 0.5;
+}
+.shape-1 {
+    width: 600px;
+    height: 600px;
+    background: rgba(59, 130, 246, 0.4);
+    top: -200px;
+    right: -100px;
+    animation: float 10s ease-in-out infinite alternate;
+}
+.shape-2 {
+    width: 700px;
+    height: 700px;
+    background: rgba(139, 92, 246, 0.3);
+    bottom: -300px;
+    left: -200px;
+    animation: float 12s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes float {
+    0% { transform: translateY(0) scale(1); }
+    100% { transform: translateY(30px) scale(1.05); }
+}
+
+.hero-content {
+    position: relative;
+    z-index: 10;
+    max-width: 1100px;
+    margin: 0 auto;
+    text-align: center;
+}
+
+.hero-title {
+    font-size: clamp(3rem, 6vw, 5rem);
+    font-weight: 800;
+    background: linear-gradient(135deg, #60a5fa, #c084fc, #f472b6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 1.5rem;
+    line-height: 1.1;
+    letter-spacing: -1px;
+}
+
+.hero-subtitle {
+    font-size: clamp(1.1rem, 2vw, 1.3rem);
+    color: #cbd5e1;
+    max-width: 650px;
+    margin: 0 auto 3rem;
+    line-height: 1.6;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 1.5rem;
+    justify-content: center;
+    margin-bottom: 4rem;
+}
+
+.btn-landing {
+    padding: 1rem 2.5rem;
+    border-radius: 50px;
+    font-weight: 700;
+    font-size: 1.1rem;
+    text-decoration: none;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    border: none;
+}
+
+.btn-landing-primary {
+    background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(59, 130, 246, 0.4);
+}
+
+.btn-landing-primary:hover {
+    transform: translateY(-3px) scale(1.02);
+    box-shadow: 0 10px 30px rgba(59, 130, 246, 0.6);
+    color: #fff;
+}
+
+.btn-landing-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(10px);
+}
+
+.btn-landing-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+    transform: translateY(-3px);
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 2rem;
+    text-align: left;
+}
+
+.feature-card {
+    background: rgba(30, 41, 59, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 24px;
+    padding: 2.5rem;
+    backdrop-filter: blur(12px);
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+}
+
+.feature-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 4px;
+    background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+}
+
+.feature-card:hover {
+    transform: translateY(-10px);
+    background: rgba(30, 41, 59, 0.7);
+    border-color: rgba(139, 92, 246, 0.2);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+}
+
+.feature-card:hover::before {
+    opacity: 1;
+}
+
+.feature-icon {
+    width: 65px;
+    height: 65px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(139, 92, 246, 0.15));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    color: #a78bfa;
+    margin-bottom: 1.8rem;
+    box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.2);
+}
+
+.feature-title {
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+    color: #f8fafc;
+}
+
+.feature-desc {
+    color: #94a3b8;
+    line-height: 1.6;
+    font-size: 0.95rem;
+    margin: 0;
+}
+
+.logo-header {
+    position: absolute;
+    top: 2.5rem;
+    left: 2.5rem;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 1.7rem;
+    font-weight: 800;
+    color: #fff;
+    text-decoration: none;
+    letter-spacing: 0.5px;
+}
+
+.logo-header i {
+    color: #60a5fa;
+    filter: drop-shadow(0 0 10px rgba(96, 165, 250, 0.5));
+}
+
+.landing-nav {
+    position: absolute;
+    top: 2.5rem;
+    right: 2.5rem;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+}
+
+.landing-nav .nav-link {
+    color: #cbd5e1;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 1.05rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: color 0.3s ease;
+}
+
+.landing-nav .nav-link:hover {
+    color: #fff;
+}
+
+.badge-soon {
+    background: linear-gradient(135deg, #8b5cf6, #d946ef);
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 0.25rem 0.6rem;
+    border-radius: 50px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    box-shadow: 0 2px 10px rgba(217, 70, 239, 0.3);
+}
+
+@media (max-width: 768px) {
+    .action-buttons { flex-direction: column; }
+    .btn-landing { width: 100%; }
+    .logo-header { top: 1.5rem; left: 1.5rem; font-size: 1.4rem; }
+    .landing-nav { top: 1.8rem; right: 1.5rem; }
+    .landing-nav .nav-link { font-size: 0.95rem; }
+    .landing-hero { padding: 6rem 1.5rem 3rem; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="landing-hero">
+    <div class="landing-bg-shape shape-1"></div>
+    <div class="landing-bg-shape shape-2"></div>
+    
+    <a href="/" class="logo-header">
+        <i class="fas fa-flask"></i> LABMATE
+    </a>
+
+    <div class="landing-nav">
+        <a href="#" class="nav-link" onclick="event.preventDefault();">Pricing <span class="badge-soon">Coming Soon</span></a>
+    </div>
+
+    <div class="hero-content">
+        <h1 class="hero-title">Intelligent Laboratory<br>Management</h1>
+        <p class="hero-subtitle">
+            Streamline your inventory, simplify purchasing, and manage equipment with our powerful platform designed for modern, high-efficiency laboratories.
+        </p>
+        
+        <div class="action-buttons">
+            <a href="{{ url_for('register.register') }}" class="btn-landing btn-landing-primary">
+                Create Organization <i class="fas fa-arrow-right"></i>
+            </a>
+            <a href="{{ url_for('auth.login') }}" class="btn-landing btn-landing-secondary">
+                Login to Account <i class="fas fa-sign-in-alt"></i>
+            </a>
+        </div>
+
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-boxes"></i>
+                </div>
+                <h3 class="feature-title">Smart Inventory</h3>
+                <p class="feature-desc">Automated tracking, low-stock alerts, and expiration monitoring. Keep your lab fully stocked without the manual overhead.</p>
+            </div>
+            
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-shopping-cart"></i>
+                </div>
+                <h3 class="feature-title">Seamless Purchasing</h3>
+                <p class="feature-desc">Integrated purchase orders, vendor management, and financial reporting. Full visibility into your supply chain.</p>
+            </div>
+            
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <i class="fas fa-microscope"></i>
+                </div>
+                <h3 class="feature-title">Equipment Roster</h3>
+                <p class="feature-desc">Track maintenance schedules, calibration logs, and machine utilization with our comprehensive equipment module.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
