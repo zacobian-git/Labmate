@@ -196,7 +196,7 @@
         <div class="field-row">
           <span class="field-label">Vendor</span>
           <span class="field-value">
-            <a href="{{ url_for('purchasing.view_supplier', supplier_id=po.supplier.id) }}"
+            <a href="{{ url_for('purchasing.view_vendor', vendor_id=po.supplier.id) }}"
                style="color:#1565c0; font-weight:700; text-decoration:none;">
               <i class="fas fa-building me-1" style="color:#94a3b8;"></i>{{ po.supplier.name if po.supplier else '—' }}
             </a>
