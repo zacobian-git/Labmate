@@ -86,7 +86,7 @@
                         <td>{{ po.po_number }}</td>
                         <td>{{ po.date.strftime('%Y-%m-%d') }}</td>
                         <td>
-                            <span class="badge {% if po.status == 'draft' %}bg-secondary{% elif po.status == 'sent' %}bg-primary{% elif po.status == 'received' %}bg-success{% else %}bg-danger{% endif %}">
+                            <span class="badge {% if po.status == 'draft' %}bg-secondary{% elif po.status == 'submitted' %}bg-primary{% elif po.status == 'received' %}bg-success{% else %}bg-danger{% endif %}">
                                 {{ po.status|capitalize }}
                             </span>
                         </td>

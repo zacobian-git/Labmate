@@ -140,7 +140,7 @@
 <!-- ── Stat pills ────────────────────────────────────────────────────────── -->
 {% set total_count     = purchase_orders | length %}
 {% set draft_count     = purchase_orders | selectattr('status','equalto','draft')     | list | length %}
-{% set sent_count      = purchase_orders | selectattr('status','equalto','sent')      | list | length %}
+{% set sent_count      = purchase_orders | selectattr('status','equalto','submitted')      | list | length %}
 {% set received_count  = purchase_orders | selectattr('status','equalto','received')  | list | length %}
 {% set cancelled_count = purchase_orders | selectattr('status','equalto','cancelled') | list | length %}
 
@@ -153,8 +153,8 @@
     <i class="fas fa-pencil-alt"></i> Draft
     <span class="sp-count">{{ draft_count }}</span>
   </div>
-  <div class="stat-pill sp-sent" data-filter="sent">
-    <i class="fas fa-paper-plane"></i> Sent
+  <div class="stat-pill sp-sent" data-filter="submitted">
+    <i class="fas fa-paper-plane"></i> Submitted
     <span class="sp-count">{{ sent_count }}</span>
   </div>
   <div class="stat-pill sp-received" data-filter="received">
@@ -248,8 +248,8 @@
           <td>
             {% if po.status == 'draft' %}
               <span class="status-pill s-draft"><i class="fas fa-pencil-alt"></i> Draft</span>
-            {% elif po.status == 'sent' %}
-              <span class="status-pill s-sent"><i class="fas fa-paper-plane"></i> Sent</span>
+            {% elif po.status == 'submitted' %}
+              <span class="status-pill s-sent"><i class="fas fa-paper-plane"></i> Submitted</span>
             {% elif po.status == 'received' %}
               <span class="status-pill s-received"><i class="fas fa-check-circle"></i> Received</span>
             {% elif po.status == 'cancelled' %}
@@ -270,7 +270,7 @@
               <a href="{{ url_for('purchasing.download_po_pdf', po_id=po.id) }}"
                  class="act-btn act-pdf" title="Download PDF"><i class="fas fa-file-pdf"></i></a>
 
-              {% if po.status == 'sent' %}
+              {% if po.status == 'submitted' %}
               <form method="POST" action="{{ url_for('purchasing.mark_po_received', po_id=po.id) }}"
                     style="display:inline;"
                     onsubmit="return confirm('Mark PO ' + {{ po.po_number | tojson }} + ' as received?')">
@@ -301,7 +301,7 @@
               </form>
               {% endif %}
 
-              {% if po.status in ('draft', 'sent') %}
+              {% if po.status in ('draft', 'submitted') %}
               <form method="POST" action="{{ url_for('purchasing.cancel_purchase_order', po_id=po.id) }}"
                     style="display:inline;"
                     onsubmit="return confirm('Cancel PO ' + {{ po.po_number | tojson }} + '?')">
