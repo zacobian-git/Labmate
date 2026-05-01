@@ -1,9 +1,11 @@
 """Admin blueprint: user management, system settings."""
 import os
+import secrets
+import string
 
 from flask import (Blueprint, current_app, flash, g,
                    redirect, render_template, request, url_for)
-from app.auth import current_user, login_required
+from app.auth import current_user, login_required, create_user_via_admin
 from werkzeug.utils import secure_filename
 
 from app.decorators import admin_required, permission_required
@@ -16,6 +18,12 @@ from app.services.mailer import notify_user_invited
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 
 
+def _generate_temp_password(length: int = 16) -> str:
+    """Generate a secure temporary password for admin-created users."""
+    chars = string.ascii_letters + string.digits + '!@#$%^&*'
+    return ''.join(secrets.choice(chars) for _ in range(length))
+
+
 # ── User Management (admin only) ──────────────────────────────────────────────
 
 @admin_bp.route('/users')
@@ -26,8 +34,8 @@ def users():
     org_id = g.org.id
     # Get all users who have a membership in this org
     memberships = Membership.query.filter_by(organization_id=org_id).all()
-    users_list = [m.profile for m in memberships]
-    users_list.sort(key=lambda u: u.full_name or u.email)
+    users_list = [m.profile for m in memberships if m.profile]
+    users_list.sort(key=lambda u: (u.full_name or u.email or '').lower())
     return render_template('users.html', users=users_list)
 
 
@@ -38,24 +46,110 @@ def add_user():
     org_id = g.org.id
     form = UserForm()
     if form.validate_on_submit():
-        if Profile.query.filter_by(email=form.email.data).first():
-            flash('Email already registered.', 'danger')
+        email = (form.email.data or '').strip().lower()
+        name = (form.name.data or '').strip()
+        role = form.role.data
+
+        if not email:
+            flash('Email is required.', 'danger')
             return render_template('add_user.html', form=form)
-        user = Profile(full_name=form.name.data, email=form.email.data,
-                    role=form.role.data, organization_id=org_id)
-        # Note: In Supabase-integrated LabMate, users should ideally be invited via Supabase Auth.
-        # This just creates the profile record.
-        db.session.add(user)
-        db.session.commit()
-        
-        # Send invitation email
+
+        # Check if profile already exists in this org
+        existing_profile = Profile.query.filter_by(email=email).first()
+        if existing_profile:
+            # Check if they're already a member of this org
+            existing_membership = Membership.query.filter_by(
+                user_id=existing_profile.id,
+                organization_id=org_id
+            ).first()
+            if existing_membership:
+                flash('This user is already a member of your organisation.', 'danger')
+                return render_template('add_user.html', form=form)
+
+            # User exists in another org — add membership to this org
+            membership = Membership(
+                user_id=existing_profile.id,
+                organization_id=org_id,
+                role=role
+            )
+            db.session.add(membership)
+            try:
+                db.session.commit()
+                flash(f'User "{existing_profile.full_name or email}" added to your organisation.', 'success')
+                return redirect(url_for('admin.users'))
+            except Exception as e:
+                db.session.rollback()
+                current_app.logger.error(f"Failed to add membership: {e}")
+                flash('Failed to add user. Please try again.', 'danger')
+                return render_template('add_user.html', form=form)
+
+        # New user — create Supabase Auth account + Profile + Membership
+        temp_password = _generate_temp_password()
+
         try:
-            notify_user_invited(user.email, current_user.full_name, g.org.name)
+            auth_data = create_user_via_admin(
+                email=email,
+                password=temp_password,
+                metadata={'full_name': name}
+            )
+        except ValueError as e:
+            flash(str(e), 'danger')
+            return render_template('add_user.html', form=form)
+
+        if not auth_data:
+            flash('Failed to create user account. Please try again.', 'danger')
+            return render_template('add_user.html', form=form)
+
+        import uuid
+        uid = uuid.UUID(auth_data['user_id'])
+
+        try:
+            # Create Profile
+            profile = Profile(
+                id=uid,
+                full_name=name,
+                email=email,
+                org_id=org_id
+            )
+            db.session.add(profile)
+
+            # Create Membership
+            membership = Membership(
+                user_id=uid,
+                organization_id=org_id,
+                role=role
+            )
+            db.session.add(membership)
+            db.session.commit()
+
+            # Send invitation email with temp password
+            try:
+                notify_user_invited(email, current_user.full_name, g.org.name)
+            except Exception as e:
+                current_app.logger.error(f"Failed to send invite email: {e}")
+
+            flash(
+                f'User "{name}" created and added to your organisation as {role}. '
+                f'An invitation email has been sent.',
+                'success'
+            )
+            return redirect(url_for('admin.users'))
+
         except Exception as e:
-            current_app.logger.error(f"Failed to send invite email: {e}")
-            
-        flash('User profile added successfully and invitation sent.', 'success')
-        return redirect(url_for('admin.users'))
+            db.session.rollback()
+            current_app.logger.error(f"Failed to create user profile/membership: {e}")
+
+            # Try to clean up the Supabase Auth user
+            try:
+                from app.supabase_client import get_supabase
+                sb = get_supabase()
+                sb.auth.admin.delete_user(str(uid))
+            except Exception as cleanup_err:
+                current_app.logger.warning(f"Failed to cleanup Supabase user: {cleanup_err}")
+
+            flash('Failed to set up user profile. Please try again.', 'danger')
+            return render_template('add_user.html', form=form)
+
     return render_template('add_user.html', form=form)
 
 
@@ -67,20 +161,31 @@ def edit_user(user_id):
     # Get the user and verify they have a membership in this org
     membership = Membership.query.filter_by(user_id=user_id, organization_id=org_id).first_or_404()
     user = membership.profile
+    if not user:
+        flash('User profile not found.', 'danger')
+        return redirect(url_for('admin.users'))
+
     form = UserForm(obj=user)
     # Manual form mapping for field names that changed
     if request.method == 'GET':
         form.name.data = user.full_name
+        form.role.data = membership.role
     
     form.password.validators         = []
     form.confirm_password.validators = []
     if form.validate_on_submit():
-        user.full_name  = form.name.data
-        user.email = form.email.data
-        membership.role = form.role.data
-        db.session.commit()
-        flash('User profile updated successfully.', 'success')
-        return redirect(url_for('admin.users'))
+        try:
+            user.full_name  = form.name.data
+            user.email = form.email.data
+            membership.role = form.role.data
+            db.session.commit()
+            flash('User profile updated successfully.', 'success')
+            return redirect(url_for('admin.users'))
+        except Exception as e:
+            db.session.rollback()
+            current_app.logger.error(f"Failed to update user: {e}")
+            flash('Failed to update user profile. Please try again.', 'danger')
+
     return render_template('add_user.html', form=form, edit_mode=True, user=user)
 
 
@@ -91,13 +196,24 @@ def delete_user(user_id):
     org_id = g.org.id
     membership = Membership.query.filter_by(user_id=user_id, organization_id=org_id).first_or_404()
     user = membership.profile
+    if not user:
+        flash('User not found.', 'danger')
+        return redirect(url_for('admin.users'))
     if user.id == current_user.id:
         flash('You cannot delete your own account.', 'danger')
         return redirect(url_for('admin.users'))
-    # Just remove the membership; the profile record remains for other orgs
-    db.session.delete(membership)
-    db.session.commit()
-    flash(f'User "{user.full_name}" removed from organization.', 'success')
+    
+    user_name = user.full_name or user.email or 'Unknown'
+    try:
+        # Just remove the membership; the profile record remains for other orgs
+        db.session.delete(membership)
+        db.session.commit()
+        flash(f'User "{user_name}" removed from organization.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.error(f"Failed to delete user membership: {e}")
+        flash('Failed to remove user. Please try again.', 'danger')
+
     return redirect(url_for('admin.users'))
 
 
@@ -148,8 +264,14 @@ def system_settings():
             for field in ('billing_name', 'billing_address', 'billing_gst'):
                 setattr(settings, field, request.form.get(field, ''))
 
-        db.session.commit()
-        flash('System settings updated successfully.', 'success')
+        try:
+            db.session.commit()
+            flash('System settings updated successfully.', 'success')
+        except Exception as e:
+            db.session.rollback()
+            current_app.logger.error(f"Failed to update settings: {e}")
+            flash('Failed to update settings. Please try again.', 'danger')
+
         return redirect(url_for('admin.system_settings'))
 
     return render_template('admin/system_settings.html', settings=settings)

@@ -62,7 +62,12 @@ def get_user_client(access_token: str) -> Client:
     """
     Create a Supabase client authenticated with the user's JWT.
     RLS policies will be enforced based on the token's `sub` (auth.uid()).
+    Raises RuntimeError if the client cannot be created.
     """
-    client = create_client(_get_url(), _get_anon_key())
-    client.auth.set_session(access_token, '')
-    return client
+    try:
+        client = create_client(_get_url(), _get_anon_key())
+        client.auth.set_session(access_token, '')
+        return client
+    except Exception as e:
+        raise RuntimeError(f'Failed to create user client: {e}') from e
+

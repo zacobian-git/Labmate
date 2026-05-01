@@ -279,8 +279,9 @@
     {% endwith %}
 
     <!-- Login Form -->
-    <form method="POST" action="{{ url_for('auth.login') }}" novalidate>
+    <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next', '')) }}" novalidate>
       {{ form.hidden_tag() }}
+      <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
 
       <div class="form-group">
         <label class="field-label" for="email">Email Address</label>
