@@ -104,20 +104,29 @@ def add_user():
         uid = uuid.UUID(auth_data['user_id'])
 
         try:
-            # Create Profile
-            profile = Profile(
-                id=uid,
-                full_name=name,
-                email=email,
-                org_id=org_id
-            )
-            db.session.add(profile)
+            # Create or Update Profile
+            # Supabase admin.create_user may trigger auto-profile creation
+            profile = db.session.get(Profile, uid)
+            if profile:
+                profile.full_name = name
+                profile.email     = email
+                profile.org_id    = org_id
+            else:
+                profile = Profile(
+                    id=uid,
+                    full_name=name,
+                    email=email,
+                    org_id=org_id,
+                )
+                db.session.add(profile)
+
+            db.session.flush()
 
             # Create Membership
             membership = Membership(
                 user_id=uid,
                 organization_id=org_id,
-                role=role
+                role=role,
             )
             db.session.add(membership)
             db.session.commit()

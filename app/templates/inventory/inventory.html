@@ -300,7 +300,7 @@
           data-name="{{ item.name | lower }}"
           data-catalog="{{ (item.catalog_number or '') | lower }}"
           data-supplier="{{ (item.supplier.name if item.supplier else '') | lower }}"
-          data-location="{{ (item.location or '') | lower }}"
+          data-location="{{ (item.location.path or item.location.name if item.location else '') | lower }}"
           data-category="{{ item.category_id or '' }}"
           data-qty="{{ item.quantity }}"
           data-expiry="{{ item.expiry_date.strftime('%Y-%m-%d') if item.expiry_date else '9999-12-31' }}"
@@ -334,7 +334,7 @@
           <td>
             {% if item.location %}
             <span style="display:inline-flex;align-items:center;gap:.3rem;font-size:.8rem;">
-              <i class="fas fa-map-marker-alt" style="color:#1976d2;font-size:.7rem;"></i>{{ item.location }}
+              <i class="fas fa-map-marker-alt" style="color:#1976d2;font-size:.7rem;"></i>{{ item.location.path or item.location.name }}
             </span>
             {% else %}<span style="color:#94a3b8;">—</span>{% endif %}
           </td>

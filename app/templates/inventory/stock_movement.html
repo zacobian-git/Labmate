@@ -46,7 +46,7 @@
                 </div>
                 <div class="row mb-3">
                     <div class="col-md-4 fw-bold">Location:</div>
-                    <div class="col-md-8">{{ item.location or 'N/A' }}</div>
+                    <div class="col-md-8">{{ item.location.path or item.location.name if item.location else 'N/A' }}</div>
                 </div>
             </div>
         </div>

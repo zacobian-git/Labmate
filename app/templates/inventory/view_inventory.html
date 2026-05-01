@@ -1,275 +1,373 @@
 {% extends "base.html" %}
+{% block title %}{{ item.name }} — LABMATE{% endblock %}
 
-{% block title %}View Item - LABMATE{% endblock %}
+{% block extra_css %}
+<style>
+/* ── Design tokens ─────────────────────────────────────────── */
+:root{--vi-bg:#f1f5f9;--vi-card:#fff;--vi-border:#e2e8f0;--vi-text:#0f172a;--vi-muted:#64748b;
+--vi-primary:#2563eb;--vi-accent:#6366f1;--vi-green:#10b981;--vi-red:#ef4444;--vi-amber:#f59e0b;--vi-radius:1rem;}
+
+/* ── Animations ────────────────────────────────────────────── */
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes countUp{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+@keyframes pulse-ring{0%{transform:scale(.9);opacity:.6}50%{transform:scale(1.05);opacity:1}100%{transform:scale(.9);opacity:.6}}
+@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+@keyframes slideRight{from{width:0}to{width:var(--bar-w)}}
+
+.anim-card{animation:fadeUp .45s cubic-bezier(.22,1,.36,1) both}
+.anim-card:nth-child(2){animation-delay:.07s}
+.anim-card:nth-child(3){animation-delay:.14s}
+.anim-card:nth-child(4){animation-delay:.21s}
+
+/* ── Page header ───────────────────────────────────────────── */
+.vi-hero{background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%);border-radius:var(--vi-radius);
+padding:2rem 2.25rem;color:#fff;position:relative;overflow:hidden;animation:fadeUp .4s ease both}
+.vi-hero::before{content:'';position:absolute;top:-40%;right:-10%;width:320px;height:320px;
+background:radial-gradient(circle,rgba(99,102,241,.18) 0%,transparent 70%);pointer-events:none}
+.vi-hero .badge-cat{background:rgba(255,255,255,.12);backdrop-filter:blur(6px);
+border:1px solid rgba(255,255,255,.15);border-radius:50px;padding:.35rem .9rem;font-size:.78rem;font-weight:600;color:#e2e8f0}
+.vi-hero h1{font-size:1.75rem;font-weight:800;letter-spacing:-.03em;margin:.6rem 0 .25rem}
+.vi-hero .sub{color:#94a3b8;font-size:.88rem}
+.vi-hero .actions .btn{border-radius:10px;font-weight:600;font-size:.82rem;padding:.5rem 1.1rem;transition:all .2s}
+.vi-hero .actions .btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+
+/* ── Glass cards ───────────────────────────────────────────── */
+.vi-card{background:var(--vi-card);border:1px solid var(--vi-border);border-radius:var(--vi-radius);
+box-shadow:0 1px 3px rgba(0,0,0,.04);transition:box-shadow .25s,transform .25s}
+.vi-card:hover{box-shadow:0 8px 30px rgba(0,0,0,.07);transform:translateY(-2px)}
+.vi-card-head{padding:1.1rem 1.4rem;border-bottom:1px solid var(--vi-border);display:flex;align-items:center;gap:.6rem}
+.vi-card-head .icon-circle{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:.85rem;flex-shrink:0}
+.vi-card-head h3{font-size:.95rem;font-weight:700;color:var(--vi-text);margin:0}
+.vi-card-body{padding:1.4rem}
+
+/* ── Detail rows ───────────────────────────────────────────── */
+.detail-row{display:flex;align-items:flex-start;padding:.55rem 0;border-bottom:1px solid #f1f5f9;gap:.5rem}
+.detail-row:last-child{border-bottom:none}
+.detail-row .dt{min-width:130px;font-size:.8rem;font-weight:600;color:var(--vi-muted);text-transform:uppercase;letter-spacing:.4px;flex-shrink:0}
+.detail-row .dd{font-size:.9rem;color:var(--vi-text);font-weight:500;word-break:break-word}
+.detail-row .dd a{color:var(--vi-primary);text-decoration:none;font-weight:600}
+.detail-row .dd a:hover{text-decoration:underline}
+
+/* ── Stat ring ─────────────────────────────────────────────── */
+.stat-ring{position:relative;width:140px;height:140px;margin:0 auto 1rem}
+.stat-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.stat-ring .track{fill:none;stroke:#e2e8f0;stroke-width:10}
+.stat-ring .fill{fill:none;stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1)}
+.stat-ring .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.stat-ring .val{font-size:2rem;font-weight:800;line-height:1;animation:countUp .6s ease both}
+.stat-ring .lbl{font-size:.72rem;color:var(--vi-muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+
+/* ── Stock bar ─────────────────────────────────────────────── */
+.stock-meta{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:1rem}
+.stock-meta .sm-box{background:#f8fafc;border-radius:10px;padding:.7rem;text-align:center;border:1px solid #e2e8f0}
+.stock-meta .sm-box .sm-val{font-size:1.1rem;font-weight:800;color:var(--vi-text)}
+.stock-meta .sm-box .sm-lbl{font-size:.68rem;color:var(--vi-muted);text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+.stock-actions{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:1.25rem}
+.stock-actions .btn{border-radius:10px;font-weight:600;font-size:.82rem;padding:.55rem;transition:all .2s}
+.stock-actions .btn:hover{transform:translateY(-1px)}
+
+/* ── Safety badges ─────────────────────────────────────────── */
+.safety-grid{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.safety-chip{border-radius:10px;padding:.75rem .9rem;display:flex;align-items:center;gap:.6rem}
+.safety-chip .sc-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.9rem;flex-shrink:0}
+.safety-chip .sc-label{font-size:.68rem;text-transform:uppercase;letter-spacing:.4px;font-weight:600;color:var(--vi-muted)}
+.safety-chip .sc-value{font-size:.85rem;font-weight:700}
+
+/* ── MSDS card ─────────────────────────────────────────────── */
+.msds-header{background:linear-gradient(135deg,#dc2626,#991b1b);border-radius:var(--vi-radius) var(--vi-radius) 0 0;
+padding:1rem 1.4rem;display:flex;align-items:center;justify-content:space-between}
+.msds-header span{color:#fff;font-weight:700;font-size:.9rem}
+.msds-header .btn{border-radius:8px;font-weight:600;font-size:.78rem}
+.msds-frame{background:#525659;border-radius:0 0 var(--vi-radius) var(--vi-radius);overflow:hidden}
+.msds-frame iframe{width:100%;height:500px;border:none}
+
+/* ── QR section ────────────────────────────────────────────── */
+.qr-wrap{text-align:center;padding:1.5rem}
+.qr-wrap img{border-radius:12px;border:2px solid var(--vi-border);padding:8px;background:#fff;transition:transform .3s}
+.qr-wrap img:hover{transform:scale(1.05)}
+.qr-code-text{font-family:'Courier New',monospace;font-size:.82rem;color:var(--vi-muted);user-select:all;margin-top:.5rem}
+
+/* ── Timeline ──────────────────────────────────────────────── */
+.tl-table{width:100%;border-collapse:separate;border-spacing:0}
+.tl-table thead th{font-size:.72rem;text-transform:uppercase;letter-spacing:.5px;color:var(--vi-muted);font-weight:700;padding:.75rem 1rem;
+border-bottom:2px solid var(--vi-border);background:#f8fafc}
+.tl-table tbody tr{transition:background .15s}
+.tl-table tbody tr:hover{background:#f1f5f9}
+.tl-table tbody td{padding:.7rem 1rem;font-size:.85rem;color:var(--vi-text);border-bottom:1px solid #f1f5f9;vertical-align:middle}
+.tl-badge{display:inline-flex;align-items:center;gap:4px;padding:.25rem .65rem;border-radius:50px;font-size:.72rem;font-weight:700}
+.tl-badge.in{background:#d1fae5;color:#065f46}
+.tl-badge.out{background:#fee2e2;color:#991b1b}
+.tl-badge.ok{background:#d1fae5;color:#065f46}
+.tl-badge.pend{background:#fef3c7;color:#92400e}
+.empty-state{text-align:center;padding:2.5rem 1rem}
+.empty-state i{font-size:2.5rem;color:#cbd5e1;margin-bottom:.75rem}
+.empty-state p{color:var(--vi-muted);font-size:.9rem}
+
+/* ── Responsive ────────────────────────────────────────────── */
+@media(max-width:768px){
+  .vi-hero{padding:1.25rem}
+  .vi-hero h1{font-size:1.3rem}
+  .safety-grid{grid-template-columns:1fr}
+  .stock-meta{grid-template-columns:1fr 1fr}
+}
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-12 d-flex justify-content-between align-items-center">
-        <div>
-            <h2>{{ item.name }}</h2>
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb">
-                    <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
-                    <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
-                    <li class="breadcrumb-item active">View Item</li>
-                </ol>
-            </nav>
-        </div>
-        <div>
-            <a href="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" class="btn btn-primary shadow-sm me-2">
-                <i class="fas fa-edit me-1"></i> Edit Item
-            </a>
-            <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn btn-success shadow-sm">
-                <i class="fas fa-exchange-alt me-1"></i> Stock Movement
-            </a>
-        </div>
+{# ── Computed values ───────────────────────────────────────── #}
+{% set qty = item.quantity_in_stock|float %}
+{% set minlvl = item.min_stock_alert|float %}
+{% set pct = ((qty / (minlvl * 3)) * 100)|round if minlvl > 0 else 100 %}
+{% if pct > 100 %}{% set pct = 100 %}{% endif %}
+{% if qty <= 0 %}
+  {% set stock_color = '#ef4444' %}{% set stock_label = 'Out of Stock' %}
+{% elif qty <= minlvl %}
+  {% set stock_color = '#f59e0b' %}{% set stock_label = 'Low Stock' %}
+{% else %}
+  {% set stock_color = '#10b981' %}{% set stock_label = 'In Stock' %}
+{% endif %}
+
+<!-- ═══ Hero header ═══ -->
+<div class="vi-hero mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+    <div>
+      <div class="d-flex flex-wrap gap-2 mb-1">
+        <span class="badge-cat"><i class="fas fa-layer-group me-1"></i>{{ item.category.name if item.category else 'Uncategorised' }}</span>
+        {% if item.is_chemical %}<span class="badge-cat" style="border-color:rgba(239,68,68,.4);color:#fca5a5"><i class="fas fa-flask me-1"></i>Chemical</span>{% endif %}
+      </div>
+      <h1>{{ item.name }}</h1>
+      <p class="sub mb-0">
+        {% if item.catalog_number %}Cat # {{ item.catalog_number }} · {% endif %}
+        {% if item.company %}{{ item.company }} · {% endif %}
+        Added {{ item.created_at.strftime('%b %d, %Y') }}
+      </p>
     </div>
+    <div class="actions d-flex flex-wrap gap-2 mt-2 mt-md-0">
+      <a href="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" class="btn btn-light"><i class="fas fa-pen me-1"></i>Edit</a>
+      <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn btn-success"><i class="fas fa-exchange-alt me-1"></i>Stock Movement</a>
+    </div>
+  </div>
 </div>
 
-<div class="row">
+<!-- ═══ Main grid ═══ -->
+<div class="row g-4">
+
+  <!-- ── Col 1: Details + Safety + MSDS ── -->
+  <div class="col-lg-7">
+
     <!-- Item Details -->
-    <div class="col-md-6 mb-4">
-        <div class="card shadow h-100">
-            <div class="card-header bg-primary text-white">
-                <h5 class="card-title mb-0">Item Details</h5>
-            </div>
-            <div class="card-body">
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Item Name:</div>
-                    <div class="col-md-8">{{ item.name }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Catalog Number:</div>
-                    <div class="col-md-8">{{ item.catalog_number or 'N/A' }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Category:</div>
-                    <div class="col-md-8">{{ item.category.name }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Vendor:</div>
-                    <div class="col-md-8">
-                        <a href="{{ url_for('purchasing.vendors') }}">
-                            {{ item.supplier.name }}
-                        </a>
-                    </div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Storage Location:</div>
-                    <div class="col-md-8">{{ item.location or 'N/A' }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Pack Size:</div>
-                    <div class="col-md-8">{{ item.pack_size or 'N/A' }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Unit Price:</div>
-                    <div class="col-md-8">
-                        {% if item.unit_price %}
-                        ₹{{ "%.2f"|format(item.unit_price) }}
-                        {% else %}
-                        N/A
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Expiry Date:</div>
-                    <div class="col-md-8">
-                        {% if item.expiry_date %}
-                            {{ item.expiry_date.strftime('%Y-%m-%d') }}
-                        {% else %}
-                            N/A
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Added On:</div>
-                    <div class="col-md-8">{{ item.created_at.strftime('%Y-%m-%d') }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Last Updated:</div>
-                    <div class="col-md-8">{{ item.updated_at.strftime('%Y-%m-%d') }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Company:</div>
-                    <div class="col-md-8">{{ item.company or 'N/A' }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Notes:</div>
-                    <div class="col-md-8">{{ item.notes or 'N/A' }}</div>
-                </div>
-            </div>
+    <div class="vi-card anim-card mb-4">
+      <div class="vi-card-head">
+        <div class="icon-circle" style="background:#eff6ff;color:var(--vi-primary)"><i class="fas fa-info-circle"></i></div>
+        <h3>Item Details</h3>
+      </div>
+      <div class="vi-card-body">
+        <div class="detail-row"><span class="dt">Item Name</span><span class="dd">{{ item.name }}</span></div>
+        <div class="detail-row"><span class="dt">Catalog #</span><span class="dd">{{ item.catalog_number or '—' }}</span></div>
+        <div class="detail-row"><span class="dt">Category</span><span class="dd">{{ item.category.name if item.category else '—' }}</span></div>
+        <div class="detail-row"><span class="dt">Vendor</span><span class="dd">{% if item.supplier %}<a href="{{ url_for('purchasing.vendors') }}">{{ item.supplier.name }}</a>{% else %}—{% endif %}</span></div>
+        <div class="detail-row"><span class="dt">Company</span><span class="dd">{{ item.company or '—' }}</span></div>
+        <div class="detail-row"><span class="dt">Location</span><span class="dd">{{ item.location.path or item.location.name if item.location else '—' }}</span></div>
+        <div class="detail-row"><span class="dt">Pack Size</span><span class="dd">{{ item.pack_size or '—' }}</span></div>
+        <div class="detail-row"><span class="dt">Unit Price</span><span class="dd">{% if item.unit_price %}₹{{ "%.2f"|format(item.unit_price) }}{% else %}—{% endif %}</span></div>
+        <div class="detail-row"><span class="dt">Expiry Date</span><span class="dd">
+          {% if item.expiry_date %}
+            {% set days_left = (item.expiry_date - today).days if today else none %}
+            {{ item.expiry_date.strftime('%b %d, %Y') }}
+            {% if days_left is not none and days_left <= 30 and days_left > 0 %}
+              <span class="ms-1 tl-badge pend"><i class="fas fa-clock"></i> {{ days_left }}d left</span>
+            {% elif days_left is not none and days_left <= 0 %}
+              <span class="ms-1 tl-badge out"><i class="fas fa-times-circle"></i> Expired</span>
+            {% endif %}
+          {% else %}—{% endif %}
+        </span></div>
+        <div class="detail-row"><span class="dt">Last Updated</span><span class="dd">{{ item.updated_at.strftime('%b %d, %Y') }}</span></div>
+      </div>
+    </div>
+
+    <!-- Safety & Compliance -->
+    {% if item.is_chemical or item.hazard_flags or item.storage_reqs or item.msds_file_path %}
+    <div class="vi-card anim-card mb-4">
+      <div class="vi-card-head">
+        <div class="icon-circle" style="background:#fef2f2;color:var(--vi-red)"><i class="fas fa-shield-alt"></i></div>
+        <h3>Safety &amp; Compliance</h3>
+      </div>
+      <div class="vi-card-body">
+        <div class="safety-grid">
+          <div class="safety-chip" style="background:#fef2f2">
+            <div class="sc-icon" style="background:#fee2e2;color:#dc2626"><i class="fas fa-exclamation-triangle"></i></div>
+            <div><div class="sc-label">Hazard Flags</div><div class="sc-value">{{ item.hazard_flags or 'None' }}</div></div>
+          </div>
+          <div class="safety-chip" style="background:#eff6ff">
+            <div class="sc-icon" style="background:#dbeafe;color:#2563eb"><i class="fas fa-snowflake"></i></div>
+            <div><div class="sc-label">Storage Req.</div><div class="sc-value">{{ item.storage_reqs or 'Room Temp' }}</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- MSDS Preview -->
+    {% if item.msds_file_path and msds_url %}
+    <div class="vi-card anim-card mb-4" style="overflow:hidden">
+      <div class="msds-header">
+        <span><i class="fas fa-file-pdf me-2"></i>MSDS Document</span>
+        <div class="d-flex gap-2">
+          <a href="{{ msds_url }}" target="_blank" class="btn btn-sm btn-light"><i class="fas fa-external-link-alt me-1"></i>Open</a>
+          <a href="{{ url_for('inventory.msds_download', item_id=item.id) }}" class="btn btn-sm btn-warning"><i class="fas fa-download me-1"></i>Download</a>
+        </div>
+      </div>
+      <div class="msds-frame">
+        <iframe src="{{ msds_url }}#toolbar=1&navpanes=0&view=FitH" title="MSDS — {{ item.name }}" loading="lazy"></iframe>
+      </div>
+    </div>
+    {% elif item.msds_file_path %}
+    <div class="vi-card anim-card mb-4">
+      <div class="vi-card-body text-center py-4">
+        <i class="fas fa-exclamation-triangle text-warning fa-2x mb-2"></i>
+        <p class="fw-semibold mb-1">MSDS preview unavailable</p>
+        <p class="text-muted small">Refresh the page or re-upload the file.</p>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- ── Col 2: Stock + QR ── -->
+  <div class="col-lg-5">
+
+    <!-- Stock Gauge -->
+    <div class="vi-card anim-card mb-4">
+      <div class="vi-card-head">
+        <div class="icon-circle" style="background:#ecfdf5;color:var(--vi-green)"><i class="fas fa-cubes"></i></div>
+        <h3>Stock Level</h3>
+        <span class="ms-auto tl-badge {% if qty <= 0 %}out{% elif qty <= minlvl %}pend{% else %}in{% endif %}" style="font-size:.72rem">{{ stock_label }}</span>
+      </div>
+      <div class="vi-card-body">
+        <!-- SVG ring gauge -->
+        <div class="stat-ring">
+          <svg viewBox="0 0 160 160">
+            <circle class="track" cx="80" cy="80" r="65"/>
+            <circle class="fill" cx="80" cy="80" r="65"
+                    stroke="{{ stock_color }}"
+                    stroke-dasharray="408.4"
+                    stroke-dashoffset="{{ 408.4 - (408.4 * pct / 100) }}"
+                    style="filter:drop-shadow(0 0 6px {{ stock_color }}44)"/>
+          </svg>
+          <div class="center">
+            <span class="val" style="color:{{ stock_color }}">{{ qty|int }}</span>
+            <span class="lbl">units</span>
+          </div>
         </div>
 
-        {% if item.is_chemical or item.hazard_flags or item.storage_reqs %}
-        <!-- Chemical & Safety Data -->
-        <div class="card shadow mt-4 border-danger border-opacity-25 border-top border-4">
-            <div class="card-body">
-                <h5 class="card-title text-danger fw-bold mb-3"><i class="fas fa-biohazard me-2"></i>Safety & Compliance</h5>
-                
-                <div class="row mb-3">
-                    <div class="col-md-5 fw-bold text-muted">Hazard Flags:</div>
-                    <div class="col-md-7">
-                        {% if item.hazard_flags %}
-                            <span class="badge bg-danger rounded-pill px-3 py-2"><i class="fas fa-exclamation-triangle me-1"></i> {{ item.hazard_flags }}</span>
-                        {% else %}
-                            <span class="text-muted">None specified</span>
-                        {% endif %}
-                    </div>
-                </div>
-                
-                <div class="row mb-3">
-                    <div class="col-md-5 fw-bold text-muted">Storage Requirements:</div>
-                    <div class="col-md-7">
-                        {% if item.storage_reqs %}
-                            <span class="badge bg-info text-dark rounded-pill px-3 py-2"><i class="fas fa-snowflake me-1"></i> {{ item.storage_reqs }}</span>
-                        {% else %}
-                            Standard Room Temp
-                        {% endif %}
-                    </div>
-                </div>
-                
-                <div class="row">
-                    <div class="col-12 mt-2">
-                        {% if item.msds_file_path %}
-                            {% if item.msds_url and item.msds_url.startswith('http') %}
-                                <a href="{{ item.msds_url }}" target="_blank" class="btn btn-outline-danger w-100">
-                                    <i class="fas fa-file-pdf me-2"></i>View MSDS Document
-                                </a>
-                            {% else %}
-                                <a href="{{ url_for('static', filename='uploads/msds/' ~ item.msds_file_path) }}" target="_blank" class="btn btn-outline-danger w-100">
-                                    <i class="fas fa-file-pdf me-2"></i>View MSDS Document
-                                </a>
-                            {% endif %}
-                        {% else %}
-                            <button class="btn btn-light text-muted w-100 border" disabled><i class="fas fa-file-pdf me-2"></i>No MSDS Uploaded</button>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
+        <div class="stock-meta">
+          <div class="sm-box">
+            <div class="sm-val">{{ minlvl|int }}</div>
+            <div class="sm-lbl">Min Alert</div>
+          </div>
+          <div class="sm-box">
+            <div class="sm-val">{% if item.unit_price %}₹{{ "%.0f"|format(qty * (item.unit_price|float)) }}{% else %}—{% endif %}</div>
+            <div class="sm-lbl">Stock Value</div>
+          </div>
         </div>
+
+        <div class="stock-actions">
+          <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn btn-success"><i class="fas fa-plus me-1"></i>Add Stock</a>
+          <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn btn-outline-danger"><i class="fas fa-minus me-1"></i>Remove</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- QR / Barcode -->
+    <div class="vi-card anim-card mb-4">
+      <div class="vi-card-head">
+        <div class="icon-circle" style="background:#f5f3ff;color:var(--vi-accent)"><i class="fas fa-qrcode"></i></div>
+        <h3>Smart Tracking</h3>
+      </div>
+      <div class="qr-wrap">
+        {% if item.barcode %}
+          <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data={{ item.barcode|urlencode }}" alt="QR" style="max-height:130px">
+          <div class="qr-code-text">{{ item.barcode }}</div>
+          <button class="btn btn-sm btn-outline-primary mt-2" onclick="window.print()"><i class="fas fa-print me-1"></i>Print Label</button>
+        {% else %}
+          <div style="padding:1.5rem;background:#f8fafc;border-radius:12px;border:2px dashed #e2e8f0">
+            <i class="fas fa-qrcode fa-3x" style="color:#cbd5e1"></i>
+            <p class="text-muted small mt-2 mb-0">No barcode assigned</p>
+          </div>
         {% endif %}
+      </div>
     </div>
-    
-    <!-- Stock Information -->
-    <div class="col-md-6 mb-4">
-        <div class="card shadow h-100">
-            <div class="card-header bg-primary text-white">
-                <h5 class="card-title mb-0">Stock Information</h5>
-            </div>
-            <div class="card-body">
-                <div class="text-center mb-4">
-                    <div class="display-4 mb-2 {% if item.quantity_in_stock <= item.min_stock_alert %}text-danger{% endif %}">
-                        {{ item.quantity }}
-                    </div>
-                    <p class="text-muted">Current Stock Level</p>
-                    
-                    <div class="progress mb-3" style="height: 25px;">
-                        {% set percentage = (item.quantity_in_stock / (item.min_stock_alert * 3) * 100)|round if item.min_stock_alert > 0 else 100 %}
-                        {% if percentage > 100 %}{% set percentage = 100 %}{% endif %}
-                        
-                        {% if item.quantity_in_stock <= 0 %}
-                            <div class="progress-bar bg-danger" role="progressbar" style="width: 100%" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100">Out of Stock</div>
-                        {% elif item.quantity_in_stock <= item.min_stock_alert %}
-                            <div class="progress-bar bg-warning" role="progressbar" style="width: {{ percentage }}%" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100">Low Stock</div>
-                        {% else %}
-                            <div class="progress-bar bg-success" role="progressbar" style="width: {{ percentage }}%" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100">In Stock</div>
-                        {% endif %}
-                    </div>
-                    
-                        <div class="col-12">
-                            <div class="border rounded p-3 mb-3">
-                                <h5>{{ item.min_stock_alert }}</h5>
-                                <small class="text-muted">Minimum Stock Alert</small>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="d-grid gap-2 mt-2">
-                        <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn btn-success shadow-sm">
-                            <i class="fas fa-plus-circle me-1"></i> Add Stock
-                        </a>
-                        <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn btn-danger shadow-sm">
-                            <i class="fas fa-minus-circle me-1"></i> Remove Stock
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- Tracking & Barcode -->
-        <div class="card shadow mt-4 border-0">
-            <div class="card-body text-center p-4">
-                <h6 class="fw-bold mb-3 text-muted text-uppercase letter-spacing-1">Smart Tracking</h6>
-                {% if item.barcode %}
-                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data={{ item.barcode|urlencode }}" alt="QR Code" class="img-fluid rounded border p-2 mb-2 bg-white" style="max-height: 120px;">
-                    <div class="text-muted small font-monospace user-select-all">{{ item.barcode }}</div>
-                {% else %}
-                    <div class="bg-light rounded p-4 border border-dashed mb-3">
-                        <i class="fas fa-qrcode fa-3x text-muted opacity-25 mb-2"></i>
-                        <p class="text-muted small mb-0">No barcode assigned.</p>
-                    </div>
-                {% endif %}
-                <button class="btn btn-sm btn-outline-primary mt-2" onclick="window.print()">
-                    <i class="fas fa-print me-1"></i> Print Label
-                </button>
-            </div>
-        </div>
+
+    <!-- Upload MSDS prompt (only if no MSDS yet and item is chemical) -->
+    {% if not item.msds_file_path and (item.is_chemical or item.hazard_flags) %}
+    <div class="vi-card anim-card mb-4">
+      <div class="vi-card-body text-center py-4" style="background:linear-gradient(135deg,#fff7ed,#fff)">
+        <i class="fas fa-file-upload fa-2x" style="color:#f59e0b"></i>
+        <p class="fw-semibold mt-2 mb-1">MSDS Required</p>
+        <p class="text-muted small mb-2">This chemical item has no safety data sheet.</p>
+        <a href="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" class="btn btn-sm btn-warning"><i class="fas fa-upload me-1"></i>Upload MSDS</a>
+      </div>
     </div>
+    {% endif %}
+  </div>
 </div>
 
-<!-- Movement History -->
-<div class="row">
-    <div class="col-md-12 mb-4">
-        <div class="card shadow">
-            <div class="card-header bg-primary text-white">
-                <h5 class="card-title mb-0">Stock Movement History</h5>
-            </div>
-            <div class="card-body">
-                {% if movements %}
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th>Date</th>
-                                <th>Type</th>
-                                <th>Quantity</th>
-                                <th>User</th>
-                                <th>Reason</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for movement in movements %}
-                            <tr>
-                                <td>{{ movement.date.strftime('%Y-%m-%d %H:%M') }}</td>
-                                <td>
-                                    {% if movement.change_type == 'add' %}
-                                    <span class="badge bg-success">Add</span>
-                                    {% else %}
-                                    <span class="badge bg-danger">Remove</span>
-                                    {% endif %}
-                                </td>
-                                <td>{{ movement.quantity }}</td>
-                                <td>{{ movement.user.name }}</td>
-                                <td>{{ movement.reason }}</td>
-                                <td>
-                                    {% if movement.approved %}
-                                    <span class="badge bg-success">Approved</span>
-                                    {% else %}
-                                    <span class="badge bg-warning">Pending</span>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <p class="text-muted">No movement history for this item.</p>
-                {% endif %}
-            </div>
-        </div>
-    </div>
+<!-- ═══ Movement History ═══ -->
+<div class="vi-card anim-card mt-2 mb-4">
+  <div class="vi-card-head">
+    <div class="icon-circle" style="background:#f0fdf4;color:#16a34a"><i class="fas fa-history"></i></div>
+    <h3>Stock Movement History</h3>
+    <span class="ms-auto text-muted" style="font-size:.78rem">{{ movements|length }} record{{ 's' if movements|length != 1 }}</span>
+  </div>
+  {% if movements %}
+  <div style="overflow-x:auto">
+    <table class="tl-table">
+      <thead><tr><th>Date</th><th>Type</th><th>Qty</th><th>By</th><th>Reason</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for m in movements %}
+        <tr>
+          <td style="white-space:nowrap">{{ m.created_at.strftime('%b %d, %Y · %H:%M') }}</td>
+          <td>
+            {% if m.change_type == 'add' %}
+              <span class="tl-badge in"><i class="fas fa-arrow-up"></i> Inbound</span>
+            {% else %}
+              <span class="tl-badge out"><i class="fas fa-arrow-down"></i> Outbound</span>
+            {% endif %}
+          </td>
+          <td class="fw-bold">{{ m.quantity }}</td>
+          <td>{{ m.user.full_name if m.user else '—' }}</td>
+          <td>{{ m.reason or '—' }}</td>
+          <td>
+            {% if m.approved %}<span class="tl-badge ok"><i class="fas fa-check"></i> Approved</span>
+            {% else %}<span class="tl-badge pend"><i class="fas fa-clock"></i> Pending</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i class="fas fa-inbox d-block"></i>
+    <p>No movement history yet for this item.</p>
+    <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn btn-sm btn-outline-success"><i class="fas fa-plus me-1"></i>Record First Movement</a>
+  </div>
+  {% endif %}
 </div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+/* Animate the SVG ring on scroll-into-view */
+document.addEventListener('DOMContentLoaded',()=>{
+  const ring=document.querySelector('.stat-ring .fill');
+  if(!ring)return;
+  const final=ring.getAttribute('stroke-dashoffset');
+  ring.style.strokeDashoffset='408.4';
+  const io=new IntersectionObserver(entries=>{
+    entries.forEach(e=>{if(e.isIntersecting){ring.style.strokeDashoffset=final;io.disconnect()}})
+  },{threshold:.3});
+  io.observe(ring.closest('.stat-ring'));
+});
+</script>
 {% endblock %}

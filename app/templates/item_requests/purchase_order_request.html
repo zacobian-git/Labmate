@@ -156,7 +156,7 @@
                             <div class="row item-row mb-3 g-2 align-items-center">
                                 <div class="col-md-3">
                                     <div class="autocomplete-wrapper position-relative">
-                                        <input type="text" name="items[{{ loop.index0 }}][name]" class="form-control item-name-input" placeholder="Search item name..." autocomplete="off" required value="{{ item.name }}">
+                                        <input type="text" name="items[{{ loop.index0 }}][item_name]" class="form-control item-name-input" placeholder="Search item name..." autocomplete="off" required value="{{ item.item_name or '' }}">
                                         <input type="hidden" name="items[{{ loop.index0 }}][item_id]" class="item-id-input" value="{{ item.item_id if item.item_id else '' }}">
                                         <div class="autocomplete-results d-none position-absolute w-100 bg-white shadow-sm border rounded" style="z-index: 1000; max-height: 200px; overflow-y: auto;"></div>
                                     </div>
@@ -191,7 +191,7 @@
                         <div class="row item-row mb-3 g-2 align-items-center">
                             <div class="col-md-3">
                                 <div class="autocomplete-wrapper position-relative">
-                                    <input type="text" name="items[0][name]" class="form-control item-name-input" placeholder="Search item name..." autocomplete="off" required>
+                                    <input type="text" name="items[0][item_name]" class="form-control item-name-input" placeholder="Search item name..." autocomplete="off" required>
                                     <input type="hidden" name="items[0][item_id]" class="item-id-input">
                                     <div class="autocomplete-results d-none position-absolute w-100 bg-white shadow-sm border rounded" style="z-index: 1000; max-height: 200px; overflow-y: auto;"></div>
                                 </div>

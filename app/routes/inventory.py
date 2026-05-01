@@ -152,7 +152,38 @@ def view_inventory(item_id):
     item      = InventoryItem.for_org(org_id).filter_by(id=item_id).first_or_404()
     movements = StockTransaction.for_org(org_id).filter_by(
         inventory_item_id=item_id).order_by(StockTransaction.created_at.desc()).all()
-    return render_template('inventory/view_inventory.html', item=item, movements=movements)
+
+    # Generate signed MSDS URL if available
+    msds_url = None
+    if item.msds_file_path:
+        from app.services.storage import StorageService
+        msds_url = StorageService.get_url('msds', item.msds_file_path, expires_in=3600)
+
+    return render_template('inventory/view_inventory.html',
+                           item=item, movements=movements, msds_url=msds_url,
+                           today=date.today())
+
+
+@inventory_bp.route('/msds/<uuid:item_id>')
+@login_required
+@permission_required(P.INVENTORY_VIEW)
+def msds_download(item_id):
+    """Redirect to a signed URL for the MSDS PDF (download / inline view)."""
+    org_id = _oid()
+    item = InventoryItem.for_org(org_id).filter_by(id=item_id).first_or_404()
+
+    if not item.msds_file_path:
+        flash('No MSDS document is attached to this item.', 'warning')
+        return redirect(url_for('inventory.view_inventory', item_id=item_id))
+
+    from app.services.storage import StorageService
+    signed_url = StorageService.get_url('msds', item.msds_file_path, expires_in=3600)
+
+    if not signed_url:
+        flash('Could not generate MSDS download link. Please try again.', 'danger')
+        return redirect(url_for('inventory.view_inventory', item_id=item_id))
+
+    return redirect(signed_url)
 
 
 @inventory_bp.route('/delete/<uuid:item_id>', methods=['POST'])

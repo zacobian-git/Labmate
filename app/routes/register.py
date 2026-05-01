@@ -41,10 +41,17 @@ class RegistrationForm(FlaskForm):
         email = (field.data or '').strip().lower()
         if not email:
             raise ValidationError('Email is required.')
-        # Check profiles table for existing registrations
+        # Check profiles table for existing registrations.
+        # Only block if the profile already belongs to an org (completed reg).
+        # A bare profile created by a Supabase trigger should not block re-try.
         existing = Profile.query.filter_by(email=email).first()
-        if existing:
+        if existing and existing.org_id:
             raise ValidationError('This email is already registered. Please sign in instead.')
+        # Also check if user has any memberships (could be added by admin)
+        if existing:
+            existing_membership = Membership.query.filter_by(user_id=existing.id).first()
+            if existing_membership:
+                raise ValidationError('This email is already registered. Please sign in instead.')
 
     def validate_password(self, field):
         password = field.data or ''
@@ -105,27 +112,39 @@ def register():
             db.session.add(org)
             db.session.flush()
 
-            # 3. Create Profile
-            profile = Profile(
-                id=uid,
-                full_name=admin_name,
-                email=email,
-                org_id=org.id
-            )
-            db.session.add(profile)
+            # 3. Create or Update Profile
+            # Supabase may auto-create a profile row via a DB trigger on
+            # auth.users.  If one already exists, update it instead of
+            # inserting a duplicate (which would violate the PK constraint).
+            profile = db.session.get(Profile, uid)
+            if profile:
+                # Profile was auto-created by Supabase trigger — update it
+                profile.full_name = admin_name
+                profile.email     = email
+                profile.org_id    = org.id
+            else:
+                profile = Profile(
+                    id=uid,
+                    full_name=admin_name,
+                    email=email,
+                    org_id=org.id,
+                )
+                db.session.add(profile)
+
+            db.session.flush()   # ensure profile PK is visible for membership FK
 
             # 4. Create Membership (admin)
             membership = Membership(
                 user_id=uid,
                 organization_id=org.id,
-                role='admin'
+                role='admin',
             )
             db.session.add(membership)
 
             # 5. Create Settings
             db.session.add(SystemSettings(
                 organization_id=org.id,
-                organization_slug=slug
+                organization_slug=slug,
             ))
 
             db.session.commit()
@@ -137,21 +156,10 @@ def register():
             db.session.rollback()
             current_app.logger.error(f"Registration DB error: {e}", exc_info=True)
 
-            # Try to clean up the orphaned Supabase Auth user
-            try:
-                from app.supabase_client import get_supabase
-                sb = get_supabase()
-                sb.auth.admin.delete_user(str(uid))
-                current_app.logger.info(f"Cleaned up orphaned Supabase user {uid}")
-            except Exception as cleanup_err:
-                current_app.logger.warning(
-                    f"Failed to cleanup orphaned Supabase user {uid}: {cleanup_err}"
-                )
-
             flash(
                 "Organisation setup failed. Please try again. "
                 "If the problem persists, contact support.",
-                "danger"
+                "danger",
             )
             return render_template('register.html', form=form)
 

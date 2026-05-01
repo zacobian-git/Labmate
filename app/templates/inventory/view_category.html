@@ -76,7 +76,7 @@
                             {% endif %}
                             {{ item.pack_size }}
                         </td>
-                        <td>{{ item.location }}</td>
+                        <td>{{ item.location.path or item.location.name if item.location else '—' }}</td>
                         <td>${{ "%.2f"|format(item.unit_price) }}</td>
                         <td>
                             <a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}" class="btn btn-sm btn-primary">

@@ -83,13 +83,20 @@ def view_request(request_id):
 def create_request():
     form = _request_form()
     if request.method == 'POST':
-        try:
-            item_count = int(request.form.get('item_count', 1))
-        except ValueError:
-            flash('Invalid number of items.', 'danger')
-            return redirect(url_for('requests.create_request'))
-        created = 0
-        for i in range(1, item_count + 1):
+        item_indices_str = request.form.get('item_indices', '')
+        if not item_indices_str:
+            # Fallback for older form versions
+            try:
+                item_count = int(request.form.get('item_count', 1))
+                indices = [str(i) for i in range(1, item_count + 1)]
+            except ValueError:
+                flash('Invalid number of items.', 'danger')
+                return redirect(url_for('requests.create_request'))
+        else:
+            indices = [idx.strip() for idx in item_indices_str.split(',') if idx.strip()]
+
+        created_requests = []
+        for i in indices:
             item_name   = request.form.get(f'item_name_{i}')
             category_id = request.form.get(f'category_id_{i}')
             vendor_id   = request.form.get(f'vendor_id_{i}')
@@ -98,7 +105,7 @@ def create_request():
             if not all([item_name, category_id, vendor_id, quantity, reason]):
                 continue
             try:
-                db.session.add(NewItemRequest(
+                new_req = NewItemRequest(
                     organization_id=_oid(),
                     item_name=item_name,
                     catalog_number=request.form.get(f'catalog_number_{i}'),
@@ -109,20 +116,25 @@ def create_request():
                     urgency=request.form.get(f'urgency_{i}', 'normal'),
                     reason=reason,
                     specifications=request.form.get(f'specifications_{i}'),
-                    project_id=(uuid.UUID(request.form.get(f'project_id_{i}'))
-                                if request.form.get(f'project_id_{i}') and request.form.get(f'project_id_{i}') != "0" else None),
+                    project_id=(uuid.UUID(request.form.get(f'project_id_{i}')))
+                                if request.form.get(f'project_id_{i}') and request.form.get(f'project_id_{i}') != "0" else None,
                     company=request.form.get(f'company_{i}'),
                     requester_id=current_user.id, status='new',
-                ))
-                created += 1
+                )
+                db.session.add(new_req)
+                created_requests.append(new_req)
             except Exception as e:
-                current_app.logger.warning(f'Skipping request #{i}: {e}')
+                current_app.logger.warning(f'Skipping request index {i}: {e}')
+        
         db.session.commit()
-        flash(f'{created} item request(s) submitted.', 'success')
-        for req in NewItemRequest.for_org(_oid()).filter_by(
-                requester_id=current_user.id, status='new'
-        ).order_by(NewItemRequest.date_requested.desc()).limit(created).all():
-            notify_new_request(req)
+        created = len(created_requests)
+        
+        if created > 0:
+            flash(f'{created} item request(s) submitted.', 'success')
+            notify_new_request(created_requests)
+        else:
+            flash('No items were submitted successfully. Please ensure all required fields are filled.', 'warning')
+            
         return redirect(url_for('requests.view_requests'))
     return render_template('item_requests/batch_request.html', form=form)
 
