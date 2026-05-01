@@ -145,6 +145,17 @@
                                 </div>
                             {% endif %}
                         </div>
+                        <div class="col-md-4">
+                            <label for="quotation_number" class="form-label">Quotation No</label>
+                            {{ form.quotation_number(class="form-control") }}
+                            {% if form.quotation_number.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.quotation_number.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
                     </div>
                 </div>
             </div>
