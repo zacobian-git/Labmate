@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pricing - LABMATE</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #ffffff;
+            color: #1e293b;
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        /* Navigation */
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        nav {
+            position: fixed;
+            width: 100%;
+            top: 0;
+            z-index: 1000;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 1rem 2rem;
+            animation: slideDown 0.6s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateY(-100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .nav-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: #ffffff;
+            text-decoration: none;
+            font-family: 'Poppins', sans-serif;
+            letter-spacing: -0.5px;
+        }
+
+        .logo i {
+            color: #60a5fa;
+            font-size: 1.75rem;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: #cbd5e1;
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: color 0.3s ease;
+            position: relative;
+        }
+
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #60a5fa, #3b82f6);
+            transition: width 0.3s ease;
+        }
+
+        .nav-links a:hover {
+            color: #f8fafc;
+        }
+
+        .nav-links a:hover::after {
+            width: 100%;
+        }
+
+        .nav-buttons {
+            display: flex;
+            gap: 1rem;
+            list-style: none;
+        }
+
+        .btn-nav {
+            padding: 0.5rem 1.25rem;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-login {
+            color: #cbd5e1;
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-login:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #f8fafc;
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-signup {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: #ffffff;
+        }
+
+        .btn-signup:hover {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(59, 130, 246, 0.3);
+        }
+
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        /* Header */
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        .pricing-header {
+            position: relative;
+            min-height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding-top: 100px;
+            padding-bottom: 50px;
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+        }
+
+        .pricing-header::before {
+            content: '';
+            position: absolute;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.2) 0%, rgba(59, 130, 246, 0) 70%);
+            top: -100px;
+            right: -100px;
+            animation: float 6s ease-in-out infinite;
+        }
+
+        .pricing-header::after {
+            content: '';
+            position: absolute;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(6, 182, 212, 0.15) 0%, rgba(6, 182, 212, 0) 70%);
+            bottom: -50px;
+            left: -100px;
+            animation: float 8s ease-in-out infinite reverse;
+        }
+
+        @keyframes float {
+            0%, 100% {
+                transform: translateY(0px);
+            }
+            50% {
+                transform: translateY(30px);
+            }
+        }
+
+        .pricing-header-content {
+            position: relative;
+            z-index: 2;
+            text-align: center;
+            animation: fadeInUp 0.8s ease-out;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .pricing-header h1 {
+            font-family: 'Poppins', sans-serif;
+            font-size: 3.5rem;
+            font-weight: 900;
+            color: #ffffff;
+            margin-bottom: 1rem;
+            line-height: 1.2;
+        }
+
+        .pricing-header p {
+            font-size: 1.2rem;
+            color: rgba(255, 255, 255, 0.85);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        /* Pricing Toggle */
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        .pricing-section {
+            padding: 4rem 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .billing-toggle {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+            animation: slideUp 0.8s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .toggle-label {
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 60px;
+            height: 32px;
+            background: #e2e8f0;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .toggle-switch.active {
+            background: linear-gradient(135deg, #3b82f6, #0891b2);
+        }
+
+        .toggle-dot {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 26px;
+            height: 26px;
+            background: white;
+            border-radius: 50%;
+            transition: left 0.3s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .toggle-switch.active .toggle-dot {
+            left: 31px;
+        }
+
+        .save-badge {
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        /* Pricing Cards */
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        .pricing-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 2rem;
+            margin-bottom: 4rem;
+        }
+
+        .pricing-card {
+            background: white;
+            border: 2px solid #e2e8f0;
+            border-radius: 20px;
+            padding: 2.5rem;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            animation: fadeInUp 0.8s ease-out;
+        }
+
+        .pricing-card:nth-child(1) {
+            animation-delay: 0.1s;
+        }
+
+        .pricing-card:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .pricing-card:nth-child(3) {
+            animation-delay: 0.3s;
+            border-color: #3b82f6;
+            transform: scale(1);
+            box-shadow: 0 20px 50px rgba(59, 130, 246, 0.15);
+        }
+
+        .pricing-card:nth-child(4) {
+            animation-delay: 0.4s;
+        }
+
+        .pricing-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.5), transparent);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .pricing-card:hover::before {
+            opacity: 1;
+        }
+
+        .pricing-card:hover {
+            transform: translateY(-12px);
+            box-shadow: 0 30px 60px rgba(59, 130, 246, 0.2);
+        }
+
+        .pricing-card.featured {
+            border-color: #3b82f6;
+            box-shadow: 0 20px 50px rgba(59, 130, 246, 0.2);
+            transform: scale(1.05);
+        }
+
+        .pricing-card.featured:hover {
+            transform: scale(1.05) translateY(-12px);
+        }
+
+        .featured-badge {
+            position: absolute;
+            top: 0;
+            right: 0;
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: white;
+            padding: 0.5rem 1.25rem;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            border-radius: 0 20px 0 20px;
+            z-index: 10;
+        }
+
+        .plan-name {
+            font-family: 'Poppins', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: #0f172a;
+            margin-bottom: 0.5rem;
+        }
+
+        .plan-description {
+            font-size: 0.9rem;
+            color: #64748b;
+            margin-bottom: 1.5rem;
+            line-height: 1.6;
+        }
+
+        .pricing-value {
+            display: flex;
+            align-items: baseline;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .price-currency {
+            font-size: 1.2rem;
+            color: #64748b;
+        }
+
+        .price-amount {
+            font-family: 'Poppins', sans-serif;
+            font-size: 3.5rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, #3b82f6, #0891b2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .price-period {
+            font-size: 0.95rem;
+            color: #64748b;
+            margin-bottom: 1.5rem;
+        }
+
+        .cta-button {
+            width: 100%;
+            padding: 0.95rem;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            cursor: pointer;
+            border: none;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .cta-primary {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: white;
+        }
+
+        .cta-primary:hover {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            transform: translateY(-3px);
+            box-shadow: 0 12px 30px rgba(59, 130, 246, 0.3);
+        }
+
+        .cta-secondary {
+            background: #f8fafc;
+            color: #3b82f6;
+            border: 2px solid #e2e8f0;
+        }
+
+        .cta-secondary:hover {
+            background: #eff6ff;
+            border-color: #3b82f6;
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(59, 130, 246, 0.1);
+        }
+
+        .features-list {
+            list-style: none;
+            margin-bottom: 0;
+        }
+
+        .features-list li {
+            padding: 0.75rem 0;
+            border-bottom: 1px solid #f1f5f9;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            color: #475569;
+            font-size: 0.95rem;
+        }
+
+        .features-list li:last-child {
+            border-bottom: none;
+        }
+
+        .check-icon {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #3b82f6, #0891b2);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            flex-shrink: 0;
+        }
+
+        .cross-icon {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #f1f5f9;
+            color: #cbd5e1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            flex-shrink: 0;
+        }
+
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        /* Comparison Table */
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        .comparison-section {
+            margin-top: 4rem;
+            padding-top: 4rem;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .comparison-title {
+            text-align: center;
+            font-family: 'Poppins', sans-serif;
+            font-size: 2rem;
+            font-weight: 900;
+            color: #0f172a;
+            margin-bottom: 2rem;
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        .comparison-table th,
+        .comparison-table td {
+            padding: 1.25rem;
+            text-align: center;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .comparison-table th {
+            background: #f8fafc;
+            font-weight: 700;
+            color: #1e293b;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+            letter-spacing: 0.5px;
+        }
+
+        .comparison-table th:first-child {
+            text-align: left;
+            width: 35%;
+        }
+
+        .comparison-table td:first-child {
+            text-align: left;
+            color: #475569;
+            font-weight: 500;
+        }
+
+        .comparison-table tbody tr:hover {
+            background: #f8fafc;
+        }
+
+        .feature-checkmark,
+        .feature-cross {
+            font-size: 1.2rem;
+        }
+
+        .feature-checkmark {
+            color: #22c55e;
+        }
+
+        .feature-cross {
+            color: #cbd5e1;
+        }
+
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        /* FAQ Section */
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        .faq-section {
+            margin-top: 6rem;
+            padding-top: 4rem;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .faq-title {
+            text-align: center;
+            font-family: 'Poppins', sans-serif;
+            font-size: 2rem;
+            font-weight: 900;
+            color: #0f172a;
+            margin-bottom: 3rem;
+        }
+
+        .faq-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 2rem;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .faq-item {
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 1px solid #e2e8f0;
+        }
+
+        .faq-item:hover {
+            background: #eff6ff;
+            border-color: #3b82f6;
+        }
+
+        .faq-question {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .faq-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #3b82f6, #0891b2);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            flex-shrink: 0;
+            transition: transform 0.3s ease;
+        }
+
+        .faq-item:hover .faq-icon {
+            transform: rotate(90deg);
+        }
+
+        .faq-answer {
+            display: none;
+            margin-top: 1rem;
+            color: #64748b;
+            line-height: 1.8;
+            font-size: 0.95rem;
+        }
+
+        .faq-item.active .faq-answer {
+            display: block;
+            animation: slideDown 0.3s ease-out;
+        }
+
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        /* Footer */
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        footer {
+            background: #0f172a;
+            color: #cbd5e1;
+            padding: 4rem 2rem 2rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            margin-top: 6rem;
+        }
+
+        .footer-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 3rem;
+            margin-bottom: 3rem;
+        }
+
+        .footer-section h4 {
+            color: #f8fafc;
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+        }
+
+        .footer-section ul {
+            list-style: none;
+        }
+
+        .footer-section ul li {
+            margin-bottom: 0.75rem;
+        }
+
+        .footer-section ul a {
+            color: #cbd5e1;
+            text-decoration: none;
+            transition: color 0.3s ease;
+        }
+
+        .footer-section ul a:hover {
+            color: #60a5fa;
+        }
+
+        .footer-bottom {
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            padding-top: 2rem;
+            text-align: center;
+            color: #64748b;
+            font-size: 0.9rem;
+        }
+
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        /* Responsive */
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        @media (max-width: 768px) {
+            .pricing-header {
+                padding-top: 80px;
+                min-height: 300px;
+            }
+
+            .pricing-header h1 {
+                font-size: 2rem;
+            }
+
+            .nav-links {
+                display: none;
+            }
+
+            .pricing-card.featured {
+                transform: scale(1);
+            }
+
+            .pricing-card.featured:hover {
+                transform: translateY(-12px);
+            }
+
+            .comparison-table {
+                font-size: 0.85rem;
+            }
+
+            .comparison-table th,
+            .comparison-table td {
+                padding: 0.85rem;
+            }
+
+            .faq-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .price-amount {
+                font-size: 2.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav>
+        <div class="nav-container">
+            <a href="{{ url_for('main.index') }}" class="logo">
+                <i class="fas fa-flask"></i>
+                LABMATE
+            </a>
+            <ul class="nav-links">
+                <li><a href="{{ url_for('main.index') }}#features">Features</a></li>
+                <li><a href="{{ url_for('main.index') }}#usecases">Use Cases</a></li>
+                <li><a href="{{ url_for('main.pricing') }}">Pricing</a></li>
+            </ul>
+            <ul class="nav-buttons">
+                <li><a href="{{ url_for('auth.login') }}" class="btn-nav btn-login"><i class="fas fa-sign-in-alt"></i>Sign In</a></li>
+                <li><a href="{{ url_for('register.register') }}" class="btn-nav btn-signup"><i class="fas fa-user-plus"></i>Get Started</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Pricing Header -->
+    <section class="pricing-header">
+        <div class="pricing-header-content">
+            <h1>Simple, Transparent Pricing</h1>
+            <p>Choose the perfect plan for your laboratory's needs. Scale as you grow.</p>
+        </div>
+    </section>
+
+    <!-- Pricing Cards -->
+    <section class="pricing-section">
+        <div class="billing-toggle">
+            <span class="toggle-label">Monthly</span>
+            <div class="toggle-switch active" id="billingToggle">
+                <div class="toggle-dot"></div>
+            </div>
+            <span class="toggle-label">Annual</span>
+            <span class="save-badge" id="saveBadge">
+                <i class="fas fa-star"></i>
+                Save 25%
+            </span>
+        </div>
+
+        <div class="pricing-cards">
+            <!-- Free Plan -->
+            <div class="pricing-card">
+                <div class="plan-name">🟢 Starter</div>
+                <div class="plan-description">Perfect for individuals and small labs testing the system</div>
+                
+                <div class="pricing-value">
+                    <span class="price-currency">₹</span>
+                    <span class="price-amount" data-monthly="0" data-annual="0">0</span>
+                </div>
+                <div class="price-period">Forever free</div>
+
+                <a href="{{ url_for('register.register') }}" class="cta-button cta-secondary">
+                    <i class="fas fa-play-circle"></i>
+                    Start Free
+                </a>
+
+                <ul class="features-list">
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        1 user account
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Up to 25 inventory items
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Basic inventory tracking
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Manual entry (no automation)
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        50 MB file storage
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Community support
+                    </li>
+                    <li>
+                        <span class="cross-icon"><i class="fas fa-times"></i></span>
+                        Purchase orders
+                    </li>
+                    <li>
+                        <span class="cross-icon"><i class="fas fa-times"></i></span>
+                        Low stock alerts
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Basic Plan -->
+            <div class="pricing-card">
+                <div class="plan-name">🔵 Basic</div>
+                <div class="plan-description">Ideal for small labs and startups</div>
+                
+                <div class="pricing-value">
+                    <span class="price-currency">₹</span>
+                    <span class="price-amount" data-monthly="399" data-annual="3591">399</span>
+                </div>
+                <div class="price-period">Per month <span style="color: #22c55e; font-weight: 700;">billed annually</span></div>
+
+                <a href="{{ url_for('register.register') }}" class="cta-button cta-secondary">
+                    <i class="fas fa-rocket"></i>
+                    Start 14-Day Trial
+                </a>
+
+                <ul class="features-list">
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Up to 3 users
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Up to 200 inventory items
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Inventory + purchase orders
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Low stock alerts
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Basic reporting
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        250 MB file storage
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Email support
+                    </li>
+                    <li>
+                        <span class="cross-icon"><i class="fas fa-times"></i></span>
+                        Advanced analytics
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Pro Plan (Featured) -->
+            <div class="pricing-card featured">
+                <div class="featured-badge">Most Popular</div>
+                <div class="plan-name">🟣 Pro</div>
+                <div class="plan-description">Perfect for growing labs and biotech startups</div>
+                
+                <div class="pricing-value">
+                    <span class="price-currency">₹</span>
+                    <span class="price-amount" data-monthly="999" data-annual="8991">999</span>
+                </div>
+                <div class="price-period">Per month <span style="color: #22c55e; font-weight: 700;">billed annually</span></div>
+
+                <a href="{{ url_for('register.register') }}" class="cta-button cta-primary">
+                    <i class="fas fa-rocket"></i>
+                    Start 14-Day Trial
+                </a>
+
+                <ul class="features-list">
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Up to 10 users
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Unlimited inventory items
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Full lab management suite
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Sample & experiment tracking
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Advanced analytics & reports
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Barcode & QR code support
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Data export (Excel, CSV, PDF)
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        10 GB file storage
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Priority support
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Enterprise Plan -->
+            <div class="pricing-card">
+                <div class="plan-name">🔴 Enterprise</div>
+                <div class="plan-description">Complete solution for large labs and pharma companies</div>
+                
+                <div class="pricing-value">
+                    <span class="price-currency">₹</span>
+                    <span class="price-amount" data-monthly="custom" data-annual="custom">Custom</span>
+                </div>
+                <div class="price-period">Contact us for pricing</div>
+
+                <a href="mailto:sales@labmate.com" class="cta-button cta-secondary">
+                    <i class="fas fa-envelope"></i>
+                    Contact Sales
+                </a>
+
+                <ul class="features-list">
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Unlimited users
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Unlimited data & items
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Multi-location lab support
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Role-based access control
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Full API access
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Custom integrations
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Custom workflows
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        Dedicated support
+                    </li>
+                    <li>
+                        <span class="check-icon"><i class="fas fa-check"></i></span>
+                        On-premise or cloud deployment
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Comparison Table -->
+        <div class="comparison-section">
+            <h2 class="comparison-title">Feature Comparison</h2>
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>Features</th>
+                        <th>Starter</th>
+                        <th>Basic</th>
+                        <th>Pro</th>
+                        <th>Enterprise</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Price</td>
+                        <td><span class="feature-checkmark">₹0</span></td>
+                        <td><span class="feature-checkmark">₹399/mo</span></td>
+                        <td><span class="feature-checkmark">₹999/mo</span></td>
+                        <td><span class="feature-checkmark">Custom</span></td>
+                    </tr>
+                    <tr>
+                        <td>User Accounts</td>
+                        <td><span class="feature-checkmark">1</span></td>
+                        <td><span class="feature-checkmark">3</span></td>
+                        <td><span class="feature-checkmark">10</span></td>
+                        <td><span class="feature-checkmark">Unlimited</span></td>
+                    </tr>
+                    <tr>
+                        <td>Inventory Items</td>
+                        <td><span class="feature-checkmark">Up to 25</span></td>
+                        <td><span class="feature-checkmark">Up to 200</span></td>
+                        <td><span class="feature-checkmark">Unlimited</span></td>
+                        <td><span class="feature-checkmark">Unlimited</span></td>
+                    </tr>
+                    <tr>
+                        <td>File Storage</td>
+                        <td><span class="feature-checkmark">50 MB</span></td>
+                        <td><span class="feature-checkmark">250 MB</span></td>
+                        <td><span class="feature-checkmark">10 GB</span></td>
+                        <td><span class="feature-checkmark">Custom</span></td>
+                    </tr>
+                    <tr>
+                        <td>Basic Inventory Tracking</td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                    </tr>
+                    <tr>
+                        <td>Purchase Order Management</td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                    </tr>
+                    <tr>
+                        <td>Low Stock Alerts</td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                    </tr>
+                    <tr>
+                        <td>Sample & Experiment Tracking</td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                    </tr>
+                    <tr>
+                        <td>Barcode & QR Code Support</td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                    </tr>
+                    <tr>
+                        <td>Data Export (Excel, CSV, PDF)</td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                    </tr>
+                    <tr>
+                        <td>Analytics & Reports</td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-checkmark">✓ Basic</span></td>
+                        <td><span class="feature-checkmark">✓ Advanced</span></td>
+                        <td><span class="feature-checkmark">✓ Advanced</span></td>
+                    </tr>
+                    <tr>
+                        <td>API Access</td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                    </tr>
+                    <tr>
+                        <td>Custom Integrations</td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                    </tr>
+                    <tr>
+                        <td>Multi-Location Lab Support</td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                    </tr>
+                    <tr>
+                        <td>Role-Based Access Control</td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                    </tr>
+                    <tr>
+                        <td>Custom Workflows</td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-cross">✗</span></td>
+                        <td><span class="feature-checkmark">✓</span></td>
+                    </tr>
+                    <tr>
+                        <td>Support</td>
+                        <td><span class="feature-checkmark">Community</span></td>
+                        <td><span class="feature-checkmark">Email</span></td>
+                        <td><span class="feature-checkmark">Priority</span></td>
+                        <td><span class="feature-checkmark">24/7 Dedicated</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- FAQ Section -->
+        <div class="faq-section">
+            <h2 class="faq-title">Frequently Asked Questions</h2>
+            <div class="faq-grid">
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <div class="faq-icon">?</div>
+                        <span>Which plan is right for me?</span>
+                    </div>
+                    <div class="faq-answer">
+                        Choose <strong>Starter</strong> if you're testing the system; <strong>Basic</strong> for small labs with simple needs; <strong>Pro</strong> for growing labs needing advanced features; and <strong>Enterprise</strong> for large organizations or pharma companies.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <div class="faq-icon">?</div>
+                        <span>Is there a free trial?</span>
+                    </div>
+                    <div class="faq-answer">
+                        Yes! Starter is forever free. Basic and Pro plans offer a 14-day free trial with full features. No credit card required to start.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <div class="faq-icon">?</div>
+                        <span>Can I upgrade anytime?</span>
+                    </div>
+                    <div class="faq-answer">
+                        Absolutely! Upgrade or downgrade your plan at any time. If you upgrade, you'll be charged the difference. Downgrades will credit your next billing cycle.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <div class="faq-icon">?</div>
+                        <span>Do you offer annual discounts?</span>
+                    </div>
+                    <div class="faq-answer">
+                        Yes! Pay yearly and get 2 months free (25% discount). Switch to annual billing to see the updated price for any plan.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <div class="faq-icon">?</div>
+                        <span>Is there a student or academic discount?</span>
+                    </div>
+                    <div class="faq-answer">
+                        Yes! We offer special discounts for students and academic labs. Contact us at sales@labmate.com with your academic email to learn more.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <div class="faq-icon">?</div>
+                        <span>What about extra storage or add-ons?</span>
+                    </div>
+                    <div class="faq-answer">
+                        We offer add-ons including extra storage (₹200/GB), SMS alerts (pay-per-use), and custom branding (₹599/month). Contact sales for bundle options.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <div class="faq-icon">?</div>
+                        <span>Can I add more users to my plan?</span>
+                    </div>
+                    <div class="faq-answer">
+                        Yes! Additional users can be added anytime. Basic: ₹99/extra user, Pro: ₹199/extra user, Enterprise: contact sales for bulk pricing.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <div class="faq-icon">?</div>
+                        <span>Do you offer onboarding or demos?</span>
+                    </div>
+                    <div class="faq-answer">
+                        Absolutely! We provide free onboarding and personalized demos for all plans. Schedule yours by contacting our support team.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <div class="faq-icon">?</div>
+                        <span>What payment methods do you accept?</span>
+                    </div>
+                    <div class="faq-answer">
+                        We accept credit cards, debit cards, UPI, and bank transfers. All payments are secured with industry-standard encryption.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <div class="footer-section">
+                <h4><i class="fas fa-flask"></i> LABMATE</h4>
+                <p>Professional laboratory and equipment management platform for modern labs.</p>
+            </div>
+            <div class="footer-section">
+                <h4>Product</h4>
+                <ul>
+                    <li><a href="{{ url_for('main.index') }}#features">Features</a></li>
+                    <li><a href="{{ url_for('main.index') }}#usecases">Use Cases</a></li>
+                    <li><a href="{{ url_for('main.pricing') }}">Pricing</a></li>
+                    <li><a href="#">Security</a></li>
+                </ul>
+            </div>
+            <div class="footer-section">
+                <h4>Company</h4>
+                <ul>
+                    <li><a href="#">About</a></li>
+                    <li><a href="#">Blog</a></li>
+                    <li><a href="#">Careers</a></li>
+                    <li><a href="#">Contact</a></li>
+                </ul>
+            </div>
+            <div class="footer-section">
+                <h4>Legal</h4>
+                <ul>
+                    <li><a href="#">Privacy</a></li>
+                    <li><a href="#">Terms</a></li>
+                    <li><a href="#">Compliance</a></li>
+                    <li><a href="#">Cookies</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2026 LABMATE. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script>
+        // Billing toggle functionality
+        const toggle = document.getElementById('billingToggle');
+        const priceAmounts = document.querySelectorAll('.price-amount');
+        let isAnnual = false;
+
+        toggle.addEventListener('click', function() {
+            isAnnual = !isAnnual;
+            toggle.classList.toggle('active');
+
+            priceAmounts.forEach(element => {
+                const monthlyPrice = element.dataset.monthly;
+                const annualPrice = element.dataset.annual;
+                
+                // Skip custom pricing
+                if (monthlyPrice === 'custom' || annualPrice === 'custom') {
+                    return;
+                }
+                
+                if (isAnnual) {
+                    element.textContent = annualPrice;
+                    if (annualPrice !== '0') {
+                        element.textContent = (parseInt(annualPrice) / 12).toLocaleString('en-IN');
+                    }
+                } else {
+                    element.textContent = monthlyPrice === '0' ? '0' : parseInt(monthlyPrice).toLocaleString('en-IN');
+                }
+            });
+        });
+
+        // FAQ accordion
+        const faqItems = document.querySelectorAll('.faq-item');
+        faqItems.forEach(item => {
+            item.addEventListener('click', function() {
+                this.classList.toggle('active');
+            });
+        });
+
+        // Smooth scroll
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function(e) {
+                const href = this.getAttribute('href');
+                if (href === '#') return;
+                
+                const element = document.querySelector(href);
+                if (element) {
+                    e.preventDefault();
+                    element.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+
+        // Reveal animations on scroll
+        const revealElements = () => {
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.style.opacity = '1';
+                        entry.target.style.transform = 'translateY(0)';
+                    }
+                });
+            }, {
+                threshold: 0.1
+            });
+
+            document.querySelectorAll('.pricing-card').forEach(card => {
+                card.style.opacity = '0';
+                card.style.transform = 'translateY(20px)';
+                card.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+                observer.observe(card);
+            });
+        };
+
+        revealElements();
+    </script>
+</body>
+</html>

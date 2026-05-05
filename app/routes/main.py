@@ -18,7 +18,7 @@ main_bp = Blueprint('main', __name__)
 @main_bp.route('/')
 def index():
     if not current_user.is_authenticated:
-        return redirect(url_for('auth.login'))
+        return render_template('landing.html')
     if not g.get('org'):
         return redirect(url_for('auth.login'))
     
@@ -93,6 +93,12 @@ def index():
         category_labels=category_labels, category_totals=category_totals,
         expiring_soon_count=expiring_soon_count,
         recent_activity=recent_activity[:6])
+
+
+@main_bp.route('/pricing')
+def pricing():
+    """Pricing page."""
+    return render_template('pricing.html')
 
 
 @main_bp.route('/health')
