@@ -97,10 +97,22 @@ def notify_new_request(item_request) -> None:
         return
 
     from app.models import Membership, Profile, SystemSettings
+    
+    if not item_request:
+        return
+        
+    # Ensure it's a list even if passed a single object
+    if not isinstance(item_request, list):
+        item_requests = [item_request]
+    else:
+        item_requests = item_request
+        
+    first_req = item_requests[0]
+
     admins = (
         Profile.query
         .join(Membership, Membership.user_id == Profile.id)
-        .filter(Membership.organization_id == item_request.organization_id)
+        .filter(Membership.organization_id == first_req.organization_id)
         .filter(Membership.role.in_(('admin', 'super_admin')))
         .all()
     )
@@ -108,35 +120,50 @@ def notify_new_request(item_request) -> None:
         return
 
     settings = SystemSettings.query.filter_by(
-        organization_id=item_request.organization_id
+        organization_id=first_req.organization_id
     ).first()
     org = settings.organization_name if settings else 'LABMATE'
 
-    body = ''.join([
-        _field('Item Name',    item_request.item_name),
-        _field('Catalog No.',  item_request.catalog_number or '—'),
-        _field('Quantity',     str(item_request.quantity)),
-        _field('Urgency',      item_request.urgency.capitalize()),
-        _field('Requested By', item_request.requester_profile.full_name if item_request.requester_profile else '—'),
-        _field('Reason',       (item_request.reason or '—')[:200]),
-        _field('Vendor',       item_request.supplier_rel.name if item_request.supplier_rel else '—'),
-    ])
-
+    body = ''
     app_url = _app_url()
-    link = f'{app_url}/requests/item-requests/{item_request.id}'
-    body += f'<a href="{link}" class="btn">View Request</a>'
+    
+    for req in item_requests:
+        body += ''.join([
+            f'<h3 style="margin-top: 15px; margin-bottom: 5px; color: #1a237e;">{req.item_name}</h3>',
+            _field('Catalog No.',  req.catalog_number or '—'),
+            _field('Quantity',     str(req.quantity)),
+            _field('Urgency',      req.urgency.capitalize()),
+            _field('Requested By', req.requester_profile.full_name if req.requester_profile else '—'),
+            _field('Reason',       (req.reason or '—')[:200]),
+            _field('Vendor',       req.supplier_rel.name if req.supplier_rel else '—'),
+        ])
+        link = f'{app_url}/requests/item-requests/{req.id}'
+        body += f'<a href="{link}" class="btn" style="margin-bottom: 25px;">View Request</a><hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">'
+
+    # Remove the last hr
+    if body.endswith('<hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">'):
+        body = body[:-69]
+
+    count = len(item_requests)
+    title = 'New Item Request Submitted' if count == 1 else f'{count} New Item Requests Submitted'
+    subtitle = f'{first_req.requester_profile.full_name if first_req.requester_profile else "A user"} has submitted {count} new item request{"s" if count > 1 else ""}'
 
     html = _render(
-        title='New Item Request Submitted',
-        subtitle=f'{item_request.requester_profile.full_name if item_request.requester_profile else "A user"} has submitted a new item request',
+        title=title,
+        subtitle=subtitle,
         body=body,
         hdr_from='#1a237e', hdr_to='#1e88e5',
         btn_color='#1565c0',
     )
 
     recipients = [a.email for a in admins if a.email]
+    
+    subject = f'[{org}] New Item Request: {first_req.item_name}'
+    if count > 1:
+        subject = f'[{org}] {count} New Item Requests from {first_req.requester_profile.full_name if first_req.requester_profile else "User"}'
+        
     _send(
-        subject=f'[{org}] New Item Request: {item_request.item_name}',
+        subject=subject,
         recipients=recipients,
         html=html,
     )
@@ -167,7 +194,7 @@ def notify_po_sent(po) -> None:
     items_html = ''
     if po.items_json:
         for item in _json.loads(po.items_json):
-            items_html += _field(item.get('item_name', '—'),
+            items_html += _field(item.get('item_name') or '—',
                                  f"Qty: {item.get('quantity')}  |  "
                                  f"Unit: Rs.{item.get('unit_price', 0):.2f}  |  "
                                  f"Total: Rs.{item.get('total', 0):.2f}")
@@ -188,7 +215,7 @@ def notify_po_sent(po) -> None:
     ])
 
     app_url = _app_url()
-    link = f'{app_url}/purchasing/view/{po.id}'
+    link = f'{app_url}/purchasing/purchase-orders/view/{po.id}'
     body += f'<a href="{link}" class="btn">View Purchase Order</a>'
 
     html = _render(
@@ -357,11 +384,10 @@ def notify_user_invited(email: str, inviter_name: str, org_name: str) -> None:
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _mail_configured() -> bool:
-    """Return True only if MAIL_SERVER and MAIL_USERNAME are set."""
+    """Return True only if MAIL credentials are set (used as Resend API key)."""
     return bool(
-        current_app.config.get('MAIL_SERVER') and
-        current_app.config.get('MAIL_USERNAME') and
-        current_app.config.get('MAIL_PASSWORD')
+        current_app.config.get('MAIL_PASSWORD') and
+        current_app.config.get('MAIL_DEFAULT_SENDER')
     )
 
 
@@ -375,17 +401,67 @@ def _app_url() -> str:
 
 
 def _send(subject: str, recipients: list[str], html: str) -> None:
-    """Send an email, logging any failure without raising."""
+    """
+    Send an email via the Resend HTTP API.
+
+    Uses MAIL_PASSWORD as the Resend API key (same value) and
+    MAIL_DEFAULT_SENDER as the sender address.
+
+    Falls back to Flask-Mail SMTP if the API call fails.
+    """
     if not recipients:
         return
+
+    api_key = current_app.config.get('MAIL_PASSWORD')
+    sender  = current_app.config.get('MAIL_DEFAULT_SENDER')
+
+    # ── Primary: Resend HTTP API (reliable, with tracking) ────────────
+    try:
+        import json
+        import urllib.request
+        import urllib.error
+
+        payload = json.dumps({
+            'from': sender,
+            'to': recipients,
+            'subject': subject,
+            'html': html,
+        }).encode()
+
+        req = urllib.request.Request(
+            'https://api.resend.com/emails',
+            data=payload,
+            headers={
+                'Authorization': f'Bearer {api_key}',
+                'Content-Type': 'application/json',
+                'User-Agent': 'labmate/1.0',
+            },
+            method='POST',
+        )
+
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            body = json.loads(resp.read())
+            email_id = body.get('id', '?')
+            current_app.logger.info(
+                f'Email sent via Resend API: "{subject}" → {recipients}  [id={email_id}]'
+            )
+            return  # success — no need to fall through
+
+    except Exception as api_err:
+        current_app.logger.warning(
+            f'Resend API failed, falling back to SMTP: {api_err}'
+        )
+
+    # ── Fallback: Flask-Mail SMTP ─────────────────────────────────────
     try:
         msg = Message(
             subject=subject,
             recipients=recipients,
             html=html,
-            sender=current_app.config.get('MAIL_DEFAULT_SENDER'),
+            sender=sender,
         )
         mail.send(msg)
-        current_app.logger.info(f'Email sent: "{subject}" → {recipients}')
+        current_app.logger.info(f'Email sent via SMTP: "{subject}" → {recipients}')
     except Exception as e:
-        current_app.logger.error(f'Email failed: "{subject}" → {recipients} | {e}')
+        current_app.logger.error(f'Email failed (SMTP): "{subject}" → {recipients} | {e}')
+

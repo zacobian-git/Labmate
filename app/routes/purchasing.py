@@ -135,8 +135,20 @@ def create_purchase_order(vendor_id=None):
     
     if form.validate_on_submit():
         items_data, subtotal, tax = _parse_po_items(request.form)
+
+        # ── Input validation ─────────────────────────────────────
+        if not items_data:
+            return jsonify({'error': 'At least one item is required to create a purchase order.'}), 400
+        for idx, item in enumerate(items_data):
+            if item.get('quantity') is None or item['quantity'] <= 0:
+                return jsonify({'error': f'Item {idx + 1} is missing a valid quantity.'}), 400
+            if item.get('unit_price') is None or item['unit_price'] < 0:
+                return jsonify({'error': f'Item {idx + 1} is missing a valid unit_price.'}), 400
+
         shipping  = float(form.shipping.data or 0)
         round_off = float(request.form.get('round_off', 0) or 0)
+        total_quantity = sum(item['quantity'] for item in items_data)
+        computed_total = subtotal + tax + shipping + round_off
         po = PurchaseRecord(
             organization_id=org_id, 
             po_number=form.po_number.data,
@@ -150,15 +162,23 @@ def create_purchase_order(vendor_id=None):
             subtotal=subtotal, 
             tax=tax,
             shipping=shipping, 
-            total_amount=subtotal + tax + shipping + round_off,
+            total_amount=computed_total,
+            total=computed_total,
+            quantity=total_quantity,
             round_off=round_off, 
             status='draft', 
             notes=form.notes.data,
             catalog_number=form.catalog_number.data,
             quotation_number=form.quotation_number.data,
         )
-        db.session.add(po)
-        db.session.commit()
+
+        try:
+            db.session.add(po)
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            current_app.logger.error(f'Error creating purchase order: {e}')
+            return jsonify({'error': 'An internal error occurred while saving the purchase order.'}), 500
         
         # Link item requests to this PO
         if request_ids:
@@ -171,7 +191,7 @@ def create_purchase_order(vendor_id=None):
         
         # If user clicked "Send PO", mark as sent and email admins
         if request.form.get('action') == 'send':
-            po.status = 'sent'
+            po.status = 'submitted'
             db.session.commit()
             
             # Update linked item requests to 'ordered' status
@@ -229,6 +249,8 @@ def edit_purchase_order(po_id):
         po.notes = form.notes.data  # status stays 'draft' — changed via send/cancel actions
         po.items_json = json.dumps(items_data); po.subtotal = subtotal; po.tax = tax
         po.total_amount = subtotal + tax + shipping + round_off
+        po.total = po.total_amount
+        po.quantity = sum(item['quantity'] for item in items_data)
         db.session.commit(); flash('Purchase order updated.', 'success')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
     return render_template('purchasing/edit_purchase_order.html',
@@ -279,7 +301,7 @@ def send_purchase_order(po_id):
     if po.status != 'draft':
         flash('Only draft purchase orders can be sent.', 'warning')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
-    po.status = 'sent'
+    po.status = 'submitted'
     db.session.commit()
     
     # Update linked item requests to 'ordered' status
@@ -297,7 +319,7 @@ def send_purchase_order(po_id):
 @login_required
 def cancel_purchase_order(po_id):
     po = PurchaseRecord.for_org(_oid()).filter_by(id=po_id).first_or_404()
-    if po.status not in ('draft', 'sent'):
+    if po.status not in ('draft', 'submitted'):
         flash('Only draft or sent purchase orders can be cancelled.', 'warning')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
     po.status = 'cancelled'
@@ -312,8 +334,8 @@ def cancel_purchase_order(po_id):
 def mark_po_received(po_id):
     org_id = _oid()
     po = PurchaseRecord.for_org(org_id).filter_by(id=po_id).first_or_404()
-    if po.status != 'sent':
-        flash('Only sent purchase orders can be marked as received.', 'warning')
+    if po.status != 'submitted':
+        flash('Only submitted purchase orders can be marked as received.', 'warning')
         return redirect(url_for('purchasing.purchase_orders'))
     po.status = 'received'; po.received_date = datetime.utcnow()
     po.received_by = current_user.id

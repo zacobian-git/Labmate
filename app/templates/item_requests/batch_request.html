@@ -1,369 +1,357 @@
 {% extends 'base.html' %}
-{% block title %}Batch Item Request{% endblock %}
+{% block title %}Create Request — LABMATE{% endblock %}
 
 {% block extra_css %}
 <style>
-    .item-row {
-        background-color: #f8f9fa;
-        border-radius: 8px;
-        padding: 15px;
-        margin-bottom: 15px;
-        position: relative;
-        transition: all 0.3s ease;
-    }
-    .item-row:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-    }
-    .remove-item {
-        position: absolute;
-        top: 10px;
-        right: 10px;
-        cursor: pointer;
-        color: #dc3545;
-    }
-    .add-item-btn {
-        transition: all 0.2s ease;
-    }
-    .add-item-btn:hover {
-        transform: translateY(-2px);
-    }
-    .item-counter {
-        background-color: #007bff;
-        color: white;
-        border-radius: 50%;
-        width: 24px;
-        height: 24px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        margin-right: 10px;
-    }
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes scaleIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:none}}
+.anim{animation:fadeUp .45s cubic-bezier(.22,1,.36,1) both}
+.anim-d1{animation-delay:.06s}.anim-d2{animation-delay:.12s}
+
+/* Hero */
+.pg-hero{background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%);border-radius:1rem;padding:1.75rem 2rem;color:#fff;position:relative;overflow:hidden}
+.pg-hero::before{content:'';position:absolute;top:-50%;right:-10%;width:280px;height:280px;background:radial-gradient(circle,rgba(99,102,241,.15) 0%,transparent 70%);pointer-events:none}
+.pg-hero h1{font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin:.3rem 0 0}
+.pg-hero .sub{color:#94a3b8;font-size:.85rem}
+
+/* Cards */
+.f-card{background:#fff;border:1px solid #e2e8f0;border-radius:1rem;box-shadow:0 1px 3px rgba(0,0,0,.04);transition:box-shadow .25s,transform .25s}
+.f-card:hover{box-shadow:0 8px 28px rgba(0,0,0,.06);transform:translateY(-2px)}
+.f-head{padding:1rem 1.25rem;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;gap:.55rem}
+.f-head .ic{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.85rem;flex-shrink:0}
+.f-head h3{font-size:.9rem;font-weight:700;color:#0f172a;margin:0}
+.f-body{padding:1.25rem}
+
+/* Item card */
+.item-card{background:#fff;border:1.5px solid #e2e8f0;border-radius:1rem;margin-bottom:1rem;overflow:hidden;animation:scaleIn .35s ease both;transition:border-color .2s,box-shadow .2s}
+.item-card:hover{border-color:#6366f1;box-shadow:0 4px 20px rgba(99,102,241,.1)}
+.item-card.dragging{opacity:.5}
+.item-head{background:linear-gradient(135deg,#f8fafc,#f1f5f9);padding:.85rem 1.25rem;display:flex;align-items:center;gap:.75rem;border-bottom:1px solid #e2e8f0}
+.item-num{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;display:flex;align-items:center;justify-content:center;font-size:.78rem;font-weight:800;flex-shrink:0}
+.item-head .title{font-size:.88rem;font-weight:700;color:#0f172a;flex:1}
+.item-head .btn-remove{width:28px;height:28px;border-radius:8px;border:none;background:#fef2f2;color:#dc2626;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .15s;font-size:.8rem}
+.item-head .btn-remove:hover{background:#dc2626;color:#fff;transform:scale(1.1)}
+.item-body{padding:1.25rem}
+
+/* Form controls */
+.form-label{font-size:.72rem;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.4px;margin-bottom:.3rem}
+.form-control,.form-select{border-radius:10px;border:1.5px solid #e2e8f0;padding:.5rem .8rem;font-size:.85rem;transition:border-color .2s,box-shadow .2s}
+.form-control:focus,.form-select:focus{border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.12)}
+textarea.form-control{resize:vertical;min-height:60px}
+
+/* Section divider inside item */
+.item-section{font-size:.7rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;margin:1rem 0 .5rem;padding-bottom:.35rem;border-bottom:1px dashed #e2e8f0}
+
+/* Urgency pills */
+.urg-indicator{display:inline-flex;align-items:center;gap:4px;padding:.15rem .5rem;border-radius:50px;font-size:.65rem;font-weight:700}
+.urg-low{background:#f0fdf4;color:#16a34a}
+.urg-normal{background:#eff6ff;color:#2563eb}
+.urg-high{background:#fff7ed;color:#ea580c}
+.urg-critical{background:#fef2f2;color:#dc2626}
+
+/* Add item button */
+.add-btn-wrap{text-align:center;padding:1rem 0}
+.btn-add-item{background:#f8fafc;border:2px dashed #cbd5e1;border-radius:1rem;padding:.85rem 1.5rem;color:#6366f1;font-weight:700;font-size:.85rem;transition:all .2s;cursor:pointer;display:inline-flex;align-items:center;gap:.5rem}
+.btn-add-item:hover{background:#eff6ff;border-color:#6366f1;transform:translateY(-2px);box-shadow:0 4px 16px rgba(99,102,241,.12)}
+
+/* Summary sidebar */
+.summary-card{position:sticky;top:1rem}
+.sum-row{display:flex;justify-content:space-between;align-items:center;padding:.5rem 0;border-bottom:1px solid #f1f5f9;font-size:.85rem}
+.sum-row:last-child{border-bottom:none}
+.sum-row .sum-lbl{color:#64748b;font-weight:600}
+.sum-row .sum-val{color:#0f172a;font-weight:800}
+
+/* Action buttons */
+.btn-submit{background:linear-gradient(135deg,#2563eb,#6366f1);color:#fff;border:none;border-radius:10px;padding:.65rem 2rem;font-weight:700;font-size:.88rem;transition:all .2s;width:100%}
+.btn-submit:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(99,102,241,.3);color:#fff}
+.btn-cancel{border-radius:10px;font-weight:600;font-size:.85rem;width:100%}
+
+/* Counter badge */
+.item-count-badge{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;padding:.25rem .7rem;border-radius:50px;font-size:.75rem;font-weight:700}
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container mt-4">
-    <h2>Create Request</h2>
-    <p class="text-muted">Request multiple items at once to be added to the inventory</p>
-    
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <form method="POST" id="batchRequestForm">
-                {{ form.hidden_tag() }}
-                
-                <div id="itemsContainer">
-                    <div class="item-row" id="item-row-1">
-                        <div class="d-flex align-items-center mb-3">
-                            <span class="item-counter">1</span>
-                            <h5 class="mb-0">Item #1</h5>
-                            <span class="remove-item" onclick="removeItem(1)" style="display: none;">
-                                <i class="fas fa-times-circle"></i>
-                            </span>
-                        </div>
-                        <div class="row mb-2">
-                            <div class="col-md-6">
-                                <div class="form-group mb-3">
-                                    <label for="project_id_1" class="form-label fw-bold">Project Details</label>
-                                    <select id="project_id_1" name="project_id_1" class="form-select form-select-lg" data-live-search="true" required>
-                                        <option value="">Select or type to search...</option>
-                                        {% for id, name in form.project_id.choices %}
-                                        <option value="{{ id }}">{{ name }}</option>
-                                        {% endfor %}
-                                    </select>
-                                    <button type="button" class="btn btn-link p-0 ms-2 add-project-btn" data-item="1">+ Add Project</button>
-                                    <div class="add-project-modal modal" tabindex="-1" style="display:none;"></div>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group mb-3">
-                                    <label for="company_1" class="form-label fw-bold">Company</label>
-                                    <input type="text" class="form-control form-control-lg" id="company_1" name="company_1" placeholder="Company name">
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="form-group mb-3">
-                                    <label>Item Name</label>
-                                    <input type="text" class="form-control" name="name_1" required>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group mb-3">
-                                    <label>Catalog Number</label>
-                                    <input type="text" class="form-control" name="catalog_number_1">
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="form-group mb-3">
-                                    <label>Category</label>
-                                    <select class="form-control" name="category_id_1" required>
-                                        {% for id, name in form.category_id.choices %}
-                                        <option value="{{ id }}">{{ name }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group mb-3">
-                                    <label>Supplier</label>
-                                    <select class="form-control" name="supplier_id_1" required>
-                                        {% for id, name in form.supplier_id.choices %}
-                                        <option value="{{ id }}">{{ name }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="row">
-                            <div class="col-md-3">
-                                <div class="form-group mb-3">
-                                    <label>Quantity</label>
-                                    <input type="number" class="form-control" name="quantity_1" step="0.01" min="0.01" required>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="form-group mb-3">
-                                    <label>Estimated Unit Price</label>
-                                    <input type="number" class="form-control" name="unit_price_1" step="0.01" min="0">
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="form-group mb-3">
-                                    <label>Estimated Tax (%)</label>
-                                    <input type="number" class="form-control" name="tax_1" step="0.01" min="0" max="100" value="0">
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="form-group mb-3">
-                                    <label>Urgency</label>
-                                    <select class="form-control" name="urgency_1">
-                                        <option value="low">Low - Not urgent</option>
-                                        <option value="normal" selected>Normal - Within a month</option>
-                                        <option value="high">High - Within a week</option>
-                                        <option value="critical">Critical - ASAP</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="form-group mb-3">
-                                    <label>Reason for Request</label>
-                                    <textarea class="form-control" name="reason_1" rows="2" required></textarea>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="form-group mb-3">
-                                    <label>Item Specifications</label>
-                                    <textarea class="form-control" name="specifications_1" rows="2"></textarea>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="text-center mb-4">
-                    <button type="button" class="btn btn-outline-primary add-item-btn" id="addItemBtn" onclick="addItem()">
-                        <i class="fas fa-plus-circle"></i> Add Another Item
-                    </button>
-                </div>
-                
-                <input type="hidden" id="itemCount" name="item_count" value="1">
-                
-                <div class="form-group mt-4 d-flex justify-content-between">
-                    <a href="{{ url_for('requests.view_requests') }}" class="btn btn-secondary">Cancel</a>
-                    <button type="submit" class="btn btn-primary">Submit All Requests</button>
-                </div>
-            </form>
-        </div>
-    </div>
+<!-- Hero -->
+<div class="pg-hero mb-4 anim">
+  <p class="sub mb-0">
+    <a href="{{ url_for('main.index') }}" class="text-white text-decoration-none opacity-75">Dashboard</a>
+    <span class="mx-1 opacity-50">/</span>
+    <a href="{{ url_for('requests.view_requests') }}" class="text-white text-decoration-none opacity-75">Requests</a>
+    <span class="mx-1 opacity-50">/</span><span class="opacity-50">Create</span>
+  </p>
+  <h1><i class="fas fa-paper-plane me-2" style="color:#6366f1"></i>Create Item Request</h1>
+  <p class="sub mt-1 mb-0">Request one or more items to be reviewed and added to inventory</p>
 </div>
+
+<form method="POST" id="batchRequestForm">
+{{ form.hidden_tag() }}
+<input type="hidden" id="itemCount" name="item_count" value="1">
+<input type="hidden" id="itemIndices" name="item_indices" value="1">
+
+<div class="row g-4">
+  <!-- Main Column -->
+  <div class="col-lg-8">
+    <div id="itemsContainer">
+      <!-- Item #1 -->
+      <div class="item-card anim anim-d1" id="item-row-1">
+        <div class="item-head">
+          <div class="item-num">1</div>
+          <span class="title">Item Request</span>
+          <button type="button" class="btn-remove" onclick="removeItem(1)" style="display:none" title="Remove">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <div class="item-body">
+          <!-- Project & Company -->
+          <div class="item-section"><i class="fas fa-folder-open me-1"></i>Project Info</div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label">Project</label>
+              <select name="project_id_1" class="form-select">
+                {% for id, name in form.project_id.choices %}
+                <option value="{{ id }}">{{ name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Company</label>
+              <input type="text" class="form-control" name="company_1" placeholder="Company name">
+            </div>
+          </div>
+
+          <!-- Item Details -->
+          <div class="item-section"><i class="fas fa-box me-1"></i>Item Details</div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label">Item Name <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" name="item_name_1" placeholder="e.g. Sodium Chloride" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Catalog Number</label>
+              <input type="text" class="form-control" name="catalog_number_1" placeholder="e.g. S7653">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Category <span class="text-danger">*</span></label>
+              <select class="form-select" name="category_id_1" required>
+                {% for id, name in form.category_id.choices %}
+                <option value="{{ id }}">{{ name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Vendor <span class="text-danger">*</span></label>
+              <select class="form-select" name="vendor_id_1" required>
+                {% for id, name in form.supplier_id.choices %}
+                <option value="{{ id }}">{{ name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <!-- Pricing & Urgency -->
+          <div class="item-section"><i class="fas fa-tags me-1"></i>Pricing &amp; Priority</div>
+          <div class="row g-3 mb-3">
+            <div class="col-6 col-md-3">
+              <label class="form-label">Quantity <span class="text-danger">*</span></label>
+              <input type="number" class="form-control" name="quantity_1" step="0.01" min="0.01" required>
+            </div>
+            <div class="col-6 col-md-3">
+              <label class="form-label">Unit Price (₹)</label>
+              <input type="number" class="form-control" name="unit_price_1" step="0.01" min="0" placeholder="0.00">
+            </div>
+            <div class="col-6 col-md-3">
+              <label class="form-label">Tax (%)</label>
+              <input type="number" class="form-control" name="tax_1" step="0.01" min="0" max="100" value="0">
+            </div>
+            <div class="col-6 col-md-3">
+              <label class="form-label">Urgency</label>
+              <select class="form-select" name="urgency_1">
+                <option value="low">Low</option>
+                <option value="normal" selected>Normal</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Reason & Specs -->
+          <div class="item-section"><i class="fas fa-clipboard me-1"></i>Details</div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Reason <span class="text-danger">*</span></label>
+              <textarea class="form-control" name="reason_1" rows="2" placeholder="Why is this item needed?" required></textarea>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Specifications</label>
+              <textarea class="form-control" name="specifications_1" rows="2" placeholder="Grade, purity, size, etc."></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add Item Button -->
+    <div class="add-btn-wrap">
+      <button type="button" class="btn-add-item" onclick="addItem()">
+        <i class="fas fa-plus-circle"></i> Add Another Item
+      </button>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="col-lg-4">
+    <div class="summary-card">
+      <!-- Summary -->
+      <div class="f-card anim anim-d2 mb-3">
+        <div class="f-head">
+          <div class="ic" style="background:#f5f3ff;color:#6366f1"><i class="fas fa-list-check"></i></div>
+          <h3>Request Summary</h3>
+        </div>
+        <div class="f-body">
+          <div class="sum-row">
+            <span class="sum-lbl">Items</span>
+            <span class="sum-val item-count-badge" id="summaryCount">1</span>
+          </div>
+          <div class="sum-row">
+            <span class="sum-lbl">Status</span>
+            <span class="sum-val"><span class="urg-indicator urg-normal"><i class="fas fa-circle" style="font-size:.4rem"></i> Draft</span></span>
+          </div>
+          <div id="summaryItems" class="mt-2" style="max-height:200px;overflow-y:auto">
+            <div class="sum-row" data-summary="1">
+              <span class="sum-lbl" style="font-size:.78rem">1. <span class="s-name">—</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tips -->
+      <div class="f-card anim anim-d2 mb-3">
+        <div class="f-head">
+          <div class="ic" style="background:#ecfdf5;color:#10b981"><i class="fas fa-lightbulb"></i></div>
+          <h3>Quick Tips</h3>
+        </div>
+        <div class="f-body" style="font-size:.82rem;color:#64748b;line-height:1.6">
+          <div class="mb-2"><i class="fas fa-check text-success me-1" style="font-size:.7rem"></i> Fill item name, category, vendor, quantity &amp; reason</div>
+          <div class="mb-2"><i class="fas fa-check text-success me-1" style="font-size:.7rem"></i> Add multiple items in one batch request</div>
+          <div class="mb-2"><i class="fas fa-check text-success me-1" style="font-size:.7rem"></i> Admins will be notified via email</div>
+          <div><i class="fas fa-check text-success me-1" style="font-size:.7rem"></i> Track your request status in real-time</div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="f-card anim anim-d2">
+        <div class="f-body">
+          <button type="submit" class="btn btn-submit mb-2">
+            <i class="fas fa-paper-plane me-2"></i>Submit Request
+          </button>
+          <a href="{{ url_for('requests.view_requests') }}" class="btn btn-cancel btn-outline-secondary">Cancel</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</form>
 {% endblock %}
 
-{% block scripts %}
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+{% block extra_js %}
 <script>
-// Define global variables and functions
 window.itemCount = 1;
-window.nextItemIndex = 2; // Always increment for new items
+window.nextItemIndex = 2;
+
+const catOpts = document.querySelector('select[name="category_id_1"]').innerHTML;
+const venOpts = document.querySelector('select[name="vendor_id_1"]').innerHTML;
+const prjOpts = document.querySelector('select[name="project_id_1"]').innerHTML;
 
 function addItem() {
-    const container = document.getElementById('itemsContainer');
-    const categoryOptions = document.querySelector('select[name="category_id_1"]').innerHTML;
-    const vendorOptions = document.querySelector('select[name="supplier_id_1"]').innerHTML;
-    const idx = window.nextItemIndex;
-
-    const newRow = document.createElement('div');
-    newRow.className = 'item-row';
-    newRow.id = `item-row-${idx}`;
-    newRow.innerHTML = `
-        <div class="d-flex align-items-center mb-3">
-            <span class="item-counter">${container.children.length + 1}</span>
-            <h5 class="mb-0">Item #${container.children.length + 1}</h5>
-            <span class="remove-item" onclick="removeItem(${idx})">
-                <i class="fas fa-times-circle"></i>
-            </span>
-        </div>
-        <div class="row mb-2">
-            <div class="col-md-6">
-                <div class="form-group mb-3">
-                    <label for="project_id_${idx}" class="form-label fw-bold">Project Details</label>
-                    <select id="project_id_${idx}" name="project_id_${idx}" class="form-select form-select-lg" data-live-search="true" required>
-                        <option value="">Select or type to search...</option>
-                        {% for id, name in form.project_id.choices %}
-                        <option value="{{ id }}">{{ name }}</option>
-                        {% endfor %}
-                    </select>
-                    <button type="button" class="btn btn-link p-0 ms-2 add-project-btn" data-item="${idx}">+ Add Project</button>
-                    <div class="add-project-modal modal" tabindex="-1" style="display:none;"></div>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="form-group mb-3">
-                    <label for="company_${idx}" class="form-label fw-bold">Company</label>
-                    <input type="text" class="form-control form-control-lg" id="company_${idx}" name="company_${idx}" placeholder="Company name">
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-md-6">
-                <div class="form-group mb-3">
-                    <label>Item Name</label>
-                    <input type="text" class="form-control" name="name_${idx}" required>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="form-group mb-3">
-                    <label>Catalog Number</label>
-                    <input type="text" class="form-control" name="catalog_number_${idx}">
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-md-6">
-                <div class="form-group mb-3">
-                    <label>Category</label>
-                    <select class="form-control" name="category_id_${idx}" required>
-                        ${categoryOptions}
-                    </select>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="form-group mb-3">
-                    <label>Vendor</label>
-                    <select class="form-control" name="supplier_id_${idx}" required>
-                        ${vendorOptions}
-                    </select>
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-md-4">
-                <div class="form-group mb-3">
-                    <label>Quantity</label>
-                    <input type="number" class="form-control" name="quantity_${idx}" step="0.01" min="0.01" required>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="form-group mb-3">
-                    <label>Estimated Unit Price</label>
-                    <input type="number" class="form-control" name="unit_price_${idx}" step="0.01" min="0">
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="form-group mb-3">
-                    <label>Estimated Tax (%)</label>
-                    <input type="number" class="form-control" name="tax_${idx}" step="0.01" min="0" max="100" value="0">
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="form-group mb-3">
-                    <label>Urgency</label>
-                    <select class="form-control" name="urgency_${idx}">
-                        <option value="low">Low - Not urgent</option>
-                        <option value="normal" selected>Normal - Within a month</option>
-                        <option value="high">High - Within a week</option>
-                        <option value="critical">Critical - ASAP</option>
-                    </select>
-                </div>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-md-6">
-                <div class="form-group mb-3">
-                    <label>Reason for Request</label>
-                    <textarea class="form-control" name="reason_${idx}" rows="2" required></textarea>
-                </div>
-            </div>
-            <div class="col-md-6">
-                <div class="form-group mb-3">
-                    <label>Item Specifications</label>
-                    <textarea class="form-control" name="specifications_${idx}" rows="2"></textarea>
-                </div>
-            </div>
-        </div>
-    `;
-    container.appendChild(newRow);
-    window.itemCount = container.children.length;
-    document.getElementById('itemCount').value = window.itemCount;
-    window.nextItemIndex++;
-    if (window.itemCount > 1) {
-        document.querySelector('#item-row-1 .remove-item').style.display = 'block';
-    }
+  const c = document.getElementById('itemsContainer');
+  const idx = window.nextItemIndex;
+  const num = c.children.length + 1;
+  const div = document.createElement('div');
+  div.className = 'item-card';
+  div.id = `item-row-${idx}`;
+  div.innerHTML = `
+    <div class="item-head">
+      <div class="item-num">${num}</div>
+      <span class="title">Item Request</span>
+      <button type="button" class="btn-remove" onclick="removeItem(${idx})" title="Remove"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="item-body">
+      <div class="item-section"><i class="fas fa-folder-open me-1"></i>Project Info</div>
+      <div class="row g-3 mb-3">
+        <div class="col-md-6"><label class="form-label">Project</label><select name="project_id_${idx}" class="form-select">${prjOpts}</select></div>
+        <div class="col-md-6"><label class="form-label">Company</label><input type="text" class="form-control" name="company_${idx}" placeholder="Company name"></div>
+      </div>
+      <div class="item-section"><i class="fas fa-box me-1"></i>Item Details</div>
+      <div class="row g-3 mb-3">
+        <div class="col-md-6"><label class="form-label">Item Name <span class="text-danger">*</span></label><input type="text" class="form-control" name="item_name_${idx}" placeholder="e.g. Sodium Chloride" required></div>
+        <div class="col-md-6"><label class="form-label">Catalog Number</label><input type="text" class="form-control" name="catalog_number_${idx}" placeholder="e.g. S7653"></div>
+        <div class="col-md-6"><label class="form-label">Category <span class="text-danger">*</span></label><select class="form-select" name="category_id_${idx}" required>${catOpts}</select></div>
+        <div class="col-md-6"><label class="form-label">Vendor <span class="text-danger">*</span></label><select class="form-select" name="vendor_id_${idx}" required>${venOpts}</select></div>
+      </div>
+      <div class="item-section"><i class="fas fa-tags me-1"></i>Pricing &amp; Priority</div>
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3"><label class="form-label">Quantity <span class="text-danger">*</span></label><input type="number" class="form-control" name="quantity_${idx}" step="0.01" min="0.01" required></div>
+        <div class="col-6 col-md-3"><label class="form-label">Unit Price (₹)</label><input type="number" class="form-control" name="unit_price_${idx}" step="0.01" min="0" placeholder="0.00"></div>
+        <div class="col-6 col-md-3"><label class="form-label">Tax (%)</label><input type="number" class="form-control" name="tax_${idx}" step="0.01" min="0" max="100" value="0"></div>
+        <div class="col-6 col-md-3"><label class="form-label">Urgency</label><select class="form-select" name="urgency_${idx}"><option value="low">Low</option><option value="normal" selected>Normal</option><option value="high">High</option><option value="critical">Critical</option></select></div>
+      </div>
+      <div class="item-section"><i class="fas fa-clipboard me-1"></i>Details</div>
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Reason <span class="text-danger">*</span></label><textarea class="form-control" name="reason_${idx}" rows="2" placeholder="Why is this item needed?" required></textarea></div>
+        <div class="col-md-6"><label class="form-label">Specifications</label><textarea class="form-control" name="specifications_${idx}" rows="2" placeholder="Grade, purity, size, etc."></textarea></div>
+      </div>
+    </div>`;
+  c.appendChild(div);
+  updateCounts();
+  if (c.children.length > 1) document.querySelector('#item-row-1 .btn-remove').style.display = 'flex';
+  div.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  window.nextItemIndex++;
 }
 
 function removeItem(id) {
-    const itemRow = document.getElementById(`item-row-${id}`);
-    if (!itemRow) return;
-    itemRow.remove();
-    // Renumber visible counters and titles only
-    const itemRows = document.querySelectorAll('.item-row');
-    itemRows.forEach((row, index) => {
-        const counter = row.querySelector('.item-counter');
-        if (counter) counter.textContent = index + 1;
-        const title = row.querySelector('h5');
-        if (title) title.textContent = `Item #${index + 1}`;
-    });
-    window.itemCount = itemRows.length;
-    document.getElementById('itemCount').value = window.itemCount;
-    if (window.itemCount === 1) {
-        document.querySelector('#item-row-1 .remove-item').style.display = 'none';
+  const el = document.getElementById(`item-row-${id}`);
+  if (!el) return;
+  el.style.animation = 'fadeUp .25s ease reverse';
+  setTimeout(() => {
+    el.remove();
+    updateCounts();
+    const c = document.getElementById('itemsContainer');
+    if (c.children.length === 1) {
+      const rb = c.children[0].querySelector('.btn-remove');
+      if (rb) rb.style.display = 'none';
     }
+  }, 200);
 }
 
-$(document).ready(function() {
-    // Delegated handler for dynamically added .add-project-btn
-    $(document).on('click', '.add-project-btn', function() {
-        var itemIdx = $(this).data('item');
-        var $dropdown = $('#project_id_' + itemIdx);
-        var name = prompt('Enter new project name:');
-        if (name) {
-            $.post('/projects/add', {name: name, csrf_token: '{{ csrf_token() }}'}, function(resp) {
-                if (resp.success) {
-                    // Reload projects for this dropdown
-                    $.getJSON('/projects', function(data) {
-                        $dropdown.empty();
-                        $dropdown.append('<option value="">Select or type to search...</option>');
-                        $.each(data, function(i, project) {
-                            $dropdown.append('<option value="' + project.id + '"' + (resp.id == project.id ? ' selected' : '') + '>' + project.name + '</option>');
-                        });
-                    });
-                } else {
-                    alert(resp.message || 'Failed to add project');
-                }
-            }).fail(function(xhr) {
-                alert(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Failed to add project');
-            });
-        }
-    });
+function updateCounts() {
+  const rows = document.querySelectorAll('.item-card');
+  const indices = [];
+  rows.forEach((r, i) => {
+    const n = r.querySelector('.item-num');
+    if (n) n.textContent = i + 1;
+    const idx = r.id.replace('item-row-', '');
+    indices.push(idx);
+  });
+  window.itemCount = rows.length;
+  document.getElementById('itemCount').value = rows.length;
+  if(document.getElementById('itemIndices')) {
+    document.getElementById('itemIndices').value = indices.join(',');
+  }
+  document.getElementById('summaryCount').textContent = rows.length;
+  // Update summary list
+  const sl = document.getElementById('summaryItems');
+  sl.innerHTML = '';
+  rows.forEach((r, i) => {
+    const nameInput = r.querySelector('input[name^="item_name_"]');
+    const name = nameInput && nameInput.value ? nameInput.value : '—';
+    sl.innerHTML += `<div class="sum-row" style="font-size:.78rem"><span class="sum-lbl">${i+1}. ${name}</span></div>`;
+  });
+}
+
+// Live-update summary names
+document.addEventListener('input', e => {
+  if (e.target.name && e.target.name.startsWith('item_name_')) updateCounts();
 });
 </script>
 {% endblock %}

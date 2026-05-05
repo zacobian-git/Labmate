@@ -246,10 +246,10 @@
         {% for req in all_requests %}
         <tr
           data-status="{{ req.status }}"
-          data-requester="{{ req.requester.name | lower }}"
+          data-requester="{{ req.requester.name | lower if req.requester else '' }}"
           data-urgency="{{ req.urgency }}"
-          data-search="{{ req.name | lower }} {{ (req.supplier.name if req.supplier else '') | lower }} {{ req.requester.name | lower }}"
-          data-supplier="{{ req.supplier.name if req.supplier else '' }}"
+          data-search="{{ req.item_name | lower }} {{ (req.supplier_rel.name if req.supplier_rel else '') | lower }} {{ (req.requester.name if req.requester else '') | lower }}"
+          data-supplier="{{ req.supplier_rel.name if req.supplier_rel else '' }}"
           class="req-row"
         >
           {% if current_user.role in ['admin', 'purchase_manager'] %}
@@ -257,14 +257,14 @@
             <input type="checkbox" class="req-checkbox"
               value="{{ req.id }}"
               data-status="{{ req.status }}"
-              data-supplier="{{ req.supplier.name if req.supplier else '' }}">
+              data-supplier="{{ req.supplier_rel.name if req.supplier_rel else '' }}">
           </td>
           {% endif %}
 
-          <td style="color:#94a3b8; font-size:.75rem;">{{ req.id }}</td>
+          <td style="color:#94a3b8; font-size:.75rem;">{{ loop.index }}</td>
 
           <td>
-            <div style="font-weight:700; color:#1e293b;">{{ req.name }}</div>
+            <div style="font-weight:700; color:#1e293b;">{{ req.item_name }}</div>
             {% if req.catalog_number %}
             <div style="font-size:.72rem; color:#94a3b8;"><i class="fas fa-barcode me-1"></i>{{ req.catalog_number }}</div>
             {% endif %}
@@ -277,7 +277,7 @@
             {% endif %}
           </td>
 
-          <td>{{ req.supplier.name if req.supplier else '—' }}</td>
+          <td>{{ req.supplier_rel.name if req.supplier_rel else '—' }}</td>
           <td><strong>{{ req.quantity }}</strong></td>
 
           <td>
@@ -338,7 +338,7 @@
               {% if req.status in ['new', 'approved'] and (req.requester_id == current_user.id or current_user.role == 'admin') %}
               <a href="{{ url_for('requests.delete_request', request_id=req.id) }}"
                  class="act-btn act-del" title="Delete"
-                 onclick="return confirm('Delete request for {{ req.name }}?')">
+                 onclick="return confirm('Delete request for {{ req.item_name }}?')">
                 <i class="fas fa-trash"></i>
               </a>
               {% endif %}

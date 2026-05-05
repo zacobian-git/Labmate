@@ -125,11 +125,11 @@
                     
                     <div class="row mb-3">
                         <div class="col-md-4">
-                            <label for="location" class="form-label">Storage Location</label>
-                            {{ form.location(class="form-control", placeholder="Enter storage location", value=item.location) }}
-                            {% if form.location.errors %}
+                            <label for="location_id" class="form-label">Storage Location</label>
+                            {{ form.location_id(class="form-select") }}
+                            {% if form.location_id.errors %}
                                 <div class="text-danger">
-                                    {% for error in form.location.errors %}
+                                    {% for error in form.location_id.errors %}
                                         {{ error }}
                                     {% endfor %}
                                 </div>
@@ -297,6 +297,9 @@
         // Set the selected values for category, vendor, and chemical settings
         document.getElementById('category_id').value = '{{ item.category_id }}';
         document.getElementById('supplier_id').value = '{{ item.supplier_id }}';
+        {% if item.location_id %}
+        document.getElementById('location_id').value = '{{ item.location_id }}';
+        {% endif %}
         
         {% if item.hazard_flags %}
         document.getElementById('hazard_flags').value = '{{ item.hazard_flags }}';

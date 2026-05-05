@@ -20,7 +20,13 @@ def index():
     if not current_user.is_authenticated:
         return render_template('landing.html')
     if not g.get('org'):
-        return redirect(url_for('auth.login'))
+        # User is logged in but has no organization — show helpful message
+        flash(
+            'Your account is not associated with any organisation. '
+            'Please ask your administrator to add you, or create a new organisation.',
+            'warning'
+        )
+        return redirect(url_for('register.register'))
     
     org_id = g.org.id
     total_items      = InventoryItem.for_org(org_id).count()

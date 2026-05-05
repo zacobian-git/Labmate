@@ -159,7 +159,7 @@
   <select id="statusFilter">
     <option value="">All Statuses</option>
     <option value="draft">Draft</option>
-    <option value="sent">Sent</option>
+    <option value="submitted">Submitted</option>
     <option value="received">Received</option>
     <option value="cancelled">Cancelled</option>
   </select>
@@ -225,8 +225,8 @@
           <td>
             {% if po.status == 'draft' %}
               <span class="status-pill s-draft"><i class="fas fa-pencil-alt"></i> Draft</span>
-            {% elif po.status == 'sent' %}
-              <span class="status-pill s-sent"><i class="fas fa-paper-plane"></i> Sent</span>
+            {% elif po.status == 'submitted' %}
+              <span class="status-pill s-sent"><i class="fas fa-paper-plane"></i> Submitted</span>
             {% elif po.status == 'received' %}
               <span class="status-pill s-received"><i class="fas fa-check-circle"></i> Received</span>
             {% elif po.status == 'cancelled' %}

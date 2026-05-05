@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Request #{{ request.id }} — LABMATE{% endblock %}
+{% block title %}Request: {{ request.item_name }} — LABMATE{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -137,8 +137,8 @@
 <div class="det-header">
   <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
     <div>
-      <h1><i class="fas fa-clipboard-check me-2" style="opacity:.85;"></i>Request #{{ request.id }}</h1>
-      <p>{{ request.name }} &mdash; submitted by {{ request.requester.name }}</p>
+      <h1><i class="fas fa-clipboard-check me-2" style="opacity:.85;"></i>{{ request.item_name }}</h1>
+      <p>{{ request.catalog_number or '' }} &mdash; submitted by {{ request.requester.name if request.requester else 'Unknown' }}</p>
     </div>
     <div class="d-flex align-items-center gap-2 flex-wrap">
       <span class="status-large s-{{ request.status }}">
@@ -174,7 +174,7 @@
 
         <div class="field-row">
           <span class="field-label">Item Name</span>
-          <span class="field-value" style="font-weight:700; color:#1a237e;">{{ request.name }}</span>
+          <span class="field-value" style="font-weight:700; color:#1a237e;">{{ request.item_name }}</span>
         </div>
 
         {% if request.catalog_number %}
@@ -195,7 +195,7 @@
 
         <div class="field-row">
           <span class="field-label">Vendor</span>
-          <span class="field-value">{{ request.supplier.name if request.supplier else '—' }}</span>
+          <span class="field-value">{{ request.supplier_rel.name if request.supplier_rel else '—' }}</span>
         </div>
 
         {% if request.company %}
@@ -273,7 +273,7 @@
             <div>
               <div class="tl-label">Submitted</div>
               <div class="tl-sub">
-                by <strong>{{ request.requester.name }}</strong>
+                by <strong>{{ request.requester.name if request.requester else 'Unknown' }}</strong>
                 on {{ request.date_requested.strftime('%d %b %Y, %H:%M') }}
               </div>
             </div>
@@ -293,7 +293,7 @@
               </div>
               {% if request.approved_by and request.date_approved %}
               <div class="tl-sub">
-                by <strong>{{ request.approved_by.name }}</strong>
+                by <strong>{{ request.approver_profile.name if request.approver_profile else 'Admin' }}</strong>
                 on {{ request.date_approved.strftime('%d %b %Y, %H:%M') }}
               </div>
               {% endif %}
@@ -424,7 +424,7 @@
     {% if request.status in ['new', 'approved'] and (current_user.id == request.requester_id or current_user.role == 'admin') %}
     <a href="{{ url_for('requests.delete_request', request_id=request.id) }}"
        class="btn-action btn-delete"
-       onclick="return confirm('Delete this request for {{ request.name }}?')">
+       onclick="return confirm('Delete this request for {{ request.item_name }}?')">
       <i class="fas fa-trash"></i> Delete
     </a>
     {% endif %}

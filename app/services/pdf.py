@@ -328,9 +328,9 @@ def generate_enhanced_po_pdf(po, settings, return_data=False):
         subtotal  += line_sub
         tax_total += line_tax
 
-        cat_no = item.get('catalog_number', '')
-        desc_text = item.get('item_name', '')
-        company = item.get('company', '')
+        cat_no = item.get('catalog_number') or ''
+        desc_text = item.get('item_name') or ''
+        company = item.get('company') or ''
         
         # Build description
         desc_parts = [f"<b>{desc_text}</b>"]

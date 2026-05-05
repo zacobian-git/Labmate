@@ -13,6 +13,7 @@ All previous functionality is preserved.  New in v2:
 """
 
 from __future__ import annotations
+import uuid
 
 # ── 1. Permission constants ────────────────────────────────────────────────────
 

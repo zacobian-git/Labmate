@@ -400,7 +400,7 @@
               {% for po in recent_purchases %}
               <tr>
                 <td>
-                  <a href="{{ url_for('purchasing.view_purchase_order', purchase_record_id=po.id) }}"
+                  <a href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}"
                      style="color:#1d4ed8;font-weight:600;text-decoration:none;">
                     {{ po.po_number }}
                   </a>
