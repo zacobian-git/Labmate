@@ -79,7 +79,11 @@ def create_app(config_name: str | None = None) -> Flask:
         )
         h = response.headers
         h['X-Content-Type-Options']       = 'nosniff'
-        h['X-Frame-Options']              = 'DENY'
+        if request.endpoint == 'inventory.msds_preview':
+            h['X-Frame-Options']          = 'SAMEORIGIN'
+            csp = csp.replace("frame-ancestors 'none';", "frame-ancestors 'self';")
+        else:
+            h['X-Frame-Options']          = 'DENY'
         h['X-XSS-Protection']             = '1; mode=block'
         h['Referrer-Policy']              = 'strict-origin-when-cross-origin'
         h['Permissions-Policy']           = 'geolocation=(), microphone=(), camera=()'
