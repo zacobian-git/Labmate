@@ -239,6 +239,33 @@ class StorageService:
             return None
 
     @staticmethod
+    def download_file(bucket_type: str, path: str) -> Optional[bytes]:
+        """
+        Download a private/public storage object as bytes.
+        """
+        if not path or bucket_type not in StorageService.BUCKETS:
+            return None
+
+        bucket_name = StorageService.BUCKETS[bucket_type]
+        try:
+            sb = _get_storage_client()
+            res = sb.storage.from_(bucket_name).download(path)
+            if isinstance(res, bytes):
+                return res
+            if isinstance(res, bytearray):
+                return bytes(res)
+            if isinstance(res, str):
+                return res.encode()
+            if hasattr(res, 'content'):
+                return res.content
+            if hasattr(res, 'read'):
+                return res.read()
+            return bytes(res) if res else None
+        except Exception as e:
+            logger.warning(f"Download error for {bucket_name}/{path}: {e}")
+            return None
+
+    @staticmethod
     def delete_file(bucket_type: str, path: str) -> bool:
         """
         Delete a file from Supabase Storage.

@@ -79,11 +79,12 @@ padding:1rem 1.4rem;display:flex;align-items:center;justify-content:space-betwee
 .msds-header span{color:#fff;font-weight:700;font-size:.9rem}
 .msds-header .btn{border-radius:8px;font-weight:600;font-size:.78rem}
 .msds-frame{background:#525659;border-radius:0 0 var(--vi-radius) var(--vi-radius);overflow:hidden}
-.msds-frame iframe{width:100%;height:500px;border:none}
+.msds-frame iframe{width:100%;height:500px;border:none;background:#fff}
+.msds-fallback{display:none;background:#fff;padding:1.25rem;text-align:center}
 
 /* ── QR section ────────────────────────────────────────────── */
 .qr-wrap{text-align:center;padding:1.5rem}
-.qr-wrap img{border-radius:12px;border:2px solid var(--vi-border);padding:8px;background:#fff;transition:transform .3s}
+.qr-wrap img{width:180px;height:180px;border-radius:12px;border:2px solid var(--vi-border);padding:8px;background:#fff;transition:transform .3s}
 .qr-wrap img:hover{transform:scale(1.05)}
 .qr-code-text{font-family:'Courier New',monospace;font-size:.82rem;color:var(--vi-muted);user-select:all;margin-top:.5rem}
 
@@ -208,17 +209,23 @@ border-bottom:2px solid var(--vi-border);background:#f8fafc}
     {% endif %}
 
     <!-- MSDS Preview -->
-    {% if item.msds_file_path and msds_url %}
+    {% if item.msds_file_path and msds_preview_url %}
     <div class="vi-card anim-card mb-4" style="overflow:hidden">
       <div class="msds-header">
         <span><i class="fas fa-file-pdf me-2"></i>MSDS Document</span>
         <div class="d-flex gap-2">
-          <a href="{{ msds_url }}" target="_blank" class="btn btn-sm btn-light"><i class="fas fa-external-link-alt me-1"></i>Open</a>
+          <a href="{{ msds_preview_url }}" target="_blank" class="btn btn-sm btn-light"><i class="fas fa-external-link-alt me-1"></i>Open</a>
           <a href="{{ url_for('inventory.msds_download', item_id=item.id) }}" class="btn btn-sm btn-warning"><i class="fas fa-download me-1"></i>Download</a>
         </div>
       </div>
       <div class="msds-frame">
-        <iframe src="{{ msds_url }}#toolbar=1&navpanes=0&view=FitH" title="MSDS — {{ item.name }}" loading="lazy"></iframe>
+        <iframe src="{{ msds_preview_url }}#toolbar=1&navpanes=0&view=FitH" title="MSDS — {{ item.name }}" loading="lazy"></iframe>
+        <div class="msds-fallback">
+          <i class="fas fa-file-pdf text-danger fa-2x mb-2"></i>
+          <p class="fw-semibold mb-1">Preview could not be displayed</p>
+          <p class="text-muted small mb-2">Open or download the MSDS to view it.</p>
+          <a href="{{ msds_preview_url }}" target="_blank" class="btn btn-sm btn-outline-primary">Open MSDS</a>
+        </div>
       </div>
     </div>
     {% elif item.msds_file_path %}
@@ -284,16 +291,12 @@ border-bottom:2px solid var(--vi-border);background:#f8fafc}
         <h3>Smart Tracking</h3>
       </div>
       <div class="qr-wrap">
-        {% if item.barcode %}
-          <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data={{ item.barcode|urlencode }}" alt="QR" style="max-height:130px">
-          <div class="qr-code-text">{{ item.barcode }}</div>
-          <button class="btn btn-sm btn-outline-primary mt-2" onclick="window.print()"><i class="fas fa-print me-1"></i>Print Label</button>
-        {% else %}
-          <div style="padding:1.5rem;background:#f8fafc;border-radius:12px;border:2px dashed #e2e8f0">
-            <i class="fas fa-qrcode fa-3x" style="color:#cbd5e1"></i>
-            <p class="text-muted small mt-2 mb-0">No barcode assigned</p>
-          </div>
-        {% endif %}
+        <img src="{{ url_for('inventory.inventory_qr', item_id=item.id) }}" alt="QR code for {{ item.name }}">
+        <div class="qr-code-text">
+          {% if item.barcode %}{{ item.barcode }}{% else %}{{ item.id }}{% endif %}
+        </div>
+        <div class="text-muted small mt-1">Scans to this item detail page</div>
+        <button class="btn btn-sm btn-outline-primary mt-2" onclick="window.print()"><i class="fas fa-print me-1"></i>Print Label</button>
       </div>
     </div>
 
@@ -368,6 +371,15 @@ document.addEventListener('DOMContentLoaded',()=>{
     entries.forEach(e=>{if(e.isIntersecting){ring.style.strokeDashoffset=final;io.disconnect()}})
   },{threshold:.3});
   io.observe(ring.closest('.stat-ring'));
+
+  const msdsFrame = document.querySelector('.msds-frame iframe');
+  if (msdsFrame) {
+    msdsFrame.addEventListener('error', () => {
+      msdsFrame.style.display = 'none';
+      const fallback = document.querySelector('.msds-fallback');
+      if (fallback) fallback.style.display = 'block';
+    });
+  }
 });
 </script>
 {% endblock %}

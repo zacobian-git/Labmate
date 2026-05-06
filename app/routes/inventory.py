@@ -1,12 +1,14 @@
 """Inventory blueprint — all queries scoped to g.org."""
 import os
 import uuid
+import mimetypes
 from datetime import date, datetime, timedelta
 from io import BytesIO
 
 import pandas as pd
 from flask import (Blueprint, current_app, flash, g, jsonify,
-                   redirect, render_template, request, send_file, url_for)
+                   redirect, render_template, request, send_file, url_for,
+                   Response)
 from app.auth import current_user, login_required
 from werkzeug.utils import secure_filename
 
@@ -153,22 +155,22 @@ def view_inventory(item_id):
     movements = StockTransaction.for_org(org_id).filter_by(
         inventory_item_id=item_id).order_by(StockTransaction.created_at.desc()).all()
 
-    # Generate signed MSDS URL if available
-    msds_url = None
+    # Use a local preview route so private MSDS files render reliably.
+    msds_preview_url = None
     if item.msds_file_path:
-        from app.services.storage import StorageService
-        msds_url = StorageService.get_url('msds', item.msds_file_path, expires_in=3600)
+        msds_preview_url = url_for('inventory.msds_preview', item_id=item.id)
 
     return render_template('inventory/view_inventory.html',
-                           item=item, movements=movements, msds_url=msds_url,
+                           item=item, movements=movements,
+                           msds_preview_url=msds_preview_url,
                            today=date.today())
 
 
-@inventory_bp.route('/msds/<uuid:item_id>')
+@inventory_bp.route('/msds/<uuid:item_id>/preview')
 @login_required
 @permission_required(P.INVENTORY_VIEW)
-def msds_download(item_id):
-    """Redirect to a signed URL for the MSDS PDF (download / inline view)."""
+def msds_preview(item_id):
+    """Stream MSDS through Flask so private files can render inline."""
     org_id = _oid()
     item = InventoryItem.for_org(org_id).filter_by(id=item_id).first_or_404()
 
@@ -177,13 +179,91 @@ def msds_download(item_id):
         return redirect(url_for('inventory.view_inventory', item_id=item_id))
 
     from app.services.storage import StorageService
-    signed_url = StorageService.get_url('msds', item.msds_file_path, expires_in=3600)
-
-    if not signed_url:
-        flash('Could not generate MSDS download link. Please try again.', 'danger')
+    file_bytes = StorageService.download_file('msds', item.msds_file_path)
+    if not file_bytes:
+        flash('Could not load the MSDS preview. Please try again.', 'danger')
         return redirect(url_for('inventory.view_inventory', item_id=item_id))
 
-    return redirect(signed_url)
+    filename = os.path.basename(item.msds_file_path)
+    mimetype = mimetypes.guess_type(filename)[0] or 'application/pdf'
+    return send_file(
+        BytesIO(file_bytes),
+        mimetype=mimetype,
+        download_name=filename,
+        as_attachment=False,
+        max_age=0
+    )
+
+
+@inventory_bp.route('/msds/<uuid:item_id>')
+@login_required
+@permission_required(P.INVENTORY_VIEW)
+def msds_download(item_id):
+    """Download the MSDS file through Flask after access checks."""
+    org_id = _oid()
+    item = InventoryItem.for_org(org_id).filter_by(id=item_id).first_or_404()
+
+    if not item.msds_file_path:
+        flash('No MSDS document is attached to this item.', 'warning')
+        return redirect(url_for('inventory.view_inventory', item_id=item_id))
+
+    from app.services.storage import StorageService
+    file_bytes = StorageService.download_file('msds', item.msds_file_path)
+
+    if not file_bytes:
+        flash('Could not load the MSDS file. Please try again.', 'danger')
+        return redirect(url_for('inventory.view_inventory', item_id=item_id))
+
+    filename = os.path.basename(item.msds_file_path)
+    mimetype = mimetypes.guess_type(filename)[0] or 'application/octet-stream'
+    return send_file(
+        BytesIO(file_bytes),
+        mimetype=mimetype,
+        download_name=filename,
+        as_attachment=True,
+        max_age=0
+    )
+
+
+@inventory_bp.route('/qr/<uuid:item_id>.svg')
+@login_required
+@permission_required(P.INVENTORY_VIEW)
+def inventory_qr(item_id):
+    """Generate a local QR code for the inventory item detail link."""
+    item = InventoryItem.for_org(_oid()).filter_by(id=item_id).first_or_404()
+    qr_data = url_for('inventory.view_inventory', item_id=item.id, _external=True)
+
+    try:
+        from reportlab.graphics import renderSVG
+        from reportlab.graphics.barcode.qr import QrCodeWidget
+        from reportlab.graphics.shapes import Drawing
+
+        qr = QrCodeWidget(qr_data)
+        bounds = qr.getBounds()
+        width = bounds[2] - bounds[0]
+        height = bounds[3] - bounds[1]
+        size = 180
+        drawing = Drawing(size, size, transform=[
+            size / width,
+            0,
+            0,
+            size / height,
+            0,
+            0
+        ])
+        drawing.add(qr)
+        svg = renderSVG.drawToString(drawing)
+        return Response(
+            svg,
+            mimetype='image/svg+xml',
+            headers={
+                'Cache-Control': 'private, max-age=300',
+                'X-QR-Data': qr_data,
+            }
+        )
+    except Exception as e:
+        current_app.logger.error(f'QR generation error for item {item.id}: {e}')
+        return Response('QR code unavailable', status=500, mimetype='text/plain')
 
 
 @inventory_bp.route('/delete/<uuid:item_id>', methods=['POST'])

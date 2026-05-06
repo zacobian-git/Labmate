@@ -23,7 +23,7 @@
                             <span class="badge bg-secondary rounded-pill">Inactive</span>
                         {% endif %}
                     </div>
-                    <p class="text-muted small mb-3"><i class="fas fa-map-marker-alt me-1"></i>{{ eq.location or 'Unassigned' }}</p>
+                    <p class="text-muted small mb-3"><i class="fas fa-map-marker-alt me-1"></i>{{ eq.location_name or 'Unassigned' }}</p>
                     
                     <ul class="list-unstyled small">
                         <li class="mb-1"><span class="text-muted">Serial:</span> <strong>{{ eq.serial_num or 'N/A' }}</strong></li>
@@ -32,7 +32,22 @@
                     </ul>
                 </div>
                 <div class="card-footer bg-white border-top-0 pt-0">
-                    <a href="{{ url_for('equipment.view', id=eq.id) }}" class="btn btn-outline-primary w-100">Equipment Details & Booking</a>
+                    <div class="d-grid gap-2">
+                        <a href="{{ url_for('equipment.view', id=eq.id) }}" class="btn btn-outline-primary">Equipment Details & Booking</a>
+                        {% if can_manage_equipment %}
+                        <div class="d-flex gap-2">
+                            <a href="{{ url_for('equipment.edit', id=eq.id) }}" class="btn btn-outline-success flex-fill">
+                                <i class="fas fa-pen me-1"></i>Edit
+                            </a>
+                            <form method="POST" action="{{ url_for('equipment.delete', id=eq.id) }}" class="flex-fill" onsubmit="return confirm({{ ('Delete ' ~ eq.name ~ '? This cannot be undone.')|tojson }})">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline-danger w-100">
+                                    <i class="fas fa-trash me-1"></i>Delete
+                                </button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
         </div>

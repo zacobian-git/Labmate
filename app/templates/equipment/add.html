@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
-{% block title %}Register Equipment{% endblock %}
+{% block title %}{{ 'Edit Equipment' if edit_mode else 'Register Equipment' }}{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center py-4">
     <div class="col-md-8 col-lg-6">
         <div class="card shadow-sm border-0">
             <div class="card-header bg-primary text-white">
-                <h4 class="mb-0">Register New Equipment</h4>
+                <h4 class="mb-0">{{ 'Edit Equipment Details' if edit_mode else 'Register New Equipment' }}</h4>
             </div>
             <div class="card-body p-4">
                 <form method="POST">
@@ -14,25 +14,39 @@
                     
                     <div class="mb-3">
                         <label class="form-label fw-bold">Equipment Name</label>
-                        <input type="text" name="name" class="form-control form-control-lg" required placeholder="e.g. Centrifuge 5810R">
+                        <input type="text" name="name" class="form-control form-control-lg" required placeholder="e.g. Centrifuge 5810R" value="{{ equipment.name if equipment else '' }}">
                     </div>
                     
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label class="form-label fw-bold">Serial Number</label>
-                            <input type="text" name="serial_num" class="form-control" placeholder="Optional">
+                            <input type="text" name="serial_num" class="form-control" placeholder="Optional" value="{{ equipment.serial_num if equipment else '' }}">
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label fw-bold">Lab Location</label>
-                            <input type="text" name="location" class="form-control" placeholder="e.g. Main Genomics Lab">
+                            <input type="text" name="location" class="form-control" placeholder="e.g. Main Genomics Lab" value="{{ equipment.location_name if equipment else '' }}">
                         </div>
                     </div>
                     
+                    <div class="row">
+                      <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Last Maintenance</label>
+                        <input type="date" name="last_maint" class="form-control" value="{{ equipment.last_maint.strftime('%Y-%m-%d') if equipment and equipment.last_maint else '' }}">
+                      </div>
+                      <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">Next Maintenance</label>
+                        <input type="date" name="next_maint" class="form-control" value="{{ equipment.next_maint.strftime('%Y-%m-%d') if equipment and equipment.next_maint else '' }}">
+                      </div>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="isActive" name="is_active" {% if not equipment or equipment.is_active %}checked{% endif %}>
+                        <label class="form-check-label fw-bold" for="isActive">Equipment is active</label>
+                    </div>
                     <hr class="my-4 text-muted">
                     
                     <div class="d-flex justify-content-end gap-2">
                         <a href="{{ url_for('equipment.index') }}" class="btn btn-light shadow-sm">Cancel</a>
-                        <button type="submit" class="btn btn-primary shadow-sm"><i class="fas fa-save me-2"></i>Save Equipment</button>
+                        <button type="submit" class="btn btn-primary shadow-sm"><i class="fas fa-save me-2"></i>{{ 'Update Equipment' if edit_mode else 'Save Equipment' }}</button>
                     </div>
                 </form>
             </div>
