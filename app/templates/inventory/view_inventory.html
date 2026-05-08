@@ -168,7 +168,7 @@ border-bottom:2px solid var(--vi-border);background:#f8fafc}
         <div class="detail-row"><span class="dt">Category</span><span class="dd">{{ item.category.name if item.category else '—' }}</span></div>
         <div class="detail-row"><span class="dt">Vendor</span><span class="dd">{% if item.supplier %}<a href="{{ url_for('purchasing.vendors') }}">{{ item.supplier.name }}</a>{% else %}—{% endif %}</span></div>
         <div class="detail-row"><span class="dt">Company</span><span class="dd">{{ item.company or '—' }}</span></div>
-        <div class="detail-row"><span class="dt">Location</span><span class="dd">{{ item.location.path or item.location.name if item.location else '—' }}</span></div>
+        <div class="detail-row"><span class="dt">Storage Location</span><span class="dd">{{ item.location.path or item.location.name if item.location else 'Unassigned' }}</span></div>
         <div class="detail-row"><span class="dt">Pack Size</span><span class="dd">{{ item.pack_size or '—' }}</span></div>
         <div class="detail-row"><span class="dt">Unit Price</span><span class="dd">{% if item.unit_price %}₹{{ "%.2f"|format(item.unit_price) }}{% else %}—{% endif %}</span></div>
         <div class="detail-row"><span class="dt">Expiry Date</span><span class="dd">

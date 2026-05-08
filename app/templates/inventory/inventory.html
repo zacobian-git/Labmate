@@ -286,7 +286,7 @@
           <th>Category</th>
           <th>Vendor</th>
           <th>Company</th>
-          <th>Location</th>
+          <th>Storage Location</th>
           <th>Pack Size</th>
           <th>Quantity</th>
           <th>Unit Price</th>
@@ -336,7 +336,7 @@
             <span style="display:inline-flex;align-items:center;gap:.3rem;font-size:.8rem;">
               <i class="fas fa-map-marker-alt" style="color:#1976d2;font-size:.7rem;"></i>{{ item.location.path or item.location.name }}
             </span>
-            {% else %}<span style="color:#94a3b8;">—</span>{% endif %}
+            {% else %}<span style="color:#94a3b8;">Unassigned</span>{% endif %}
           </td>
           <td>{{ item.pack_size or '—' }}</td>
 

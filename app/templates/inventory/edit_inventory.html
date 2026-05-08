@@ -126,7 +126,12 @@
                     <div class="row mb-3">
                         <div class="col-md-4">
                             <label for="location_id" class="form-label">Storage Location</label>
-                            {{ form.location_id(class="form-select") }}
+                            <div class="input-group select2-input-group">
+                                {{ form.location_id(class="form-select") }}
+                                <button type="button" class="btn btn-outline-primary px-3" data-bs-toggle="modal" data-bs-target="#addLocationModal" title="Add New Storage Location">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            </div>
                             {% if form.location_id.errors %}
                                 <div class="text-danger">
                                     {% for error in form.location_id.errors %}
@@ -216,6 +221,41 @@
             </div>
         </div>
     </div>
+</div>
+
+<!-- Add Storage Location Modal -->
+<div class="modal fade" id="addLocationModal" tabindex="-1" aria-labelledby="addLocationModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content glassmorphism">
+      <div class="modal-header border-bottom-0">
+        <h5 class="modal-title fw-bold" id="addLocationModalLabel"><i class="fas fa-map-marker-alt text-primary me-2"></i>Add Storage Location</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="addLocationForm">
+          <div class="mb-3">
+            <label class="form-label">Location Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="name" id="newLocationName" placeholder="e.g. Freezer A, Shelf 3" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Location Type</label>
+            <select class="form-select" name="type" id="newLocationType">
+              <option value="">Select type</option>
+              <option value="building">Building</option>
+              <option value="room">Room</option>
+              <option value="cabinet">Cabinet</option>
+              <option value="shelf">Shelf</option>
+              <option value="freezer">Freezer</option>
+            </select>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer border-top-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="saveLocationBtn">Save Location</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- Add Category Modal -->
@@ -339,6 +379,44 @@
             .catch(err => {
                 saveCatBtn.disabled = false;
                 saveCatBtn.innerHTML = 'Save Category';
+                alert('Connection error');
+            });
+        });
+
+        // --- Quick Add Storage Location AJAX ---
+        const saveLocBtn = document.getElementById('saveLocationBtn');
+        saveLocBtn.addEventListener('click', function() {
+            const name = document.getElementById('newLocationName').value.trim();
+            if (!name) return alert('Location Name is required');
+            const payload = {
+                name: name,
+                type: document.getElementById('newLocationType').value
+            };
+            
+            saveLocBtn.disabled = true;
+            saveLocBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+            
+            fetch("{{ url_for('inventory.api_add_location') }}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(data => {
+                saveLocBtn.disabled = false;
+                saveLocBtn.innerHTML = 'Save Location';
+                if (data.status === 'success') {
+                    const sel = document.getElementById('location_id');
+                    const opt = new Option(data.location.name, data.location.id, true, true);
+                    sel.appendChild(opt);
+                    if($(sel).data('select2')) { $(sel).trigger('change'); }
+                    bootstrap.Modal.getInstance(document.getElementById('addLocationModal')).hide();
+                    document.getElementById('addLocationForm').reset();
+                } else { alert(data.message || 'Error occurred'); }
+            })
+            .catch(err => {
+                saveLocBtn.disabled = false;
+                saveLocBtn.innerHTML = 'Save Location';
                 alert('Connection error');
             });
         });

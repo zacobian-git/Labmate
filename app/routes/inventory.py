@@ -515,33 +515,153 @@ def import_inventory():
                 os.remove(filepath)
         added = skipped = overwritten = 0
         details = []
+        df.columns = [str(c).strip().lower().replace(' ', '_') for c in df.columns]
 
-        def get_val(r, key, default=None):
-            val = r.get(key)
+        def get_val(r, *keys, default=None):
+            val = None
+            found = False
+            for key in keys:
+                if key in r:
+                    val = r.get(key)
+                    found = True
+                    break
+            if not found:
+                return default
             if pd.isna(val):
                 return default
             if isinstance(val, str) and not val.strip() and default is not None:
                 return default
             return val
 
+        def parse_date_cell(value):
+            if value is None or pd.isna(value):
+                return None
+            if isinstance(value, datetime):
+                return value.date()
+            if isinstance(value, date):
+                return value
+            parsed = pd.to_datetime(value, errors='coerce')
+            if pd.isna(parsed):
+                return None
+            return parsed.date()
+
+        def parse_float_cell(value, default=0):
+            if value is None or pd.isna(value):
+                return default
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                return default
+
+        def clean_text(value):
+            if value is None or pd.isna(value):
+                return None
+            text = str(value).strip()
+            return text or None
+
+        def parse_bool_cell(value, default=False):
+            if value is None or pd.isna(value):
+                return default
+            if isinstance(value, bool):
+                return value
+            text = str(value).strip().lower()
+            if text in ('1', 'true', 'yes', 'y', 'hazardous', 'chemical'):
+                return True
+            if text in ('0', 'false', 'no', 'n', 'none', ''):
+                return False
+            return default
+
+        def get_or_create_category(name_value):
+            category_name = clean_text(name_value)
+            if not category_name:
+                return None
+            category = Category.for_org(org_id).filter(
+                db.func.lower(Category.name) == category_name.lower()
+            ).first()
+            if not category:
+                category = Category(organization_id=org_id, name=category_name)
+                db.session.add(category)
+                db.session.flush()
+            return category
+
+        def get_or_create_supplier(name_value):
+            supplier_name = clean_text(name_value)
+            if not supplier_name:
+                return None
+            supplier = Supplier.for_org(org_id).filter(
+                db.func.lower(Supplier.name) == supplier_name.lower()
+            ).first()
+            if not supplier:
+                supplier = Supplier(organization_id=org_id, name=supplier_name)
+                db.session.add(supplier)
+                db.session.flush()
+            return supplier
+
+        def get_or_create_location(name_value):
+            location_name = clean_text(name_value)
+            if not location_name:
+                return None
+            location = Location.for_org(org_id).filter(
+                db.func.lower(Location.path) == location_name.lower()
+            ).first()
+            if not location:
+                location = Location.for_org(org_id).filter(
+                    db.func.lower(Location.name) == location_name.lower()
+                ).first()
+            if not location:
+                location = Location(
+                    organization_id=org_id,
+                    name=location_name,
+                    path=location_name,
+                    is_active=True
+                )
+                db.session.add(location)
+                db.session.flush()
+            return location
+
         org_id = _oid()
         for idx, row in df.iterrows():
-            name_val = get_val(row, 'item_name', '')
+            name_val = get_val(row, 'item_name', 'name', default='')
             name = str(name_val).strip()
             if not name:
                 details.append({'row': idx+2, 'action': 'Skipped',
-                                 'reason': 'Missing item_name'})
+                                 'reason': 'Missing item_name/name'})
                 skipped += 1; continue
+            quantity = parse_float_cell(get_val(row, 'quantity_in_stock', 'quantity', default=0), 0)
+            unit_price = parse_float_cell(get_val(row, 'unit_price', 'price', default=0), 0)
+            min_stock_level = parse_float_cell(get_val(row, 'min_stock_alert', 'min_stock_level', default=5), 5)
+            expiry_date = parse_date_cell(get_val(row, 'expiry_date', 'expiry', default=None))
+            category = get_or_create_category(get_val(row, 'category', 'category_name', default=None))
+            supplier = get_or_create_supplier(get_val(row, 'supplier', 'vendor', 'supplier_name', 'vendor_name', default=None))
+            location = get_or_create_location(get_val(row, 'location', 'storage_location', 'storage', default=None))
+            company = get_val(
+                row,
+                'company',
+                'company_name',
+                'manufacturer',
+                'manufacturer_name',
+                'brand',
+                'make',
+                default=None
+            )
             
             existing = InventoryItem.for_org(org_id).filter_by(name=name).first()
             if existing:
                 if overwrite:
-                    existing.catalog_number    = get_val(row, 'catalog_number')
-                    existing.quantity          = get_val(row, 'quantity_in_stock', 0)
-                    existing.unit_price        = get_val(row, 'unit_price', 0)
-                    existing.pack_size         = get_val(row, 'pack_size')
-                    existing.expiry_date       = get_val(row, 'expiry_date')
-                    existing.min_stock_level   = get_val(row, 'min_stock_alert', 5)
+                    existing.catalog_number    = get_val(row, 'catalog_number', default=existing.catalog_number)
+                    existing.category_id       = category.id if category else existing.category_id
+                    existing.supplier_id       = supplier.id if supplier else existing.supplier_id
+                    existing.location_id       = location.id if location else existing.location_id
+                    existing.quantity          = quantity
+                    existing.unit_price        = unit_price
+                    existing.pack_size         = get_val(row, 'pack_size', default=existing.pack_size)
+                    existing.expiry_date       = expiry_date
+                    existing.min_stock_level   = min_stock_level
+                    existing.company           = company if company is not None else existing.company
+                    existing.barcode           = get_val(row, 'barcode', 'qr', 'qr_code', default=existing.barcode)
+                    existing.is_chemical       = parse_bool_cell(get_val(row, 'is_chemical', 'chemical', default=existing.is_chemical), existing.is_chemical)
+                    existing.hazard_flags      = get_val(row, 'hazard_flags', 'hazard', default=existing.hazard_flags)
+                    existing.storage_reqs      = get_val(row, 'storage_reqs', 'storage_requirements', default=existing.storage_reqs)
                     overwritten += 1
                     details.append({'row': idx+2, 'action': 'Overwritten', 'reason': ''})
                 else:
@@ -553,12 +673,20 @@ def import_inventory():
             db.session.add(InventoryItem(
                 organization_id=org_id, 
                 name=name,
-                catalog_number=get_val(row, 'catalog_number'),
-                quantity=get_val(row, 'quantity_in_stock', 0),
-                unit_price=get_val(row, 'unit_price', 0),
-                pack_size=get_val(row, 'pack_size'),
-                expiry_date=get_val(row, 'expiry_date'),
-                min_stock_level=get_val(row, 'min_stock_alert', 5)))
+                catalog_number=get_val(row, 'catalog_number', default=None),
+                category_id=category.id if category else None,
+                supplier_id=supplier.id if supplier else None,
+                location_id=location.id if location else None,
+                quantity=quantity,
+                unit_price=unit_price,
+                pack_size=get_val(row, 'pack_size', default=None),
+                expiry_date=expiry_date,
+                min_stock_level=min_stock_level,
+                company=company,
+                barcode=get_val(row, 'barcode', 'qr', 'qr_code', default=None),
+                is_chemical=parse_bool_cell(get_val(row, 'is_chemical', 'chemical', default=False), False),
+                hazard_flags=get_val(row, 'hazard_flags', 'hazard', default=None),
+                storage_reqs=get_val(row, 'storage_reqs', 'storage_requirements', default=None)))
             added += 1
             details.append({'row': idx+2, 'action': 'Added', 'reason': ''})
         db.session.commit()
@@ -580,7 +708,7 @@ def export_inventory():
             'category': i.category.name if i.category else '',
             'vendor': i.supplier.name if i.supplier else '',
             'quantity_in_stock': float(i.quantity or 0), 'unit_price': float(i.unit_price or 0),
-            'pack_size': i.pack_size, 'location': i.location.name if i.location else '',
+            'pack_size': i.pack_size, 'location': (i.location.path or i.location.name) if i.location else '',
             'expiry_date': i.expiry_date.strftime('%Y-%m-%d') if i.expiry_date else '',
             'min_stock_alert': float(i.min_stock_level or 0),
         } for i in items]).to_excel(writer, index=False)
@@ -611,6 +739,54 @@ def api_add_category():
     })
 
 
+@inventory_bp.route('/api/locations/add', methods=['POST'])
+@login_required
+@permission_required(P.INVENTORY_CREATE)
+def api_add_location():
+    data = request.get_json() or {}
+    name = (data.get('name') or '').strip()
+    loc_type = (data.get('type') or '').strip() or None
+    parent_id = data.get('parent_id') or None
+
+    if not name:
+        return jsonify({'status': 'error', 'message': 'Location name is required'}), 400
+
+    org_id = _oid()
+    parent = None
+    if parent_id:
+        try:
+            parent_uuid = uuid.UUID(parent_id)
+        except (TypeError, ValueError):
+            return jsonify({'status': 'error', 'message': 'Invalid parent location'}), 400
+        parent = Location.for_org(org_id).filter_by(id=parent_uuid).first()
+        if not parent:
+            return jsonify({'status': 'error', 'message': 'Parent location not found'}), 404
+
+    path = f"{parent.path or parent.name} > {name}" if parent else name
+    existing = Location.for_org(org_id).filter_by(path=path).first()
+    if existing:
+        return jsonify({'status': 'error', 'message': 'Location already exists.'}), 400
+
+    location = Location(
+        organization_id=org_id,
+        name=name,
+        type=loc_type,
+        parent_id=parent.id if parent else None,
+        path=path,
+        is_active=True
+    )
+    db.session.add(location)
+    db.session.commit()
+
+    return jsonify({
+        'status': 'success',
+        'location': {
+            'id': str(location.id),
+            'name': location.path or location.name
+        }
+    }), 201
+
+
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _inventory_form(**kwargs):
@@ -621,7 +797,8 @@ def _inventory_form(**kwargs):
     form.supplier_id.choices = [(str(v.id), v.name)
                                 for v in Supplier.for_org(org_id).order_by(
                                     Supplier.name).all()]
-    form.location_id.choices = [(str(l.id), l.path or l.name)
-                                for l in Location.for_org(org_id).order_by(
-                                    Location.name).all()]
+    form.location_id.choices = [('', 'Unassigned')] + [
+        (str(l.id), l.path or l.name)
+        for l in Location.for_org(org_id).order_by(Location.name).all()
+    ]
     return form
