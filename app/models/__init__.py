@@ -1,9 +1,7 @@
-"""
-Database models for LABMATE (unified Supabase schema).
+"""Database models for LABMATE.
 
-All models use UUID primary keys and map to the unified schema tables
-shared with the LabU Android app. Auth is handled by Supabase Auth;
-`profiles` stores user metadata, `memberships` stores org-role mappings.
+All models use UUID primary keys and map to the PostgreSQL schema used by the app.
+The app stores profile metadata and membership information directly in the database.
 """
 import uuid as _uuid
 from datetime import datetime
@@ -16,9 +14,8 @@ from app.rbac import RBACMixin
 
 
 # ── UUID helper ───────────────────────────────────────────────────────────────
-# Use PG_UUID for PostgreSQL, fallback to String(36) for SQLite tests
 def UUIDColumn(**kwargs):
-    """Create a UUID column compatible with both PostgreSQL and SQLite."""
+    """Create a UUID column for PostgreSQL."""
     return db.Column(
         PG_UUID(as_uuid=True),
         default=_uuid.uuid4,
@@ -56,7 +53,7 @@ class Organization(db.Model):
 
     @property
     def logo(self):
-        """Returns the public URL for the logo from Supabase Storage."""
+        """Return the public URL for the logo."""
         if not self.logo_url:
             return None
         if '/' in self.logo_url:
@@ -73,29 +70,20 @@ class Organization(db.Model):
 
 
 # ── Profile (replaces User) ──────────────────────────────────────────────────
-# Maps to Supabase `profiles` table. The actual auth user is in `auth.users`.
-# `id` here is the Supabase auth UID (UUID).
 
 class Profile(RBACMixin, db.Model):
-    """
-    User profile — stores metadata about a Supabase Auth user.
-
-    The `id` matches `auth.users.id` (Supabase auth UID).
-    Role is determined via the `memberships` table, not stored here directly.
-
-    For the webtool, we cache `role` and `organization_id` in the Flask session
-    after login, using the memberships table lookup.
-    """
+    """User profile stored in PostgreSQL."""
     __tablename__ = 'profiles'
 
-    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True)
-    full_name  = db.Column(db.Text)
-    email      = db.Column(db.Text, unique=True, index=True)
+    id = db.Column(PG_UUID(as_uuid=True), primary_key=True)
+    full_name = db.Column(db.Text)
+    email = db.Column(db.Text, unique=True, index=True)
+    password_hash = db.Column(db.Text)
     avatar_url = db.Column(db.Text)
-    phone      = db.Column(db.Text)
+    phone = db.Column(db.Text)
     department = db.Column(db.Text)
     designation = db.Column(db.Text)
-    bio        = db.Column(db.Text)
+    bio = db.Column(db.Text)
     # Convenience denormalization for the webtool session context
     org_id     = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('organizations.id'))
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
@@ -116,10 +104,10 @@ class Profile(RBACMixin, db.Model):
 
     @property
     def profile_picture(self):
-        """Returns the public URL for the avatar from Supabase Storage."""
+        """Return the public URL for the avatar."""
         if not self.avatar_url:
             return None
-        # If it's a Supabase path (structured with slashes), get URL from service
+        # If the stored value is a path, resolve it through the storage service
         if '/' in self.avatar_url:
             from app.services.storage import StorageService
             return StorageService.get_url('avatars', self.avatar_url)
@@ -343,10 +331,10 @@ class StockTransaction(OrgScoped, db.Model):
     inventory_item_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('inventory_items.id'), nullable=False)
     type              = db.Column(db.Text, nullable=False)    # 'inbound', 'outbound', 'adjustment'
     quantity          = db.Column(db.Numeric, nullable=False)
-    performed_by      = db.Column(PG_UUID(as_uuid=True))      # Supabase auth UID
+    performed_by      = db.Column(PG_UUID(as_uuid=True))
     reason            = db.Column(db.Text)
     approved          = db.Column(db.Boolean, default=False)
-    approved_by_id    = db.Column(PG_UUID(as_uuid=True))       # Supabase auth UID
+    approved_by_id    = db.Column(PG_UUID(as_uuid=True))
     created_at        = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), index=True)
 
     # ── Backward-compat property aliases ──
@@ -415,9 +403,9 @@ class NewItemRequest(OrgScoped, db.Model):
     urgency            = db.Column(db.Text, default='normal')
     reason             = db.Column(db.Text)
     specifications     = db.Column(db.Text)
-    requester_id       = db.Column(PG_UUID(as_uuid=True))  # Supabase auth UID
+    requester_id       = db.Column(PG_UUID(as_uuid=True))
     status             = db.Column(db.Text, default='new', index=True)
-    approved_by        = db.Column(PG_UUID(as_uuid=True))  # Supabase auth UID (renamed from approved_by_id)
+    approved_by        = db.Column(PG_UUID(as_uuid=True))
     date_requested     = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), index=True)
     date_approved      = db.Column(db.DateTime(timezone=True))
     date_received      = db.Column(db.DateTime(timezone=True))
@@ -531,8 +519,8 @@ class PurchaseRecord(OrgScoped, db.Model):
     catalog_number   = db.Column(db.Text)
     quotation_number = db.Column(db.Text)
     received_date    = db.Column(db.DateTime(timezone=True))
-    received_by      = db.Column(PG_UUID(as_uuid=True))   # Supabase auth UID
-    approved_by      = db.Column(PG_UUID(as_uuid=True))   # Supabase auth UID
+    received_by      = db.Column(PG_UUID(as_uuid=True))
+    approved_by      = db.Column(PG_UUID(as_uuid=True))
 
     # Relationships
     supplier          = db.relationship('Supplier', back_populates='purchase_records')
@@ -819,7 +807,7 @@ class EquipmentBooking(OrgScoped, db.Model):
 
     id           = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
     equipment_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('equipment.id'), nullable=False)
-    user_id      = db.Column(PG_UUID(as_uuid=True), nullable=False)  # Supabase auth UID
+    user_id      = db.Column(PG_UUID(as_uuid=True), nullable=False)
     start_time   = db.Column(db.DateTime(timezone=True), nullable=False)
     end_time     = db.Column(db.DateTime(timezone=True), nullable=False)
     purpose      = db.Column(db.Text)
@@ -847,7 +835,7 @@ class RolePermission(db.Model):
     role       = db.Column(db.Text, nullable=False, index=True)
     permission = db.Column(db.Text, nullable=False, index=True)
     granted_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
-    granted_by = db.Column(PG_UUID(as_uuid=True))  # Supabase auth UID
+    granted_by = db.Column(PG_UUID(as_uuid=True))
 
     __table_args__ = (
         db.UniqueConstraint('role', 'permission', name='uq_role_permission'),
@@ -863,7 +851,7 @@ class AuditLog(OrgScoped, db.Model):
     __tablename__ = 'audit_logs'
 
     id          = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
-    user_id     = db.Column(PG_UUID(as_uuid=True))  # Supabase auth UID
+    user_id     = db.Column(PG_UUID(as_uuid=True))
     action      = db.Column(db.Text, nullable=False)
     table_name  = db.Column(db.Text)         # was target_type
     record_id   = db.Column(db.Text)         # was target_id
@@ -905,6 +893,79 @@ class AuditLog(OrgScoped, db.Model):
         if self.user_id:
             return db.session.get(Profile, self.user_id)
         return None
+
+class plans(db.Model):
+    __tablename__ = 'plans'
+
+    id          = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    name        = db.Column(db.Text, nullable=False)
+    price       = db.Column(db.Numeric(12, 2), nullable=False)
+    billing_period = db.Column(db.Text, nullable=False)  # 'monthly', 'yearly', etc.
+    max_user = db.Column(db.Integer, nullable=False)
+    storage_limit = db.Column(db.Integer, nullable=False)  # in MB
+    is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text('true'))
+    razorpay_plan_id = db.Column(db.Text, unique=True)
+    # A database-configured list, for example ["reports", "analytics"].
+    # Null is deliberately supported for existing plans which have not yet
+    # been enriched by an administrator.
+    features = db.Column(db.JSON)
+    created_at  = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    __table_args__ = (
+        db.CheckConstraint('price >= 0', name='ck_plans_nonnegative_price'),
+        db.CheckConstraint('max_user > 0', name='ck_plans_positive_max_user'),
+        db.CheckConstraint('storage_limit >= 0', name='ck_plans_nonnegative_storage_limit'),
+    )
+
+class subscription(db.Model):
+    __tablename__ = 'subscription'
+
+    id = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    user_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id'), nullable=False)
+    # Billing is tenant-owned. user_id remains the purchaser/audit identity.
+    organization_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('organizations.id'), nullable=False, index=True)
+    plan_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('plans.id'), nullable=False)
+    subscription_id = db.Column(db.Text, nullable=False, unique=True)  # Gateway or local free-plan ID
+    status = db.Column(db.Text, nullable=False)  # 'active', 'cancelled', 'expired', etc.
+    start_date = db.Column(db.Date, nullable=False)
+    end_date= db.Column(db.Date, nullable=False)
+    next_billing_date = db.Column(db.Date)
+    cancelled_at = db.Column(db.Date)
+    pending_plan_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('plans.id'))
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), onupdate=db.func.now())
+
+    plan = db.relationship('plans', foreign_keys=[plan_id])
+    pending_plan = db.relationship('plans', foreign_keys=[pending_plan_id])
+    purchaser = db.relationship('Profile', foreign_keys=[user_id])
+    organization = db.relationship('Organization', foreign_keys=[organization_id])
+
+    __table_args__ = (
+        db.CheckConstraint('end_date >= start_date', name='ck_subscription_valid_date_range'),
+        db.Index('ix_subscription_org_status_created', 'organization_id', 'status', 'created_at'),
+    )
+
+class payments(db.Model):
+    __tablename__='payments'
+
+    id = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    user_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id'), nullable=False)
+    subscription_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('subscription.id'), nullable=False)
+    payment_id =  db.Column(db.Text, nullable=False, unique=True)  # ID from payment gateway
+    amount = db.Column(db.Numeric(12, 2), nullable=False)
+    currency = db.Column(db.Text, nullable=False)
+    status = db.Column(db.Text, nullable=False)  # 'success', 'failed', etc.
+    payment_method = db.Column(db.Text, nullable=False)  # 'card', 'upi
+    payment_date = db.Column(db.Date, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    subscription = db.relationship('subscription', backref='payment_records')
+    payer = db.relationship('Profile', foreign_keys=[user_id])
+
+    __table_args__ = (
+        db.CheckConstraint('amount >= 0', name='ck_payments_nonnegative_amount'),
+        db.Index('ix_payments_subscription_date', 'subscription_id', 'payment_date'),
+    )
 
 
 # ══════════════════════════════════════════════════════════════════════════════

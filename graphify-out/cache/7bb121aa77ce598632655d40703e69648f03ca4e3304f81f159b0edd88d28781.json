@@ -1,1 +1,0 @@
-{"nodes": [{"id": "app_py_app", "label": "Flask App", "file_type": "code", "source_file": "app.py"}], "edges": [{"source": "app_py_app", "target": "app_init_create_app", "relation": "calls", "confidence": "EXTRACTED", "confidence_score": 1.0, "source_file": "app.py"}], "hyperedges": []}

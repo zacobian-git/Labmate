@@ -6,6 +6,7 @@ from app.auth import login_required, current_user
 from app.services.storage import StorageService
 from app.extensions import db
 from app.models import Profile, Organization, InventoryItem, Bill
+from app.billing.access import user_can_upload
 
 storage_bp = Blueprint('storage', __name__, url_prefix='/api/storage')
 
@@ -21,6 +22,9 @@ def upload_file():
     """
     if 'file' not in request.files:
         return jsonify({'error': 'No file part'}), 400
+
+    if not user_can_upload():
+        return jsonify({'error': 'Your current plan does not include file uploads.'}), 403
     
     file = request.files['file']
     bucket_type = request.form.get('type')

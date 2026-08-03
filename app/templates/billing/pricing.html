@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Plans & Pricing | LABMATE{% endblock %}
+{% block content %}
+<div class="container py-5">
+  <div class="text-center mb-5"><h1>Plans that scale with your lab</h1><p class="text-muted">Plan details and prices are managed in LabMate.</p></div>
+  <div id="billing-message" class="alert d-none" role="alert"></div>
+  <div class="row g-4 justify-content-center">
+    {% for plan in plans %}
+    <div class="col-md-6 col-lg-4"><div class="card h-100 shadow-sm {% if current_subscription and current_subscription.plan_id == plan.id %}border-primary{% endif %}">
+      <div class="card-body d-flex flex-column"><h3>{{ plan.name }}</h3>
+        <div class="display-6">{{ plan.price|currency }}</div><p class="text-muted">per {{ plan.billing_period }}</p>
+        <ul class="list-unstyled flex-grow-1">
+          <li><i class="fas fa-users me-2 text-primary"></i>Up to {{ plan.max_user }} members</li>
+          <li><i class="fas fa-database me-2 text-primary"></i>{{ plan.storage_limit }} MB storage</li>
+          {% for feature in plan.features or [] %}<li><i class="fas fa-check me-2 text-success"></i>{{ feature|replace('_', ' ')|title }}</li>{% endfor %}
+        </ul>
+        {% if current_subscription and current_subscription.plan_id == plan.id %}<button class="btn btn-outline-primary" disabled>Current plan</button>
+        {% elif current_user.is_authenticated and current_user.role == 'admin' %}<button class="btn btn-primary subscribe" data-plan-id="{{ plan.id }}" data-change="{{ 'true' if current_subscription else 'false' }}">{% if current_subscription %}Change plan{% else %}Subscribe{% endif %}</button>
+        {% elif current_user.is_authenticated %}<a class="btn btn-outline-secondary" href="{{ url_for('billing.dashboard') }}">Contact your admin</a>
+        {% else %}<a class="btn btn-primary" href="{{ url_for('auth.login') }}">Sign in to subscribe</a>{% endif %}
+      </div></div></div>
+    {% else %}<p class="text-center text-muted">No purchasable plans have been configured yet.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>
+const message = (text, kind='info') => { const e=document.getElementById('billing-message'); e.textContent=text; e.className='alert alert-'+kind; };
+const csrf = document.querySelector('meta[name="csrf-token"]').content;
+document.querySelectorAll('.subscribe').forEach(button => button.addEventListener('click', async () => {
+  button.disabled=true; message('Preparing secure checkout…');
+  try { const endpoint=button.dataset.change === 'true' ? '{{ url_for("billing.change_plan") }}' : '{{ url_for("billing.create_subscription") }}'; const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf,'Accept':'application/json'},body:JSON.stringify({plan_id:button.dataset.planId})}); const data=await response.json();
+    if(!response.ok) throw new Error(data.error || 'Unable to start checkout.');
+    if(button.dataset.change === 'true') { message(data.message,'success'); return; }
+    if(data.redirect_url) { window.location=data.redirect_url; return; }
+    if(!data.key_id) throw new Error('Checkout is not available yet.');
+    new Razorpay({key:data.key_id,subscription_id:data.subscription_id,name:'LabMate',description:data.plan_name,handler:()=>message('Authorization received. Your plan will activate after Razorpay confirms it.','info'),modal:{ondismiss:()=>message('Checkout was cancelled. No plan has been activated.','warning')}}).open();
+  } catch(error) { message(error.message,'danger'); } finally { button.disabled=false; }
+}));</script>{% endblock %}

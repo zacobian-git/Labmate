@@ -103,8 +103,8 @@ def index():
 
 @main_bp.route('/pricing')
 def pricing():
-    """Pricing page."""
-    return render_template('pricing.html')
+    """Legacy public URL retained; database-driven pricing lives in billing."""
+    return redirect(url_for('billing.pricing'))
 
 
 @main_bp.route('/health')
@@ -128,7 +128,7 @@ def profile():
             if file and file.filename:
                 from app.services.storage import StorageService
                 
-                # Delete old avatar if it was on Supabase
+                # Delete the old avatar file if it exists
                 if current_user.avatar_url and '/' in current_user.avatar_url:
                     StorageService.delete_file('avatars', current_user.avatar_url)
                 

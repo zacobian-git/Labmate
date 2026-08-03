@@ -13,8 +13,8 @@ from app.auth import current_user
 from markupsafe import Markup
 from sqlalchemy import inspect, text
 
-from app.config import config
-from app.extensions import cache, csrf, db, limiter, mail
+from app.config import Config
+from app.extensions import csrf, db, limiter, mail
 
 
 def create_app(config_name: str | None = None) -> Flask:
@@ -22,18 +22,19 @@ def create_app(config_name: str | None = None) -> Flask:
         config_name = os.environ.get('FLASK_ENV', 'development')
 
     app = Flask(__name__, static_folder='static', template_folder='templates')
-    app.config.from_object(config[config_name])
+    app.config.from_object(Config)
 
     # ── Extensions ────────────────────────────────────────────────────────────
     db.init_app(app)
     csrf.init_app(app)
     limiter.init_app(app)
     mail.init_app(app)
-    cache.init_app(app)
+
 
     # Exempt JSON API endpoints from CSRF (they use bearer/header token instead)
     csrf.exempt('app.routes.permission_mgmt.get_permissions_api')
     csrf.exempt('app.routes.permission_mgmt.permission_stats')
+    csrf.exempt('billing.razorpay_webhook')
 
     # Initialize Audit Hooks
     with app.app_context():
@@ -59,22 +60,15 @@ def create_app(config_name: str | None = None) -> Flask:
             return render_template('errors/403.html',
                                    message='Your organisation has been suspended.'), 403
 
-        # 2. Security headers (comprehensive)
-        supabase_url = app.config.get('SUPABASE_URL', '')
-        supabase_domain = ''
-        if supabase_url:
-            from urllib.parse import urlsplit
-            supabase_domain = urlsplit(supabase_url).netloc
-
         csp = (
             "default-src 'self'; "
             "script-src 'self' 'unsafe-inline' 'unsafe-eval' "
-            "  cdn.jsdelivr.net code.jquery.com cdnjs.cloudflare.com; "
+            "  cdn.jsdelivr.net code.jquery.com cdnjs.cloudflare.com checkout.razorpay.com; "
             "style-src 'self' 'unsafe-inline' "
             "  cdn.jsdelivr.net cdnjs.cloudflare.com fonts.googleapis.com; "
             "font-src 'self' cdnjs.cloudflare.com fonts.gstatic.com; "
-            f"img-src 'self' data: blob: {supabase_domain}; "
-            f"connect-src 'self' {supabase_url}; "
+            "img-src 'self' data: blob:; "
+            "connect-src 'self'; "
             "frame-ancestors 'none';"
         )
         h = response.headers
@@ -126,6 +120,7 @@ def create_app(config_name: str | None = None) -> Flask:
     from app.routes.equipment       import equipment_bp
     from app.routes.permission_mgmt import perm_mgmt_bp
     from app.routes.storage         import storage_bp
+    from app.billing.routes         import billing_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
@@ -138,6 +133,7 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(equipment_bp, url_prefix='/equipment')
     app.register_blueprint(perm_mgmt_bp)
     app.register_blueprint(storage_bp)
+    app.register_blueprint(billing_bp)
 
     # ── Template filters ──────────────────────────────────────────────────────
     @app.template_filter('nl2br')
@@ -450,6 +446,18 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
                 'default': "TEXT",
             },
         },
+        # Existing billing tables predate Razorpay support. These additive,
+        # nullable fields preserve every existing record and make the owner
+        # tenant and Razorpay plan mapping explicit.
+        'plans': {
+            'razorpay_plan_id': {'postgresql': 'TEXT', 'default': 'TEXT'},
+            'features': {'postgresql': 'JSONB', 'default': 'TEXT'},
+        },
+        'subscription': {
+            'organization_id': {'postgresql': 'UUID', 'default': 'TEXT'},
+            'updated_at': {'postgresql': 'TIMESTAMPTZ DEFAULT NOW()', 'default': 'DATETIME DEFAULT CURRENT_TIMESTAMP'},
+            'pending_plan_id': {'postgresql': 'UUID', 'default': 'TEXT'},
+        },
     }
 
     inspector = inspect(db.engine)
@@ -478,6 +486,20 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
             "Schema compatibility: added missing columns: %s",
             ', '.join(added_columns),
         )
+
+    # These indexes are an idempotency guard for Razorpay identifiers. Partial
+    # indexes retain compatibility with legacy rows that did not have IDs.
+    if dialect == 'postgresql':
+        db.session.execute(text(
+            'CREATE UNIQUE INDEX IF NOT EXISTS uq_plans_razorpay_plan_id '
+            'ON plans (razorpay_plan_id) WHERE razorpay_plan_id IS NOT NULL'))
+        db.session.execute(text(
+            'CREATE UNIQUE INDEX IF NOT EXISTS uq_subscription_gateway_id '
+            'ON subscription (subscription_id)'))
+        db.session.execute(text(
+            'CREATE UNIQUE INDEX IF NOT EXISTS uq_payments_gateway_id '
+            'ON payments (payment_id)'))
+        db.session.commit()
 
 
 # ── Required import for 413 handler ──────────────────────────────────────────

@@ -1,6 +1,5 @@
-"""
-Organisation self-registration via Supabase Auth.
-POST /register  → creates Profile + Membership + Organization + SystemSettings.
+"""Organisation self-registration.
+POST /register → creates a profile, membership, organization, and settings.
 """
 import re
 import uuid
@@ -41,9 +40,8 @@ class RegistrationForm(FlaskForm):
         email = (field.data or '').strip().lower()
         if not email:
             raise ValidationError('Email is required.')
-        # Check profiles table for existing registrations.
-        # Only block if the profile already belongs to an org (completed reg).
-        # A bare profile created by a Supabase trigger should not block re-try.
+        # Check the profiles table for existing registrations.
+        # Only block if the profile already belongs to an org (completed registration).
         existing = Profile.query.filter_by(email=email).first()
         if existing and existing.org_id:
             raise ValidationError('This email is already registered. Please sign in instead.')
@@ -85,7 +83,7 @@ def register():
         org_name = form.org_name.data.strip()
         admin_name = form.admin_name.data.strip()
 
-        # 1. Sign up user via Supabase Auth
+        # 1. Create the user profile and password hash
         try:
             auth_data = sign_up(email, form.password.data, metadata={'full_name': admin_name})
         except ValueError as e:
@@ -112,13 +110,10 @@ def register():
             db.session.add(org)
             db.session.flush()
 
-            # 3. Create or Update Profile
-            # Supabase may auto-create a profile row via a DB trigger on
-            # auth.users.  If one already exists, update it instead of
-            # inserting a duplicate (which would violate the PK constraint).
+            # 3. Create or update the profile row
             profile = db.session.get(Profile, uid)
             if profile:
-                # Profile was auto-created by Supabase trigger — update it
+                # Profile already exists — update it in place
                 profile.full_name = admin_name
                 profile.email     = email
                 profile.org_id    = org.id

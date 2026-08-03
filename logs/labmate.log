@@ -1,0 +1,650 @@
+2026-08-02 12:16:11,700 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-02 12:16:11,704 INFO: AUTO_INIT_DB is disabled; skipping startup DB bootstrap. [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:258]
+2026-08-02 12:16:15,455 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-02 12:16:15,459 INFO: AUTO_INIT_DB is disabled; skipping startup DB bootstrap. [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:258]
+2026-08-02 12:20:34,167 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-02 12:20:34,171 INFO: AUTO_INIT_DB is disabled; skipping startup DB bootstrap. [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:258]
+2026-08-02 12:20:38,302 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-02 12:20:38,305 INFO: AUTO_INIT_DB is disabled; skipping startup DB bootstrap. [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:258]
+2026-08-02 12:24:28,409 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-02 12:24:28,413 INFO: AUTO_INIT_DB is disabled; skipping startup DB bootstrap. [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:258]
+2026-08-02 12:26:29,061 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-02 12:27:15,905 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-02 12:27:20,836 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-02 12:32:06,694 INFO: Login: user=xomame5582@davopa.com role=admin ip=127.0.0.1 [in C:\Users\AVINASH\Documents\Labmate\app\routes\auth.py:96]
+2026-08-02 12:32:50,129 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-02 12:41:18,501 INFO: Uploaded file to app\static\uploads\avatars/e97c7cec-1c59-419f-b9d1-dd337e8a8878/ede7f559-ac5a-4eb0-9364-79830dafa2b7.png [in C:\Users\AVINASH\Documents\Labmate\app\services\storage.py:78]
+2026-08-02 12:48:19,649 INFO: Logout: user=xomame5582@davopa.com ip=127.0.0.1 [in C:\Users\AVINASH\Documents\Labmate\app\routes\auth.py:123]
+2026-08-02 12:48:33,272 INFO: Login: user=xomame5582@davopa.com role=admin ip=127.0.0.1 [in C:\Users\AVINASH\Documents\Labmate\app\routes\auth.py:96]
+2026-08-02 13:06:22,051 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-02 13:06:45,342 INFO: Default organisation created [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:343]
+2026-08-02 13:06:48,440 INFO: Seeded 140 role-permission rows [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:372]
+2026-08-02 13:06:53,625 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-02 13:07:09,444 INFO: Profile not found for user_id=e97c7cec-1c59-419f-b9d1-dd337e8a8878, clearing session [in C:\Users\AVINASH\Documents\Labmate\app\auth.py:255]
+2026-08-02 13:17:57,964 WARNING: Slow request: POST /register took 3.45s [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:96]
+2026-08-03 08:04:51,853 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-03 08:05:15,085 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-03 08:13:34,327 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-03 08:13:34,553 ERROR: Database init error: (psycopg2.OperationalError) connection to server at "localhost" (::1), port 5432 failed: FATAL:  database "labmate1_test" does not exist
+
+(Background on this error at: https://sqlalche.me/e/20/e3q8) [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:365]
+Traceback (most recent call last):
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 144, in __init__
+    self._dbapi_connection = engine.raw_connection()
+                             ~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 3319, in raw_connection
+    return self.pool.connect()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 448, in connect
+    return _ConnectionFairy._checkout(self)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 1272, in _checkout
+    fairy = _ConnectionRecord.checkout(pool)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 712, in checkout
+    rec = pool._do_get()
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\impl.py", line 178, in _do_get
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 122, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\impl.py", line 176, in _do_get
+    return self._create_connection()
+           ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 389, in _create_connection
+    return _ConnectionRecord(self)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 674, in __init__
+    self.__connect()
+    ~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 900, in __connect
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 122, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 896, in __connect
+    self.dbapi_connection = connection = pool._invoke_creator(self)
+                                         ~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\create.py", line 667, in connect
+    return dialect.connect(*cargs_tup, **cparams)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 630, in connect
+    return self.loaded_dbapi.connect(*cargs, **cparams)  # type: ignore[no-any-return]  # NOQA: E501
+           ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\psycopg2\__init__.py", line 135, in connect
+    conn = _connect(dsn, connection_factory=connection_factory, **kwasync)
+psycopg2.OperationalError: connection to server at "localhost" (::1), port 5432 failed: FATAL:  database "labmate1_test" does not exist
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\AVINASH\Documents\Labmate\app\__init__.py", line 335, in _init_db
+    db.create_all()
+    ~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\flask_sqlalchemy\extension.py", line 900, in create_all
+    self._call_for_binds(bind_key, "create_all")
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\flask_sqlalchemy\extension.py", line 881, in _call_for_binds
+    getattr(metadata, op_name)(bind=engine)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\sql\schema.py", line 5930, in create_all
+    bind._run_ddl_visitor(
+    ~~~~~~~~~~~~~~~~~~~~~^
+        ddl.SchemaGenerator, self, checkfirst=checkfirst, tables=tables
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 3269, in _run_ddl_visitor
+    with self.begin() as conn:
+         ~~~~~~~~~~^^
+  File "C:\Users\AVINASH\AppData\Local\Python\pythoncore-3.14-64\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 3259, in begin
+    with self.connect() as conn:
+         ~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 3295, in connect
+    return self._connection_cls(self)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 146, in __init__
+    Connection._handle_dbapi_exception_noconnection(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        err, dialect, engine
+        ^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2450, in _handle_dbapi_exception_noconnection
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 144, in __init__
+    self._dbapi_connection = engine.raw_connection()
+                             ~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 3319, in raw_connection
+    return self.pool.connect()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 448, in connect
+    return _ConnectionFairy._checkout(self)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 1272, in _checkout
+    fairy = _ConnectionRecord.checkout(pool)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 712, in checkout
+    rec = pool._do_get()
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\impl.py", line 178, in _do_get
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 122, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\impl.py", line 176, in _do_get
+    return self._create_connection()
+           ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 389, in _create_connection
+    return _ConnectionRecord(self)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 674, in __init__
+    self.__connect()
+    ~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 900, in __connect
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 122, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 896, in __connect
+    self.dbapi_connection = connection = pool._invoke_creator(self)
+                                         ~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\create.py", line 667, in connect
+    return dialect.connect(*cargs_tup, **cparams)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 630, in connect
+    return self.loaded_dbapi.connect(*cargs, **cparams)  # type: ignore[no-any-return]  # NOQA: E501
+           ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\psycopg2\__init__.py", line 135, in connect
+    conn = _connect(dsn, connection_factory=connection_factory, **kwasync)
+sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) connection to server at "localhost" (::1), port 5432 failed: FATAL:  database "labmate1_test" does not exist
+
+(Background on this error at: https://sqlalche.me/e/20/e3q8)
+2026-08-03 08:13:35,318 WARNING: Permission seed skipped: (psycopg2.OperationalError) connection to server at "localhost" (::1), port 5432 failed: FATAL:  database "labmate1_test" does not exist
+
+(Background on this error at: https://sqlalche.me/e/20/e3q8) [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:374]
+2026-08-03 08:13:38,874 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-03 08:13:38,995 ERROR: Database init error: (psycopg2.OperationalError) connection to server at "localhost" (::1), port 5432 failed: FATAL:  database "labmate1_test" does not exist
+
+(Background on this error at: https://sqlalche.me/e/20/e3q8) [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:365]
+Traceback (most recent call last):
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 144, in __init__
+    self._dbapi_connection = engine.raw_connection()
+                             ~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 3319, in raw_connection
+    return self.pool.connect()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 448, in connect
+    return _ConnectionFairy._checkout(self)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 1272, in _checkout
+    fairy = _ConnectionRecord.checkout(pool)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 712, in checkout
+    rec = pool._do_get()
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\impl.py", line 178, in _do_get
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 122, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\impl.py", line 176, in _do_get
+    return self._create_connection()
+           ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 389, in _create_connection
+    return _ConnectionRecord(self)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 674, in __init__
+    self.__connect()
+    ~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 900, in __connect
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 122, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 896, in __connect
+    self.dbapi_connection = connection = pool._invoke_creator(self)
+                                         ~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\create.py", line 667, in connect
+    return dialect.connect(*cargs_tup, **cparams)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 630, in connect
+    return self.loaded_dbapi.connect(*cargs, **cparams)  # type: ignore[no-any-return]  # NOQA: E501
+           ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\psycopg2\__init__.py", line 135, in connect
+    conn = _connect(dsn, connection_factory=connection_factory, **kwasync)
+psycopg2.OperationalError: connection to server at "localhost" (::1), port 5432 failed: FATAL:  database "labmate1_test" does not exist
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\AVINASH\Documents\Labmate\app\__init__.py", line 335, in _init_db
+    db.create_all()
+    ~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\flask_sqlalchemy\extension.py", line 900, in create_all
+    self._call_for_binds(bind_key, "create_all")
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\flask_sqlalchemy\extension.py", line 881, in _call_for_binds
+    getattr(metadata, op_name)(bind=engine)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\sql\schema.py", line 5930, in create_all
+    bind._run_ddl_visitor(
+    ~~~~~~~~~~~~~~~~~~~~~^
+        ddl.SchemaGenerator, self, checkfirst=checkfirst, tables=tables
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 3269, in _run_ddl_visitor
+    with self.begin() as conn:
+         ~~~~~~~~~~^^
+  File "C:\Users\AVINASH\AppData\Local\Python\pythoncore-3.14-64\Lib\contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 3259, in begin
+    with self.connect() as conn:
+         ~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 3295, in connect
+    return self._connection_cls(self)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 146, in __init__
+    Connection._handle_dbapi_exception_noconnection(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        err, dialect, engine
+        ^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2450, in _handle_dbapi_exception_noconnection
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 144, in __init__
+    self._dbapi_connection = engine.raw_connection()
+                             ~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 3319, in raw_connection
+    return self.pool.connect()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 448, in connect
+    return _ConnectionFairy._checkout(self)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 1272, in _checkout
+    fairy = _ConnectionRecord.checkout(pool)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 712, in checkout
+    rec = pool._do_get()
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\impl.py", line 178, in _do_get
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 122, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\impl.py", line 176, in _do_get
+    return self._create_connection()
+           ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 389, in _create_connection
+    return _ConnectionRecord(self)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 674, in __init__
+    self.__connect()
+    ~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 900, in __connect
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 122, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\pool\base.py", line 896, in __connect
+    self.dbapi_connection = connection = pool._invoke_creator(self)
+                                         ~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\create.py", line 667, in connect
+    return dialect.connect(*cargs_tup, **cparams)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 630, in connect
+    return self.loaded_dbapi.connect(*cargs, **cparams)  # type: ignore[no-any-return]  # NOQA: E501
+           ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\psycopg2\__init__.py", line 135, in connect
+    conn = _connect(dsn, connection_factory=connection_factory, **kwasync)
+sqlalchemy.exc.OperationalError: (psycopg2.OperationalError) connection to server at "localhost" (::1), port 5432 failed: FATAL:  database "labmate1_test" does not exist
+
+(Background on this error at: https://sqlalche.me/e/20/e3q8)
+2026-08-03 08:13:39,254 WARNING: Permission seed skipped: (psycopg2.OperationalError) connection to server at "localhost" (::1), port 5432 failed: FATAL:  database "labmate1_test" does not exist
+
+(Background on this error at: https://sqlalche.me/e/20/e3q8) [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:374]
+2026-08-03 08:14:25,298 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-03 08:14:29,445 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-03 08:14:43,000 INFO: Login: user=xomame5582@davopa.com role=admin ip=127.0.0.1 [in C:\Users\AVINASH\Documents\Labmate\app\routes\auth.py:96]
+2026-08-03 09:03:13,479 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-03 09:03:18,280 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:303]
+2026-08-03 09:06:53,120 INFO: Logout: user=xomame5582@davopa.com ip=127.0.0.1 [in C:\Users\AVINASH\Documents\Labmate\app\routes\auth.py:123]
+2026-08-03 09:43:19,279 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 09:43:19,825 INFO: Schema compatibility: added missing columns: plans.razorpay_plan_id, plans.features, subscription.organization_id, subscription.updated_at, subscription.pending_plan_id [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:485]
+2026-08-03 09:43:20,066 ERROR: Database init error: Could not determine join condition between parent/child tables on relationship subscription.plan - there are multiple foreign key paths linking the tables.  Specify the 'foreign_keys' argument, providing a list of those columns which should be counted as containing a foreign key reference to the parent table. [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:368]
+Traceback (most recent call last):
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\orm\relationships.py", line 2435, in _determine_joins
+    self.primaryjoin = join_condition(
+                       ~~~~~~~~~~~~~~^
+        self.parent_persist_selectable,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        consider_as_foreign_keys=consider_as_foreign_keys,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\sql\util.py", line 122, in join_condition
+    return Join._join_condition(
+           ~~~~~~~~~~~~~~~~~~~~^
+        a,
+        ^^
+    ...<2 lines>...
+        consider_as_foreign_keys=consider_as_foreign_keys,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\sql\selectable.py", line 1440, in _join_condition
+    cls._joincond_trim_constraints(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        a, b, constraints, consider_as_foreign_keys
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\sql\selectable.py", line 1585, in _joincond_trim_constraints
+    raise exc.AmbiguousForeignKeysError(
+    ...<5 lines>...
+    )
+sqlalchemy.exc.AmbiguousForeignKeysError: Can't determine join between 'subscription' and 'plans'; tables have more than one foreign key constraint relationship between them. Please specify the 'onclause' of this join explicitly.
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\AVINASH\Documents\Labmate\app\__init__.py", line 341, in _init_db
+    org = Organization.query.filter_by(slug='default').first()
+          ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\flask_sqlalchemy\model.py", line 22, in __get__
+    return cls.query_class(
+           ~~~~~~~~~~~~~~~^
+        cls, session=cls.__fsa__.session()  # type: ignore[arg-type]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 277, in __init__
+    self._set_entities(entities)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 290, in _set_entities
+    coercions.expect(
+    ~~~~~~~~~~~~~~~~^
+        roles.ColumnsClauseRole,
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        post_inspect=True,
+        ^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\sql\coercions.py", line 389, in expect
+    insp._post_inspect
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 1234, in __get__
+    obj.__dict__[self.__name__] = result = self.fget(obj)
+                                           ~~~~~~~~~^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\orm\mapper.py", line 2734, in _post_inspect
+    self._check_configure()
+    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\orm\mapper.py", line 2411, in _check_configure
+    _configure_registries({self.registry}, cascade=True)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\orm\mapper.py", line 4228, in _configure_registries
+    _do_configure_registries(registries, cascade)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\orm\mapper.py", line 4269, in _do_configure_registries
+    mapper._post_configure_properties()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\orm\mapper.py", line 2428, in _post_configure_properties
+    prop.init()
+    ~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\orm\interfaces.py", line 595, in init
+    self.do_init()
+    ~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\orm\relationships.py", line 1658, in do_init
+    self._setup_join_conditions()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\orm\relationships.py", line 1896, in _setup_join_conditions
+    self._join_condition = jc = JoinCondition(
+                                ~~~~~~~~~~~~~^
+        parent_persist_selectable=self.parent.persist_selectable,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<14 lines>...
+        can_be_synced_fn=self._columns_are_mapped,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\orm\relationships.py", line 2322, in __init__
+    self._determine_joins()
+    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\sqlalchemy\orm\relationships.py", line 2479, in _determine_joins
+    raise sa_exc.AmbiguousForeignKeysError(
+    ...<7 lines>...
+    ) from afe
+sqlalchemy.exc.AmbiguousForeignKeysError: Could not determine join condition between parent/child tables on relationship subscription.plan - there are multiple foreign key paths linking the tables.  Specify the 'foreign_keys' argument, providing a list of those columns which should be counted as containing a foreign key reference to the parent table.
+2026-08-03 09:43:20,173 WARNING: Permission seed skipped: One or more mappers failed to initialize - can't proceed with initialization of other mappers. Triggering mapper: 'Mapper[subscription(subscription)]'. Original exception was: Could not determine join condition between parent/child tables on relationship subscription.plan - there are multiple foreign key paths linking the tables.  Specify the 'foreign_keys' argument, providing a list of those columns which should be counted as containing a foreign key reference to the parent table. [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:377]
+2026-08-03 09:43:51,001 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 10:04:29,624 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 10:04:33,817 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 10:05:44,998 INFO: Login: user=xomame5582@davopa.com role=admin ip=127.0.0.1 [in C:\Users\AVINASH\Documents\Labmate\app\routes\auth.py:96]
+2026-08-03 10:08:32,516 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 10:09:00,285 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 10:10:24,872 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 10:10:29,400 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 10:10:46,128 ERROR: Paid plan 5a50a7c3-0d7e-4220-99b7-0eceb62537dd lacks razorpay_plan_id [in C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py:100]
+2026-08-03 10:10:55,796 ERROR: Paid plan 6d3bbbd5-0a26-4b9f-80d7-bc7a0052b2ec lacks razorpay_plan_id [in C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py:100]
+2026-08-03 10:10:57,565 ERROR: Paid plan 5a50a7c3-0d7e-4220-99b7-0eceb62537dd lacks razorpay_plan_id [in C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py:100]
+2026-08-03 10:11:15,025 INFO: Logout: user=xomame5582@davopa.com ip=127.0.0.1 [in C:\Users\AVINASH\Documents\Labmate\app\routes\auth.py:123]
+2026-08-03 10:13:13,271 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 10:14:16,809 INFO: Login: user=xomame5582@davopa.com role=admin ip=127.0.0.1 [in C:\Users\AVINASH\Documents\Labmate\app\routes\auth.py:96]
+2026-08-03 10:14:26,229 ERROR: Paid plan 5a50a7c3-0d7e-4220-99b7-0eceb62537dd lacks razorpay_plan_id [in C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py:101]
+2026-08-03 10:25:21,254 ERROR: Razorpay configuration error: Razorpay is not configured. [in C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py:116]
+2026-08-03 10:31:16,278 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 10:31:21,330 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 10:31:26,558 ERROR: Razorpay subscription creation failed for org f49d0584-c430-4238-af74-aee01687aa42 [in C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py:123]
+Traceback (most recent call last):
+  File "C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py", line 105, in create_subscription
+    remote = razorpay_service.create_subscription(plan.razorpay_plan_id, {
+        'labmate_organization_id': str(org.id),
+        'labmate_plan_id': str(plan.id),
+    })
+  File "C:\Users\AVINASH\Documents\Labmate\app\billing\razorpay_service.py", line 25, in create_subscription
+    return client().subscription.create({
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+        'plan_id': razorpay_plan_id,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        'notes': notes,
+        ^^^^^^^^^^^^^^^
+    })
+    ^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\resources\subscription.py", line 42, in create
+    return self.post_url(url, data, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\resources\base.py", line 20, in post_url
+    return self.client.post(url, data, **kwargs)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\client.py", line 252, in post
+    return self.request('post', path, data=data, **options)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\client.py", line 200, in request
+    raise BadRequestError(msg)
+razorpay.errors.BadRequestError: Authentication failed
+2026-08-03 10:31:28,960 ERROR: Razorpay subscription creation failed for org f49d0584-c430-4238-af74-aee01687aa42 [in C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py:123]
+Traceback (most recent call last):
+  File "C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py", line 105, in create_subscription
+    remote = razorpay_service.create_subscription(plan.razorpay_plan_id, {
+        'labmate_organization_id': str(org.id),
+        'labmate_plan_id': str(plan.id),
+    })
+  File "C:\Users\AVINASH\Documents\Labmate\app\billing\razorpay_service.py", line 25, in create_subscription
+    return client().subscription.create({
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+        'plan_id': razorpay_plan_id,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        'notes': notes,
+        ^^^^^^^^^^^^^^^
+    })
+    ^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\resources\subscription.py", line 42, in create
+    return self.post_url(url, data, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\resources\base.py", line 20, in post_url
+    return self.client.post(url, data, **kwargs)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\client.py", line 252, in post
+    return self.request('post', path, data=data, **options)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\client.py", line 200, in request
+    raise BadRequestError(msg)
+razorpay.errors.BadRequestError: Authentication failed
+2026-08-03 10:31:37,298 ERROR: Razorpay subscription creation failed for org f49d0584-c430-4238-af74-aee01687aa42 [in C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py:123]
+Traceback (most recent call last):
+  File "C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py", line 105, in create_subscription
+    remote = razorpay_service.create_subscription(plan.razorpay_plan_id, {
+        'labmate_organization_id': str(org.id),
+        'labmate_plan_id': str(plan.id),
+    })
+  File "C:\Users\AVINASH\Documents\Labmate\app\billing\razorpay_service.py", line 25, in create_subscription
+    return client().subscription.create({
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+        'plan_id': razorpay_plan_id,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        'notes': notes,
+        ^^^^^^^^^^^^^^^
+    })
+    ^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\resources\subscription.py", line 42, in create
+    return self.post_url(url, data, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\resources\base.py", line 20, in post_url
+    return self.client.post(url, data, **kwargs)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\client.py", line 252, in post
+    return self.request('post', path, data=data, **options)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\client.py", line 200, in request
+    raise BadRequestError(msg)
+razorpay.errors.BadRequestError: Authentication failed
+2026-08-03 10:32:16,513 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 10:32:20,347 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 10:32:45,644 ERROR: Razorpay subscription creation failed for org f49d0584-c430-4238-af74-aee01687aa42 [in C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py:123]
+Traceback (most recent call last):
+  File "C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py", line 105, in create_subscription
+    remote = razorpay_service.create_subscription(plan.razorpay_plan_id, {
+        'labmate_organization_id': str(org.id),
+        'labmate_plan_id': str(plan.id),
+    })
+  File "C:\Users\AVINASH\Documents\Labmate\app\billing\razorpay_service.py", line 25, in create_subscription
+    return client().subscription.create({
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+        'plan_id': razorpay_plan_id,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        'notes': notes,
+        ^^^^^^^^^^^^^^^
+    })
+    ^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\resources\subscription.py", line 42, in create
+    return self.post_url(url, data, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\resources\base.py", line 20, in post_url
+    return self.client.post(url, data, **kwargs)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\client.py", line 252, in post
+    return self.request('post', path, data=data, **options)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\client.py", line 200, in request
+    raise BadRequestError(msg)
+razorpay.errors.BadRequestError: Authentication failed
+2026-08-03 10:38:23,036 ERROR: Razorpay subscription creation failed for org f49d0584-c430-4238-af74-aee01687aa42 [in C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py:123]
+Traceback (most recent call last):
+  File "C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py", line 105, in create_subscription
+    remote = razorpay_service.create_subscription(plan.razorpay_plan_id, {
+        'labmate_organization_id': str(org.id),
+        'labmate_plan_id': str(plan.id),
+    })
+  File "C:\Users\AVINASH\Documents\Labmate\app\billing\razorpay_service.py", line 25, in create_subscription
+    return client().subscription.create({
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+        'plan_id': razorpay_plan_id,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        'notes': notes,
+        ^^^^^^^^^^^^^^^
+    })
+    ^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\resources\subscription.py", line 42, in create
+    return self.post_url(url, data, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\resources\base.py", line 20, in post_url
+    return self.client.post(url, data, **kwargs)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\client.py", line 252, in post
+    return self.request('post', path, data=data, **options)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\client.py", line 200, in request
+    raise BadRequestError(msg)
+razorpay.errors.BadRequestError: Authentication failed
+2026-08-03 11:14:09,338 ERROR: Razorpay subscription creation failed for org f49d0584-c430-4238-af74-aee01687aa42 [in C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py:123]
+Traceback (most recent call last):
+  File "C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py", line 105, in create_subscription
+    remote = razorpay_service.create_subscription(plan.razorpay_plan_id, {
+        'labmate_organization_id': str(org.id),
+        'labmate_plan_id': str(plan.id),
+    })
+  File "C:\Users\AVINASH\Documents\Labmate\app\billing\razorpay_service.py", line 25, in create_subscription
+    return client().subscription.create({
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+        'plan_id': razorpay_plan_id,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        'notes': notes,
+        ^^^^^^^^^^^^^^^
+    })
+    ^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\resources\subscription.py", line 42, in create
+    return self.post_url(url, data, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\resources\base.py", line 20, in post_url
+    return self.client.post(url, data, **kwargs)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\client.py", line 252, in post
+    return self.request('post', path, data=data, **options)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\client.py", line 200, in request
+    raise BadRequestError(msg)
+razorpay.errors.BadRequestError: Authentication failed
+2026-08-03 11:15:34,827 ERROR: Razorpay subscription creation failed for org f49d0584-c430-4238-af74-aee01687aa42 [in C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py:123]
+Traceback (most recent call last):
+  File "C:\Users\AVINASH\Documents\Labmate\app\billing\routes.py", line 105, in create_subscription
+    remote = razorpay_service.create_subscription(plan.razorpay_plan_id, {
+        'labmate_organization_id': str(org.id),
+        'labmate_plan_id': str(plan.id),
+    })
+  File "C:\Users\AVINASH\Documents\Labmate\app\billing\razorpay_service.py", line 25, in create_subscription
+    return client().subscription.create({
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+        'plan_id': razorpay_plan_id,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        'notes': notes,
+        ^^^^^^^^^^^^^^^
+    })
+    ^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\resources\subscription.py", line 42, in create
+    return self.post_url(url, data, **kwargs)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\resources\base.py", line 20, in post_url
+    return self.client.post(url, data, **kwargs)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\client.py", line 252, in post
+    return self.request('post', path, data=data, **options)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\.venv\Lib\site-packages\razorpay\client.py", line 200, in request
+    raise BadRequestError(msg)
+razorpay.errors.BadRequestError: Authentication failed
+2026-08-03 11:16:00,582 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 11:16:05,412 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 11:16:12,735 WARNING: Slow request: POST /billing/create-subscription took 2.22s [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:97]
+2026-08-03 11:18:14,421 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 11:46:21,114 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 11:46:29,891 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 11:47:06,145 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 11:47:22,669 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 11:50:23,319 WARNING: Slow request: POST /billing/create-subscription took 2.43s [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:97]
+2026-08-03 11:57:09,899 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 12:02:22,409 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 12:02:39,565 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 12:03:14,350 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]

@@ -1,4 +1,4 @@
-"""Authentication blueprint: login, logout — Supabase Auth."""
+"""Authentication blueprint for login and password recovery."""
 from urllib.parse import urlparse
 
 from flask import (Blueprint, flash, redirect, render_template,
@@ -41,7 +41,7 @@ def login():
             return render_template('login.html', form=form)
 
         try:
-            # Authenticate via Supabase Auth
+            # Authenticate against the local PostgreSQL-backed profile table
             auth_data = sign_in(email, password)
 
             if auth_data:
@@ -53,8 +53,7 @@ def login():
                 profile = db.session.get(Profile, uid)
 
                 if not profile:
-                    # Auto-create profile if it doesn't exist yet
-                    # (Supabase Auth user exists but no profile row)
+                    # Auto-create a profile if it doesn't exist yet
                     profile = Profile(
                         id=uid,
                         full_name=email.split('@')[0].title(),
@@ -154,9 +153,8 @@ def forgot_password():
 @auth_bp.route('/reset-password', methods=['GET', 'POST'])
 def reset_password():
     """
-    User clicks link from email: http://localhost:5000/reset-password#access_token=...
-    Supabase (by default) handles hash params. 
-    We need to make sure the session is restored or access_token is used.
+    User clicks the reset link from email and submits a new password.
+    The app uses the reset token from the form to update the stored password hash.
     """
     form = ResetPasswordForm()
     if form.validate_on_submit():

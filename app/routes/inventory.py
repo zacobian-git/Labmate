@@ -128,7 +128,7 @@ def edit_inventory(item_id):
             from app.services.storage import StorageService
             file = request.files['msds_file']
             
-            # Delete old MSDS if it exists on Supabase
+            # Delete the old MSDS file if it exists
             if item.msds_file_path and '/' in item.msds_file_path:
                 StorageService.delete_file('msds', item.msds_file_path)
             

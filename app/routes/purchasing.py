@@ -493,7 +493,7 @@ def download_bill_file(bill_id):
         flash('Bill file not found.', 'danger')
         return redirect(request.referrer or url_for('purchasing.bills'))
     
-    # If it's a Supabase path, redirect to signed URL
+    # If the stored value is a local path, return it directly
     if '/' in bill.file_path:
         url = bill.file_url
         if url:

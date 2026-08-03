@@ -14,6 +14,7 @@ from app.forms import UserForm
 from app.models import SystemSettings, Profile, Membership
 from app.rbac import P
 from app.services.mailer import notify_user_invited
+from app.billing.access import user_can_add_member
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 
@@ -46,6 +47,9 @@ def add_user():
     org_id = g.org.id
     form = UserForm()
     if form.validate_on_submit():
+        if not user_can_add_member(org_id):
+            flash('Your current plan has reached its member limit. Upgrade to add another member.', 'warning')
+            return render_template('add_user.html', form=form)
         email = (form.email.data or '').strip().lower()
         name = (form.name.data or '').strip()
         role = form.role.data
@@ -83,7 +87,7 @@ def add_user():
                 flash('Failed to add user. Please try again.', 'danger')
                 return render_template('add_user.html', form=form)
 
-        # New user — create Supabase Auth account + Profile + Membership
+        # Create the profile and membership for the invited user
         temp_password = _generate_temp_password()
 
         try:
@@ -105,7 +109,7 @@ def add_user():
 
         try:
             # Create or Update Profile
-            # Supabase admin.create_user may trigger auto-profile creation
+            # Create or refresh the profile record
             profile = db.session.get(Profile, uid)
             if profile:
                 profile.full_name = name
@@ -148,13 +152,8 @@ def add_user():
             db.session.rollback()
             current_app.logger.error(f"Failed to create user profile/membership: {e}")
 
-            # Try to clean up the Supabase Auth user
-            try:
-                from app.supabase_client import get_supabase
-                sb = get_supabase()
-                sb.auth.admin.delete_user(str(uid))
-            except Exception as cleanup_err:
-                current_app.logger.warning(f"Failed to cleanup Supabase user: {cleanup_err}")
+            # Roll back the local profile creation if the setup fails
+            current_app.logger.warning("User profile setup failed; no external auth cleanup is required.")
 
             flash('Failed to set up user profile. Please try again.', 'danger')
             return render_template('add_user.html', form=form)
@@ -254,7 +253,7 @@ def system_settings():
             from app.services.storage import StorageService
             logo_file = request.files['organization_logo']
             
-            # Delete old logo if it exists on Supabase
+            # Delete the old logo file if it exists
             if settings.organization_logo and '/' in settings.organization_logo:
                 StorageService.delete_file('logos', settings.organization_logo)
             

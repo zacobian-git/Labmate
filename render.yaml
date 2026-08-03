@@ -10,7 +10,7 @@ services:
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
-        value: 3.11.0
+        value: Python 3.14.6
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
