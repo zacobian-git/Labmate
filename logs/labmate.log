@@ -648,3 +648,7 @@ razorpay.errors.BadRequestError: Authentication failed
 2026-08-03 12:02:22,409 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
 2026-08-03 12:02:39,565 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
 2026-08-03 12:03:14,350 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:306]
+2026-08-03 12:20:45,875 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:310]
+2026-08-03 12:20:45,878 INFO: AUTO_INIT_DB is disabled; skipping startup DB bootstrap. [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:265]
+2026-08-03 12:21:21,390 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:310]
+2026-08-03 12:21:21,393 INFO: AUTO_INIT_DB is disabled; skipping startup DB bootstrap. [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:265]

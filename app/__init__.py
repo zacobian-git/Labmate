@@ -12,6 +12,7 @@ from flask import Flask, g, jsonify, render_template, request
 from app.auth import current_user
 from markupsafe import Markup
 from sqlalchemy import inspect, text
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.config import Config
 from app.extensions import csrf, db, limiter, mail
@@ -23,6 +24,9 @@ def create_app(config_name: str | None = None) -> Flask:
 
     app = Flask(__name__, static_folder='static', template_folder='templates')
     app.config.from_object(Config)
+    # Render forwards requests through one trusted reverse proxy. Without
+    # this, Flask sees HTTP and may generate insecure URLs/cookies.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     # ── Extensions ────────────────────────────────────────────────────────────
     db.init_app(app)

@@ -1,41 +1,48 @@
 services:
   - type: web
     name: labmate-web
-    env: python
+    runtime: python
     region: oregon
     plan: free
     branch: main
-    buildCommand: "./build.sh"
-    startCommand: "gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 --access-logfile - --error-logfile - wsgi:app"
+    buildCommand: "pip install -r requirements.txt"
+    startCommand: "gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --access-logfile - --error-logfile - wsgi:app"
     healthCheckPath: /health
+    autoDeployTrigger: commit
     envVars:
       - key: PYTHON_VERSION
-        value: Python 3.14.6
+        value: "3.14.3"
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
         sync: false
-      - key: DATABASE_URL_POOLER
-        sync: false
       - key: FLASK_ENV
-        value: production
-      - key: FLASK_APP
-        value: app.py
+        value: "production"
+      - key: AUTO_INIT_DB
+        value: "true"
       - key: SESSION_COOKIE_SECURE
-        value: true
+        value: "true"
+      - key: UPLOAD_FOLDER
+        value: "/tmp/labmate_uploads"
       - key: MAX_CONTENT_LENGTH
-        value: 16777216
+        value: "16777216"
       - key: MAIL_SERVER
         sync: false
       - key: MAIL_PORT
-        value: 587
+        value: "587"
       - key: MAIL_USE_TLS
-        value: true
+        value: "true"
       - key: MAIL_USE_SSL
-        value: false
+        value: "false"
       - key: MAIL_USERNAME
         sync: false
       - key: MAIL_PASSWORD
         sync: false
       - key: MAIL_DEFAULT_SENDER
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
