@@ -1,62 +1,176 @@
 """
-Email notification service for LABMATE.
+Email service for LABMATE.
 
-Two triggers:
-  1. New item request submitted  → notify all admin users
-  2. Request status changed      → notify the requester
+Handles:
+  1. Transactional Auth Emails:
+     - Email verification link
+     - Password reset link
+     - User invitation with temporary credentials / setup link
+  2. Business Notifications:
+     - New item request submitted (notifies admins)
+     - Request status changed (notifies requester)
+     - Purchase order sent for review (notifies admins)
+     - Low stock inventory alert (notifies admins)
+  3. Diagnostic / Test Emails
 """
 from __future__ import annotations
 
-from flask import current_app, render_template_string
+import json
+import logging
+import urllib.error
+import urllib.request
+
+from flask import current_app
 from flask_mail import Message
 
 from app.extensions import mail
 
+logger = logging.getLogger(__name__)
 
-# ── HTML email templates ──────────────────────────────────────────────────────
 
-_BASE = """
+# ── Base HTML Template ────────────────────────────────────────────────────────
+
+_BASE_TEMPLATE = """
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{title}</title>
 <style>
-  body  {{ font-family: Arial, sans-serif; background:#f0f4f8; margin:0; padding:0; }}
-  .wrap {{ max-width:600px; margin:32px auto; background:#fff;
-           border-radius:12px; overflow:hidden;
-           box-shadow:0 2px 12px rgba(0,0,0,.08); }}
-  .hdr  {{ background:linear-gradient(120deg,{hdr_from} 0%,{hdr_to} 100%);
-           padding:28px 32px; }}
-  .hdr h1 {{ color:#fff; margin:0; font-size:1.3rem; }}
-  .hdr p  {{ color:rgba(255,255,255,.8); margin:4px 0 0; font-size:.88rem; }}
-  .body {{ padding:28px 32px; }}
-  .field {{ display:flex; gap:12px; padding:8px 0;
-            border-bottom:1px solid #f1f5f9; font-size:.88rem; }}
-  .field:last-child {{ border-bottom:none; }}
-  .lbl  {{ color:#94a3b8; font-weight:700; text-transform:uppercase;
-           font-size:.72rem; letter-spacing:.5px; min-width:130px; padding-top:2px; }}
-  .val  {{ color:#1e293b; font-weight:500; }}
-  .badge {{ display:inline-block; padding:3px 10px; border-radius:50px;
-            font-size:.75rem; font-weight:700; }}
-  .btn  {{ display:inline-block; margin-top:20px; padding:10px 24px;
-           background:{btn_color}; color:#fff; border-radius:50px;
-           text-decoration:none; font-weight:700; font-size:.88rem; }}
-  .footer {{ background:#f8fafc; padding:16px 32px; font-size:.78rem;
-             color:#94a3b8; text-align:center; }}
+  body {{
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background-color: #f1f5f9;
+    margin: 0;
+    padding: 0;
+    color: #1e293b;
+    -webkit-font-smoothing: antialiased;
+  }}
+  .container {{
+    max-width: 580px;
+    margin: 36px auto;
+    background: #ffffff;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+    border: 1px solid #e2e8f0;
+  }}
+  .header {{
+    background: linear-gradient(135deg, {hdr_from} 0%, {hdr_to} 100%);
+    padding: 32px 32px 28px 32px;
+    color: #ffffff;
+    text-align: left;
+  }}
+  .brand-badge {{
+    display: inline-block;
+    background: rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(4px);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    margin-bottom: 12px;
+  }}
+  .header h1 {{
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.3;
+  }}
+  .header p {{
+    margin: 6px 0 0 0;
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 0.92rem;
+    line-height: 1.4;
+  }}
+  .content {{
+    padding: 32px;
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: #334155;
+  }}
+  .field {{
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 0.9rem;
+  }}
+  .field:last-child {{
+    border-bottom: none;
+  }}
+  .lbl {{
+    color: #64748b;
+    font-weight: 600;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    min-width: 130px;
+  }}
+  .val {{
+    color: #0f172a;
+    font-weight: 500;
+    text-align: right;
+  }}
+  .badge {{
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }}
+  .btn-wrapper {{
+    text-align: center;
+    margin: 28px 0 20px 0;
+  }}
+  .btn {{
+    display: inline-block;
+    padding: 12px 28px;
+    background: {btn_color};
+    color: #ffffff !important;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.92rem;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+  }}
+  .note-box {{
+    background: #f8fafc;
+    border-left: 4px solid #94a3b8;
+    padding: 12px 16px;
+    border-radius: 0 8px 8px 0;
+    font-size: 0.86rem;
+    color: #475569;
+    margin: 20px 0;
+  }}
+  .footer {{
+    background: #f8fafc;
+    padding: 20px 32px;
+    font-size: 0.78rem;
+    color: #94a3b8;
+    text-align: center;
+    border-top: 1px solid #f1f5f9;
+    line-height: 1.5;
+  }}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="hdr">
+<div class="container">
+  <div class="header">
+    <div class="brand-badge">LABMATE</div>
     <h1>{title}</h1>
     <p>{subtitle}</p>
   </div>
-  <div class="body">
+  <div class="content">
     {body}
   </div>
   <div class="footer">
-    This is an automated notification from LABMATE &mdash; Lab Inventory System.<br>
-    Please do not reply to this email.
+    Sent by <strong>LABMATE</strong> &mdash; Smart Laboratory Inventory Management.<br>
+    Please do not reply directly to this automated email.
   </div>
 </div>
 </body>
@@ -65,11 +179,15 @@ _BASE = """
 
 
 def _render(title: str, subtitle: str, body: str,
-            hdr_from='#1a237e', hdr_to='#1e88e5',
-            btn_color='#1565c0') -> str:
-    return _BASE.format(
-        title=title, subtitle=subtitle, body=body,
-        hdr_from=hdr_from, hdr_to=hdr_to, btn_color=btn_color,
+            hdr_from='#1e293b', hdr_to='#334155',
+            btn_color='#2563eb') -> str:
+    return _BASE_TEMPLATE.format(
+        title=title,
+        subtitle=subtitle,
+        body=body,
+        hdr_from=hdr_from,
+        hdr_to=hdr_to,
+        btn_color=btn_color,
     )
 
 
@@ -79,315 +197,473 @@ def _field(label: str, value: str) -> str:
 
 def _status_badge(status: str) -> str:
     colours = {
-        'new':      ('background:#e3f2fd; color:#1565c0;', 'New'),
-        'approved': ('background:#e8f5e9; color:#2e7d32;', 'Approved'),
-        'ordered':  ('background:#fff3e0; color:#e65100;', 'Ordered'),
-        'received': ('background:#dcfce7; color:#15803d;', 'Received'),
-        'denied':   ('background:#fce4ec; color:#c62828;', 'Denied'),
+        'new':      ('background:#e0f2fe; color:#0369a1;', 'New'),
+        'approved': ('background:#dcfce7; color:#15803d;', 'Approved'),
+        'ordered':  ('background:#ffedd5; color:#c2410c;', 'Ordered'),
+        'received': ('background:#ecfdf5; color:#047857;', 'Received'),
+        'denied':   ('background:#fee2e2; color:#b91c1c;', 'Denied'),
     }
     style, label = colours.get(status, ('background:#f1f5f9; color:#475569;', status.capitalize()))
     return f'<span class="badge" style="{style}">{label}</span>'
 
 
-# ── Public API ────────────────────────────────────────────────────────────────
+# ── Verification & Auth Emails ────────────────────────────────────────────────
 
-def notify_new_request(item_request) -> None:
-    """Send email to all admin users when a new item request is submitted."""
-    if not _mail_configured():
-        return
+def send_verification_email(profile, token: str) -> bool:
+    """Send an email verification link to a user."""
+    if not profile or not profile.email:
+        return False
 
-    from app.models import Membership, Profile, SystemSettings
-    
-    if not item_request:
-        return
-        
-    # Ensure it's a list even if passed a single object
-    if not isinstance(item_request, list):
-        item_requests = [item_request]
+    app_url = _app_url()
+    verify_url = f"{app_url}/verify-email/{token}" if app_url else f"/verify-email/{token}"
+    name = profile.full_name or profile.email.split('@')[0].title()
+
+    body = f"""
+    <p>Hi <strong>{name}</strong>,</p>
+    <p>Thank you for joining LABMATE! Please verify your email address to confirm your account and access all laboratory inventory tools.</p>
+    <div class="btn-wrapper">
+      <a href="{verify_url}" class="btn" style="color:#ffffff !important;">Verify Email Address</a>
+    </div>
+    <div class="note-box">
+      <strong>Link expires in 24 hours.</strong><br>
+      If you did not register for LABMATE, you can safely ignore this email.
+    </div>
+    <p style="font-size:0.82rem; color:#94a3b8; word-break:break-all;">
+      Or copy and paste this link into your browser:<br>
+      <a href="{verify_url}" style="color:#2563eb;">{verify_url}</a>
+    </p>
+    """
+
+    html = _render(
+        title="Verify Your Email Address",
+        subtitle="Confirm your email to complete your LABMATE account setup",
+        body=body,
+        hdr_from="#1e40af",
+        hdr_to="#3b82f6",
+        btn_color="#2563eb",
+    )
+
+    return _send(
+        subject="Verify your email address — LABMATE",
+        recipients=[profile.email],
+        html=html,
+    )
+
+
+def send_password_reset_email(profile, token: str) -> bool:
+    """Send a secure password reset link to a user."""
+    if not profile or not profile.email:
+        return False
+
+    app_url = _app_url()
+    reset_url = f"{app_url}/reset-password?token={token}" if app_url else f"/reset-password?token={token}"
+    name = profile.full_name or profile.email.split('@')[0].title()
+
+    body = f"""
+    <p>Hi <strong>{name}</strong>,</p>
+    <p>We received a request to reset the password for your LABMATE account.</p>
+    <div class="btn-wrapper">
+      <a href="{reset_url}" class="btn" style="color:#ffffff !important;">Reset My Password</a>
+    </div>
+    <div class="note-box">
+      <strong>Security notice:</strong><br>
+      This reset link is valid for <strong>1 hour</strong>. If you did not request a password reset, no changes have been made to your account.
+    </div>
+    <p style="font-size:0.82rem; color:#94a3b8; word-break:break-all;">
+      Or copy and paste this link into your browser:<br>
+      <a href="{reset_url}" style="color:#2563eb;">{reset_url}</a>
+    </p>
+    """
+
+    html = _render(
+        title="Reset Your Password",
+        subtitle="Secure password recovery request for your LABMATE account",
+        body=body,
+        hdr_from="#0f172a",
+        hdr_to="#334155",
+        btn_color="#2563eb",
+    )
+
+    return _send(
+        subject="Reset your LABMATE password",
+        recipients=[profile.email],
+        html=html,
+    )
+
+
+def notify_user_invited(email: str, inviter_name: str, org_name: str, temp_password: str | None = None, token: str | None = None) -> bool:
+    """Send an invitation email to a newly added user with login credentials or verification token."""
+    if not email:
+        return False
+
+    app_url = _app_url()
+    login_url = f"{app_url}/login" if app_url else "/login"
+
+    body = f"""
+    <p>Hello,</p>
+    <p><strong>{inviter_name}</strong> has invited you to join the <strong>{org_name}</strong> team on <strong>LABMATE</strong>.</p>
+    <p>LABMATE helps your lab track inventory, chemicals, equipment, and streamline purchase orders effortlessly.</p>
+    """
+
+    if temp_password:
+        body += f"""
+        <div class="note-box" style="border-left-color:#3b82f6; background:#eff6ff;">
+          <strong>Your Temporary Login Credentials:</strong><br>
+          Email: <strong>{email}</strong><br>
+          Temporary Password: <strong style="font-family:monospace; font-size:1.05rem; letter-spacing:1px;">{temp_password}</strong><br>
+          <span style="font-size:0.8rem; color:#64748b;">Please change your password after signing in.</span>
+        </div>
+        """
+
+    if token:
+        verify_url = f"{app_url}/verify-email/{token}" if app_url else f"/verify-email/{token}"
+        body += f"""
+        <div class="btn-wrapper">
+          <a href="{verify_url}" class="btn" style="color:#ffffff !important;">Accept Invite & Verify Email</a>
+        </div>
+        """
     else:
-        item_requests = item_request
-        
-    first_req = item_requests[0]
-
-    admins = (
-        Profile.query
-        .join(Membership, Membership.user_id == Profile.id)
-        .filter(Membership.organization_id == first_req.organization_id)
-        .filter(Membership.role.in_(('admin', 'super_admin')))
-        .all()
-    )
-    if not admins:
-        return
-
-    settings = SystemSettings.query.filter_by(
-        organization_id=first_req.organization_id
-    ).first()
-    org = settings.organization_name if settings else 'LABMATE'
-
-    body = ''
-    app_url = _app_url()
-    
-    for req in item_requests:
-        body += ''.join([
-            f'<h3 style="margin-top: 15px; margin-bottom: 5px; color: #1a237e;">{req.item_name}</h3>',
-            _field('Catalog No.',  req.catalog_number or '—'),
-            _field('Quantity',     str(req.quantity)),
-            _field('Urgency',      req.urgency.capitalize()),
-            _field('Requested By', req.requester_profile.full_name if req.requester_profile else '—'),
-            _field('Reason',       (req.reason or '—')[:200]),
-            _field('Vendor',       req.supplier_rel.name if req.supplier_rel else '—'),
-        ])
-        link = f'{app_url}/requests/item-requests/{req.id}'
-        body += f'<a href="{link}" class="btn" style="margin-bottom: 25px;">View Request</a><hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">'
-
-    # Remove the last hr
-    if body.endswith('<hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">'):
-        body = body[:-69]
-
-    count = len(item_requests)
-    title = 'New Item Request Submitted' if count == 1 else f'{count} New Item Requests Submitted'
-    subtitle = f'{first_req.requester_profile.full_name if first_req.requester_profile else "A user"} has submitted {count} new item request{"s" if count > 1 else ""}'
+        body += f"""
+        <div class="btn-wrapper">
+          <a href="{login_url}" class="btn" style="color:#ffffff !important;">Sign In to LABMATE</a>
+        </div>
+        """
 
     html = _render(
-        title=title,
-        subtitle=subtitle,
+        title="Welcome to LABMATE",
+        subtitle=f"You have been invited to join {org_name}",
         body=body,
-        hdr_from='#1a237e', hdr_to='#1e88e5',
-        btn_color='#1565c0',
+        hdr_from="#4338ca",
+        hdr_to="#6366f1",
+        btn_color="#4f46e5",
     )
 
-    recipients = [a.email for a in admins if a.email]
-    
-    subject = f'[{org}] New Item Request: {first_req.item_name}'
-    if count > 1:
-        subject = f'[{org}] {count} New Item Requests from {first_req.requester_profile.full_name if first_req.requester_profile else "User"}'
-        
-    _send(
-        subject=subject,
-        recipients=recipients,
-        html=html,
-    )
-
-
-def notify_po_sent(po) -> None:
-    """Email all admin users when a purchase order is sent."""
-    if not _mail_configured():
-        return
-
-    from app.models import Membership, Profile, SystemSettings
-    admins = (
-        Profile.query
-        .join(Membership, Membership.user_id == Profile.id)
-        .filter(Membership.organization_id == po.organization_id)
-        .filter(Membership.role.in_(('admin', 'super_admin')))
-        .all()
-    )
-    if not admins:
-        return
-
-    settings = SystemSettings.query.filter_by(
-        organization_id=po.organization_id
-    ).first()
-    org = settings.organization_name if settings else 'LABMATE'
-
-    import json as _json
-    items_html = ''
-    if po.items_json:
-        for item in _json.loads(po.items_json):
-            items_html += _field(item.get('item_name') or '—',
-                                 f"Qty: {item.get('quantity')}  |  "
-                                 f"Unit: Rs.{item.get('unit_price', 0):.2f}  |  "
-                                 f"Total: Rs.{item.get('total', 0):.2f}")
-
-    vendor_name = po.supplier.name if po.supplier else '—'
-    creator_name = po.approved_by_profile.full_name if po.approved_by_profile else '—'
-
-    body = ''.join([
-        _field('PO Number',  po.po_number),
-        _field('Vendor',     vendor_name),
-        _field('Date',       po.created_at.strftime('%d %b %Y')),
-        _field('Project',    po.project.name if po.project else '—'),
-        _field('Created By', creator_name),
-        '<hr style="border:none;border-top:1px solid #f1f5f9;margin:8px 0;">',
-        items_html,
-        '<hr style="border:none;border-top:1px solid #f1f5f9;margin:8px 0;">',
-        _field('Grand Total', f'Rs. {po.total_amount:.2f}'),
-    ])
-
-    app_url = _app_url()
-    link = f'{app_url}/purchasing/purchase-orders/view/{po.id}'
-    body += f'<a href="{link}" class="btn">View Purchase Order</a>'
-
-    html = _render(
-        title=f'Purchase Order {po.po_number} Sent',
-        subtitle=f'A purchase order has been submitted for your review',
-        body=body,
-        hdr_from='#0d47a1', hdr_to='#0288d1',
-        btn_color='#1565c0',
-    )
-
-    recipients = [a.email for a in admins if a.email]
-    _send(
-        subject=f'[{org}] PO Sent for Review: {po.po_number} — {vendor_name if vendor_name != "—" else ""}',
-        recipients=recipients,
-        html=html,
-    )
-
-
-def notify_status_change(item_request, old_status: str) -> None:
-    """Send email to the requester when their request status changes."""
-    if not _mail_configured():
-        return
-
-    requester = item_request.requester_profile
-    if not requester or not requester.email:
-        return
-
-    from app.models import SystemSettings
-    settings = SystemSettings.query.filter_by(
-        organization_id=item_request.organization_id
-    ).first()
-    org = settings.organization_name if settings else 'LABMATE'
-
-    new_status = item_request.status
-
-    # Colour theme per new status
-    themes = {
-        'approved': ('#1b5e20', '#43a047', '#2e7d32'),
-        'denied':   ('#b71c1c', '#e53935', '#c62828'),
-        'ordered':  ('#e65100', '#fb8c00', '#e65100'),
-        'received': ('#1b5e20', '#00897b', '#00695c'),
-    }
-    hdr_from, hdr_to, btn_color = themes.get(new_status, ('#1a237e', '#1e88e5', '#1565c0'))
-
-    status_messages = {
-        'approved': 'Your item request has been approved.',
-        'denied':   'Your item request has been denied.',
-        'ordered':  'A purchase order has been created for your request.',
-        'received': 'Your requested item has been received.',
-    }
-    subtitle = status_messages.get(new_status, f'Your request status changed to {new_status}.')
-
-    body = ''.join([
-        _field('Item Name',   item_request.item_name),
-        _field('Catalog No.', item_request.catalog_number or '—'),
-        _field('Quantity',    str(item_request.quantity)),
-        _field('Old Status',  _status_badge(old_status)),
-        _field('New Status',  _status_badge(new_status)),
-    ])
-
-    if item_request.approver_profile and new_status in ('approved', 'denied'):
-        body += _field('Reviewed By', item_request.approver_profile.full_name)
-
-    if item_request.purchase_record_id and new_status == 'ordered':
-        body += _field('Purchase Order', item_request.purchase_record.po_number)
-
-    app_url = _app_url()
-    link = f'{app_url}/requests/item-requests/{item_request.id}'
-    body += f'<a href="{link}" class="btn">View Request</a>'
-
-    html = _render(
-        title=f'Request Status Updated: {new_status.capitalize()}',
-        subtitle=subtitle,
-        body=body,
-        hdr_from=hdr_from, hdr_to=hdr_to, btn_color=btn_color,
-    )
-
-    _send(
-        subject=f'[{org}] Request Update: {item_request.item_name} — {new_status.capitalize()}',
-        recipients=[requester.email],
-        html=html,
-    )
-
-
-def notify_low_stock(item) -> None:
-    """Send email to all admin users when an item's stock falls below its minimum level."""
-    if not _mail_configured():
-        return
-
-    from app.models import Membership, Profile, SystemSettings
-    admins = (
-        Profile.query
-        .join(Membership, Membership.user_id == Profile.id)
-        .filter(Membership.organization_id == item.organization_id)
-        .filter(Membership.role.in_(('admin', 'super_admin')))
-        .all()
-    )
-    if not admins:
-        return
-
-    settings = SystemSettings.query.filter_by(
-        organization_id=item.organization_id
-    ).first()
-    org = settings.organization_name if settings else 'LABMATE'
-
-    body = ''.join([
-        _field('Item Name',      item.name),
-        _field('Catalog No.',    item.catalog_number or '—'),
-        _field('Current Qty',    f'<span style="color:#d32f2f; font-weight:700;">{item.quantity}</span>'),
-        _field('Min Stock Level', str(item.min_stock_level)),
-        _field('Category',       item.category.name if item.category else '—'),
-        _field('Location',       item.location.name if item.location else '—'),
-    ])
-
-    app_url = _app_url()
-    link = f'{app_url}/inventory/view/{item.id}'
-    body += f'<a href="{link}" class="btn">View Item in Inventory</a>'
-
-    html = _render(
-        title='Low Stock Alert',
-        subtitle=f'An item in your inventory is running low',
-        body=body,
-        hdr_from='#c62828', hdr_to='#ef5350',
-        btn_color='#d32f2f',
-    )
-
-    recipients = [a.email for a in admins if a.email]
-    _send(
-        subject=f'[{org}] Low Stock Alert: {item.name}',
-        recipients=recipients,
-        html=html,
-    )
-
-
-def notify_user_invited(email: str, inviter_name: str, org_name: str) -> None:
-    """Send an invitation email to a newly added user."""
-    if not _mail_configured():
-        return
-
-    body = (
-        f'<p>Hello,</p>'
-        f'<p><strong>{inviter_name}</strong> has added you to the '
-        f'<strong>{org_name}</strong> organization on LABMATE.</p>'
-        f'<p>LABMATE is a smart laboratory inventory management system that '
-        f'helps your team track reagents, manage purchase orders, and monitor stock levels.</p>'
-    )
-
-    app_url = _app_url()
-    body += f'<a href="{app_url}/login" class="btn">Access LABMATE</a>'
-
-    html = _render(
-        title='Welcome to LABMATE',
-        subtitle=f'You have been added to {org_name}',
-        body=body,
-        hdr_from='#4527a0', hdr_to='#7e57c2',
-        btn_color='#5e35b1',
-    )
-
-    _send(
-        subject=f'Welcome to LABMATE — You have been added to {org_name}',
+    return _send(
+        subject=f"You're invited to join {org_name} on LABMATE",
         recipients=[email],
         html=html,
     )
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
+# ── Business Notification Emails ──────────────────────────────────────────────
+
+def notify_new_request(item_request) -> bool:
+    """Send email to all admin users when a new item request is submitted."""
+    if not item_request:
+        return False
+
+    from app.models import Membership, Profile, SystemSettings
+
+    # Ensure list format
+    item_requests = item_request if isinstance(item_request, list) else [item_request]
+    first_req = item_requests[0]
+    org_id = first_req.organization_id
+
+    # Check org notification setting
+    settings = SystemSettings.query.filter_by(organization_id=org_id).first()
+    if settings and not settings.notify_admins_on_new_request:
+        logger.info(f"Skipping new request notification (disabled in settings for org {org_id})")
+        return False
+
+    admins = (
+        Profile.query
+        .join(Membership, Membership.user_id == Profile.id)
+        .filter(Membership.organization_id == org_id)
+        .filter(Membership.role.in_(('admin', 'super_admin')))
+        .all()
+    )
+    recipients = [a.email for a in admins if a.email]
+    if not recipients:
+        return False
+
+    org_name = settings.organization_name if (settings and settings.organization_name) else 'LABMATE'
+    app_url = _app_url()
+
+    body = ""
+    for req in item_requests:
+        requester_name = req.requester_profile.full_name if req.requester_profile else '—'
+        vendor_name = req.supplier_rel.name if req.supplier_rel else '—'
+        link = f"{app_url}/requests/item-requests/{req.id}" if app_url else f"/requests/item-requests/{req.id}"
+
+        body += f"""
+        <div style="background:#f8fafc; border-radius:8px; padding:14px; margin-bottom:14px; border:1px solid #e2e8f0;">
+          <h3 style="margin:0 0 8px 0; color:#0f172a; font-size:1.05rem;">{req.item_name}</h3>
+          {_field('Catalog No.', req.catalog_number or '—')}
+          {_field('Quantity', str(req.quantity))}
+          {_field('Urgency', (req.urgency or 'normal').capitalize())}
+          {_field('Requested By', requester_name)}
+          {_field('Vendor', vendor_name)}
+          {_field('Reason', (req.reason or '—')[:160])}
+          <div style="margin-top:12px; text-align:right;">
+            <a href="{link}" style="font-size:0.85rem; font-weight:600; color:#2563eb; text-decoration:none;">View Request &rarr;</a>
+          </div>
+        </div>
+        """
+
+    count = len(item_requests)
+    title = 'New Item Request Submitted' if count == 1 else f'{count} New Item Requests Submitted'
+    requester = first_req.requester_profile.full_name if first_req.requester_profile else 'A team member'
+    subtitle = f'{requester} submitted {count} new request{"s" if count > 1 else ""}'
+
+    html = _render(
+        title=title,
+        subtitle=subtitle,
+        body=body,
+        hdr_from="#1e293b",
+        hdr_to="#0f172a",
+        btn_color="#2563eb",
+    )
+
+    subject = f"[{org_name}] New Request: {first_req.item_name}" if count == 1 else f"[{org_name}] {count} New Item Requests"
+    return _send(subject=subject, recipients=recipients, html=html)
+
+
+def notify_status_change(item_request, old_status: str) -> bool:
+    """Send email to the requester when their item request status changes."""
+    if not item_request:
+        return False
+
+    requester = item_request.requester_profile
+    if not requester or not requester.email:
+        return False
+
+    from app.models import SystemSettings
+    org_id = item_request.organization_id
+    settings = SystemSettings.query.filter_by(organization_id=org_id).first()
+
+    if settings and not settings.notify_requesters_on_status_change:
+        logger.info(f"Skipping status change notification (disabled in settings for org {org_id})")
+        return False
+
+    org_name = settings.organization_name if (settings and settings.organization_name) else 'LABMATE'
+    new_status = item_request.status
+
+    themes = {
+        'approved': ('#14532d', '#16a34a', '#15803d'),
+        'denied':   ('#7f1d1d', '#dc2626', '#b91c1c'),
+        'ordered':  ('#7c2d12', '#ea580c', '#c2410c'),
+        'received': ('#064e3b', '#059669', '#047857'),
+    }
+    hdr_from, hdr_to, btn_color = themes.get(new_status, ('#1e293b', '#334155', '#2563eb'))
+
+    status_messages = {
+        'approved': 'Your item request has been approved by your lab administrator.',
+        'denied':   'Your item request was not approved.',
+        'ordered':  'A purchase order has been placed for your requested item.',
+        'received': 'Your requested item has arrived at the laboratory.',
+    }
+    subtitle = status_messages.get(new_status, f'Your request status has been updated to {new_status}.')
+
+    body = f"""
+    <div style="background:#f8fafc; border-radius:8px; padding:16px; margin-bottom:20px; border:1px solid #e2e8f0;">
+      {_field('Item Name', item_request.item_name)}
+      {_field('Catalog No.', item_request.catalog_number or '—')}
+      {_field('Quantity', str(item_request.quantity))}
+      {_field('Previous Status', _status_badge(old_status))}
+      {_field('Updated Status', _status_badge(new_status))}
+    """
+
+    if item_request.approver_profile and new_status in ('approved', 'denied'):
+        body += _field('Reviewed By', item_request.approver_profile.full_name or 'Admin')
+
+    if item_request.purchase_record and new_status == 'ordered':
+        body += _field('PO Number', item_request.purchase_record.po_number or '—')
+
+    body += "</div>"
+
+    app_url = _app_url()
+    link = f"{app_url}/requests/item-requests/{item_request.id}" if app_url else f"/requests/item-requests/{item_request.id}"
+    body += f"""
+    <div class="btn-wrapper">
+      <a href="{link}" class="btn" style="color:#ffffff !important;">View Request Details</a>
+    </div>
+    """
+
+    html = _render(
+        title=f"Request Status: {new_status.capitalize()}",
+        subtitle=subtitle,
+        body=body,
+        hdr_from=hdr_from,
+        hdr_to=hdr_to,
+        btn_color=btn_color,
+    )
+
+    return _send(
+        subject=f"[{org_name}] Request Update: {item_request.item_name} ({new_status.capitalize()})",
+        recipients=[requester.email],
+        html=html,
+    )
+
+
+def notify_po_sent(po) -> bool:
+    """Email all admin users when a purchase order is submitted / sent."""
+    if not po:
+        return False
+
+    from app.models import Membership, Profile, SystemSettings
+    org_id = po.organization_id
+
+    admins = (
+        Profile.query
+        .join(Membership, Membership.user_id == Profile.id)
+        .filter(Membership.organization_id == org_id)
+        .filter(Membership.role.in_(('admin', 'super_admin')))
+        .all()
+    )
+    recipients = [a.email for a in admins if a.email]
+    if not recipients:
+        return False
+
+    settings = SystemSettings.query.filter_by(organization_id=org_id).first()
+    org_name = settings.organization_name if (settings and settings.organization_name) else 'LABMATE'
+
+    items_html = ""
+    if po.items_json:
+        try:
+            items_data = json.loads(po.items_json)
+            for item in items_data:
+                items_html += _field(
+                    item.get('item_name') or 'Item',
+                    f"Qty: {item.get('quantity', 1)} | ₹{float(item.get('total', 0)):.2f}"
+                )
+        except Exception:
+            pass
+
+    vendor_name = po.supplier.name if po.supplier else '—'
+    creator_name = po.approved_by_profile.full_name if po.approved_by_profile else '—'
+    app_url = _app_url()
+    link = f"{app_url}/purchasing/purchase-orders/view/{po.id}" if app_url else f"/purchasing/purchase-orders/view/{po.id}"
+
+    body = f"""
+    <div style="background:#f8fafc; border-radius:8px; padding:16px; margin-bottom:16px; border:1px solid #e2e8f0;">
+      {_field('PO Number', po.po_number or '—')}
+      {_field('Vendor', vendor_name)}
+      {_field('Date', po.created_at.strftime('%d %b %Y') if po.created_at else '—')}
+      {_field('Created By', creator_name)}
+      {_field('Grand Total', f'₹{float(po.total_amount or 0):,.2f}')}
+    </div>
+    """
+
+    if items_html:
+        body += f"""
+        <div style="margin:16px 0;">
+          <h4 style="margin:0 0 8px 0; font-size:0.88rem; text-transform:uppercase; color:#64748b;">Items Breakdown</h4>
+          {items_html}
+        </div>
+        """
+
+    body += f"""
+    <div class="btn-wrapper">
+      <a href="{link}" class="btn" style="color:#ffffff !important;">View Purchase Order</a>
+    </div>
+    """
+
+    html = _render(
+        title=f"Purchase Order {po.po_number}",
+        subtitle=f"PO issued to {vendor_name}",
+        body=body,
+        hdr_from="#0f172a",
+        hdr_to="#1e293b",
+        btn_color="#2563eb",
+    )
+
+    return _send(
+        subject=f"[{org_name}] PO Sent: {po.po_number} ({vendor_name})",
+        recipients=recipients,
+        html=html,
+    )
+
+
+def notify_low_stock(item) -> bool:
+    """Send alert email to admins when inventory item falls below minimum threshold."""
+    if not item:
+        return False
+
+    from app.models import Membership, Profile, SystemSettings
+    org_id = item.organization_id
+
+    admins = (
+        Profile.query
+        .join(Membership, Membership.user_id == Profile.id)
+        .filter(Membership.organization_id == org_id)
+        .filter(Membership.role.in_(('admin', 'super_admin')))
+        .all()
+    )
+    recipients = [a.email for a in admins if a.email]
+    if not recipients:
+        return False
+
+    settings = SystemSettings.query.filter_by(organization_id=org_id).first()
+    org_name = settings.organization_name if (settings and settings.organization_name) else 'LABMATE'
+    app_url = _app_url()
+    link = f"{app_url}/inventory/view/{item.id}" if app_url else f"/inventory/view/{item.id}"
+
+    body = f"""
+    <div style="background:#fff1f2; border:1px solid #fecdd3; border-radius:8px; padding:16px; margin-bottom:16px;">
+      {_field('Item Name', item.name)}
+      {_field('Catalog No.', item.catalog_number or '—')}
+      {_field('Current Qty', f'<span style=\"color:#e11d48; font-weight:700;\">{item.quantity}</span>')}
+      {_field('Min Required Qty', str(item.min_stock_level))}
+      {_field('Category', item.category.name if item.category else '—')}
+      {_field('Location', item.location.name if item.location else '—')}
+    </div>
+    <div class="btn-wrapper">
+      <a href="{link}" class="btn" style="background:#e11d48; color:#ffffff !important;">Restock Item</a>
+    </div>
+    """
+
+    html = _render(
+        title="Low Stock Alert",
+        subtitle=f"Item stock is below minimum threshold",
+        body=body,
+        hdr_from="#881337",
+        hdr_to="#e11d48",
+        btn_color="#e11d48",
+    )
+
+    return _send(
+        subject=f"[{org_name}] Low Stock Alert: {item.name}",
+        recipients=recipients,
+        html=html,
+    )
+
+
+def send_test_email(recipient: str) -> bool:
+    """Send a diagnostic test email to verify mail delivery configuration."""
+    if not recipient:
+        return False
+
+    body = """
+    <p>Congratulations! Your LABMATE email delivery system is functioning correctly.</p>
+    <div class="note-box" style="border-left-color:#10b981; background:#ecfdf5;">
+      <strong>System Verification Successful:</strong><br>
+      Transactional emails (verification links, password resets) and notifications are ready for your lab.
+    </div>
+    """
+
+    html = _render(
+        title="Email Test Successful",
+        subtitle="LABMATE email system verification",
+        body=body,
+        hdr_from="#065f46",
+        hdr_to="#059669",
+        btn_color="#10b981",
+    )
+
+    return _send(
+        subject="LABMATE Email Test — Delivery Confirmed",
+        recipients=[recipient],
+        html=html,
+    )
+
+
+# ── Delivery Engine ───────────────────────────────────────────────────────────
 
 def _mail_configured() -> bool:
-    """Return True only if MAIL credentials are set (used as Resend API key)."""
+    """Return True if email service credentials are configured."""
     return bool(
-        current_app.config.get('MAIL_PASSWORD') and
-        current_app.config.get('MAIL_DEFAULT_SENDER')
+        current_app.config.get('MAIL_PASSWORD') or
+        current_app.config.get('MAIL_SERVER')
     )
 
 
@@ -395,73 +671,88 @@ def _app_url() -> str:
     """Best-effort base URL for links in emails."""
     from flask import request as flask_request
     try:
-        return flask_request.host_url.rstrip('/')
+        if flask_request and flask_request.host_url:
+            return flask_request.host_url.rstrip('/')
     except RuntimeError:
-        return ''
+        pass
+    return current_app.config.get('APP_BASE_URL', '')
 
 
-def _send(subject: str, recipients: list[str], html: str) -> None:
+def _send(subject: str, recipients: list[str] | str, html: str) -> bool:
     """
-    Send an email via the Resend HTTP API.
+    Unified dual-mode email dispatcher.
 
-    Uses MAIL_PASSWORD as the Resend API key (same value) and
-    MAIL_DEFAULT_SENDER as the sender address.
-
-    Falls back to Flask-Mail SMTP if the API call fails.
+    Primary: Direct Resend HTTP REST API (fast, TLS verified, tracking enabled).
+    Fallback: Standard Flask-Mail SMTP.
     """
+    if isinstance(recipients, str):
+        recipients = [recipients]
+
+    recipients = [r.strip() for r in recipients if r and r.strip()]
     if not recipients:
-        return
+        return False
 
-    api_key = current_app.config.get('MAIL_PASSWORD')
-    sender  = current_app.config.get('MAIL_DEFAULT_SENDER')
+    api_key = current_app.config.get('MAIL_PASSWORD') or ''
+    sender = current_app.config.get('MAIL_DEFAULT_SENDER') or 'support@itslabu.click'
 
-    # ── Primary: Resend HTTP API (reliable, with tracking) ────────────
-    try:
-        import json
-        import urllib.request
-        import urllib.error
+    # Format sender if simple email is provided
+    if '@' in sender and '<' not in sender:
+        sender_formatted = f"LABMATE <{sender}>"
+    else:
+        sender_formatted = sender
 
-        payload = json.dumps({
-            'from': sender,
-            'to': recipients,
-            'subject': subject,
-            'html': html,
-        }).encode()
+    # 1. Primary Attempt: Resend HTTP REST API
+    if api_key.startswith('re_') or 'resend' in (current_app.config.get('MAIL_SERVER') or '').lower():
+        try:
+            payload = json.dumps({
+                'from': sender_formatted,
+                'to': recipients,
+                'subject': subject,
+                'html': html,
+            }).encode('utf-8')
 
-        req = urllib.request.Request(
-            'https://api.resend.com/emails',
-            data=payload,
-            headers={
-                'Authorization': f'Bearer {api_key}',
-                'Content-Type': 'application/json',
-                'User-Agent': 'labmate/1.0',
-            },
-            method='POST',
-        )
-
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            body = json.loads(resp.read())
-            email_id = body.get('id', '?')
-            current_app.logger.info(
-                f'Email sent via Resend API: "{subject}" → {recipients}  [id={email_id}]'
+            req = urllib.request.Request(
+                'https://api.resend.com/emails',
+                data=payload,
+                headers={
+                    'Authorization': f'Bearer {api_key}',
+                    'Content-Type': 'application/json',
+                    'User-Agent': 'LABMATE-Email-Service/2.0',
+                },
+                method='POST',
             )
-            return  # success — no need to fall through
 
-    except Exception as api_err:
-        current_app.logger.warning(
-            f'Resend API failed, falling back to SMTP: {api_err}'
-        )
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                resp_body = json.loads(resp.read().decode('utf-8'))
+                email_id = resp_body.get('id', 'ok')
+                current_app.logger.info(
+                    f"Email delivered via Resend API: '{subject}' -> {recipients} [id={email_id}]"
+                )
+                return True
 
-    # ── Fallback: Flask-Mail SMTP ─────────────────────────────────────
+        except urllib.error.HTTPError as he:
+            err_msg = he.read().decode('utf-8', errors='ignore')
+            current_app.logger.warning(
+                f"Resend API HTTPError ({he.code}): {err_msg}. Attempting SMTP fallback..."
+            )
+        except Exception as api_err:
+            current_app.logger.warning(
+                f"Resend API error: {api_err}. Attempting SMTP fallback..."
+            )
+
+    # 2. Secondary Fallback: Flask-Mail SMTP
     try:
         msg = Message(
             subject=subject,
             recipients=recipients,
             html=html,
-            sender=sender,
+            sender=sender_formatted,
         )
         mail.send(msg)
-        current_app.logger.info(f'Email sent via SMTP: "{subject}" → {recipients}')
-    except Exception as e:
-        current_app.logger.error(f'Email failed (SMTP): "{subject}" → {recipients} | {e}')
-
+        current_app.logger.info(f"Email delivered via SMTP: '{subject}' -> {recipients}")
+        return True
+    except Exception as smtp_err:
+        current_app.logger.error(
+            f"Email delivery failed (SMTP): '{subject}' -> {recipients} | Error: {smtp_err}"
+        )
+        return False

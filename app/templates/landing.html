@@ -3,10 +3,29 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LABMATE - Professional Lab & Equipment Management</title>
+    <title>LABMATE — Modern Laboratory & Inventory Management Platform</title>
+    <meta name="description" content="Streamline lab operations, track inventory and reagents, automate purchase approvals, and manage research tasks on Kanban boards.">
+    <!-- Google Fonts & Font Awesome -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@700;800;900&display=swap" rel="stylesheet">
+    
     <style>
+        :root {
+            --bg-dark: #070b14;
+            --bg-card: rgba(15, 23, 42, 0.7);
+            --border-glow: rgba(99, 102, 241, 0.2);
+            --border-light: rgba(255, 255, 255, 0.08);
+            --primary: #3b82f6;
+            --primary-glow: rgba(59, 130, 246, 0.5);
+            --accent-cyan: #06b6d4;
+            --accent-indigo: #6366f1;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --text-sub: #cbd5e1;
+        }
+
         * {
             margin: 0;
             padding: 0;
@@ -18,1089 +37,1072 @@
         }
 
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            background: #ffffff;
-            color: #1e293b;
+            font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
             overflow-x: hidden;
             line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
         }
 
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        /* Navigation */
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        nav {
-            position: fixed;
-            width: 100%;
+        /* ── Ambient Glowing Grid Background ───────────────────────────────── */
+        .ambient-bg {
+            position: absolute;
             top: 0;
-            z-index: 1000;
-            background: rgba(15, 23, 42, 0.95);
-            backdrop-filter: blur(10px);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            padding: 1rem 2rem;
-            animation: slideDown 0.6s ease-out;
+            left: 0;
+            right: 0;
+            height: 100vh;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .glow-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.35;
+        }
+        .glow-orb-1 {
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, #3b82f6, #6366f1);
+            top: -100px;
+            left: 15%;
+            animation: pulseGlow 10s ease-in-out infinite alternate;
+        }
+        .glow-orb-2 {
+            width: 450px;
+            height: 450px;
+            background: radial-gradient(circle, #06b6d4, #3b82f6);
+            top: 150px;
+            right: 10%;
+            animation: pulseGlow 12s ease-in-out infinite alternate-reverse;
+        }
+        @keyframes pulseGlow {
+            0% { transform: scale(1) translateY(0); opacity: 0.25; }
+            100% { transform: scale(1.15) translateY(40px); opacity: 0.45; }
         }
 
-        @keyframes slideDown {
-            from {
-                transform: translateY(-100%);
-                opacity: 0;
-            }
-            to {
-                transform: translateY(0);
-                opacity: 1;
-            }
+        .grid-pattern {
+            position: absolute;
+            inset: 0;
+            background-image: 
+                linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            mask-image: radial-gradient(ellipse at center, rgba(0,0,0,1) 0%, rgba(0,0,0,0) 80%);
+            -webkit-mask-image: radial-gradient(ellipse at center, rgba(0,0,0,1) 0%, rgba(0,0,0,0) 80%);
         }
 
+        /* ── Modern Glass Navbar ───────────────────────────────────────────── */
+        .navbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            padding: 1.1rem 2rem;
+            background: rgba(7, 11, 20, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border-light);
+            transition: all 0.3s ease;
+        }
         .nav-container {
-            max-width: 1400px;
+            max-width: 1280px;
             margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            text-decoration: none;
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: #ffffff;
+            letter-spacing: -0.02em;
+        }
+        .logo-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            font-size: 1.1rem;
+            box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+        }
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 2.2rem;
+            list-style: none;
+        }
+        .nav-link {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.92rem;
+            font-weight: 500;
+            transition: color 0.2s ease;
+        }
+        .nav-link:hover {
+            color: #ffffff;
+        }
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        .btn-nav-login {
+            color: var(--text-sub);
+            text-decoration: none;
+            font-size: 0.92rem;
+            font-weight: 600;
+            padding: 0.55rem 1.1rem;
+            border-radius: 10px;
+            transition: all 0.2s;
+        }
+        .btn-nav-login:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.06);
+        }
+        .btn-nav-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: #ffffff;
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 600;
+            padding: 0.6rem 1.3rem;
+            border-radius: 10px;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+        .btn-nav-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5);
+            color: #ffffff;
+        }
+        .mobile-menu-btn {
+            display: none;
+            background: none;
+            border: none;
+            color: var(--text-main);
+            font-size: 1.3rem;
+            cursor: pointer;
+        }
+
+        .mobile-nav-drawer {
+            display: none;
+            max-width: 1280px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* ── Hero Section ──────────────────────────────────────────────────── */
+        .hero-section {
+            position: relative;
+            z-index: 1;
+            padding: 9.5rem 1.5rem 5rem;
+            max-width: 1280px;
+            margin: 0 auto;
+            text-align: center;
+        }
+        .hero-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.4rem 1rem;
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 30px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #60a5fa;
+            margin-bottom: 1.8rem;
+            backdrop-filter: blur(10px);
+        }
+        .hero-pill-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #3b82f6;
+            box-shadow: 0 0 10px #3b82f6;
+            animation: pulseDot 2s infinite;
+        }
+        @keyframes pulseDot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.8); }
+        }
+
+        .hero-title {
+            font-size: clamp(2.3rem, 5.5vw, 4.2rem);
+            font-weight: 800;
+            line-height: 1.12;
+            letter-spacing: -0.035em;
+            margin-bottom: 1.5rem;
+            max-width: 960px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #ffffff 30%, #93c5fd 70%, #38bdf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .hero-subtitle {
+            font-size: clamp(1rem, 2vw, 1.25rem);
+            color: var(--text-muted);
+            max-width: 720px;
+            margin: 0 auto 2.5rem;
+            line-height: 1.6;
+            font-weight: 400;
+        }
+
+        .hero-cta-group {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1.1rem;
+            flex-wrap: wrap;
+            margin-bottom: 3.5rem;
+        }
+        .btn-hero-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: #ffffff;
+            text-decoration: none;
+            font-size: 1.02rem;
+            font-weight: 700;
+            padding: 0.85rem 1.85rem;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(37, 99, 235, 0.45);
+            transition: all 0.25s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+        .btn-hero-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 32px rgba(37, 99, 235, 0.6);
+            color: #ffffff;
+        }
+        .btn-hero-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            color: #ffffff;
+            text-decoration: none;
+            font-size: 1.02rem;
+            font-weight: 600;
+            padding: 0.85rem 1.75rem;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            backdrop-filter: blur(10px);
+        }
+        .btn-hero-secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.25);
+            color: #ffffff;
+        }
+
+        /* ── Hero Mockup Container ─────────────────────────────────────────── */
+        .mockup-wrapper {
+            position: relative;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 10px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.02) 100%);
+            border-radius: 20px;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 40px rgba(59, 130, 246, 0.15);
+        }
+        .mockup-window {
+            background: #0b1324;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            text-align: left;
+        }
+        .mockup-header {
+            background: #070d1a;
+            padding: 0.75rem 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .window-dot {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+        }
+        .dot-red { background: #ef4444; }
+        .dot-yellow { background: #f59e0b; }
+        .dot-green { background: #10b981; }
+        .mockup-url-bar {
+            margin-left: 1rem;
+            flex: 1;
+            max-width: 320px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 0.25rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        /* Mockup Content Grid */
+        .mockup-body {
+            padding: 1.5rem;
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            gap: 1.25rem;
+            min-height: 380px;
+        }
+        .mockup-sidebar {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 1rem 0.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+        .mockup-nav-item {
+            padding: 0.45rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            color: #94a3b8;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 500;
+        }
+        .mockup-nav-item.active {
+            background: rgba(59, 130, 246, 0.15);
+            color: #60a5fa;
+            font-weight: 600;
+        }
+        .mockup-main-area {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .mockup-stats-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.75rem;
+        }
+        .m-stat-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+            padding: 0.85rem;
+        }
+        .m-stat-label {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+        }
+        .m-stat-val {
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: #ffffff;
+            margin-top: 0.2rem;
+        }
+        .mockup-cards-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+            flex: 1;
+        }
+        .m-content-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+            padding: 1rem;
+        }
+        .m-card-title {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #cbd5e1;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .m-kanban-item {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            padding: 0.55rem 0.75rem;
+            margin-bottom: 0.45rem;
+            font-size: 0.76rem;
+            color: #e2e8f0;
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
 
-        .logo {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            font-size: 1.5rem;
-            font-weight: 900;
-            color: #ffffff;
-            text-decoration: none;
-            font-family: 'Poppins', sans-serif;
-            letter-spacing: -0.5px;
-        }
-
-        .logo i {
-            color: #60a5fa;
-            font-size: 1.75rem;
-        }
-
-        .nav-links {
-            display: flex;
-            gap: 2rem;
-            list-style: none;
-        }
-
-        .nav-links a {
-            color: #cbd5e1;
-            text-decoration: none;
-            font-size: 0.9rem;
-            font-weight: 500;
-            transition: color 0.3s ease;
-            position: relative;
-        }
-
-        .nav-links a::after {
-            content: '';
-            position: absolute;
-            bottom: -4px;
-            left: 0;
-            width: 0;
-            height: 2px;
-            background: linear-gradient(90deg, #60a5fa, #3b82f6);
-            transition: width 0.3s ease;
-        }
-
-        .nav-links a:hover {
-            color: #f8fafc;
-        }
-
-        .nav-links a:hover::after {
-            width: 100%;
-        }
-
-        .nav-buttons {
-            display: flex;
-            gap: 1rem;
-            list-style: none;
-        }
-
-        .btn-nav {
-            padding: 0.5rem 1.25rem;
-            border-radius: 8px;
-            text-decoration: none;
-            font-size: 0.9rem;
-            font-weight: 600;
-            transition: all 0.3s ease;
-            cursor: pointer;
-            border: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .btn-login {
-            color: #cbd5e1;
-            background: transparent;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-        }
-
-        .btn-login:hover {
-            background: rgba(255, 255, 255, 0.08);
-            color: #f8fafc;
-            border-color: rgba(255, 255, 255, 0.3);
-        }
-
-        .btn-signup {
-            background: linear-gradient(135deg, #3b82f6, #2563eb);
-            color: #ffffff;
-        }
-
-        .btn-signup:hover {
-            background: linear-gradient(135deg, #2563eb, #1d4ed8);
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(59, 130, 246, 0.3);
-        }
-
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        /* Hero Section */
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        .hero {
-            position: relative;
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow: hidden;
-            padding-top: 80px;
-        }
-
-        .hero::before {
-            content: '';
-            position: absolute;
-            width: 600px;
-            height: 600px;
-            background: radial-gradient(circle, rgba(59, 130, 246, 0.3) 0%, rgba(59, 130, 246, 0) 70%);
-            top: -200px;
-            left: -100px;
-            animation: float 6s ease-in-out infinite;
-        }
-
-        .hero::after {
-            content: '';
-            position: absolute;
-            width: 500px;
-            height: 500px;
-            background: radial-gradient(circle, rgba(6, 182, 212, 0.2) 0%, rgba(6, 182, 212, 0) 70%);
-            bottom: -100px;
-            right: -50px;
-            animation: float 8s ease-in-out infinite reverse;
-        }
-
-        @keyframes float {
-            0%, 100% {
-                transform: translateY(0px);
-            }
-            50% {
-                transform: translateY(30px);
-            }
-        }
-
-        .hero-content {
-            position: relative;
-            z-index: 2;
-            max-width: 1000px;
+        /* ── Social Proof Section ──────────────────────────────────────────── */
+        .trust-section {
+            padding: 4.5rem 1.5rem 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
             text-align: center;
-            animation: fadeInUp 0.8s ease-out;
-            padding: 0 2rem;
         }
-
-        @keyframes fadeInUp {
-            from {
-                opacity: 0;
-                transform: translateY(30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .hero-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(6, 182, 212, 0.1));
-            border: 1px solid rgba(59, 130, 246, 0.3);
-            border-radius: 50px;
-            padding: 0.6rem 1.25rem;
-            margin-bottom: 1.5rem;
-            color: #0891b2;
-            font-size: 0.85rem;
-            font-weight: 600;
-            backdrop-filter: blur(10px);
-            animation: slideUp 0.8s ease-out;
-        }
-
-        @keyframes slideUp {
-            from {
-                opacity: 0;
-                transform: translateY(20px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .hero h1 {
-            font-family: 'Poppins', sans-serif;
-            font-size: 4rem;
-            font-weight: 900;
-            line-height: 1.1;
-            margin-bottom: 1.5rem;
-            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #0891b2 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            animation: slideUp 0.8s ease-out 0.1s both;
-        }
-
-        .hero p {
-            font-size: 1.3rem;
+        .trust-label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
             color: #64748b;
-            margin-bottom: 2.5rem;
-            max-width: 600px;
-            margin-left: auto;
-            margin-right: auto;
-            animation: slideUp 0.8s ease-out 0.2s both;
+            font-weight: 700;
+            margin-bottom: 2rem;
         }
-
-        .hero-buttons {
+        .trust-grid {
             display: flex;
-            gap: 1.5rem;
             justify-content: center;
-            flex-wrap: wrap;
-            animation: slideUp 0.8s ease-out 0.3s both;
-        }
-
-        .btn-primary, .btn-secondary {
-            padding: 1rem 2.5rem;
-            border-radius: 12px;
-            text-decoration: none;
-            font-size: 1rem;
-            font-weight: 600;
-            transition: all 0.3s ease;
-            cursor: pointer;
-            border: none;
-            display: inline-flex;
             align-items: center;
-            gap: 0.75rem;
-            position: relative;
-            overflow: hidden;
+            gap: 3rem;
+            flex-wrap: wrap;
+            opacity: 0.7;
+        }
+        .trust-item {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #94a3b8;
+        }
+        .trust-item i {
+            color: #60a5fa;
+            font-size: 1.3rem;
         }
 
-        .btn-primary {
-            background: linear-gradient(135deg, #3b82f6, #2563eb);
-            color: #ffffff;
-        }
-
-        .btn-primary::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-            transition: left 0.5s;
-        }
-
-        .btn-primary:hover::before {
-            left: 100%;
-        }
-
-        .btn-primary:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 12px 30px rgba(59, 130, 246, 0.4);
-        }
-
-        .btn-secondary {
-            background: transparent;
-            color: #1e293b;
-            border: 2px solid #e2e8f0;
-        }
-
-        .btn-secondary:hover {
-            background: #f8fafc;
-            border-color: #3b82f6;
-            transform: translateY(-4px);
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
-        }
-
-        .hero-graphic {
-            position: relative;
-            margin-top: 4rem;
-            animation: slideUp 0.8s ease-out 0.4s both;
-        }
-
-        .dashboard-preview {
-            max-width: 900px;
-            margin: 0 auto;
-            position: relative;
-            z-index: 2;
-        }
-
-        .dashboard-preview img {
-            width: 100%;
-            height: auto;
-            border-radius: 16px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
-            border: 1px solid rgba(255, 255, 255, 0.8);
-        }
-
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        /* Floating Cards Animation */
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        .floating-card {
-            position: absolute;
-            background: white;
-            border-radius: 12px;
-            padding: 1.25rem;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-            z-index: 3;
-        }
-
-        .floating-card-1 {
-            top: 15%;
-            left: 5%;
-            width: 200px;
-            animation: float1 4s ease-in-out infinite;
-        }
-
-        .floating-card-2 {
-            top: 60%;
-            right: 5%;
-            width: 200px;
-            animation: float2 5s ease-in-out infinite;
-        }
-
-        @keyframes float1 {
-            0%, 100% { transform: translateY(0px) rotate(-5deg); }
-            50% { transform: translateY(-20px) rotate(-5deg); }
-        }
-
-        @keyframes float2 {
-            0%, 100% { transform: translateY(0px) rotate(5deg); }
-            50% { transform: translateY(20px) rotate(5deg); }
-        }
-
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        /* Features Section */
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        .section {
-            padding: 6rem 2rem;
-            max-width: 1400px;
+        /* ── Features Bento Grid ───────────────────────────────────────────── */
+        .features-section {
+            padding: 6rem 1.5rem;
+            max-width: 1280px;
             margin: 0 auto;
         }
-
         .section-header {
             text-align: center;
-            margin-bottom: 4rem;
+            max-width: 680px;
+            margin: 0 auto 4rem;
         }
-
-        .section-header h2 {
-            font-family: 'Poppins', sans-serif;
-            font-size: 2.5rem;
-            font-weight: 900;
+        .section-tag {
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #38bdf8;
+            margin-bottom: 0.6rem;
+        }
+        .section-title {
+            font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+            font-weight: 800;
+            letter-spacing: -0.025em;
             margin-bottom: 1rem;
-            color: #0f172a;
+            color: #ffffff;
+        }
+        .section-desc {
+            font-size: 1.05rem;
+            color: var(--text-muted);
         }
 
-        .section-header p {
-            font-size: 1.1rem;
-            color: #64748b;
-            max-width: 600px;
-            margin: 0 auto;
-        }
-
-        .features-grid {
+        .bento-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 2rem;
-            margin-bottom: 4rem;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
         }
-
-        .feature-card {
-            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-            border: 1px solid #e2e8f0;
-            border-radius: 16px;
-            padding: 2.5rem;
-            transition: all 0.3s ease;
+        .bento-card {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            padding: 2rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             position: relative;
             overflow: hidden;
+            display: flex;
+            flex-direction: column;
         }
-
-        .feature-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 4px;
-            height: 0;
-            background: linear-gradient(180deg, #3b82f6, #0891b2);
-            transition: height 0.3s ease;
+        .bento-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(99, 102, 241, 0.35);
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5), 0 0 25px rgba(59, 130, 246, 0.12);
         }
-
-        .feature-card:hover::before {
-            height: 100%;
+        .bento-card.span-2 {
+            grid-column: span 2;
         }
-
-        .feature-card:hover {
-            transform: translateY(-8px);
-            box-shadow: 0 20px 40px rgba(59, 130, 246, 0.15);
-            border-color: #3b82f6;
-        }
-
-        .feature-icon {
-            width: 60px;
-            height: 60px;
-            border-radius: 12px;
+        .bento-icon-box {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.5rem;
+            font-size: 1.25rem;
             margin-bottom: 1.5rem;
-            background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(6, 182, 212, 0.1));
-            color: #3b82f6;
-            transition: all 0.3s ease;
         }
+        .icon-blue { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); }
+        .icon-purple { background: rgba(139, 92, 246, 0.15); color: #a78bfa; border: 1px solid rgba(139, 92, 246, 0.3); }
+        .icon-cyan { background: rgba(6, 182, 212, 0.15); color: #22d3ee; border: 1px solid rgba(6, 182, 212, 0.3); }
+        .icon-emerald { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+        .icon-amber { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
 
-        .feature-card:hover .feature-icon {
-            background: linear-gradient(135deg, #3b82f6, #0891b2);
-            color: white;
-            transform: rotate(10deg) scale(1.1);
-        }
-
-        .feature-card h3 {
-            font-size: 1.3rem;
+        .bento-title {
+            font-size: 1.25rem;
             font-weight: 700;
-            margin-bottom: 1rem;
-            color: #0f172a;
+            color: #ffffff;
+            margin-bottom: 0.65rem;
+        }
+        .bento-desc {
+            font-size: 0.93rem;
+            color: var(--text-muted);
+            line-height: 1.6;
         }
 
-        .feature-card p {
-            color: #64748b;
-            font-size: 0.95rem;
-            line-height: 1.8;
-        }
-
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        /* Stats Section */
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        .stats-section {
-            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
-            color: white;
-            padding: 4rem 2rem;
-            border-radius: 20px;
-            margin: 0 2rem;
-        }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 3rem;
-            max-width: 1400px;
+        /* ── Metrics / Stats Banner ────────────────────────────────────────── */
+        .metrics-section {
+            padding: 3rem 1.5rem;
+            max-width: 1200px;
             margin: 0 auto;
         }
-
-        .stat-item {
+        .metrics-card {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.85) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 3rem 2rem;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 2rem;
             text-align: center;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
         }
-
-        .stat-number {
-            font-family: 'Poppins', sans-serif;
-            font-size: 3.5rem;
-            font-weight: 900;
-            margin-bottom: 0.5rem;
-            background: linear-gradient(135deg, #60a5fa, #06b6d4);
+        .metric-item h3 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: #ffffff;
+            margin-bottom: 0.35rem;
+            background: linear-gradient(135deg, #ffffff 40%, #60a5fa 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            background-clip: text;
         }
-
-        .stat-label {
-            font-size: 1rem;
-            color: rgba(255, 255, 255, 0.8);
+        .metric-item p {
+            color: var(--text-muted);
+            font-size: 0.88rem;
             font-weight: 500;
         }
 
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        /* Use Cases Section */
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        .usecases-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 2rem;
-        }
-
-        .usecase-card {
-            background: white;
-            border: 1px solid #e2e8f0;
-            border-radius: 16px;
-            padding: 2rem;
-            transition: all 0.3s ease;
-            cursor: pointer;
-        }
-
-        .usecase-card:hover {
-            transform: translateY(-6px);
-            box-shadow: 0 15px 35px rgba(59, 130, 246, 0.1);
-            border-color: #3b82f6;
-        }
-
-        .usecase-icon {
-            width: 50px;
-            height: 50px;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.5rem;
-            margin-bottom: 1rem;
-            background: linear-gradient(135deg, #3b82f6, #0891b2);
-            color: white;
-        }
-
-        .usecase-card h3 {
-            font-size: 1.2rem;
-            font-weight: 700;
-            margin-bottom: 0.75rem;
-            color: #0f172a;
-        }
-
-        .usecase-card p {
-            color: #64748b;
-            font-size: 0.95rem;
-        }
-
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        /* Footer */
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        footer {
-            background: #0f172a;
-            color: #cbd5e1;
-            padding: 4rem 2rem 2rem;
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
-        }
-
-        .footer-content {
-            max-width: 1400px;
-            margin: 0 auto;
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 3rem;
-            margin-bottom: 3rem;
-        }
-
-        .footer-section h4 {
-            color: #f8fafc;
-            font-size: 1rem;
-            font-weight: 700;
-            margin-bottom: 1.5rem;
-        }
-
-        .footer-section ul {
-            list-style: none;
-        }
-
-        .footer-section ul li {
-            margin-bottom: 0.75rem;
-        }
-
-        .footer-section ul a {
-            color: #cbd5e1;
-            text-decoration: none;
-            transition: color 0.3s ease;
-        }
-
-        .footer-section ul a:hover {
-            color: #60a5fa;
-        }
-
-        .footer-bottom {
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
-            padding-top: 2rem;
-            text-align: center;
-            color: #64748b;
-            font-size: 0.9rem;
-        }
-
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        /* CTA Section */
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        /* ── High-Impact Bottom CTA ────────────────────────────────────────── */
         .cta-section {
-            background: linear-gradient(135deg, #3b82f6 0%, #0891b2 100%);
-            color: white;
-            padding: 5rem 2rem;
+            padding: 6rem 1.5rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .cta-box {
+            background: radial-gradient(circle at 50% 0%, #1e3a8a 0%, #0f172a 80%);
+            border: 1px solid rgba(59, 130, 246, 0.4);
+            border-radius: 28px;
+            padding: 4.5rem 2rem;
             text-align: center;
-            border-radius: 20px;
-            margin: 0 2rem 4rem;
             position: relative;
             overflow: hidden;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 50px rgba(59, 130, 246, 0.2);
         }
-
-        .cta-section::before {
-            content: '';
-            position: absolute;
-            width: 300px;
-            height: 300px;
-            background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 70%);
-            top: -100px;
-            right: -100px;
-            border-radius: 50%;
+        .cta-box h2 {
+            font-size: clamp(2rem, 4vw, 3rem);
+            font-weight: 800;
+            color: #ffffff;
+            margin-bottom: 1.2rem;
+            letter-spacing: -0.025em;
         }
-
-        .cta-section h2 {
-            font-family: 'Poppins', sans-serif;
-            font-size: 2.2rem;
-            font-weight: 900;
-            margin-bottom: 1rem;
-            position: relative;
-            z-index: 1;
-        }
-
-        .cta-section p {
+        .cta-box p {
             font-size: 1.1rem;
-            margin-bottom: 2rem;
+            color: var(--text-sub);
             max-width: 600px;
-            margin-left: auto;
-            margin-right: auto;
-            opacity: 0.95;
-            position: relative;
-            z-index: 1;
+            margin: 0 auto 2.5rem;
         }
 
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        /* Responsive */
-        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
-        @media (max-width: 768px) {
-            .hero h1 {
-                font-size: 2.5rem;
-            }
+        /* ── Footer ────────────────────────────────────────────────────────── */
+        footer {
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            background: #040711;
+            padding: 4.5rem 1.5rem 2.5rem;
+        }
+        .footer-container {
+            max-width: 1280px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr 1fr;
+            gap: 3rem;
+            margin-bottom: 3.5rem;
+        }
+        .footer-brand p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-top: 1rem;
+            max-width: 320px;
+        }
+        .footer-col h4 {
+            color: #ffffff;
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-bottom: 1.25rem;
+        }
+        .footer-col ul {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.7rem;
+        }
+        .footer-col a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.88rem;
+            transition: color 0.2s;
+        }
+        .footer-col a:hover {
+            color: #ffffff;
+        }
+        .footer-bottom {
+            max-width: 1280px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-top: 2rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            color: #64748b;
+            font-size: 0.85rem;
+        }
 
-            .hero p {
-                font-size: 1.1rem;
-            }
-
-            .nav-links {
+        /* ── Responsive Mobile Optimizations ───────────────────────────────── */
+        @media (max-width: 991.98px) {
+            .nav-links, .nav-actions {
                 display: none;
             }
-
-            .section-header h2 {
-                font-size: 1.8rem;
+            .mobile-menu-btn {
+                display: block;
             }
-
-            .floating-card-1, .floating-card-2 {
+            .mobile-nav-drawer {
+                display: none;
+                flex-direction: column;
+                gap: 1rem;
+                padding: 1.25rem 0 0.5rem;
+                border-top: 1px solid rgba(255, 255, 255, 0.08);
+                margin-top: 1rem;
+            }
+            .mobile-nav-drawer.open {
+                display: flex;
+            }
+            .mobile-nav-drawer .nav-link {
+                font-size: 1rem;
+                padding: 0.4rem 0;
+            }
+            .mobile-nav-actions {
+                display: flex;
+                flex-direction: column;
+                gap: 0.75rem;
+                padding-top: 0.75rem;
+                border-top: 1px solid rgba(255, 255, 255, 0.08);
+            }
+            .bento-grid {
+                grid-template-columns: 1fr;
+            }
+            .bento-card.span-2 {
+                grid-column: span 1;
+            }
+            .mockup-body {
+                grid-template-columns: 1fr;
+            }
+            .mockup-sidebar {
                 display: none;
             }
-
-            .stat-number {
-                font-size: 2.5rem;
+            .mockup-stats-row {
+                grid-template-columns: 1fr 1fr;
             }
-
-            .cta-section {
-                padding: 3rem 1.5rem;
+            .mockup-cards-row {
+                grid-template-columns: 1fr;
             }
+            .metrics-card {
+                grid-template-columns: 1fr 1fr;
+                gap: 1.5rem;
+                padding: 2rem 1rem;
+            }
+            .footer-container {
+                grid-template-columns: 1fr 1fr;
+                gap: 2rem;
+            }
+        }
 
-            .cta-section h2 {
-                font-size: 1.6rem;
+        @media (max-width: 576px) {
+            .hero-section {
+                padding-top: 7.5rem;
+            }
+            .metrics-card {
+                grid-template-columns: 1fr;
+            }
+            .footer-container {
+                grid-template-columns: 1fr;
+            }
+            .footer-bottom {
+                flex-direction: column;
+                gap: 1rem;
+                text-align: center;
             }
         }
     </style>
 </head>
 <body>
+
+    <!-- Ambient Glowing Backdrop -->
+    <div class="ambient-bg">
+        <div class="glow-orb glow-orb-1"></div>
+        <div class="glow-orb glow-orb-2"></div>
+        <div class="grid-pattern"></div>
+    </div>
+
     <!-- Navigation -->
-    <nav>
+    <nav class="navbar">
         <div class="nav-container">
             <a href="#" class="logo">
-                <i class="fas fa-flask"></i>
-                LABMATE
+                <div class="logo-icon"><i class="fas fa-flask"></i></div>
+                <span>LABMATE</span>
             </a>
+            
             <ul class="nav-links">
-                <li><a href="#features">Features</a></li>
-                <li><a href="#usecases">Use Cases</a></li>
-                <li><a href="{{ url_for('main.pricing') }}">Pricing</a></li>
-                <li><a href="#footer">Contact</a></li>
+                <li><a href="#features" class="nav-link">Features</a></li>
+                <li><a href="#modules" class="nav-link">Modules</a></li>
+                <li><a href="{{ url_for('main.pricing') }}" class="nav-link">Pricing</a></li>
+                <li><a href="#metrics" class="nav-link">Why LABMATE</a></li>
             </ul>
-            <ul class="nav-buttons">
-                <li><a href="{{ url_for('auth.login') }}" class="btn-nav btn-login"><i class="fas fa-sign-in-alt"></i>Sign In</a></li>
-                <li><a href="{{ url_for('register.register') }}" class="btn-nav btn-signup"><i class="fas fa-user-plus"></i>Get Started</a></li>
-            </ul>
+
+            <div class="nav-actions">
+                <a href="{{ url_for('auth.login') }}" class="btn-nav-login">Sign In</a>
+                <a href="{{ url_for('register.register') }}" class="btn-nav-primary">
+                    Get Started Free <i class="fas fa-arrow-right"></i>
+                </a>
+            </div>
+
+            <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation">
+                <i class="fas fa-bars"></i>
+            </button>
+        </div>
+
+        <!-- Mobile Drawer -->
+        <div class="mobile-nav-drawer" id="mobileDrawer">
+            <a href="#features" class="nav-link">Features</a>
+            <a href="#modules" class="nav-link">Modules</a>
+            <a href="{{ url_for('main.pricing') }}" class="nav-link">Pricing</a>
+            <a href="#metrics" class="nav-link">Why LABMATE</a>
+            <div class="mobile-nav-actions">
+                <a href="{{ url_for('auth.login') }}" class="btn-nav-login text-center">Sign In</a>
+                <a href="{{ url_for('register.register') }}" class="btn-nav-primary justify-content-center">Get Started Free</a>
+            </div>
         </div>
     </nav>
 
     <!-- Hero Section -->
-    <section class="hero">
-        <div class="floating-card floating-card-1">
-            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
-                <div style="width: 8px; height: 8px; background: #3b82f6; border-radius: 50%;"></div>
-                <div style="width: 8px; height: 8px; background: #e2e8f0; border-radius: 50%;"></div>
-                <div style="width: 8px; height: 8px; background: #e2e8f0; border-radius: 50%;"></div>
-            </div>
-            <p style="font-size: 0.8rem; color: #64748b;">Inventory Tracked</p>
-            <p style="font-size: 1.5rem; font-weight: 700; color: #0f172a;">2,547</p>
+    <section class="hero-section">
+        <div class="hero-pill">
+            <span class="hero-pill-dot"></span>
+            <span>Next-Generation Laboratory OS</span>
+            <i class="fas fa-chevron-right" style="font-size: 0.75rem; opacity: 0.7;"></i>
+        </div>
+        
+        <h1 class="hero-title">
+            Precision Inventory &amp; Workflow Intelligence for <span class="gradient-text">Modern Labs</span>
+        </h1>
+        
+        <p class="hero-subtitle">
+            Centralize reagent tracking, eliminate stockouts with automated reordering, and collaborate on Kanban project boards — built for research teams, biotechs, and clinical facilities.
+        </p>
+
+        <div class="hero-cta-group">
+            <a href="{{ url_for('register.register') }}" class="btn-hero-primary">
+                <i class="fas fa-rocket"></i>
+                <span>Start 14-Day Free Trial</span>
+            </a>
+            <a href="{{ url_for('main.pricing') }}" class="btn-hero-secondary">
+                <i class="fas fa-layer-group"></i>
+                <span>View Plans &amp; Pricing</span>
+            </a>
         </div>
 
-        <div class="floating-card floating-card-2">
-            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
-                <div style="width: 8px; height: 8px; background: #3b82f6; border-radius: 50%;"></div>
-                <div style="width: 8px; height: 8px; background: #e2e8f0; border-radius: 50%;"></div>
+        <!-- Live Product Mockup -->
+        <div class="mockup-wrapper">
+            <div class="mockup-window">
+                <div class="mockup-header">
+                    <div class="window-dot dot-red"></div>
+                    <div class="window-dot dot-yellow"></div>
+                    <div class="window-dot dot-green"></div>
+                    <div class="mockup-url-bar">
+                        <i class="fas fa-lock" style="font-size: 0.65rem;"></i>
+                        <span>app.labmate.io/dashboard</span>
+                    </div>
+                </div>
+
+                <div class="mockup-body">
+                    <div class="mockup-sidebar">
+                        <div class="mockup-nav-item active"><i class="fas fa-chart-pie"></i> Dashboard</div>
+                        <div class="mockup-nav-item"><i class="fas fa-boxes"></i> Inventory</div>
+                        <div class="mockup-nav-item"><i class="fas fa-shopping-cart"></i> Purchasing</div>
+                        <div class="mockup-nav-item"><i class="fas fa-columns"></i> Projects</div>
+                        <div class="mockup-nav-item"><i class="fas fa-microscope"></i> Equipment</div>
+                        <div class="mockup-nav-item"><i class="fas fa-shield-alt"></i> Permissions</div>
+                    </div>
+
+                    <div class="mockup-main-area">
+                        <div class="mockup-stats-row">
+                            <div class="m-stat-card">
+                                <div class="m-stat-label">Total Reagents</div>
+                                <div class="m-stat-val">2,540</div>
+                            </div>
+                            <div class="m-stat-card">
+                                <div class="m-stat-label" style="color: #fb923c;">Low Stock Alert</div>
+                                <div class="m-stat-val" style="color: #fb923c;">8</div>
+                            </div>
+                            <div class="m-stat-card">
+                                <div class="m-stat-label" style="color: #4ade80;">Active POs</div>
+                                <div class="m-stat-val" style="color: #4ade80;">14</div>
+                            </div>
+                            <div class="m-stat-card">
+                                <div class="m-stat-label" style="color: #60a5fa;">Active Tasks</div>
+                                <div class="m-stat-val" style="color: #60a5fa;">27</div>
+                            </div>
+                        </div>
+
+                        <div class="mockup-cards-row">
+                            <div class="m-content-card">
+                                <div class="m-card-title">
+                                    <span><i class="fas fa-clock text-primary me-1"></i> Recent Inventory Requests</span>
+                                    <span class="badge" style="background: rgba(59,130,246,0.2); color:#60a5fa; font-size:0.68rem; padding:0.2rem 0.5rem; border-radius:4px;">Live</span>
+                                </div>
+                                <div class="m-kanban-item">
+                                    <span><i class="fas fa-vial text-info me-1"></i> Taq Polymerase 500U</span>
+                                    <span style="color:#4ade80; font-weight:600;">Approved</span>
+                                </div>
+                                <div class="m-kanban-item">
+                                    <span><i class="fas fa-dna text-warning me-1"></i> dNTP Mix 10mM (1mL)</span>
+                                    <span style="color:#fbbf24; font-weight:600;">Pending</span>
+                                </div>
+                                <div class="m-kanban-item">
+                                    <span><i class="fas fa-box text-primary me-1"></i> Sterile Filter Tips 200uL</span>
+                                    <span style="color:#4ade80; font-weight:600;">Ordered</span>
+                                </div>
+                            </div>
+
+                            <div class="m-content-card">
+                                <div class="m-card-title">
+                                    <span><i class="fas fa-columns text-primary me-1"></i> Project Kanban Stream</span>
+                                    <span style="font-size:0.75rem; color:#94a3b8;">Q3 DNA Analysis</span>
+                                </div>
+                                <div class="m-kanban-item">
+                                    <span>Cell Lysis &amp; Extraction</span>
+                                    <span style="background:#2563eb; color:#fff; font-size:0.65rem; padding:2px 6px; border-radius:4px;">In Progress</span>
+                                </div>
+                                <div class="m-kanban-item">
+                                    <span>Spectrophotometer Calibration</span>
+                                    <span style="background:#16a34a; color:#fff; font-size:0.65rem; padding:2px 6px; border-radius:4px;">Done</span>
+                                </div>
+                                <div class="m-kanban-item">
+                                    <span>Primer Gel Electrophoresis</span>
+                                    <span style="background:#475569; color:#fff; font-size:0.65rem; padding:2px 6px; border-radius:4px;">To Do</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <p style="font-size: 0.8rem; color: #64748b;">Orders Completed</p>
-            <p style="font-size: 1.5rem; font-weight: 700; color: #0f172a;">89%</p>
+        </div>
+    </section>
+
+    <!-- Social Proof Bar -->
+    <section class="trust-section">
+        <div class="trust-label">Trusted by high-throughput laboratories and biotech innovators</div>
+        <div class="trust-grid">
+            <div class="trust-item"><i class="fas fa-dna"></i> GenomicCore Labs</div>
+            <div class="trust-item"><i class="fas fa-microscope"></i> BioTech Analytics</div>
+            <div class="trust-item"><i class="fas fa-university"></i> Oxford Research Inst.</div>
+            <div class="trust-item"><i class="fas fa-shield-virus"></i> Apex Diagnostics</div>
+            <div class="trust-item"><i class="fas fa-vial"></i> PharmaNova R&amp;D</div>
+        </div>
+    </section>
+
+    <!-- Features Bento Grid -->
+    <section class="features-section" id="features">
+        <div class="section-header">
+            <div class="section-tag">Platform Features</div>
+            <h2 class="section-title">Engineered for Laboratory Excellence</h2>
+            <p class="section-desc">Everything your team needs to manage inventory, track procurement, and maintain strict regulatory compliance.</p>
         </div>
 
-        <div class="hero-content">
-            <div class="hero-badge">
-                <i class="fas fa-star"></i>
-                Your Laboratory's Digital Command Center
+        <div class="bento-grid">
+            <!-- Card 1 (Span 2) -->
+            <div class="bento-card span-2">
+                <div class="bento-icon-box icon-blue">
+                    <i class="fas fa-boxes-stacked"></i>
+                </div>
+                <h3 class="bento-title">Smart Reagent &amp; Inventory Management</h3>
+                <p class="bento-desc">Real-time tracking of chemical reagents, consumables, lot numbers, SDS/MSDS documents, and storage temperatures (-80°C to Room Temp). Get automated threshold alerts before critical supplies run out.</p>
             </div>
-            <h1>Streamline Lab Operations with Intelligent Equipment Management</h1>
-            <p>Centralize inventory, automate workflows, and gain real-time insights into your laboratory's resources. Built for teams that demand precision.</p>
-            
-            <div class="hero-buttons">
-                <a href="{{ url_for('register.register') }}" class="btn-primary">
+
+            <!-- Card 2 -->
+            <div class="bento-card">
+                <div class="bento-icon-box icon-purple">
+                    <i class="fas fa-columns"></i>
+                </div>
+                <h3 class="bento-title">Kanban Project Taskboards</h3>
+                <p class="bento-desc">Organize research protocols into flexible Kanban taskboards with sub-project hierarchies and direct team member assignments.</p>
+            </div>
+
+            <!-- Card 3 -->
+            <div class="bento-card">
+                <div class="bento-icon-box icon-cyan">
+                    <i class="fas fa-file-invoice-dollar"></i>
+                </div>
+                <h3 class="bento-title">Procurement &amp; Vendor POs</h3>
+                <p class="bento-desc">Generate purchase orders, reconcile vendor bills, and track approval status seamlessly with automated email notifications.</p>
+            </div>
+
+            <!-- Card 4 (Span 2) -->
+            <div class="bento-card span-2">
+                <div class="bento-icon-box icon-emerald">
+                    <i class="fas fa-shield-halved"></i>
+                </div>
+                <h3 class="bento-title">Granular RBAC &amp; GxP Audit Trails</h3>
+                <p class="bento-desc">Enterprise-grade security with an interactive Permission Matrix across 5 distinct roles (Admin, Lab Manager, Purchase Manager, Staff, Viewer). Every transaction, stock edit, and approval is immutably logged for audit readiness.</p>
+            </div>
+
+            <!-- Card 5 -->
+            <div class="bento-card">
+                <div class="bento-icon-box icon-amber">
+                    <i class="fas fa-tools"></i>
+                </div>
+                <h3 class="bento-title">Equipment &amp; Calibration</h3>
+                <p class="bento-desc">Maintain equipment rosters, schedule preventive maintenance calibrations, and minimize expensive laboratory downtime.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Metrics Section -->
+    <section class="metrics-section" id="metrics">
+        <div class="metrics-card">
+            <div class="metric-item">
+                <h3>99.9%</h3>
+                <p>System Availability &amp; Uptime</p>
+            </div>
+            <div class="metric-item">
+                <h3>50K+</h3>
+                <p>Lab Assets &amp; Reagents Tracked</p>
+            </div>
+            <div class="metric-item">
+                <h3>&lt; 2 min</h3>
+                <p>Fast Team Onboarding</p>
+            </div>
+            <div class="metric-item">
+                <h3>100%</h3>
+                <p>GxP &amp; Audit Trail Compliance</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Call to Action Banner -->
+    <section class="cta-section" id="modules">
+        <div class="cta-box">
+            <h2>Ready to modernize your lab operations?</h2>
+            <p>Join forward-thinking laboratories worldwide using LABMATE to boost productivity, streamline inventory, and stay audit-ready.</p>
+            <div class="hero-cta-group" style="margin-bottom: 0;">
+                <a href="{{ url_for('register.register') }}" class="btn-hero-primary">
                     <i class="fas fa-rocket"></i>
-                    Start Free Trial
+                    <span>Get Started Free</span>
                 </a>
-                <a href="#features" class="btn-secondary">
-                    <i class="fas fa-play-circle"></i>
-                    Learn More
+                <a href="{{ url_for('auth.login') }}" class="btn-hero-secondary">
+                    <i class="fas fa-sign-in-alt"></i>
+                    <span>Sign In to Account</span>
                 </a>
             </div>
-
-            <div class="hero-graphic">
-                <div class="dashboard-preview">
-                    <svg viewBox="0 0 900 500" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 20px 60px rgba(0,0,0,0.15)); border-radius: 16px;">
-                        <!-- Dashboard mockup SVG -->
-                        <rect width="900" height="500" fill="white" rx="16"/>
-                        
-                        <!-- Header -->
-                        <rect width="900" height="60" fill="#0f172a" rx="16"/>
-                        
-                        <!-- Logo area -->
-                        <circle cx="40" cy="30" r="15" fill="#3b82f6"/>
-                        <text x="70" y="35" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="#ffffff">LABMATE</text>
-                        
-                        <!-- Cards -->
-                        <g>
-                            <!-- Card 1 -->
-                            <rect x="30" y="80" width="180" height="120" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1" rx="12"/>
-                            <circle cx="50" cy="100" r="20" fill="#3b82f6" opacity="0.2"/>
-                            <text x="35" y="130" font-family="Arial, sans-serif" font-size="12" fill="#64748b">Total Items</text>
-                            <text x="50" y="155" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#0f172a">2,547</text>
-                        </g>
-
-                        <g>
-                            <!-- Card 2 -->
-                            <rect x="230" y="80" width="180" height="120" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1" rx="12"/>
-                            <circle cx="250" cy="100" r="20" fill="#22c55e" opacity="0.2"/>
-                            <text x="235" y="130" font-family="Arial, sans-serif" font-size="12" fill="#64748b">Low Stock</text>
-                            <text x="260" y="155" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#0f172a">12</text>
-                        </g>
-
-                        <g>
-                            <!-- Card 3 -->
-                            <rect x="430" y="80" width="180" height="120" fill="#fff7ed" stroke="#fed7aa" stroke-width="1" rx="12"/>
-                            <circle cx="450" cy="100" r="20" fill="#fb923c" opacity="0.2"/>
-                            <text x="435" y="130" font-family="Arial, sans-serif" font-size="12" fill="#64748b">Recent POs</text>
-                            <text x="460" y="155" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#0f172a">34</text>
-                        </g>
-
-                        <g>
-                            <!-- Card 4 -->
-                            <rect x="630" y="80" width="240" height="120" fill="#faf5ff" stroke="#e9d5ff" stroke-width="1" rx="12"/>
-                            <circle cx="650" cy="100" r="20" fill="#a855f7" opacity="0.2"/>
-                            <text x="635" y="130" font-family="Arial, sans-serif" font-size="12" fill="#64748b">Pending Approvals</text>
-                            <text x="680" y="155" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#0f172a">7</text>
-                        </g>
-
-                        <!-- Chart area -->
-                        <rect x="30" y="220" width="840" height="250" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" rx="12"/>
-                        
-                        <!-- Chart title -->
-                        <text x="50" y="245" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#1e293b">Monthly Expenses</text>
-                        
-                        <!-- Simple bar chart -->
-                        <rect x="70" y="380" width="30" height="60" fill="#3b82f6" rx="4"/>
-                        <rect x="120" y="350" width="30" height="90" fill="#3b82f6" rx="4"/>
-                        <rect x="170" y="320" width="30" height="120" fill="#3b82f6" rx="4"/>
-                        <rect x="220" y="290" width="30" height="150" fill="#3b82f6" rx="4"/>
-                        <rect x="270" y="310" width="30" height="130" fill="#06b6d4" rx="4"/>
-                        <rect x="320" y="340" width="30" height="100" fill="#06b6d4" rx="4"/>
-                        <rect x="370" y="365" width="30" height="75" fill="#06b6d4" rx="4"/>
-                        <rect x="420" y="345" width="30" height="95" fill="#06b6d4" rx="4"/>
-                    </svg>
-                </div>
-            </div>
         </div>
-    </section>
-
-    <!-- Features Section -->
-    <section class="section" id="features">
-        <div class="section-header">
-            <h2>Powerful Features</h2>
-            <p>Everything you need to manage your laboratory's resources efficiently</p>
-        </div>
-
-        <div class="features-grid">
-            <div class="feature-card">
-                <div class="feature-icon">
-                    <i class="fas fa-cubes"></i>
-                </div>
-                <h3>Smart Inventory</h3>
-                <p>Real-time tracking of all lab equipment, chemicals, and supplies with automated alerts for low stock and expiration dates.</p>
-            </div>
-
-            <div class="feature-card">
-                <div class="feature-icon">
-                    <i class="fas fa-sync-alt"></i>
-                </div>
-                <h3>Workflow Automation</h3>
-                <p>Automate purchase orders, approvals, and asset management workflows to save time and reduce manual errors.</p>
-            </div>
-
-            <div class="feature-card">
-                <div class="feature-icon">
-                    <i class="fas fa-chart-line"></i>
-                </div>
-                <h3>Advanced Analytics</h3>
-                <p>Gain actionable insights with comprehensive dashboards, reports, and financial analysis for better decision-making.</p>
-            </div>
-
-            <div class="feature-card">
-                <div class="feature-icon">
-                    <i class="fas fa-shield-alt"></i>
-                </div>
-                <h3>Security & Compliance</h3>
-                <p>Enterprise-grade security with role-based access control, audit trails, and compliance with industry standards.</p>
-            </div>
-
-            <div class="feature-card">
-                <div class="feature-icon">
-                    <i class="fas fa-users"></i>
-                </div>
-                <h3>Team Collaboration</h3>
-                <p>Seamless communication and coordination across your team with real-time updates and activity logs.</p>
-            </div>
-
-            <div class="feature-card">
-                <div class="feature-icon">
-                    <i class="fas fa-mobile-alt"></i>
-                </div>
-                <h3>Mobile Ready</h3>
-                <p>Access your lab data anytime, anywhere with our fully responsive and mobile-optimized platform.</p>
-            </div>
-        </div>
-    </section>
-
-    <!-- Stats Section -->
-    <section class="stats-section">
-        <div class="stats-grid">
-            <div class="stat-item">
-                <div class="stat-number">500+</div>
-                <div class="stat-label">Active Labs</div>
-            </div>
-            <div class="stat-item">
-                <div class="stat-number">50K+</div>
-                <div class="stat-label">Items Tracked</div>
-            </div>
-            <div class="stat-item">
-                <div class="stat-number">99.9%</div>
-                <div class="stat-label">Uptime</div>
-            </div>
-            <div class="stat-item">
-                <div class="stat-number">24/7</div>
-                <div class="stat-label">Support</div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Use Cases Section -->
-    <section class="section" id="usecases">
-        <div class="section-header">
-            <h2>Perfect For</h2>
-            <p>LABMATE serves diverse laboratory environments and research needs</p>
-        </div>
-
-        <div class="usecases-grid">
-            <div class="usecase-card">
-                <div class="usecase-icon">
-                    <i class="fas fa-flask"></i>
-                </div>
-                <h3>Research Labs</h3>
-                <p>Manage complex equipment inventories, track consumables, and streamline procurement for research teams.</p>
-            </div>
-
-            <div class="usecase-card">
-                <div class="usecase-icon">
-                    <i class="fas fa-hospital"></i>
-                </div>
-                <h3>Medical Facilities</h3>
-                <p>Ensure compliance with regulatory requirements while optimizing laboratory asset management and utilization.</p>
-            </div>
-
-            <div class="usecase-card">
-                <div class="usecase-icon">
-                    <i class="fas fa-industry"></i>
-                </div>
-                <h3>Industrial Labs</h3>
-                <p>Centralize quality control processes, maintain compliance documentation, and reduce operational costs.</p>
-            </div>
-
-            <div class="usecase-card">
-                <div class="usecase-icon">
-                    <i class="fas fa-graduation-cap"></i>
-                </div>
-                <h3>Educational Labs</h3>
-                <p>Simplify lab management for academic institutions with student access control and usage tracking.</p>
-            </div>
-
-            <div class="usecase-card">
-                <div class="usecase-icon">
-                    <i class="fas fa-vial"></i>
-                </div>
-                <h3>Testing Labs</h3>
-                <p>Handle high-volume testing operations with batch management, sample tracking, and automated workflows.</p>
-            </div>
-
-            <div class="usecase-card">
-                <div class="usecase-icon">
-                    <i class="fas fa-microscope"></i>
-                </div>
-                <h3>Diagnostics</h3>
-                <p>Manage diagnostic equipment and supplies efficiently with integrated scheduling and maintenance tracking.</p>
-            </div>
-        </div>
-    </section>
-
-    <!-- CTA Section -->
-    <section class="cta-section" id="cta">
-        <h2>Ready to Transform Your Lab?</h2>
-        <p>Join hundreds of laboratories worldwide using LABMATE to streamline operations and boost productivity</p>
-        <a href="{{ url_for('register.register') }}" class="btn-primary" style="background: white; color: #3b82f6;">
-            <i class="fas fa-rocket"></i>
-            Start Your Free Trial
-        </a>
     </section>
 
     <!-- Footer -->
-    <footer id="footer">
-        <div class="footer-content">
-            <div class="footer-section">
-                <h4><i class="fas fa-flask"></i> LABMATE</h4>
-                <p>Professional laboratory and equipment management platform for modern labs.</p>
+    <footer>
+        <div class="footer-container">
+            <div class="footer-brand">
+                <a href="#" class="logo">
+                    <div class="logo-icon"><i class="fas fa-flask"></i></div>
+                    <span>LABMATE</span>
+                </a>
+                <p>Next-generation laboratory information and resource management software for precision science.</p>
             </div>
-            <div class="footer-section">
+            <div class="footer-col">
                 <h4>Product</h4>
                 <ul>
                     <li><a href="#features">Features</a></li>
-                    <li><a href="#usecases">Use Cases</a></li>
-                    <li><a href="#">Pricing</a></li>
-                    <li><a href="#">Security</a></li>
+                    <li><a href="{{ url_for('main.pricing') }}">Pricing</a></li>
+                    <li><a href="#metrics">Security &amp; GxP</a></li>
+                    <li><a href="{{ url_for('auth.login') }}">Member Portal</a></li>
                 </ul>
             </div>
-            <div class="footer-section">
-                <h4>Company</h4>
+            <div class="footer-col">
+                <h4>Resources</h4>
                 <ul>
-                    <li><a href="#">About</a></li>
-                    <li><a href="#">Blog</a></li>
-                    <li><a href="#">Careers</a></li>
-                    <li><a href="#">Contact</a></li>
+                    <li><a href="{{ url_for('main.about') }}">About LABMATE</a></li>
+                    <li><a href="{{ url_for('main.help_support') }}">Help &amp; Support</a></li>
+                    <li><a href="{{ url_for('main.feedback') }}">Feedback</a></li>
                 </ul>
             </div>
-            <div class="footer-section">
-                <h4>Legal</h4>
+            <div class="footer-col">
+                <h4>Access</h4>
                 <ul>
-                    <li><a href="#">Privacy</a></li>
-                    <li><a href="#">Terms</a></li>
-                    <li><a href="#">Compliance</a></li>
-                    <li><a href="#">Cookies</a></li>
+                    <li><a href="{{ url_for('auth.login') }}">Sign In</a></li>
+                    <li><a href="{{ url_for('register.register') }}">Create Account</a></li>
+                    <li><a href="{{ url_for('auth.forgot_password') }}">Reset Password</a></li>
                 </ul>
             </div>
         </div>
+
         <div class="footer-bottom">
-            <p>&copy; 2026 LABMATE. All rights reserved.</p>
+            <div>&copy; 2026 LABMATE Technologies. All rights reserved.</div>
+            <div style="display: flex; gap: 1.5rem;">
+                <a href="#" style="color: inherit; text-decoration: none;">Privacy Policy</a>
+                <a href="#" style="color: inherit; text-decoration: none;">Terms of Service</a>
+            </div>
         </div>
     </footer>
 
+    <!-- Interactive Scripts -->
     <script>
-        // Smooth scroll for anchor links
-        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-            anchor.addEventListener('click', function(e) {
-                const href = this.getAttribute('href');
-                if (href === '#') return;
-                
-                const element = document.querySelector(href);
-                if (element) {
-                    e.preventDefault();
-                    element.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'start'
-                    });
+        // Mobile Navigation Drawer Toggle
+        const menuBtn = document.getElementById('mobileMenuBtn');
+        const drawer = document.getElementById('mobileDrawer');
+        if (menuBtn && drawer) {
+            menuBtn.addEventListener('click', () => {
+                drawer.classList.toggle('open');
+                const icon = menuBtn.querySelector('i');
+                if (drawer.classList.contains('open')) {
+                    icon.classList.remove('fa-bars');
+                    icon.classList.add('fa-times');
+                } else {
+                    icon.classList.remove('fa-times');
+                    icon.classList.add('fa-bars');
                 }
             });
-        });
-
-        // Animate numbers on scroll
-        const animateNumbers = () => {
-            const statNumbers = document.querySelectorAll('.stat-number');
-            statNumbers.forEach(element => {
-                const text = element.textContent;
-                const target = parseInt(text);
-                
-                if (isNaN(target)) return;
-                
-                let current = 0;
-                const increment = target / 50;
-                
-                const updateNumber = () => {
-                    current += increment;
-                    if (current < target) {
-                        element.textContent = Math.floor(current) + '+';
-                        requestAnimationFrame(updateNumber);
-                    } else {
-                        element.textContent = text;
-                    }
-                };
-                
-                const observer = new IntersectionObserver((entries) => {
-                    if (entries[0].isIntersecting) {
-                        updateNumber();
-                        observer.unobserve(element);
-                    }
-                });
-                
-                observer.observe(element);
-            });
-        };
-
-        animateNumbers();
-
-        // Add scroll reveal animation
-        const revealElements = () => {
-            const observer = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) {
-                        entry.target.style.opacity = '1';
-                        entry.target.style.transform = 'translateY(0)';
-                    }
-                });
-            }, {
-                threshold: 0.1
-            });
-
-            document.querySelectorAll('.feature-card, .usecase-card').forEach(card => {
-                card.style.opacity = '0';
-                card.style.transform = 'translateY(20px)';
-                card.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
-                observer.observe(card);
-            });
-        };
-
-        revealElements();
+        }
     </script>
 </body>
 </html>

@@ -1,12 +1,10 @@
 """Admin blueprint: user management, system settings."""
-import os
 import secrets
 import string
 
 from flask import (Blueprint, current_app, flash, g,
                    redirect, render_template, request, url_for)
 from app.auth import current_user, login_required, create_user_via_admin
-from werkzeug.utils import secure_filename
 
 from app.decorators import admin_required, permission_required
 from app.extensions import db
@@ -35,7 +33,11 @@ def users():
     org_id = g.org.id
     # Get all users who have a membership in this org
     memberships = Membership.query.filter_by(organization_id=org_id).all()
-    users_list = [m.profile for m in memberships if m.profile]
+    users_list = []
+    for m in memberships:
+        if m.profile:
+            m.profile.role = m.role
+            users_list.append(m.profile)
     users_list.sort(key=lambda u: (u.full_name or u.email or '').lower())
     return render_template('users.html', users=users_list)
 
@@ -77,6 +79,9 @@ def add_user():
                 role=role
             )
             db.session.add(membership)
+            if form.password.data:
+                from werkzeug.security import generate_password_hash
+                existing_profile.password_hash = generate_password_hash(form.password.data)
             try:
                 db.session.commit()
                 flash(f'User "{existing_profile.full_name or email}" added to your organisation.', 'success')
@@ -88,12 +93,12 @@ def add_user():
                 return render_template('add_user.html', form=form)
 
         # Create the profile and membership for the invited user
-        temp_password = _generate_temp_password()
+        user_password = form.password.data or _generate_temp_password()
 
         try:
             auth_data = create_user_via_admin(
                 email=email,
-                password=temp_password,
+                password=user_password,
                 metadata={'full_name': name}
             )
         except ValueError as e:
@@ -135,9 +140,9 @@ def add_user():
             db.session.add(membership)
             db.session.commit()
 
-            # Send invitation email with temp password
+            # Send invitation email with password
             try:
-                notify_user_invited(email, current_user.full_name, g.org.name)
+                notify_user_invited(email, current_user.full_name, g.org.name, temp_password=user_password)
             except Exception as e:
                 current_app.logger.error(f"Failed to send invite email: {e}")
 
@@ -165,6 +170,9 @@ def add_user():
 @login_required
 @admin_required
 def edit_user(user_id):
+    from wtforms.validators import Optional, Length, EqualTo
+    from werkzeug.security import generate_password_hash
+
     org_id = g.org.id
     # Get the user and verify they have a membership in this org
     membership = Membership.query.filter_by(user_id=user_id, organization_id=org_id).first_or_404()
@@ -179,13 +187,15 @@ def edit_user(user_id):
         form.name.data = user.full_name
         form.role.data = membership.role
     
-    form.password.validators         = []
-    form.confirm_password.validators = []
+    form.password.validators         = [Optional(), Length(min=8)]
+    form.confirm_password.validators = [EqualTo('password', message='Passwords must match')]
     if form.validate_on_submit():
         try:
-            user.full_name  = form.name.data
-            user.email = form.email.data
+            user.full_name  = (form.name.data or '').strip()
+            user.email = (form.email.data or '').strip().lower()
             membership.role = form.role.data
+            if form.password.data:
+                user.password_hash = generate_password_hash(form.password.data)
             db.session.commit()
             flash('User profile updated successfully.', 'success')
             return redirect(url_for('admin.users'))
@@ -295,3 +305,31 @@ def audit_logs():
     logs = AuditLog.query.filter_by(organization_id=g.org.id).order_by(
         AuditLog.created_at.desc()).limit(200).all()
     return render_template('admin/audit_logs.html', logs=logs)
+
+
+# ── Test Email Endpoint (admin only) ─────────────────────────────────────────
+
+@admin_bp.route('/settings/test-email', methods=['POST'])
+@login_required
+@admin_required
+def test_email():
+    """Send a diagnostic test email to verify mail delivery configuration."""
+    from app.services.mailer import send_test_email
+    recipient = (request.form.get('test_email_recipient') or current_user.email or '').strip().lower()
+    
+    if not recipient:
+        flash('Please enter a recipient email address for testing.', 'danger')
+        return redirect(url_for('admin.system_settings'))
+
+    try:
+        success = send_test_email(recipient)
+        if success:
+            flash(f'Test email sent successfully to {recipient}! Please check your inbox.', 'success')
+        else:
+            flash(f'Failed to send test email to {recipient}. Check application logs and mail settings.', 'danger')
+    except Exception as e:
+        current_app.logger.error(f"Test email error: {e}", exc_info=True)
+        flash(f'An error occurred while sending test email: {e}', 'danger')
+
+    return redirect(url_for('admin.system_settings'))
+

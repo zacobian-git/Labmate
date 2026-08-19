@@ -4,10 +4,11 @@ POST /register → creates a profile, membership, organization, and settings.
 import re
 import uuid
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, url_for
 from app.auth import current_user, sign_up
 from app.extensions import db
-from app.models import Organization, Profile, Membership, SystemSettings
+from app.models import Organization, Profile, Membership, SystemSettings, plans, subscription
+from datetime import date
 
 register_bp = Blueprint('register', __name__)
 
@@ -15,7 +16,7 @@ register_bp = Blueprint('register', __name__)
 
 from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, SubmitField
-from wtforms.validators import DataRequired, Email, EqualTo, Length, ValidationError, Regexp
+from wtforms.validators import DataRequired, Email, EqualTo, Length, ValidationError
 
 
 class RegistrationForm(FlaskForm):
@@ -142,9 +143,38 @@ def register():
                 organization_slug=slug,
             ))
 
+            # 5.5 Provision Default Starter Subscription
+            try:
+                starter_plan = plans.query.filter_by(name='Starter').first()
+                if not starter_plan:
+                    starter_plan = plans.query.filter_by(is_active=True).order_by(plans.price.asc()).first()
+                if starter_plan:
+                    db.session.add(subscription(
+                        id=uuid.uuid4(),
+                        user_id=uid,
+                        organization_id=org.id,
+                        plan_id=starter_plan.id,
+                        subscription_id=f'free_{uuid.uuid4().hex}',
+                        status='active',
+                        start_date=date.today(),
+                        end_date=date.max,
+                        next_billing_date=None,
+                    ))
+            except Exception as sub_err:
+                current_app.logger.warning(f"Failed to auto-assign starter plan on registration: {sub_err}")
+
             db.session.commit()
 
-            flash(f'Organisation "{org.name}" created successfully! Please log in.', 'success')
+            # 6. Send Email Verification
+            try:
+                from app.auth import generate_verification_token
+                from app.services.mailer import send_verification_email
+                token = generate_verification_token(str(profile.id))
+                send_verification_email(profile, token)
+            except Exception as mail_err:
+                current_app.logger.warning(f"Failed to dispatch registration verification email: {mail_err}")
+
+            flash(f'Organisation "{org.name}" created successfully! A verification link has been sent to {email}. Please log in.', 'success')
             return redirect(url_for('auth.login'))
 
         except Exception as e:

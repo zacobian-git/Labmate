@@ -42,3 +42,6 @@ PyJWT>=2.8.0
 
 # Razorpay Subscriptions (server-side API and webhook verification)
 razorpay>=1.4.2
+
+# HTML Sanitization (XSS Protection)
+bleach>=6.1.0

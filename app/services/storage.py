@@ -86,12 +86,18 @@ class StorageService:
         """Return a browser-accessible URL for a stored file."""
         if not path or bucket_type not in StorageService.BUCKETS:
             return None
+        if '..' in path or path.startswith('/') or path.startswith('\\'):
+            logger.warning(f'Invalid path traversal attempt: {path}')
+            return None
         return f'/static/uploads/{path}'
 
     @staticmethod
     def download_file(bucket_type: str, path: str) -> Optional[bytes]:
         """Read a file from disk and return its contents."""
         if not path or bucket_type not in StorageService.BUCKETS:
+            return None
+        if '..' in path or path.startswith('/') or path.startswith('\\'):
+            logger.warning(f'Invalid path traversal attempt: {path}')
             return None
 
         full_path = os.path.join(StorageService._base_dir(), path)
@@ -109,6 +115,9 @@ class StorageService:
     def delete_file(bucket_type: str, path: str) -> bool:
         """Delete a file from disk if it exists."""
         if not path or bucket_type not in StorageService.BUCKETS:
+            return False
+        if '..' in path or path.startswith('/') or path.startswith('\\'):
+            logger.warning(f'Invalid path traversal attempt: {path}')
             return False
 
         full_path = os.path.join(StorageService._base_dir(), path)

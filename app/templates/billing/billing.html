@@ -1,6 +1,260 @@
-{% extends 'base.html' %}{% block title %}Billing & Subscription | LABMATE{% endblock %}{% block content %}
-<div class="container py-4"><div class="d-flex justify-content-between align-items-center mb-4"><h1>Billing &amp; Subscription</h1><a class="btn btn-primary" href="{{ url_for('billing.pricing') }}">Upgrade / Change Plan</a></div>
-{% if subscription %}<div class="card shadow-sm mb-4"><div class="card-body"><div class="row g-3"><div class="col-md-4"><small class="text-muted">Current Plan</small><h3>{{ subscription.plan.name if subscription.plan else 'Unknown' }}</h3></div><div class="col-md-3"><small class="text-muted">Status</small><p class="text-capitalize fs-5">{{ subscription.status }}</p></div><div class="col-md-3"><small class="text-muted">Next Billing</small><p class="fs-5">{{ subscription.next_billing_date.strftime('%d %B %Y') if subscription.next_billing_date else '—' }}</p></div><div class="col-md-2 d-flex align-items-end"><button class="btn btn-outline-danger" id="cancel-plan">Cancel</button></div></div></div></div>
-{% else %}<div class="alert alert-info">No subscription found. <a href="{{ url_for('billing.pricing') }}">Choose a plan</a>.</div>{% endif %}
-<h3>Recent payments</h3>{% include 'billing/_payments_table.html' %}</div>
-{% endblock %}{% block extra_js %}<script>const b=document.getElementById('cancel-plan'); if(b)b.onclick=async()=>{if(!confirm('Cancel at the end of the current billing cycle?'))return;const r=await fetch('{{url_for("billing.cancel")}}',{method:'POST',headers:{'X-CSRFToken':document.querySelector('meta[name="csrf-token"]').content,'Accept':'application/json'}});const d=await r.json();alert(d.message||d.error);if(r.ok)location.reload();};</script>{% endblock %}
+{% extends 'base.html' %}
+
+{% block title %}Billing &amp; Subscription — LABMATE{% endblock %}
+
+{% block extra_css %}
+<style>
+  .billing-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+  }
+  .plan-chip-active {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.85rem;
+    background: rgba(16, 185, 129, 0.12);
+    color: #059669;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+  .quota-bar-wrapper {
+    height: 8px;
+    background-color: #f1f5f9;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 0.5rem;
+  }
+  .quota-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.4s ease;
+  }
+  .feature-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.65rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #334155;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  
+  <!-- Header -->
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold text-dark mb-1">Billing &amp; Subscription</h1>
+      <p class="text-muted mb-0">Manage your active laboratory plan, resource quotas, and transaction history.</p>
+    </div>
+    <a class="btn btn-primary px-4 py-2 fw-semibold shadow-sm" href="{{ url_for('billing.pricing') }}">
+      <i class="fas fa-bolt me-1"></i> Upgrade / Change Plan
+    </a>
+  </div>
+
+  <!-- Subscription Status Card -->
+  {% if subscription %}
+  <div class="card billing-card mb-4 border-0">
+    <div class="card-body p-4">
+      <div class="row g-4 align-items-center">
+        <div class="col-md-4">
+          <small class="text-muted text-uppercase fw-bold" style="letter-spacing: 0.05em; font-size: 0.75rem;">Current Active Plan</small>
+          <div class="d-flex align-items-center gap-2 mt-1">
+            <h2 class="h3 fw-bold text-dark mb-0">{{ subscription.plan.name if subscription.plan else 'Starter' }}</h2>
+            <span class="plan-chip-active">
+              <i class="fas fa-check-circle"></i> {{ subscription.status | capitalize }}
+            </span>
+          </div>
+          <p class="text-muted small mt-1 mb-0">
+            {% if subscription.plan and subscription.plan.price > 0 %}
+              ₹{{ "{:,.2f}".format(subscription.plan.price) }} / {{ subscription.plan.billing_period }}
+            {% else %}
+              Free Forever Tier
+            {% endif %}
+          </p>
+        </div>
+
+        <div class="col-md-3">
+          <small class="text-muted text-uppercase fw-bold" style="letter-spacing: 0.05em; font-size: 0.75rem;">Billing Cycle Status</small>
+          <p class="fs-6 fw-bold text-dark mt-1 mb-0 text-capitalize">
+            <i class="fas fa-shield-alt text-primary me-1"></i> {{ subscription.status }}
+          </p>
+          <small class="text-muted">Started on {{ subscription.start_date.strftime('%d %b %Y') if subscription.start_date else 'N/A' }}</small>
+        </div>
+
+        <div class="col-md-3">
+          <small class="text-muted text-uppercase fw-bold" style="letter-spacing: 0.05em; font-size: 0.75rem;">Next Renewal Date</small>
+          <p class="fs-6 fw-bold text-dark mt-1 mb-0">
+            <i class="fas fa-calendar-alt text-info me-1"></i> {{ subscription.next_billing_date.strftime('%d %B %Y') if subscription.next_billing_date else 'No renewal (Active free)' }}
+          </p>
+        </div>
+
+        <div class="col-md-2 text-md-end">
+          {% if subscription.plan and subscription.plan.price > 0 %}
+          <button class="btn btn-outline-danger btn-sm px-3 py-2 fw-semibold" id="cancel-plan">
+            <i class="fas fa-ban me-1"></i> Cancel Plan
+          </button>
+          {% else %}
+          <a class="btn btn-outline-primary btn-sm px-3 py-2 fw-semibold" href="{{ url_for('billing.pricing') }}">
+            <i class="fas fa-arrow-up me-1"></i> Upgrade
+          </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resource Quotas & Usage Grid -->
+  {% if quotas %}
+  <div class="row g-3 mb-4">
+    <!-- Team Members Quota -->
+    <div class="col-md-4">
+      <div class="card billing-card h-100 border-0 p-3">
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="text-muted fw-bold small text-uppercase"><i class="fas fa-users text-primary me-1"></i> Team Seats</span>
+          <span class="badge {% if quotas.can_add_user %}bg-light text-dark{% else %}bg-danger text-white{% endif %}">
+            {{ quotas.current_users }} / {{ quotas.max_users }}
+          </span>
+        </div>
+        <div class="quota-bar-wrapper">
+          {% set user_pct = (quotas.current_users / quotas.max_users * 100) if quotas.max_users else 100 %}
+          <div class="quota-bar-fill {% if user_pct >= 100 %}bg-danger{% elif user_pct > 75 %}bg-warning{% else %}bg-primary{% endif %}" 
+               style="width: {{ [user_pct, 100]|min }}%;"></div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
+          <span>{{ quotas.max_users - quotas.current_users if (quotas.max_users - quotas.current_users) > 0 else 0 }} seats remaining</span>
+          {% if not quotas.can_add_user %}
+          <a href="{{ url_for('billing.pricing') }}" class="text-danger fw-bold">Upgrade</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Inventory Quota -->
+    <div class="col-md-4">
+      <div class="card billing-card h-100 border-0 p-3">
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="text-muted fw-bold small text-uppercase"><i class="fas fa-boxes text-info me-1"></i> Inventory Items</span>
+          <span class="badge bg-light text-dark">
+            {{ quotas.current_items }} / {{ quotas.max_items if quotas.max_items else 'Unlimited' }}
+          </span>
+        </div>
+        <div class="quota-bar-wrapper">
+          {% if quotas.max_items %}
+            {% set item_pct = (quotas.current_items / quotas.max_items * 100) %}
+            <div class="quota-bar-fill {% if item_pct >= 100 %}bg-danger{% elif item_pct > 75 %}bg-warning{% else %}bg-info{% endif %}" 
+                 style="width: {{ [item_pct, 100]|min }}%;"></div>
+          {% else %}
+            <div class="quota-bar-fill bg-success" style="width: 100%;"></div>
+          {% endif %}
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
+          <span>{% if quotas.max_items %}{{ [quotas.max_items - quotas.current_items, 0]|max }} items remaining{% else %}Unlimited capacity{% endif %}</span>
+          {% if quotas.max_items and not quotas.can_add_item %}
+          <a href="{{ url_for('billing.pricing') }}" class="text-danger fw-bold">Upgrade</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Storage Quota -->
+    <div class="col-md-4">
+      <div class="card billing-card h-100 border-0 p-3">
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="text-muted fw-bold small text-uppercase"><i class="fas fa-hdd text-success me-1"></i> Storage Quota</span>
+          <span class="badge bg-light text-dark">
+            {{ quotas.storage_limit_mb }} MB
+          </span>
+        </div>
+        <div class="quota-bar-wrapper">
+          <div class="quota-bar-fill bg-success" style="width: 15%;"></div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
+          <span>Encrypted file &amp; document storage</span>
+          <a href="{{ url_for('billing.pricing') }}" class="text-primary fw-bold">Need more?</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plan Features Included -->
+  {% if quotas.features %}
+  <div class="card billing-card mb-4 border-0 p-4">
+    <h5 class="h6 fw-bold text-dark mb-3"><i class="fas fa-check-double text-primary me-2"></i> Features Enabled on {{ quotas.plan_name }}</h5>
+    <div class="d-flex flex-wrap gap-2">
+      {% for feat in quotas.features %}
+      <span class="feature-pill">
+        <i class="fas fa-check text-success"></i> {{ feat }}
+      </span>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
+
+  {% else %}
+  <div class="alert alert-info border-0 shadow-sm p-4 rounded-4 mb-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div class="d-flex align-items-center gap-3">
+      <div class="p-3 bg-white rounded-circle text-primary shadow-sm">
+        <i class="fas fa-layer-group fa-lg"></i>
+      </div>
+      <div>
+        <h5 class="fw-bold mb-1">No Active Subscription Found</h5>
+        <p class="mb-0 text-muted">Your organization is currently on the default tier. Choose a plan to unlock advanced capacity.</p>
+      </div>
+    </div>
+    <a href="{{ url_for('billing.pricing') }}" class="btn btn-primary fw-bold px-4 py-2">
+      Choose a Plan <i class="fas fa-arrow-right ms-1"></i>
+    </a>
+  </div>
+  {% endif %}
+
+  <!-- Payments History -->
+  <div class="card billing-card border-0 mt-4">
+    <div class="card-body p-4">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h4 class="h5 fw-bold text-dark mb-0"><i class="fas fa-receipt text-primary me-2"></i> Payment History &amp; Invoices</h4>
+      </div>
+      {% include 'billing/_payments_table.html' %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const cancelBtn = document.getElementById('cancel-plan');
+  if (cancelBtn) {
+    cancelBtn.onclick = async () => {
+      if (!confirm('Are you sure you want to cancel the subscription at the end of the current billing cycle?')) {
+        return;
+      }
+      try {
+        const res = await fetch('{{ url_for("billing.cancel") }}', {
+          method: 'POST',
+          headers: {
+            'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content,
+            'Accept': 'application/json'
+          }
+        });
+        const data = await res.json();
+        alert(data.message || data.error);
+        if (res.ok) location.reload();
+      } catch (e) {
+        alert('Failed to cancel plan. Please try again.');
+      }
+    };
+  }
+</script>
+{% endblock %}

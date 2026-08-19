@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="description" content="LABMATE – Laboratory Management System">
     <title>{% block title %}LABMATE{% endblock %}</title>
@@ -43,9 +43,11 @@
             from { opacity: 0; transform: translateY(-10px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        .navbar-nav .dropdown:hover .dropdown-menu {
-            display: block;
-            margin-top: 0;
+        @media (min-width: 992px) {
+            .navbar-nav .dropdown:hover .dropdown-menu {
+                display: block;
+                margin-top: 0;
+            }
         }
         .navbar-nav .dropdown-menu-end {
             right: 0;
@@ -53,8 +55,8 @@
         }
         .navbar-nav .dropdown-menu { margin-top: 0; }
         .profile-avatar-btn {
-            width: 42px;
-            height: 42px;
+            width: 40px;
+            height: 40px;
             border-radius: 50%;
             overflow: hidden;
             display: inline-flex;
@@ -75,14 +77,38 @@
             font-size: 1rem;
             letter-spacing: 0.02em;
         }
+
+        /* ── Mobile Layout Polish ────────────────────────────────────────── */
+        @media (max-width: 991.98px) {
+            .navbar-nav.ms-auto {
+                flex-direction: row;
+                justify-content: flex-start;
+                gap: 1rem;
+                padding-top: 0.75rem;
+                margin-top: 0.5rem;
+                border-top: 1px solid rgba(255,255,255,0.1);
+            }
+            .navbar-nav.ms-auto .dropdown-menu-end {
+                left: 0 !important;
+                right: auto !important;
+            }
+        }
+        @media (max-width: 576px) {
+            .modal-dialog {
+                margin: 0.5rem auto;
+                max-width: calc(100% - 1rem);
+            }
+            .modal-content {
+                border-radius: 16px !important;
+            }
+        }
     </style>
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- Select2 CSS for searchable dropdowns -->
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/@ttskch/select2-bootstrap4-theme@1.5.2/dist/select2-bootstrap4.min.css" rel="stylesheet" />
-</head>
-<body>
+<body class="d-flex flex-column min-vh-100">
     <!-- Page top progress bar -->
     <div id="page-loader" role="progressbar" aria-label="Page loading"></div>
     <!-- Navigation -->
@@ -142,6 +168,9 @@
                             <li><a class="dropdown-item" href="{{ url_for('equipment.index') }}">Machine Roster</a></li>
                             <li><a class="dropdown-item" href="{{ url_for('equipment.add') }}">Register Equipment</a></li>
                         </ul>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('projects.list_projects') }}">Projects</a>
                     </li>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="reportsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -341,33 +370,43 @@
     </script>
 
     <!-- Main Content -->
-    <main class="animate__animated animate__fadeIn" style="animation-duration: 0.3s;">
-    <div class="container-fluid mt-4 mb-5 px-2 px-md-4">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-            <div id="flash-container">
-                {% for category, message in messages %}
-                {% set icons = {'success':'fa-circle-check','danger':'fa-circle-xmark','warning':'fa-triangle-exclamation','info':'fa-circle-info'} %}
-                {% set colors = {'success':'#10b981','danger':'#ef4444','warning':'#f59e0b','info':'#0ea5e9'} %}
-                <div class="alert labmate-alert alert-{{ category }} alert-dismissible fade show mb-2" role="alert">
-                    <i class="fas {{ icons.get(category, 'fa-bell') }}" style="color:{{ colors.get(category,'#64748b') }}; font-size:1.1rem; flex-shrink:0;"></i>
-                    <span>{{ message }}</span>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    <main class="flex-grow-1 animate__animated animate__fadeIn" style="animation-duration: 0.3s;">
+        <div class="container-fluid mt-4 mb-5 px-2 px-md-4">
+            {% if current_user.is_authenticated and not current_user.is_verified and request.endpoint != 'auth.verify_email' %}
+            <div class="alert alert-warning d-flex align-items-center justify-content-between py-2 px-3 mb-3" style="border-radius:10px; font-size:0.88rem; background:#fffbeb; border:1px solid #fde68a; color:#92400e;">
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-shield-halved me-2" style="color:#d97706; font-size:1.1rem;"></i>
+                    <span>Your email address is not verified yet. Please verify your email for full security.</span>
                 </div>
-                {% endfor %}
+                <a href="{{ url_for('auth.resend_verification') }}" class="btn btn-sm btn-outline-warning text-dark ms-3 font-weight-bold" style="white-space:nowrap; border-radius:6px; font-size:0.78rem;">Resend Link</a>
             </div>
             {% endif %}
-        {% endwith %}
 
-        
-        {% block content %}{% endblock %}
-    </div>
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                <div id="flash-container">
+                    {% for category, message in messages %}
+                    {% set icons = {'success':'fa-circle-check','danger':'fa-circle-xmark','warning':'fa-triangle-exclamation','info':'fa-circle-info'} %}
+                    {% set colors = {'success':'#10b981','danger':'#ef4444','warning':'#f59e0b','info':'#0ea5e9'} %}
+                    <div class="alert labmate-alert alert-{{ category }} alert-dismissible fade show mb-2" role="alert">
+                        <i class="fas {{ icons.get(category, 'fa-bell') }}" style="color:{{ colors.get(category,'#64748b') }}; font-size:1.1rem; flex-shrink:0;"></i>
+                        <span>{{ message }}</span>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </main>
 
     <!-- Footer -->
     {% if not hide_navbar %}
-    <footer class="footer mt-auto py-3 bg-light">
+    <footer class="footer mt-auto py-3 bg-white border-top">
         <div class="container-fluid text-center">
-            <span class="text-muted">LABMATE &copy; {{ now.year }}</span>
+            <span class="text-muted small">LABMATE &copy; {{ now.year }} — Laboratory Management System</span>
         </div>
     </footer>
     {% endif %}

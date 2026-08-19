@@ -7,7 +7,6 @@ from flask import request
 from app.auth import current_user
 from sqlalchemy import event
 from sqlalchemy.orm import object_session
-from app.extensions import db
 from app.models import AuditLog, InventoryItem, PurchaseRecord, Bill, StockTransaction, Equipment
 
 # Models to track automatically

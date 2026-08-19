@@ -4,7 +4,6 @@ All models use UUID primary keys and map to the PostgreSQL schema used by the ap
 The app stores profile metadata and membership information directly in the database.
 """
 import uuid as _uuid
-from datetime import datetime
 
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 
@@ -75,7 +74,7 @@ class Profile(RBACMixin, db.Model):
     """User profile stored in PostgreSQL."""
     __tablename__ = 'profiles'
 
-    id = db.Column(PG_UUID(as_uuid=True), primary_key=True)
+    id = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
     full_name = db.Column(db.Text)
     email = db.Column(db.Text, unique=True, index=True)
     password_hash = db.Column(db.Text)
@@ -86,6 +85,8 @@ class Profile(RBACMixin, db.Model):
     bio = db.Column(db.Text)
     # Convenience denormalization for the webtool session context
     org_id     = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('organizations.id'))
+    is_verified = db.Column(db.Boolean, default=False, nullable=False)
+    verified_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
     updated_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
@@ -752,13 +753,22 @@ class SystemSettings(db.Model):
 
 # ── Project ───────────────────────────────────────────────────────────────────
 
+project_assignees = db.Table('project_assignees',
+    db.Column('project_id', PG_UUID(as_uuid=True), db.ForeignKey('projects.id', ondelete='CASCADE'), primary_key=True),
+    db.Column('profile_id', PG_UUID(as_uuid=True), db.ForeignKey('profiles.id', ondelete='CASCADE'), primary_key=True)
+)
+
 class Project(OrgScoped, db.Model):
     __tablename__ = 'projects'
 
     id          = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
     name        = db.Column(db.Text, nullable=False)
     description = db.Column(db.Text)
+    parent_id   = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('projects.id', ondelete='SET NULL'))
     created_at  = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    sub_projects = db.relationship('Project', backref=db.backref('parent', remote_side=[id]))
+    assignees = db.relationship('Profile', secondary=project_assignees, lazy='subquery', backref=db.backref('projects', lazy=True))
 
     def __repr__(self):
         return f'<Project {self.name}>'
@@ -981,3 +991,151 @@ Inventory = InventoryItem
 StockMovement = StockTransaction
 PurchaseOrder = PurchaseRecord
 StorageLocation = Location
+
+
+# ── Kanban Task Management ────────────────────────────────────────────────────
+
+task_assignees = db.Table('task_assignees',
+    db.Column('task_id', PG_UUID(as_uuid=True), db.ForeignKey('tasks.id', ondelete='CASCADE'), primary_key=True),
+    db.Column('profile_id', PG_UUID(as_uuid=True), db.ForeignKey('profiles.id', ondelete='CASCADE'), primary_key=True)
+)
+
+task_tag_map = db.Table('task_tag_map',
+    db.Column('task_id', PG_UUID(as_uuid=True), db.ForeignKey('tasks.id', ondelete='CASCADE'), primary_key=True),
+    db.Column('tag_id', PG_UUID(as_uuid=True), db.ForeignKey('task_tags.id', ondelete='CASCADE'), primary_key=True)
+)
+
+class TaskColumn(OrgScoped, db.Model):
+    __tablename__ = 'task_columns'
+
+    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    project_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('projects.id', ondelete='CASCADE'), nullable=False)
+    name       = db.Column(db.Text, nullable=False)
+    position   = db.Column(db.Integer, default=0)
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    project = db.relationship('Project', backref=db.backref('columns', lazy=True, cascade='all, delete-orphan', order_by='TaskColumn.position'))
+
+    def __repr__(self):
+        return f'<TaskColumn {self.name}>'
+
+class Task(OrgScoped, db.Model):
+    __tablename__ = 'tasks'
+
+    id               = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    project_id       = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('projects.id', ondelete='CASCADE'), nullable=False)
+    column_id        = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('task_columns.id', ondelete='CASCADE'), nullable=False)
+    title            = db.Column(db.Text, nullable=False)
+    description      = db.Column(db.Text)
+    priority         = db.Column(db.Text, default='normal') # low, normal, high, urgent
+    due_date         = db.Column(db.DateTime(timezone=True))
+    start_date       = db.Column(db.DateTime(timezone=True))
+    position         = db.Column(db.Float, nullable=False, default=0.0) # Float for O(1) drag-and-drop
+    created_by       = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id', ondelete='SET NULL'))
+    parent_task_id   = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('tasks.id', ondelete='CASCADE'))
+    
+    # Polymorphic linking to existing models like InventoryItem, Equipment, etc.
+    linked_item_type = db.Column(db.Text)
+    linked_item_id   = db.Column(PG_UUID(as_uuid=True))
+
+    created_at       = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    updated_at       = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), onupdate=db.func.now())
+
+    column = db.relationship('TaskColumn', backref=db.backref('tasks', lazy=True, cascade='all, delete-orphan', order_by='Task.position'))
+    project = db.relationship('Project', backref=db.backref('tasks', lazy=True, cascade='all, delete-orphan'))
+    creator = db.relationship('Profile', foreign_keys=[created_by])
+    parent_task = db.relationship('Task', remote_side=[id], backref=db.backref('subtasks', lazy=True, cascade='all, delete-orphan'))
+    
+    assignees = db.relationship('Profile', secondary=task_assignees, lazy='subquery', backref=db.backref('tasks', lazy=True))
+    tags = db.relationship('TaskTag', secondary=task_tag_map, lazy='subquery', backref=db.backref('tasks', lazy=True))
+
+    def __repr__(self):
+        return f'<Task {self.title}>'
+
+class TaskTag(OrgScoped, db.Model):
+    __tablename__ = 'task_tags'
+
+    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    project_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('projects.id', ondelete='CASCADE'), nullable=False)
+    name       = db.Column(db.Text, nullable=False)
+    color      = db.Column(db.Text, default='#3b82f6') # Default blue
+
+    project = db.relationship('Project', backref=db.backref('tags', lazy=True, cascade='all, delete-orphan'))
+
+class TaskComment(OrgScoped, db.Model):
+    __tablename__ = 'task_comments'
+
+    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    task_id    = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('tasks.id', ondelete='CASCADE'), nullable=False)
+    profile_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id', ondelete='CASCADE'), nullable=False)
+    text       = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    task = db.relationship('Task', backref=db.backref('comments', lazy=True, cascade='all, delete-orphan', order_by='TaskComment.created_at'))
+    author = db.relationship('Profile')
+
+class TaskAttachment(OrgScoped, db.Model):
+    __tablename__ = 'task_attachments'
+
+    id          = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    task_id     = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('tasks.id', ondelete='CASCADE'), nullable=False)
+    file_path   = db.Column(db.Text, nullable=False)
+    file_name   = db.Column(db.Text, nullable=False)
+    uploaded_by = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id', ondelete='SET NULL'))
+    created_at  = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    task = db.relationship('Task', backref=db.backref('attachments', lazy=True, cascade='all, delete-orphan'))
+    uploader = db.relationship('Profile')
+
+    @property
+    def file_url(self):
+        if not self.file_path:
+            return None
+        from app.services.storage import StorageService
+        return StorageService.get_url('task_attachments', self.file_path)
+
+class TaskChecklistItem(OrgScoped, db.Model):
+    __tablename__ = 'task_checklist_items'
+
+    id           = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    task_id      = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('tasks.id', ondelete='CASCADE'), nullable=False)
+    text         = db.Column(db.Text, nullable=False)
+    is_completed = db.Column(db.Boolean, default=False)
+    position     = db.Column(db.Integer, default=0)
+
+    task = db.relationship('Task', backref=db.backref('checklist', lazy=True, cascade='all, delete-orphan', order_by='TaskChecklistItem.position'))
+
+class TaskActivityLog(OrgScoped, db.Model):
+    __tablename__ = 'task_activity_logs'
+
+    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    task_id    = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('tasks.id', ondelete='CASCADE'), nullable=False)
+    profile_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id', ondelete='SET NULL'))
+    action     = db.Column(db.Text, nullable=False) # e.g. "status_changed", "assigned", "created"
+    old_value  = db.Column(db.Text)
+    new_value  = db.Column(db.Text)
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    task = db.relationship('Task', backref=db.backref('activity_logs', lazy=True, cascade='all, delete-orphan', order_by='TaskActivityLog.created_at.desc()'))
+    actor = db.relationship('Profile')
+
+class ProjectCustomField(OrgScoped, db.Model):
+    __tablename__ = 'project_custom_fields'
+
+    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    project_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('projects.id', ondelete='CASCADE'), nullable=False)
+    name       = db.Column(db.Text, nullable=False)
+    field_type = db.Column(db.Text, default='text') # text, number, date, boolean
+
+    project = db.relationship('Project', backref=db.backref('custom_fields', lazy=True, cascade='all, delete-orphan'))
+
+class TaskCustomFieldValue(OrgScoped, db.Model):
+    __tablename__ = 'task_custom_field_values'
+
+    id       = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    task_id  = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('tasks.id', ondelete='CASCADE'), nullable=False)
+    field_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('project_custom_fields.id', ondelete='CASCADE'), nullable=False)
+    value    = db.Column(db.Text)
+
+    task = db.relationship('Task', backref=db.backref('custom_field_values', lazy=True, cascade='all, delete-orphan'))
+    field = db.relationship('ProjectCustomField')

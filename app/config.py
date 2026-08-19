@@ -23,8 +23,16 @@ class Config:
 
     SQLALCHEMY_DATABASE_URI = _db_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    if SQLALCHEMY_DATABASE_URI and "sqlite:///:memory:" in SQLALCHEMY_DATABASE_URI:
+        from sqlalchemy.pool import StaticPool
+        SQLALCHEMY_ENGINE_OPTIONS = {
+            "poolclass": StaticPool,
+            "connect_args": {"check_same_thread": False},
+        }
 
     AUTO_INIT_DB = os.getenv("AUTO_INIT_DB", "true").lower() in {"1", "true", "yes", "on"}
+    WTF_CSRF_ENABLED = os.getenv("WTF_CSRF_ENABLED", "true").lower() in {"1", "true", "yes", "on"}
+    WTF_CSRF_CHECK_DEFAULT = WTF_CSRF_ENABLED
 
     # Render's proxy terminates TLS before the application. These settings
     # keep session cookies secure in production while preserving local HTTP
@@ -33,6 +41,9 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     PREFERRED_URL_SCHEME = "https"
+    
+    from datetime import timedelta
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=12)
 
     # Set UPLOAD_FOLDER to a mounted disk or object-storage adapter path in
     # production. The repository path remains convenient for local use.

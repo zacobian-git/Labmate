@@ -7,7 +7,7 @@ from flask import (Blueprint, current_app, flash, g,
                    redirect, render_template, request, url_for)
 from app.auth import current_user, login_required
 
-from app.decorators import permission_required, roles_required
+from app.decorators import permission_required
 from app.extensions import db
 from app.forms import NewItemRequestForm, PurchaseOrderForm
 from app.models import (Category, InventoryItem, NewItemRequest,

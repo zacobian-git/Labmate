@@ -19,6 +19,7 @@ from app.models import (Category, InventoryItem, NewItemRequest,
                          Project, StockTransaction, Location, Supplier)
 from app.rbac import P
 from app.services.mailer import notify_low_stock
+from app.billing.access import user_can_add_inventory_item
 
 inventory_bp = Blueprint('inventory', __name__, url_prefix='/inventory')
 
@@ -53,6 +54,9 @@ def inventory():
 def add_inventory():
     form = _inventory_form()
     if form.validate_on_submit():
+        if not user_can_add_inventory_item(_oid()):
+            flash('Your organization has reached the inventory limit for your current plan. Please upgrade your subscription to add more items.', 'warning')
+            return redirect(url_for('billing.pricing'))
         # Handle file upload for msds_file
         msds_path = None
         if 'msds_file' in request.files and request.files['msds_file'].filename:

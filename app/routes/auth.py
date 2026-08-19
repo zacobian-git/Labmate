@@ -22,7 +22,7 @@ def _safe_next(next_url: str | None) -> str:
 
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
-@limiter.limit('30 per minute; 100 per hour', error_message='Too many login attempts. Try again later.')
+@limiter.limit('5 per minute; 10 per hour', error_message='Too many login attempts. Try again later.')
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('main.index'))
@@ -153,33 +153,130 @@ def forgot_password():
 @auth_bp.route('/reset-password', methods=['GET', 'POST'])
 def reset_password():
     """
-    User clicks the reset link from email and submits a new password.
-    The app uses the reset token from the form to update the stored password hash.
+    User opens the password reset link from their email and sets a new password.
+    Accepts token via GET ?token=... or POST form token.
     """
+    token = request.args.get('token') or request.form.get('token') or request.form.get('access_token')
+    
+    if not token:
+        flash('Missing password reset token. Please request a new password reset.', 'danger')
+        return redirect(url_for('auth.forgot_password'))
+
+    from app.auth import verify_reset_token
+    email = verify_reset_token(token)
+    if not email:
+        flash('This password reset link is invalid or has expired. Please request a new link.', 'danger')
+        return redirect(url_for('auth.forgot_password'))
+
     form = ResetPasswordForm()
+    if request.method == 'GET':
+        form.token.data = token
+
     if form.validate_on_submit():
         password = form.password.data
-        
-        # Validate password strength
         if len(password) < 8:
             flash('Password must be at least 8 characters.', 'danger')
-            return render_template('auth/reset_password.html', form=form)
-
-        # Get access token from hidden field if sent
-        access_token = request.form.get('access_token')
-        
-        if not access_token:
-            flash('Invalid reset link. Please request a new password reset.', 'danger')
-            return render_template('auth/reset_password.html', form=form)
+            return render_template('auth/reset_password.html', form=form, token=token)
 
         try:
-            if update_user_password(password, access_token):
+            if update_user_password(password, reset_token=token):
                 flash('Your password has been reset successfully. Please log in with your new password.', 'success')
                 return redirect(url_for('auth.login'))
             flash('Could not reset password. Your link may have expired or is invalid.', 'danger')
         except Exception as e:
             from flask import current_app
-            current_app.logger.error(f'Password reset error: {e}')
+            current_app.logger.error(f'Password reset error: {e}', exc_info=True)
             flash('An error occurred while resetting your password. Please try again.', 'danger')
 
-    return render_template('auth/reset_password.html', form=form)
+    return render_template('auth/reset_password.html', form=form, token=token)
+
+
+@auth_bp.route('/verify-email/<token>')
+def verify_email(token: str):
+    """
+    Verify user email from the link sent in the confirmation / invitation email.
+    """
+    from datetime import datetime, timezone
+    from app.auth import verify_verification_token
+    from app.extensions import db
+    from app.models import Profile
+
+    payload = verify_verification_token(token)
+    if not payload:
+        flash('This verification link is invalid or has expired. Please request a new one.', 'danger')
+        return render_template('auth/verify_email.html', success=False, message='Verification link expired or invalid.')
+
+    # payload could be email or UUID string
+    profile = None
+    if '@' in payload:
+        profile = db.session.query(Profile).filter_by(email=payload.strip().lower()).first()
+    else:
+        try:
+            import uuid
+            profile = db.session.get(Profile, uuid.UUID(payload))
+        except (ValueError, TypeError):
+            profile = None
+
+    if not profile:
+        flash('Account not found.', 'danger')
+        return render_template('auth/verify_email.html', success=False, message='Account not found.')
+
+    if profile.is_verified:
+        flash('Your email is already verified. You can log in anytime.', 'info')
+        return render_template('auth/verify_email.html', success=True, already_verified=True, user=profile)
+
+    profile.is_verified = True
+    profile.verified_at = datetime.now(timezone.utc)
+    try:
+        db.session.commit()
+        flash('Your email has been verified successfully! You now have full access to LABMATE.', 'success')
+        return render_template('auth/verify_email.html', success=True, user=profile)
+    except Exception as e:
+        db.session.rollback()
+        from flask import current_app
+        current_app.logger.error(f"Email verification commit error: {e}", exc_info=True)
+        flash('An error occurred while verifying your email. Please try again.', 'danger')
+        return render_template('auth/verify_email.html', success=False, message='Could not update verification status.')
+
+
+@auth_bp.route('/resend-verification', methods=['GET', 'POST'])
+@limiter.limit('3 per minute', error_message='Too many requests. Please wait a moment.')
+def resend_verification():
+    """
+    Resend verification email to the user.
+    """
+    from app.auth import generate_verification_token
+    from app.forms import ResendVerificationForm
+    from app.models import Profile
+    from app.services.mailer import send_verification_email
+
+    form = ResendVerificationForm()
+    
+    # Pre-fill email if user is currently logged in
+    if request.method == 'GET' and current_user.is_authenticated:
+        form.email.data = current_user.email
+
+    if form.validate_on_submit():
+        email = (form.email.data or '').strip().lower()
+        profile = Profile.query.filter_by(email=email).first()
+
+        if profile and not profile.is_verified:
+            try:
+                token = generate_verification_token(str(profile.id))
+                send_verification_email(profile, token)
+                flash(f'A verification email has been sent to {email}. Please check your inbox.', 'success')
+                return redirect(url_for('auth.login'))
+            except Exception as e:
+                from flask import current_app
+                current_app.logger.error(f"Failed to resend verification email: {e}")
+                flash('Could not send verification email. Please try again later.', 'danger')
+        elif profile and profile.is_verified:
+            flash('This email is already verified. Please log in.', 'info')
+            return redirect(url_for('auth.login'))
+        else:
+            # Generic message to prevent enumeration
+            flash(f'If an unverified account exists for {email}, a verification link has been sent.', 'success')
+            return redirect(url_for('auth.login'))
+
+    return render_template('auth/verify_email.html', resend_mode=True, form=form)
+

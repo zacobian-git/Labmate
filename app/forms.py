@@ -24,9 +24,15 @@ class ForgotPasswordForm(FlaskForm):
 
 
 class ResetPasswordForm(FlaskForm):
-    password         = PasswordField('New Password', validators=[DataRequired(), Length(min=8)])
-    confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password')])
+    token            = StringField('Token')
+    password         = PasswordField('New Password', validators=[DataRequired(), Length(min=8, message='Password must be at least 8 characters long')])
+    confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password', message='Passwords must match')])
     submit           = SubmitField('Reset Password')
+
+
+class ResendVerificationForm(FlaskForm):
+    email  = StringField('Email', validators=[DataRequired(), Email()])
+    submit = SubmitField('Resend Verification Email')
 
 
 class UserForm(FlaskForm):

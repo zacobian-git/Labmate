@@ -36,7 +36,6 @@ from typing import Callable
 from flask import abort, flash, redirect, request, url_for
 from app.auth import current_user
 
-from app.rbac import P
 
 
 # ── Internal helper ────────────────────────────────────────────────────────────

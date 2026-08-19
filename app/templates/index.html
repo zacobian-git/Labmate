@@ -217,6 +217,56 @@
 .qa-green  { background:#f0fdf4; color:#15803d; border-color:#bbf7d0; }
 .qa-orange { background:#fff7ed; color:#c2410c; border-color:#fed7aa; }
 .qa-purple { background:#faf5ff; color:#7e22ce; border-color:#e9d5ff; }
+
+/* ── Mobile Optimization ─────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .dash-header {
+    padding: 1.25rem 1.25rem 1.1rem;
+    border-radius: 14px;
+    margin-bottom: 1.25rem;
+  }
+  .dash-header h1 { font-size: 1.35rem; }
+  .dash-header p { font-size: 0.85rem; }
+  .dash-date { font-size: 0.75rem; padding: 0.25rem 0.75rem; }
+  
+  .stat-card {
+    padding: 1rem;
+    border-radius: 14px;
+  }
+  .stat-card .sc-icon {
+    width: 42px;
+    height: 42px;
+    font-size: 1.15rem;
+    border-radius: 10px;
+  }
+  .stat-card .sc-value {
+    font-size: 1.55rem;
+  }
+  .stat-card .sc-label {
+    font-size: 0.68rem;
+  }
+  .stat-card .sc-link {
+    font-size: 0.72rem;
+  }
+
+  .chart-wrap {
+    height: 200px;
+  }
+  .dash-card .dc-header {
+    padding: 0.85rem 1rem;
+  }
+  .dash-card .dc-body {
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .stat-card .d-flex.align-items-center {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 0.6rem !important;
+  }
+}
 </style>
 {% endblock %}
 

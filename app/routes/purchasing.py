@@ -2,13 +2,11 @@
 import json
 import os
 import uuid
-from datetime import date, datetime, timedelta
-from io import BytesIO
+from datetime import datetime, timedelta
 
 from flask import (Blueprint, current_app, flash, g, jsonify,
                    redirect, render_template, request, send_file, url_for)
 from app.auth import current_user, login_required
-from werkzeug.utils import secure_filename
 
 from app.decorators import permission_required, roles_required
 from app.extensions import db

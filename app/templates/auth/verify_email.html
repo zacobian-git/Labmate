@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% set hide_navbar = True %}
+{% block title %}Email Verification — LABMATE{% endblock %}
+
+{% block extra_css %}
+<style>
+  :root {
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --bg-dark: #0f172a;
+    --text-main: #1e293b;
+    --text-muted: #64748b;
+    --border-color: #e2e8f0;
+    --success: #16a34a;
+    --error: #ef4444;
+  }
+
+  * { box-sizing: border-box; }
+  body { 
+    background-color: #f8fafc;
+    background-image: radial-gradient(at 0% 0%, rgba(37, 99, 235, 0.05) 0px, transparent 50%),
+                      radial-gradient(at 100% 100%, rgba(99, 102, 241, 0.05) 0px, transparent 50%);
+    margin: 0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  .auth-wrapper {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+  }
+
+  .auth-card {
+    width: 100%;
+    max-width: 480px;
+    background: #ffffff;
+    border-radius: 1.5rem;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    border: 1px solid var(--border-color);
+    padding: 2.5rem;
+    text-align: center;
+  }
+
+  .status-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 1.5rem;
+    font-size: 1.75rem;
+  }
+  .status-icon.success {
+    background: #dcfce7;
+    color: #16a34a;
+    box-shadow: 0 0 0 8px rgba(22, 163, 74, 0.1);
+  }
+  .status-icon.danger {
+    background: #fee2e2;
+    color: #ef4444;
+    box-shadow: 0 0 0 8px rgba(239, 68, 68, 0.1);
+  }
+  .status-icon.info {
+    background: #e0f2fe;
+    color: #0284c7;
+    box-shadow: 0 0 0 8px rgba(2, 132, 199, 0.1);
+  }
+
+  .auth-title {
+    font-size: 1.65rem;
+    font-weight: 800;
+    color: var(--bg-dark);
+    margin-bottom: 0.5rem;
+    letter-spacing: -0.025em;
+  }
+  .auth-subtitle {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    line-height: 1.5;
+    margin-bottom: 1.75rem;
+  }
+
+  .form-group { margin-bottom: 1.25rem; text-align: left; }
+  .field-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-bottom: 0.5rem;
+    display: block;
+  }
+  .input-wrapper { position: relative; }
+  .input-icon {
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    font-size: 1rem;
+  }
+  .auth-input {
+    width: 100%;
+    padding: 0.75rem 1rem 0.75rem 2.75rem;
+    border: 1.5px solid var(--border-color);
+    border-radius: 0.75rem;
+    font-size: 1rem;
+    color: var(--bg-dark);
+    background: #fcfdfe;
+    transition: all 0.2s;
+    outline: none;
+  }
+  .auth-input:focus {
+    border-color: var(--primary);
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+  }
+
+  .btn-primary {
+    width: 100%;
+    padding: 0.875rem;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 0.75rem;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    transition: all 0.2s;
+  }
+  .btn-primary:hover {
+    background: var(--primary-hover);
+    transform: translateY(-1px);
+    color: #fff;
+  }
+
+  .btn-outline {
+    width: 100%;
+    padding: 0.875rem;
+    background: transparent;
+    color: var(--text-main);
+    border: 1.5px solid var(--border-color);
+    border-radius: 0.75rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    margin-top: 0.75rem;
+    transition: all 0.2s;
+  }
+  .btn-outline:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: var(--bg-dark);
+  }
+
+  .back-link {
+    display: block;
+    text-align: center;
+    margin-top: 1.5rem;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .back-link:hover { color: var(--primary); }
+
+  .alert {
+    padding: 1rem;
+    border-radius: 0.75rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    text-align: left;
+  }
+  .alert-danger { background-color: #fef2f2; color: #991b1b; }
+  .alert-success { background-color: #f0fdf4; color: #166534; }
+  .alert-info { background-color: #f0f9ff; color: #0369a1; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category if category != 'error' else 'danger' }}">
+            <i class="fas fa-{% if category == 'danger' or category == 'error' %}exclamation-circle{% elif category == 'success' %}check-circle{% else %}info-circle{% endif %}"></i>
+            <div>{{ message }}</div>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% if resend_mode %}
+      <!-- Resend Verification Form Mode -->
+      <div class="status-icon info"><i class="fas fa-envelope-open-text"></i></div>
+      <h1 class="auth-title">Resend Verification</h1>
+      <p class="auth-subtitle">Enter your email address to receive a fresh verification link.</p>
+
+      <form method="POST" action="{{ url_for('auth.resend_verification') }}">
+        {{ form.hidden_tag() if form else '' }}
+        
+        <div class="form-group">
+          <label class="field-label" for="email">Email address</label>
+          <div class="input-wrapper">
+            {% if form and form.email %}
+              {{ form.email(id="email", class="auth-input", placeholder="you@example.com", autofocus=true) }}
+            {% else %}
+              <input type="email" id="email" name="email" class="auth-input" placeholder="you@example.com" required autofocus>
+            {% endif %}
+            <i class="fas fa-envelope input-icon"></i>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary">
+          <i class="fas fa-paper-plane me-2"></i>Send Verification Email
+        </button>
+      </form>
+
+    {% elif success %}
+      <!-- Verification Success Mode -->
+      <div class="status-icon success"><i class="fas fa-check"></i></div>
+      <h1 class="auth-title">Email Verified!</h1>
+      <p class="auth-subtitle">
+        {% if already_verified %}
+          Your email address is already verified. You have full access to your laboratory workspace.
+        {% else %}
+          Your email address has been successfully confirmed. You now have full access to all features.
+        {% endif %}
+      </p>
+
+      {% if current_user.is_authenticated %}
+        <a href="{{ url_for('main.index') }}" class="btn-primary">
+          <i class="fas fa-arrow-right me-2"></i>Go to Dashboard
+        </a>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}" class="btn-primary">
+          <i class="fas fa-sign-in-alt me-2"></i>Log In to LABMATE
+        </a>
+      {% endif %}
+
+    {% else %}
+      <!-- Verification Failed / Expired Mode -->
+      <div class="status-icon danger"><i class="fas fa-times-circle"></i></div>
+      <h1 class="auth-title">Verification Failed</h1>
+      <p class="auth-subtitle">
+        {{ message or 'This verification link is invalid, expired, or has already been used.' }}
+      </p>
+
+      <a href="{{ url_for('auth.resend_verification') }}" class="btn-primary">
+        <i class="fas fa-redo me-2"></i>Request New Verification Link
+      </a>
+      
+      <a href="{{ url_for('auth.login') }}" class="btn-outline">
+        Back to Login
+      </a>
+    {% endif %}
+
+    <a href="{{ url_for('auth.login') }}" class="back-link">
+      <i class="fas fa-arrow-left me-1"></i> Back to Login
+    </a>
+  </div>
+</div>
+{% endblock %}

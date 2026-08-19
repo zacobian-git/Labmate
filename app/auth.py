@@ -19,6 +19,52 @@ def _normalize_email(email: str) -> str:
     return (email or '').strip().lower()
 
 
+# ── Token Generation & Verification ──────────────────────────────────────────
+
+def generate_verification_token(email_or_id: str) -> str:
+    """Generate a timed cryptographic token for email verification (valid 24h)."""
+    from flask import current_app
+    from itsdangerous import URLSafeTimedSerializer
+    secret = current_app.config.get('SECRET_KEY', 'labmate-secret-fallback')
+    s = URLSafeTimedSerializer(secret, salt='labmate-verify-email')
+    return s.dumps(str(email_or_id))
+
+
+def verify_verification_token(token: str, max_age: int = 86400) -> str | None:
+    """Verify an email verification token. Return payload (email or id) or None if invalid/expired."""
+    from flask import current_app
+    from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+    secret = current_app.config.get('SECRET_KEY', 'labmate-secret-fallback')
+    s = URLSafeTimedSerializer(secret, salt='labmate-verify-email')
+    try:
+        return s.loads(token, max_age=max_age)
+    except (BadSignature, SignatureExpired, Exception) as e:
+        logger.warning(f"Verification token failed: {e}")
+        return None
+
+
+def generate_reset_token(email: str) -> str:
+    """Generate a timed cryptographic token for password recovery (valid 1h)."""
+    from flask import current_app
+    from itsdangerous import URLSafeTimedSerializer
+    secret = current_app.config.get('SECRET_KEY', 'labmate-secret-fallback')
+    s = URLSafeTimedSerializer(secret, salt='labmate-reset-password')
+    return s.dumps(_normalize_email(email))
+
+
+def verify_reset_token(token: str, max_age: int = 3600) -> str | None:
+    """Verify a password reset token. Return email or None if invalid/expired."""
+    from flask import current_app
+    from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+    secret = current_app.config.get('SECRET_KEY', 'labmate-secret-fallback')
+    s = URLSafeTimedSerializer(secret, salt='labmate-reset-password')
+    try:
+        return s.loads(token, max_age=max_age)
+    except (BadSignature, SignatureExpired, Exception) as e:
+        logger.warning(f"Password reset token failed: {e}")
+        return None
+
+
 # ── Sign in / out ─────────────────────────────────────────────────────────────
 
 def sign_in(email: str, password: str) -> dict | None:
@@ -55,6 +101,7 @@ def sign_up(email: str, password: str, metadata: dict | None = None) -> dict | N
         full_name=(metadata or {}).get('full_name') or email.split('@')[0].title(),
         email=email,
         password_hash=generate_password_hash(password),
+        is_verified=False,
     )
     db.session.add(profile)
     db.session.commit()
@@ -67,29 +114,50 @@ def sign_out() -> None:
 
 
 def reset_password_for_email(email: str) -> bool:
-    """Return True when the account exists so the flow stays simple."""
+    """Generate a password reset token and dispatch an email to the user."""
     from app.extensions import db
     from app.models import Profile
+    from app.services.mailer import send_password_reset_email
 
-    profile = db.session.query(Profile).filter_by(email=_normalize_email(email)).first()
-    return profile is not None
+    norm_email = _normalize_email(email)
+    profile = db.session.query(Profile).filter_by(email=norm_email).first()
+    if not profile:
+        # Return True without action to prevent account enumeration
+        return True
+
+    try:
+        token = generate_reset_token(norm_email)
+        send_password_reset_email(profile, token)
+        return True
+    except Exception as e:
+        logger.error(f"Failed to send reset email for {norm_email}: {e}", exc_info=True)
+        return False
 
 
-def update_user_password(password: str, access_token: str | None = None) -> bool:
-    """Update the password hash for the selected profile."""
+def update_user_password(password: str, reset_token: str | None = None, user_id: str | None = None) -> bool:
+    """Update the password hash for a profile via verified reset token or authenticated session."""
     from app.extensions import db
     from app.models import Profile
 
     profile = None
-    if access_token:
+
+    # 1. Look up via reset token
+    if reset_token:
+        email = verify_reset_token(reset_token)
+        if email:
+            profile = db.session.query(Profile).filter_by(email=email).first()
+
+    # 2. Look up via explicit user_id
+    if not profile and user_id:
         try:
-            profile = db.session.get(Profile, uuid.UUID(access_token))
+            profile = db.session.get(Profile, uuid.UUID(str(user_id)))
         except (ValueError, TypeError):
             profile = None
 
+    # 3. Look up via active session user_id
     if not profile and session.get('user_id'):
         try:
-            profile = db.session.get(Profile, uuid.UUID(session['user_id']))
+            profile = db.session.get(Profile, uuid.UUID(str(session['user_id'])))
         except (ValueError, TypeError):
             profile = None
 
@@ -115,6 +183,7 @@ def create_user_via_admin(email: str, password: str, metadata: dict | None = Non
         full_name=(metadata or {}).get('full_name') or email.split('@')[0].title(),
         email=email,
         password_hash=generate_password_hash(password),
+        is_verified=False,
     )
     db.session.add(profile)
     db.session.commit()
@@ -188,6 +257,8 @@ class _CurrentUserProxy:
             if name == 'is_lab_manager':
                 return False
             if name == 'is_staff_or_above':
+                return False
+            if name == 'is_verified':
                 return False
             if name == 'role_label':
                 return 'Viewer'

@@ -2,10 +2,9 @@
 Super-admin panel — accessible only to users with role='super_admin'.
 Manages organisations across the entire platform.
 """
-import uuid
 from functools import wraps
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, url_for
 from app.auth import current_user, login_required
 
 from app.extensions import db

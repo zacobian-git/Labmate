@@ -5,11 +5,9 @@ Application factory — optimized for security, performance, and reliability.
 import logging
 import os
 import time
-import uuid
 from logging.handlers import RotatingFileHandler
 
 from flask import Flask, g, jsonify, render_template, request
-from app.auth import current_user
 from markupsafe import Markup
 from sqlalchemy import inspect, text
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -18,12 +16,18 @@ from app.config import Config
 from app.extensions import csrf, db, limiter, mail
 
 
-def create_app(config_name: str | None = None) -> Flask:
-    if config_name is None:
-        config_name = os.environ.get('FLASK_ENV', 'development')
+def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
+    if isinstance(config_name_or_dict, dict):
+        config_name = os.environ.get('FLASK_ENV', 'testing')
+        config_dict = config_name_or_dict
+    else:
+        config_name = config_name_or_dict or os.environ.get('FLASK_ENV', 'development')
+        config_dict = None
 
     app = Flask(__name__, static_folder='static', template_folder='templates')
     app.config.from_object(Config)
+    if config_dict:
+        app.config.update(config_dict)
     # Render forwards requests through one trusted reverse proxy. Without
     # this, Flask sees HTTP and may generate insecure URLs/cookies.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
@@ -38,6 +42,12 @@ def create_app(config_name: str | None = None) -> Flask:
     # Exempt JSON API endpoints from CSRF (they use bearer/header token instead)
     csrf.exempt('app.routes.permission_mgmt.get_permissions_api')
     csrf.exempt('app.routes.permission_mgmt.permission_stats')
+    csrf.exempt('app.routes.permission_mgmt.bulk_update_permissions')
+    csrf.exempt('app.routes.permission_mgmt.update_role_permissions')
+    csrf.exempt('app.routes.permission_mgmt.apply_preset')
+    csrf.exempt('app.routes.permission_mgmt.copy_permissions')
+    csrf.exempt('app.routes.permission_mgmt.reset_role_permissions')
+    csrf.exempt('app.routes.permission_mgmt.reset_all_permissions')
     csrf.exempt('billing.razorpay_webhook')
 
     # Initialize Audit Hooks
@@ -67,12 +77,13 @@ def create_app(config_name: str | None = None) -> Flask:
         csp = (
             "default-src 'self'; "
             "script-src 'self' 'unsafe-inline' 'unsafe-eval' "
-            "  cdn.jsdelivr.net code.jquery.com cdnjs.cloudflare.com checkout.razorpay.com; "
+            "  cdn.jsdelivr.net code.jquery.com cdnjs.cloudflare.com https://checkout.razorpay.com; "
             "style-src 'self' 'unsafe-inline' "
             "  cdn.jsdelivr.net cdnjs.cloudflare.com fonts.googleapis.com; "
             "font-src 'self' cdnjs.cloudflare.com fonts.gstatic.com; "
-            "img-src 'self' data: blob:; "
-            "connect-src 'self'; "
+            "img-src 'self' data: blob: https://*.razorpay.com; "
+            "connect-src 'self' https://*.razorpay.com; "
+            "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; "
             "frame-ancestors 'none';"
         )
         h = response.headers
@@ -125,6 +136,8 @@ def create_app(config_name: str | None = None) -> Flask:
     from app.routes.permission_mgmt import perm_mgmt_bp
     from app.routes.storage         import storage_bp
     from app.billing.routes         import billing_bp
+    from app.routes.tasks           import tasks_bp
+    from app.routes.projects        import projects_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
@@ -138,6 +151,8 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(perm_mgmt_bp)
     app.register_blueprint(storage_bp)
     app.register_blueprint(billing_bp)
+    app.register_blueprint(tasks_bp)
+    app.register_blueprint(projects_bp)
 
     # ── Template filters ──────────────────────────────────────────────────────
     @app.template_filter('nl2br')
@@ -380,6 +395,14 @@ def _init_db(app: Flask) -> None:
     except Exception as e:
         app.logger.warning(f'Permission seed skipped: {e}')
 
+    try:
+        from app.billing.seed import seed_plans_to_db
+        p_count = seed_plans_to_db()
+        if p_count:
+            app.logger.info(f'Seeded {p_count} subscription plans')
+    except Exception as e:
+        app.logger.warning(f'Plan seed skipped: {e}')
+
 
 def _ensure_schema_compat_columns(app: Flask) -> None:
     """
@@ -389,6 +412,14 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
     """
     column_specs = {
         'profiles': {
+            'is_verified': {
+                'postgresql': "BOOLEAN NOT NULL DEFAULT TRUE",
+                'default': "BOOLEAN DEFAULT 1",
+            },
+            'verified_at': {
+                'postgresql': "TIMESTAMPTZ",
+                'default': "DATETIME",
+            },
             'created_at': {
                 'postgresql': "TIMESTAMPTZ NOT NULL DEFAULT NOW()",
                 'default': "DATETIME DEFAULT CURRENT_TIMESTAMP",
@@ -450,6 +481,12 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
                 'default': "TEXT",
             },
         },
+        'projects': {
+            'parent_id': {
+                'postgresql': "UUID REFERENCES projects(id) ON DELETE SET NULL",
+                'default': "TEXT",
+            },
+        },
         # Existing billing tables predate Razorpay support. These additive,
         # nullable fields preserve every existing record and make the owner
         # tenant and Razorpay plan mapping explicit.
@@ -491,9 +528,16 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
             ', '.join(added_columns),
         )
 
-    # These indexes are an idempotency guard for Razorpay identifiers. Partial
-    # indexes retain compatibility with legacy rows that did not have IDs.
+    # These indexes & tables ensure complete DB schema compatibility.
     if dialect == 'postgresql':
+        db.session.execute(text(
+            'CREATE TABLE IF NOT EXISTS project_assignees ('
+            '  project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,'
+            '  profile_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,'
+            '  PRIMARY KEY (project_id, profile_id)'
+            ')'))
+        db.session.execute(text(
+            'CREATE INDEX IF NOT EXISTS ix_project_assignees_profile_id ON project_assignees(profile_id)'))
         db.session.execute(text(
             'CREATE UNIQUE INDEX IF NOT EXISTS uq_plans_razorpay_plan_id '
             'ON plans (razorpay_plan_id) WHERE razorpay_plan_id IS NOT NULL'))
@@ -504,6 +548,13 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
             'CREATE UNIQUE INDEX IF NOT EXISTS uq_payments_gateway_id '
             'ON payments (payment_id)'))
         db.session.commit()
+
+    # Seed standard plans if not present
+    try:
+        from app.billing.seed import seed_plans_to_db
+        seed_plans_to_db()
+    except Exception as seed_err:
+        app.logger.warning(f"Could not seed plans during startup: {seed_err}")
 
 
 # ── Required import for 413 handler ──────────────────────────────────────────

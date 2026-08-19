@@ -4,8 +4,6 @@ app/routes/storage.py — API routes for file management.
 from flask import Blueprint, request, jsonify, g
 from app.auth import login_required, current_user
 from app.services.storage import StorageService
-from app.extensions import db
-from app.models import Profile, Organization, InventoryItem, Bill
 from app.billing.access import user_can_upload
 
 storage_bp = Blueprint('storage', __name__, url_prefix='/api/storage')

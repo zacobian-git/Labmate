@@ -1,16 +1,14 @@
 """Main blueprint: dashboard, profile, notifications, health check."""
-import os
-import uuid
 from datetime import date, datetime, timedelta, timezone
 
+import bleach
 from flask import (Blueprint, current_app, flash, g, jsonify,
                    redirect, render_template, request, url_for)
 from app.auth import current_user, login_required
-from werkzeug.utils import secure_filename
 
 from app.extensions import db
 from app.models import (Bill, Category, InventoryItem, NewItemRequest,
-                         PurchaseRecord, StockTransaction, Profile)
+                         PurchaseRecord, StockTransaction)
 
 main_bp = Blueprint('main', __name__)
 
@@ -66,28 +64,31 @@ def index():
             StockTransaction.created_at.desc()).limit(5):
         action = 'Added' if m.type == 'inbound' else 'Removed'
         performer = m.user.full_name if m.user else 'Unknown'
+        msg = (f"{action} <strong>{m.quantity}</strong> of "
+               f"<strong>{m.item.item_name}</strong> by "
+               f"<strong>{performer}</strong>")
         recent_activity.append({
-            'message': f"{action} <strong>{m.quantity}</strong> of "
-                       f"<strong>{m.item.item_name}</strong> by "
-                       f"<strong>{performer}</strong>",
+            'message': bleach.clean(msg, tags=['strong']),
             'time': m.created_at.strftime('%Y-%m-%d %H:%M')})
     
     for req in NewItemRequest.for_org(org_id).filter(
             NewItemRequest.date_requested >= two_days_ago).order_by(
             NewItemRequest.date_requested.desc()).limit(5):
         requester_name = req.requester_profile.full_name if req.requester_profile else 'Unknown'
+        msg = (f"New item request: <strong>{req.item_name}</strong> "
+               f"by <strong>{requester_name}</strong>")
         recent_activity.append({
-            'message': f"New item request: <strong>{req.item_name}</strong> "
-                       f"by <strong>{requester_name}</strong>",
+            'message': bleach.clean(msg, tags=['strong']),
             'time': req.date_requested.strftime('%Y-%m-%d %H:%M')})
     
     for po in PurchaseRecord.for_org(org_id).filter(
             PurchaseRecord.created_at >= two_days_ago).order_by(
             PurchaseRecord.created_at.desc()).limit(5):
         vendor_name = po.supplier_rel.name if po.supplier_rel else 'Unknown Vendor'
+        msg = (f"Purchase order <strong>#{po.po_number}</strong> "
+               f"created for <strong>{vendor_name}</strong>")
         recent_activity.append({
-            'message': f"Purchase order <strong>#{po.po_number}</strong> "
-                       f"created for <strong>{vendor_name}</strong>",
+            'message': bleach.clean(msg, tags=['strong']),
             'time': po.created_at.strftime('%Y-%m-%d %H:%M')})
     
     recent_activity.sort(key=lambda x: x['time'], reverse=True)

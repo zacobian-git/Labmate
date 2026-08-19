@@ -1,0 +1,801 @@
+{% extends "base.html" %}
+{% block title %}Taskboard — {{ project.name }} — LABMATE{% endblock %}
+
+{% block extra_css %}
+<style>
+/* Modern Taskboard Styles */
+.taskboard-wrapper {
+    display: flex;
+    height: calc(100vh - 120px);
+    margin: -1.5rem;
+    background-color: #f8fafc;
+}
+
+/* Sidebar for Sub-Projects */
+.taskboard-sidebar {
+    width: 280px;
+    background: #ffffff;
+    border-right: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+}
+
+.sidebar-header {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.sidebar-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+.subproject-item {
+    padding: 0.6rem 1rem;
+    border-radius: 8px;
+    color: #475569;
+    font-weight: 500;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    transition: all 0.2s;
+    margin-bottom: 0.25rem;
+}
+.subproject-item:hover {
+    background-color: #f1f5f9;
+    color: #0f172a;
+}
+.subproject-item.active {
+    background-color: #eff6ff;
+    color: #2563eb;
+    font-weight: 600;
+}
+.subproject-icon {
+    font-size: 0.875rem;
+    margin-right: 0.75rem;
+    opacity: 0.7;
+}
+
+/* Main Board Area */
+.taskboard-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.taskboard-header {
+    background: #ffffff;
+    padding: 1.25rem 2rem;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.board-container {
+    flex: 1;
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 1.5rem 2rem;
+    gap: 1.5rem;
+    align-items: flex-start;
+}
+
+/* Kanban Columns */
+.kanban-column {
+    background-color: #f1f5f9;
+    border-radius: 12px;
+    min-width: 320px;
+    max-width: 320px;
+    display: flex;
+    flex-direction: column;
+    max-height: 100%;
+}
+
+.kanban-column-header {
+    padding: 1.25rem;
+    font-weight: 600;
+    color: #0f172a;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.col-badge {
+    background: #e2e8f0;
+    color: #475569;
+    font-size: 0.8rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 12px;
+}
+
+.kanban-column-body {
+    padding: 0 1.25rem;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 100px;
+}
+.kanban-column-body::-webkit-scrollbar {
+    width: 6px;
+}
+.kanban-column-body::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 10px;
+}
+
+/* Task Cards */
+.kanban-card {
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+    border: 1px solid rgba(0,0,0,0.04);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    border-top: 4px solid transparent;
+    cursor: grab;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.kanban-card:active {
+    cursor: grabbing;
+}
+.kanban-card:hover {
+    box-shadow: 0 10px 15px -3px rgba(0,0,0,0.08), 0 4px 6px -2px rgba(0,0,0,0.04);
+    transform: translateY(-2px);
+}
+
+.kanban-card.priority-low { border-top-color: #cbd5e1; }
+.kanban-card.priority-normal { border-top-color: #3b82f6; }
+.kanban-card.priority-high { border-top-color: #f59e0b; }
+.kanban-card.priority-urgent { border-top-color: #ef4444; }
+
+.kanban-card-title {
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin-bottom: 0.75rem;
+    color: #1e293b;
+    line-height: 1.4;
+}
+
+.kanban-card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #f1f5f9;
+}
+
+.priority-badge {
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+}
+.bg-priority-low { background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; }
+.bg-priority-normal { background: #eff6ff; color: #3b82f6; border: 1px solid #bfdbfe; }
+.bg-priority-high { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; }
+.bg-priority-urgent { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+
+/* Buttons */
+.add-card-btn {
+    padding: 1rem 1.25rem;
+    color: #64748b;
+    cursor: pointer;
+    font-weight: 500;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+}
+.add-card-btn:hover {
+    background-color: #e2e8f0;
+    color: #0f172a;
+}
+
+.add-column-btn {
+    min-width: 320px;
+    background-color: rgba(241, 245, 249, 0.5);
+    border: 2px dashed #cbd5e1;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 60px;
+    color: #64748b;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.add-column-btn:hover {
+    background-color: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.ghost-card {
+    opacity: 0.3;
+    background-color: #e2e8f0;
+    border: 2px dashed #94a3b8;
+}
+
+.brand-gradient {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+/* ── Mobile Taskboard Responsive Optimization ────────────────────────────── */
+@media (max-width: 991.98px) {
+    .taskboard-wrapper {
+        flex-direction: column;
+        height: auto;
+        min-height: calc(100vh - 120px);
+        margin: -0.75rem;
+    }
+    .taskboard-sidebar {
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .sidebar-header {
+        padding: 0.85rem 1.25rem;
+    }
+    .sidebar-content {
+        max-height: 180px;
+        padding: 0.75rem 1rem;
+    }
+    .taskboard-header {
+        padding: 1rem 1.25rem;
+        flex-direction: column;
+        align-items: flex-start !important;
+        gap: 0.75rem;
+    }
+    .taskboard-header > div:last-child {
+        width: 100%;
+        display: flex;
+        gap: 0.5rem;
+    }
+    .taskboard-header > div:last-child .btn {
+        flex: 1;
+        font-size: 0.85rem;
+    }
+    .board-container {
+        padding: 1rem;
+        gap: 1rem;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+    }
+    .kanban-column {
+        min-width: calc(100vw - 2.5rem);
+        max-width: calc(100vw - 2.5rem);
+        scroll-snap-align: center;
+    }
+    .add-column-btn {
+        min-width: calc(100vw - 2.5rem);
+        scroll-snap-align: center;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="taskboard-wrapper">
+    
+    <!-- Sidebar -->
+    <div class="taskboard-sidebar shadow-sm">
+        <div class="sidebar-header d-flex justify-content-between align-items-center">
+            <h6 class="text-uppercase fw-bold text-secondary mb-0" style="letter-spacing: 0.5px; font-size: 0.75rem;">Project Hierarchy</h6>
+        </div>
+        <div class="sidebar-content">
+            
+            {% if project.parent_id %}
+            <div class="mb-3">
+                <div class="text-xs fw-bold text-muted text-uppercase mb-2 ms-2" style="font-size:0.75rem">Parent Project</div>
+                <a href="{{ url_for('tasks.board_view', project_id=project.parent_id) }}" class="subproject-item">
+                    <i class="fas fa-level-up-alt subproject-icon"></i>
+                    {{ project.parent.name }}
+                </a>
+            </div>
+            {% endif %}
+
+            <div class="text-xs fw-bold text-muted text-uppercase mb-2 ms-2" style="font-size:0.75rem">Current Project</div>
+            <a href="#" class="subproject-item active">
+                <i class="fas fa-folder-open subproject-icon"></i>
+                {{ project.name }}
+            </a>
+            
+            <div class="mt-4 mb-2 d-flex justify-content-between align-items-center ms-2 me-1">
+                <div class="text-xs fw-bold text-muted text-uppercase" style="font-size:0.75rem">Sub-Projects</div>
+                <button class="btn btn-sm btn-link text-primary p-0 text-decoration-none" data-bs-toggle="modal" data-bs-target="#createSubProjectModal">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+            
+            <div class="subprojects-list">
+                {% set visible_subs = [] %}
+                {% for sub in project.sub_projects %}
+                    {% if current_user.role in ['admin', 'super_admin', 'lab_manager'] or current_user.id in sub.assignees|map(attribute='id')|list %}
+                        {% if visible_subs.append(sub) %}{% endif %}
+                        <a href="{{ url_for('tasks.board_view', project_id=sub.id) }}" class="subproject-item">
+                            <i class="fas fa-folder subproject-icon"></i>
+                            {{ sub.name }}
+                        </a>
+                    {% endif %}
+                {% endfor %}
+                {% if not visible_subs %}
+                <div class="text-muted small ms-2 fst-italic">No sub-projects</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Board -->
+    <div class="taskboard-main">
+        <div class="taskboard-header">
+            <div>
+                <h3 class="fw-bold mb-1 brand-gradient">{{ project.name }}</h3>
+                <p class="text-muted mb-0 small"><i class="fas fa-columns me-1"></i> Taskboard</p>
+            </div>
+            <div>
+                <button class="btn btn-primary rounded-pill px-3 shadow-sm border me-2" onclick='openEditProjectModal("{{ project.id }}", {{ project.name|tojson }}, {{ (project.description or "")|tojson }}, {{ project.assignees|map(attribute="id")|map("string")|list|tojson }})'>
+                    <i class="fas fa-edit me-1"></i> Edit Project
+                </button>
+                <a href="{{ url_for('projects.list_projects') }}" class="btn btn-light rounded-pill px-3 shadow-sm border">
+                    <i class="fas fa-arrow-left me-1"></i> All Projects
+                </a>
+            </div>
+        </div>
+
+        <div class="board-container" id="boardContainer">
+            <!-- Columns rendered here via JS -->
+            <div class="d-flex align-items-center justify-content-center w-100 text-muted">
+                <i class="fas fa-circle-notch fa-spin me-2"></i> Loading Taskboard...
+            </div>
+        </div>
+    </div>
+</div>
+
+{% include 'projects/_task_modal.html' %}
+{% include 'projects/_project_edit_modal.html' %}
+
+<!-- New Column Modal -->
+<div class="modal fade" id="newColumnModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg rounded-4">
+      <div class="modal-header border-bottom-0">
+        <h5 class="modal-title fw-bold">New Column</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-0">
+        <input type="text" id="newColumnName" class="form-control form-control-lg bg-light border-0" placeholder="e.g., In Progress">
+      </div>
+      <div class="modal-footer border-top-0 pt-0">
+        <button type="button" class="btn btn-primary rounded-pill px-4 w-100" onclick="createColumn()">Save Column</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- New Task Modal -->
+<div class="modal fade" id="newTaskModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg rounded-4">
+      <div class="modal-header border-bottom-0 pb-0">
+        <h5 class="modal-title fw-bold">New Task</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body py-4">
+        <input type="hidden" id="newTaskColumnId">
+        <div class="mb-4">
+            <label class="form-label fw-medium text-secondary">Task Title</label>
+            <input type="text" id="newTaskTitle" class="form-control form-control-lg bg-light border-0" placeholder="e.g. Prep DNA samples">
+        </div>
+        <div class="mb-3">
+            <label class="form-label fw-medium text-secondary">Priority</label>
+            <select id="newTaskPriority" class="form-select form-select-lg bg-light border-0">
+                <option value="low">Low</option>
+                <option value="normal" selected>Normal</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+            </select>
+        </div>
+      </div>
+      <div class="modal-footer border-top-0 pt-0 pb-4 px-4">
+        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary rounded-pill px-4" onclick="createTask()">Create Task</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create Sub-Project Modal -->
+<div class="modal fade" id="createSubProjectModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg rounded-4">
+      <div class="modal-header border-bottom-0 pb-0">
+        <h5 class="modal-title fw-bold">Create Sub-Project</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form action="{{ url_for('projects.create_project') }}" method="POST">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="parent_id" value="{{ project.id }}">
+          <div class="modal-body py-4">
+            <div class="mb-3">
+                <label class="form-label fw-medium text-secondary">Sub-Project Name</label>
+                <input type="text" class="form-control form-control-lg bg-light border-0" name="name" placeholder="e.g. Phase 1" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-medium text-secondary">Description (Optional)</label>
+                <textarea class="form-control bg-light border-0" name="description" rows="2" placeholder="What is this sub-project about?"></textarea>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-medium text-secondary">
+                    <i class="fas fa-user-plus me-1 text-primary"></i> Assign Members (Optional)
+                </label>
+                <select class="form-select bg-light border-0" name="assignee_ids" multiple size="3">
+                    {% for user in users %}
+                    <option value="{{ user.id }}">{{ user.full_name or user.email }} — ({{ (user.role or 'Member')|replace('_', ' ')|title }})</option>
+                    {% else %}
+                    <option disabled>No existing users found</option>
+                    {% endfor %}
+                </select>
+                <div class="form-text mt-1 text-muted">Leave empty to automatically inherit parent project assignees.</div>
+            </div>
+          </div>
+          <div class="modal-footer border-top-0 pt-0 pb-4 px-4">
+            <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary rounded-pill px-4">Create Sub-Project</button>
+          </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- SortableJS -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+
+<script>
+const projectId = "{{ project.id }}";
+let boardData = { columns: [], tasks: [] };
+
+async function loadBoard() {
+    try {
+        const response = await fetch(`/projects/${projectId}/tasks/api/board-data`);
+        if(!response.ok) throw new Error('Failed to fetch board data');
+        boardData = await response.json();
+        renderBoard();
+    } catch(err) {
+        console.error(err);
+        document.getElementById('boardContainer').innerHTML = '<div class="alert alert-danger m-4">Could not load taskboard.</div>';
+    }
+}
+
+function renderBoard() {
+    const container = document.getElementById('boardContainer');
+    container.innerHTML = '';
+    
+    // Sort columns by position
+    boardData.columns.sort((a,b) => a.position - b.position);
+    
+    boardData.columns.forEach(col => {
+        const colDiv = document.createElement('div');
+        colDiv.className = 'kanban-column';
+        
+        const tasksForCol = boardData.tasks.filter(t => t.column_id === col.id);
+        
+        colDiv.innerHTML = `
+            <div class="kanban-column-header d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="fw-bold">${col.name}</span>
+                    <span class="col-badge ms-2">${tasksForCol.length}</span>
+                </div>
+                <button class="btn btn-sm text-secondary p-0" onclick="deleteColumn('${col.id}')" title="Delete Column">
+                    <i class="fas fa-trash-alt" style="font-size: 0.85rem;"></i>
+                </button>
+            </div>
+            <div class="kanban-column-body" data-column-id="${col.id}" id="col-${col.id}">
+            </div>
+            <div class="add-card-btn" onclick="openNewTaskModal('${col.id}')">
+                <i class="fas fa-plus me-1"></i> Add Task
+            </div>
+        `;
+        container.appendChild(colDiv);
+        
+        // Render tasks for this column
+        const tasksDiv = colDiv.querySelector('.kanban-column-body');
+        const colTasks = tasksForCol.sort((a,b) => a.position - b.position);
+            
+        colTasks.forEach(task => {
+            const card = document.createElement('div');
+            card.className = `kanban-card priority-${task.priority}`;
+            card.dataset.taskId = task.id;
+            card.dataset.position = task.position;
+            
+            const dateStr = task.due_date ? new Date(task.due_date).toLocaleDateString(undefined, {month:'short', day:'numeric'}) : '';
+            
+            let assigneesHtml = '';
+            if (task.assignees && task.assignees.length > 0) {
+                assigneesHtml = '<div class="d-flex gap-1 align-items-center mt-2">';
+                task.assignees.forEach(a => {
+                    assigneesHtml += `<span class="badge bg-light text-dark border rounded-pill" title="${a.name}"><i class="fas fa-user-circle text-secondary me-1"></i>${a.name.split(' ')[0]}</span>`;
+                });
+                assigneesHtml += '</div>';
+            }
+            
+            card.innerHTML = `
+                <div class="kanban-card-title">${task.title}</div>
+                ${assigneesHtml}
+                <div class="kanban-card-footer">
+                    <span class="priority-badge bg-priority-${task.priority}">
+                        ${task.priority}
+                    </span>
+                    ${dateStr ? `<span><i class="far fa-clock"></i> ${dateStr}</span>` : ''}
+                </div>
+            `;
+            card.onclick = () => openTaskDetails(task.id);
+            tasksDiv.appendChild(card);
+        });
+        
+        // Initialize Sortable for this column
+        new Sortable(tasksDiv, {
+            group: 'kanban', 
+            animation: 250,
+            ghostClass: 'ghost-card',
+            easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+            onEnd: handleTaskDrop
+        });
+    });
+    
+    // Add "New Column" button
+    const addColBtn = document.createElement('div');
+    addColBtn.className = 'add-column-btn';
+    addColBtn.innerHTML = '<i class="fas fa-plus me-2"></i> Add Column';
+    addColBtn.onclick = () => new bootstrap.Modal(document.getElementById('newColumnModal')).show();
+    container.appendChild(addColBtn);
+}
+
+async function handleTaskDrop(evt) {
+    const taskId = evt.item.dataset.taskId;
+    const newColumnId = evt.to.dataset.columnId;
+    const oldColumnId = evt.from.dataset.columnId;
+    
+    // Compute new position
+    const items = Array.from(evt.to.children);
+    const newIndex = items.indexOf(evt.item);
+    
+    let prevPos = 0.0;
+    let nextPos = 0.0;
+    
+    if (newIndex > 0) {
+        prevPos = parseFloat(items[newIndex - 1].dataset.position);
+    }
+    
+    if (newIndex < items.length - 1) {
+        nextPos = parseFloat(items[newIndex + 1].dataset.position);
+    } else {
+        nextPos = prevPos + 65536.0; 
+    }
+    
+    const newPos = (prevPos + nextPos) / 2.0;
+    
+    evt.item.dataset.position = newPos;
+    
+    try {
+        const res = await fetch(`/projects/${projectId}/tasks/api/tasks/${taskId}/move`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({
+                column_id: newColumnId,
+                position: newPos
+            })
+        });
+        
+        if (!res.ok) throw new Error('Update failed');
+        const data = await res.json();
+        
+        const task = boardData.tasks.find(t => t.id === taskId);
+        task.column_id = newColumnId;
+        task.position = data.new_position;
+        
+        renderBoard();
+        
+    } catch(err) {
+        console.error(err);
+        alert('Failed to move task. Reverting...');
+        loadBoard(); 
+    }
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+function openNewTaskModal(columnId) {
+    document.getElementById('newTaskColumnId').value = columnId;
+    document.getElementById('newTaskTitle').value = '';
+    new bootstrap.Modal(document.getElementById('newTaskModal')).show();
+}
+
+async function createTask() {
+    const title = document.getElementById('newTaskTitle').value;
+    const colId = document.getElementById('newTaskColumnId').value;
+    const priority = document.getElementById('newTaskPriority').value;
+    
+    if(!title) return;
+    
+    const colTasks = boardData.tasks.filter(t => t.column_id === colId);
+    let maxPos = 0;
+    if (colTasks.length > 0) {
+        maxPos = Math.max(...colTasks.map(t => t.position));
+    }
+    const newPos = maxPos + 65536.0;
+    
+    try {
+        const res = await fetch(`/projects/${projectId}/tasks/api/tasks`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({
+                column_id: colId,
+                title: title,
+                priority: priority,
+                position: newPos
+            })
+        });
+        
+        if (!res.ok) throw new Error('Create failed');
+        
+        bootstrap.Modal.getInstance(document.getElementById('newTaskModal')).hide();
+        loadBoard(); 
+        
+    } catch(err) {
+        console.error(err);
+        alert('Failed to create task');
+    }
+}
+
+async function createColumn() {
+    const name = document.getElementById('newColumnName').value;
+    if(!name) return;
+    
+    let maxPos = 0;
+    if (boardData.columns.length > 0) {
+        maxPos = Math.max(...boardData.columns.map(c => c.position));
+    }
+    const newPos = maxPos + 10;
+    
+    try {
+        const res = await fetch(`/projects/${projectId}/tasks/api/columns`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({
+                name: name,
+                position: newPos
+            })
+        });
+        
+        if (!res.ok) throw new Error('Create failed');
+        
+        bootstrap.Modal.getInstance(document.getElementById('newColumnModal')).hide();
+        loadBoard();
+        
+    } catch(err) {
+        console.error(err);
+        alert('Failed to create column');
+    }
+}
+
+async function deleteColumn(colId) {
+    if(!confirm("Are you sure you want to delete this column and all its tasks?")) return;
+    
+    try {
+        const res = await fetch(`/projects/${projectId}/tasks/api/columns/${colId}`, {
+            method: 'DELETE',
+            headers: { 'X-CSRFToken': getCookie('csrftoken') }
+        });
+        
+        if (!res.ok) throw new Error('Delete failed');
+        loadBoard();
+    } catch(err) {
+        console.error(err);
+        alert('Failed to delete column');
+    }
+}
+
+function openTaskDetails(taskId) {
+    const task = boardData.tasks.find(t => t.id === taskId);
+    if (!task) return;
+    
+    document.getElementById('editTaskId').value = task.id;
+    document.getElementById('editTaskTitle').value = task.title;
+    document.getElementById('editTaskDescription').value = task.description || '';
+    document.getElementById('editTaskPriority').value = task.priority || 'normal';
+    
+    if(task.due_date) {
+        document.getElementById('editTaskDueDate').value = task.due_date.split('T')[0];
+    } else {
+        document.getElementById('editTaskDueDate').value = '';
+    }
+    
+    const select = document.getElementById('editTaskAssignees');
+    if (select) {
+        const assignees = task.assignees || [];
+        for (let i = 0; i < select.options.length; i++) {
+            select.options[i].selected = assignees.some(a => a.id === select.options[i].value);
+        }
+    }
+    
+    new bootstrap.Modal(document.getElementById('taskDetailModal')).show();
+}
+
+document.getElementById('editTaskForm')?.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const taskId = document.getElementById('editTaskId').value;
+    const title = document.getElementById('editTaskTitle').value;
+    const description = document.getElementById('editTaskDescription').value;
+    const priority = document.getElementById('editTaskPriority').value;
+    const dueDate = document.getElementById('editTaskDueDate').value || null;
+    
+    const select = document.getElementById('editTaskAssignees');
+    const assignee_ids = Array.from(select.selectedOptions).map(opt => opt.value);
+    
+    try {
+        const res = await fetch(`/projects/${projectId}/tasks/api/tasks/${taskId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, description, priority, due_date: dueDate, assignee_ids })
+        });
+        if(res.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('taskDetailModal')).hide();
+            loadBoard();
+        } else alert('Failed to update task');
+    } catch(err) { console.error(err); }
+});
+
+async function deleteTask() {
+    const taskId = document.getElementById('editTaskId').value;
+    if(!confirm('Are you sure you want to delete this task?')) return;
+    
+    try {
+        const res = await fetch(`/projects/${projectId}/tasks/api/tasks/${taskId}`, {
+            method: 'DELETE'
+        });
+        if(res.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('taskDetailModal')).hide();
+            loadBoard();
+        } else alert('Failed to delete task');
+    } catch(err) { console.error(err); }
+}
+
+document.addEventListener('DOMContentLoaded', loadBoard);
+</script>
+{% endblock %}

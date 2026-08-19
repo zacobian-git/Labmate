@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Task List — {{ project.name }} — LABMATE{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="h3 mb-0">{{ project.name }} <span class="text-muted fs-5 fw-normal ms-2">Task List</span></h2>
+    <div class="btn-group">
+        <a href="{{ url_for('tasks.board_view', project_id=project.id) }}" class="btn btn-outline-primary"><i class="fas fa-columns me-1"></i> Board</a>
+        <a href="#" class="btn btn-primary active"><i class="fas fa-list me-1"></i> List</a>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-body text-center py-5">
+        <i class="fas fa-list-ul text-muted fs-1 mb-3"></i>
+        <h5 class="text-muted">List View is under construction</h5>
+        <p class="text-muted">Switch back to the <a href="{{ url_for('tasks.board_view', project_id=project.id) }}">Taskboard</a> for now.</p>
+    </div>
+</div>
+{% endblock %}
