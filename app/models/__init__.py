@@ -388,6 +388,13 @@ class StockTransaction(OrgScoped, db.Model):
             return db.session.get(Profile, self.approved_by_id)
         return None
 
+    @approved_by.setter
+    def approved_by(self, value):
+        if hasattr(value, 'id'):
+            self.approved_by_id = value.id
+        else:
+            self.approved_by_id = value
+
 
 # ── NewItemRequest ────────────────────────────────────────────────────────────
 
@@ -651,6 +658,7 @@ class Bill(OrgScoped, db.Model):
         return StorageService.get_url('bills', self.file_path)
     payment_method     = db.Column(db.Text)
     payment_date       = db.Column(db.Date)
+    amount_paid        = db.Column(db.Numeric, default=0)
     notes              = db.Column(db.Text)
     created_at         = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
@@ -700,6 +708,7 @@ class SystemSettings(db.Model):
     require_new_item_approval          = db.Column(db.Boolean, default=True)
     notify_admins_on_new_request       = db.Column(db.Boolean, default=True)
     notify_requesters_on_status_change = db.Column(db.Boolean, default=True)
+    enable_push_notifications          = db.Column(db.Boolean, default=True)
     organization_slug                  = db.Column(db.Text)
     organization_logo                  = db.Column(db.Text)
     

@@ -190,6 +190,7 @@ class BillForm(FlaskForm):
         ('partial', 'Partial'), 
         ('paid', 'Paid')
     ], default='pending')
+    amount_paid    = FloatField('Amount Paid', default=0, validators=[Optional()])
     payment_method = StringField('Payment Method')
     payment_date   = DateField('Payment Date', format='%Y-%m-%d', validators=[Optional()])
     notes          = TextAreaField('Notes')

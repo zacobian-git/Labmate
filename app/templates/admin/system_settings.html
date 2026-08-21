@@ -47,15 +47,12 @@
                                    {% if settings.notify_requesters_on_status_change %}checked{% endif %}>
                             <label class="form-check-label" for="notify_requesters_on_status_change">Notify requesters when their request status changes</label>
                         </div>
-
-                        <hr class="my-4">
-                        <h6 class="text-primary font-weight-bold mb-2"><i class="fas fa-paper-plane mr-2"></i>Email Delivery Diagnostic</h6>
-                        <p class="text-muted small mb-3">Send a test message to verify your Resend API / SMTP configuration.</p>
-                        <div class="input-group mb-2" style="max-width: 480px;">
-                            <input type="email" class="form-control" form="testEmailForm" name="test_email_recipient" value="{{ current_user.email or '' }}" placeholder="recipient@example.com">
-                            <button class="btn btn-outline-primary" type="submit" form="testEmailForm">
-                                <i class="fas fa-paper-plane mr-1"></i> Send Test Email
-                            </button>
+                        
+                        <div class="form-group form-check mb-3">
+                            <input type="checkbox" class="form-check-input" id="enable_push_notifications" name="enable_push_notifications" 
+                                   {% if settings.enable_push_notifications is not defined or settings.enable_push_notifications %}checked{% endif %}>
+                            <label class="form-check-label" for="enable_push_notifications">Enable real-time push notifications</label>
+                            <small class="form-text text-muted d-block">Stream live alerts and badge updates directly to active browsers</small>
                         </div>
                     </div>
                     
@@ -159,9 +156,6 @@
                 <div class="mt-4">
                     <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Settings</button>
                 </div>
-            </form>
-            <form id="testEmailForm" method="POST" action="{{ url_for('admin.test_email') }}" style="display:none;">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             </form>
         </div>
     </div>

@@ -121,7 +121,7 @@
                 <h5 class="card-title mb-0">Movement History</h5>
             </div>
             <div class="card-body">
-                {% if item.stock_movements %}
+                {% if item.stock_transactions %}
                 <div class="table-responsive">
                     <table class="table table-hover">
                         <thead>
@@ -135,7 +135,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            {% for movement in item.stock_movements %}
+                            {% for movement in item.stock_transactions %}
                             <tr>
                                 <td>{{ movement.date.strftime('%Y-%m-%d %H:%M') }}</td>
                                 <td>

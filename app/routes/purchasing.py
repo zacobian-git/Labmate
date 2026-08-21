@@ -197,7 +197,9 @@ def create_purchase_order(vendor_id=None):
             update_requests_on_po_submit(po.id)
             
             from app.services.mailer import notify_po_sent
+            from app.services.notifications import push_po_sent
             notify_po_sent(po)
+            push_po_sent(po)
             flash(f'Purchase order {po.po_number} saved and sent. Admins have been notified.', 'success')
         else:
             flash('Purchase order saved as draft.', 'success')
@@ -308,7 +310,9 @@ def send_purchase_order(po_id):
     
     # Email the admin(s)
     from app.services.mailer import notify_po_sent
+    from app.services.notifications import push_po_sent
     notify_po_sent(po)
+    push_po_sent(po)
     flash(f'Purchase order {po.po_number} has been sent and admins notified.', 'success')
     return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
 
@@ -355,16 +359,28 @@ def mark_po_received(po_id):
 
 
 @purchasing_bp.route('/purchase-orders/api')
+@purchasing_bp.route('/get_purchase_orders')
 @login_required
 def get_purchase_orders_api():
     org_id = _oid()
-    vendor_id = request.args.get('vendor_id')
+    vendor_id = request.args.get('vendor_id') or request.args.get('supplier_id')
     if not vendor_id:
         return jsonify([])
-    pos = PurchaseRecord.for_org(org_id).filter_by(supplier_id=uuid.UUID(vendor_id)).order_by(
+    try:
+        v_uuid = uuid.UUID(vendor_id)
+    except (ValueError, TypeError):
+        return jsonify([])
+    pos = PurchaseRecord.for_org(org_id).filter_by(supplier_id=v_uuid).order_by(
         PurchaseRecord.created_at.desc()).all()
-    return jsonify([{'id': str(po.id), 'po_number': po.po_number,
-                     'date': po.created_at.strftime('%Y-%m-%d')} for po in pos])
+    return jsonify([{
+        'id': str(po.id),
+        'po_number': po.po_number,
+        'date': po.created_at.strftime('%Y-%m-%d'),
+        'subtotal': float(po.subtotal or 0),
+        'tax': float(po.tax or 0),
+        'shipping': float(po.shipping or 0),
+        'total': float(po.total or po.total_amount or 0)
+    } for po in pos])
 
 
 # ── Bills ─────────────────────────────────────────────────────────────────────
@@ -374,25 +390,39 @@ def get_purchase_orders_api():
 def bills():
     org_id = _oid()
     all_bills = Bill.for_org(org_id).order_by(Bill.date.desc()).all()
+    pos = PurchaseRecord.for_org(org_id).all()
 
-    # Pending = sum of (PO total - bill amount) for bills linked to a PO
-    # Falls back to bill amount for bills with no linked PO and pending payment status
-    po_pending = sum(
-        max(b.purchase_record.total_amount - b.total_amount, 0)
-        for b in all_bills if b.purchase_record
-    )
-    non_po_pending = sum(
-        b.total_amount for b in all_bills
-        if not b.purchase_record and b.payment_status == 'pending'
-    )
-    total_po_amount   = sum(b.purchase_record.total_amount for b in all_bills if b.purchase_record)
-    total_billed      = sum(b.total_amount for b in all_bills if b.purchase_record)
+    paid_amount = 0.0
+    pending_amount = 0.0
+    for b in all_bills:
+        total = float(b.total_amount or 0)
+        status = (b.payment_status or 'pending').lower()
+        if status == 'paid':
+            paid_amount += total
+        elif status == 'partial':
+            p_paid = float(b.amount_paid or 0)
+            if p_paid <= 0 or p_paid > total:
+                p_paid = round(total / 2.0, 2)
+            paid_amount += p_paid
+            pending_amount += max(total - p_paid, 0.0)
+        else:
+            pending_amount += total
+
+    # Include unbilled PO balances in pending amount
+    for po in pos:
+        po_tot = float(po.total_amount or 0)
+        billed_on_po = sum(float(b.total_amount or 0) for b in all_bills if b.purchase_record_id == po.id)
+        if po_tot > billed_on_po:
+            pending_amount += (po_tot - billed_on_po)
+
+    total_po_amount = sum(float(po.total_amount or 0) for po in pos)
+    total_billed = sum(float(b.total_amount or 0) for b in all_bills)
 
     return render_template('purchasing/bills.html',
         bills=all_bills,
         vendors=Supplier.for_org(org_id).all(),
-        pending_amount=po_pending + non_po_pending,
-        paid_amount=sum(b.total_amount for b in all_bills if b.payment_status == 'paid'),
+        pending_amount=pending_amount,
+        paid_amount=paid_amount,
         total_po_amount=total_po_amount,
         total_billed=total_billed,
     )
@@ -409,15 +439,33 @@ def add_bill():
     form.purchase_record_id.choices = ([("0", 'None')] +
                                 [(str(po.id), f'{po.po_number} - {po.supplier.name}') for po in pos])
     if form.validate_on_submit():
+        subtotal_raw = request.form.get('subtotal')
+        tax_val = float(form.tax.data or 0)
+        shipping_val = float(form.shipping.data or 0)
+        total_val = float(form.total_amount.data or 0)
+        if subtotal_raw is not None and subtotal_raw.strip() != '':
+            subtotal_val = float(subtotal_raw or 0)
+            if total_val == subtotal_val or total_val == 0:
+                total_val = subtotal_val + tax_val + shipping_val
+
+        paid_val = 0.0
+        if form.payment_status.data == 'paid':
+            paid_val = total_val
+        elif form.payment_status.data == 'partial':
+            paid_val = float(form.amount_paid.data or 0)
+            if paid_val <= 0:
+                paid_val = round(total_val / 2.0, 2)
+
         db.session.add(Bill(
             organization_id=org_id, 
             supplier_id=uuid.UUID(form.supplier_id.data),
             purchase_record_id=uuid.UUID(form.purchase_record_id.data) if form.purchase_record_id.data and form.purchase_record_id.data != "0" else None,
             date=form.date.data, bill_number=form.bill_number.data,
-            total_amount=form.total_amount.data, tax=form.tax.data,
-            shipping=form.shipping.data, payment_status=form.payment_status.data,
-            payment_method=form.payment_method.data if form.payment_status.data == 'paid' else None,
-            payment_date=form.payment_date.data if form.payment_status.data == 'paid' else None,
+            total_amount=total_val, tax=tax_val,
+            shipping=shipping_val, payment_status=form.payment_status.data,
+            amount_paid=paid_val,
+            payment_method=form.payment_method.data if form.payment_status.data in ('paid', 'partial') else None,
+            payment_date=form.payment_date.data if form.payment_status.data in ('paid', 'partial') else None,
             notes=form.notes.data, file_path=_save_bill_file(form.bill_file.data),
         ))
         db.session.commit(); flash('Bill added.', 'success')
@@ -448,6 +496,8 @@ def edit_bill(bill_id):
     if request.method == 'GET':
         form.supplier_id.data = str(bill.supplier_id)
         form.purchase_record_id.data = str(bill.purchase_record_id) if bill.purchase_record_id else "0"
+        if bill.amount_paid:
+            form.amount_paid.data = float(bill.amount_paid)
 
     if form.validate_on_submit():
         if form.bill_file.data:
@@ -455,15 +505,34 @@ def edit_bill(bill_id):
             if bill.file_path and '/' in bill.file_path:
                 StorageService.delete_file('bills', bill.file_path)
             bill.file_path = _save_bill_file(form.bill_file.data)
+        
+        subtotal_raw = request.form.get('subtotal')
+        tax_val = float(form.tax.data or 0)
+        shipping_val = float(form.shipping.data or 0)
+        total_val = float(form.total_amount.data or 0)
+        if subtotal_raw is not None and subtotal_raw.strip() != '':
+            subtotal_val = float(subtotal_raw or 0)
+            if total_val == subtotal_val or total_val == 0:
+                total_val = subtotal_val + tax_val + shipping_val
+
+        paid_val = 0.0
+        if form.payment_status.data == 'paid':
+            paid_val = total_val
+        elif form.payment_status.data == 'partial':
+            paid_val = float(form.amount_paid.data or 0)
+            if paid_val <= 0:
+                paid_val = round(total_val / 2.0, 2)
+
         bill.supplier_id = uuid.UUID(form.supplier_id.data)
         bill.purchase_record_id = uuid.UUID(form.purchase_record_id.data) if form.purchase_record_id.data and form.purchase_record_id.data != "0" else None
         bill.date = form.date.data; bill.bill_number = form.bill_number.data
-        bill.total_amount = form.total_amount.data; bill.tax = form.tax.data
-        bill.shipping = form.shipping.data; bill.payment_status = form.payment_status.data
+        bill.total_amount = total_val; bill.tax = tax_val
+        bill.shipping = shipping_val; bill.payment_status = form.payment_status.data
+        bill.amount_paid = paid_val
         bill.payment_method = (form.payment_method.data
-                               if form.payment_status.data == 'paid' else None)
+                               if form.payment_status.data in ('paid', 'partial') else None)
         bill.payment_date   = (form.payment_date.data
-                               if form.payment_status.data == 'paid' else None)
+                               if form.payment_status.data in ('paid', 'partial') else None)
         bill.notes = form.notes.data
         db.session.commit(); flash('Bill updated.', 'success')
         return redirect(url_for('purchasing.bills'))
@@ -516,16 +585,49 @@ def financial_dashboard():
     all_bills = Bill.for_org(org_id).all()
     vendors   = Supplier.for_org(org_id).all()
     pos       = PurchaseRecord.for_org(org_id).all()
-    paid_count = sum(1 for b in all_bills if b.payment_status == 'paid')
 
-    # Correct pending: PO total - bill amount (per bill with a linked PO)
-    po_pending     = sum(max(b.purchase_record.total_amount - b.total_amount, 0)
-                         for b in all_bills if b.purchase_record)
-    non_po_pending = sum(b.total_amount for b in all_bills
-                         if not b.purchase_record and b.payment_status == 'pending')
-    pending_amount = po_pending + non_po_pending
-    paid_amount    = sum(b.total_amount for b in all_bills if b.payment_status == 'paid')
-    total_expenses = sum(b.total_amount for b in all_bills)
+    paid_count = 0
+    partial_count = 0
+    pending_count = 0
+
+    paid_amount = 0.0
+    partial_paid_amount = 0.0
+    partial_pending_amount = 0.0
+    bills_pending_amount = 0.0
+
+    for b in all_bills:
+        total = float(b.total_amount or 0)
+        status = (b.payment_status or 'pending').lower()
+        if status == 'paid':
+            paid_count += 1
+            paid_amount += total
+        elif status == 'partial':
+            partial_count += 1
+            p_paid = float(b.amount_paid or 0)
+            if p_paid <= 0 or p_paid > total:
+                p_paid = round(total / 2.0, 2)
+            p_pending = max(total - p_paid, 0.0)
+            partial_paid_amount += p_paid
+            partial_pending_amount += p_pending
+            paid_amount += p_paid
+        else: # pending
+            pending_count += 1
+            bills_pending_amount += total
+
+    # Add unbilled PO balances into pending amount
+    po_unbilled_pending = 0.0
+    for po in pos:
+        po_tot = float(po.total_amount or 0)
+        billed_on_po = sum(float(b.total_amount or 0) for b in all_bills if b.purchase_record_id == po.id)
+        if po_tot > billed_on_po:
+            po_unbilled_pending += (po_tot - billed_on_po)
+
+    # Total pending amount = unpaid bills + unpaid remainder of partial bills + unbilled POs
+    pending_amount = bills_pending_amount + partial_pending_amount + po_unbilled_pending
+
+    # Total expenses = all payments made + all pending liabilities
+    total_expenses = paid_amount + pending_amount
+    payment_rate = int((paid_amount / total_expenses) * 100) if total_expenses > 0 else 0
 
     months, monthly_expenses = [], []
     now = datetime.now()
@@ -535,17 +637,21 @@ def financial_dashboard():
         me  = (md.replace(day=28) + timedelta(days=4)).replace(day=1)
         end = me - timedelta(days=1) if i > 0 else now
         monthly_expenses.append(sum(
-            b.total_amount for b in all_bills if md.date() <= b.date <= end.date()))
+            float(b.total_amount or 0) for b in all_bills if md.date() <= b.date <= end.date()))
 
     return render_template('reports/financial_dashboard.html',
         total_expenses=total_expenses,
         pending_amount=pending_amount,
         paid_amount=paid_amount,
-        payment_rate=int((paid_count / len(all_bills)) * 100) if all_bills else 0,
-        paid_count=paid_count, pending_count=len(all_bills) - paid_count,
+        partial_paid_amount=partial_paid_amount,
+        partial_pending_amount=partial_pending_amount,
+        partial_count=partial_count,
+        payment_rate=payment_rate,
+        paid_count=paid_count,
+        pending_count=pending_count,
         months=months, monthly_expenses=monthly_expenses,
         vendor_names=[v.name for v in vendors],
-        vendor_expenses=[sum(po.total_amount for po in pos if po.supplier_id == v.id)
+        vendor_expenses=[sum(float(po.total_amount or 0) for po in pos if po.supplier_id == v.id)
                          for v in vendors],
         recent_bills=Bill.for_org(org_id).order_by(Bill.date.desc()).limit(10).all(),
         vendors=vendors)

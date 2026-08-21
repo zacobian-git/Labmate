@@ -253,6 +253,7 @@ def system_settings():
         settings.require_new_item_approval          = 'require_new_item_approval'          in request.form
         settings.notify_admins_on_new_request       = 'notify_admins_on_new_request'       in request.form
         settings.notify_requesters_on_status_change = 'notify_requesters_on_status_change' in request.form
+        settings.enable_push_notifications          = 'enable_push_notifications'          in request.form
         
         # Organization name is stored on organizations table, not system_settings
         org_name = request.form.get('organization_name', '')

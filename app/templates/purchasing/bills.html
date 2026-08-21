@@ -90,6 +90,7 @@
   padding:.25rem .7rem; border-radius:50px; font-size:.75rem; font-weight:700;
 }
 .pay-paid    { background:#e8f5e9; color:#1b5e20; }
+.pay-partial { background:#e0f2fe; color:#0369a1; }
 .pay-pending { background:#fff8e1; color:#e65100; }
 
 /* ── Action buttons ──────────────────────────────────────────────────────── */
@@ -172,6 +173,7 @@
   <select id="statusFilter">
     <option value="">All Statuses</option>
     <option value="pending">Pending</option>
+    <option value="partial">Partial</option>
     <option value="paid">Paid</option>
   </select>
 </div>
@@ -286,6 +288,8 @@
           <td>
             {% if bill.payment_status == 'paid' %}
               <span class="pay-pill pay-paid"><i class="fas fa-check-circle"></i> Paid</span>
+            {% elif bill.payment_status == 'partial' %}
+              <span class="pay-pill pay-partial"><i class="fas fa-adjust"></i> Partial (₹{{ '%.0f'|format(bill.amount_paid or 0) }})</span>
             {% else %}
               <span class="pay-pill pay-pending"><i class="fas fa-clock"></i> Pending</span>
             {% endif %}

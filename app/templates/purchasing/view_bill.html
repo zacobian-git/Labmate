@@ -156,6 +156,10 @@
         <span class="pay-badge pay-paid">
           <i class="fas fa-check-circle"></i> Paid
         </span>
+      {% elif bill.payment_status == 'partial' %}
+        <span class="pay-badge" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;">
+          <i class="fas fa-adjust"></i> Partial (₹{{ '%.2f'|format(bill.amount_paid or 0) }})
+        </span>
       {% else %}
         <span class="pay-badge pay-pending">
           <i class="fas fa-clock"></i> Pending
@@ -345,6 +349,29 @@
             Paid on {{ bill.payment_date.strftime('%d %B %Y') }}
           </div>
           {% endif %}
+        </div>
+        {% elif bill.payment_status == 'partial' %}
+        <div class="payment-pending" style="background:#f0f9ff; border:1.5px solid #bae6fd;">
+          <div class="pay-icon" style="background:#e0f2fe; color:#0284c7;"><i class="fas fa-adjust"></i></div>
+          <div class="pay-status-text" style="color:#0369a1;">Partially Paid</div>
+          <div class="pay-sub mt-1" style="color:#0f172a; font-weight:700;">
+            Paid: ₹{{ '%.2f'|format(bill.amount_paid or 0) }} &bull; Remaining: ₹{{ '%.2f'|format([bill.total_amount - (bill.amount_paid or 0), 0]|max) }}
+          </div>
+          {% if bill.payment_method %}
+          <div class="pay-sub mt-1">
+            <i class="fas fa-credit-card me-1"></i>{{ bill.payment_method }}
+          </div>
+          {% endif %}
+          {% if bill.payment_date %}
+          <div class="pay-sub mt-1">
+            <i class="fas fa-calendar-check me-1"></i>
+            Last payment on {{ bill.payment_date.strftime('%d %B %Y') }}
+          </div>
+          {% endif %}
+          <a href="{{ url_for('purchasing.edit_bill', bill_id=bill.id) }}"
+             class="btn-act btn-edit mt-3" style="margin:0 auto; display:inline-flex;">
+            <i class="fas fa-pen"></i> Update Payment
+          </a>
         </div>
         {% else %}
         <div class="payment-pending">

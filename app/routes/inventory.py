@@ -19,6 +19,7 @@ from app.models import (Category, InventoryItem, NewItemRequest,
                          Project, StockTransaction, Location, Supplier)
 from app.rbac import P
 from app.services.mailer import notify_low_stock
+from app.services.notifications import push_low_stock
 from app.billing.access import user_can_add_inventory_item
 
 inventory_bp = Blueprint('inventory', __name__, url_prefix='/inventory')
@@ -295,15 +296,18 @@ def stock_movement(item_id):
             flash('Invalid movement type.', 'danger')
             return redirect(url_for('inventory.stock_movement', item_id=item_id))
         
-        if mv_type == 'remove' and form.quantity.data > item.quantity:
-            flash(f'Cannot remove more than available stock ({item.quantity}).', 'danger')
+        current_quantity = float(item.quantity or 0)
+        form_quantity = float(form.quantity.data)
+        
+        if mv_type == 'remove' and form_quantity > current_quantity:
+            flash(f'Cannot remove more than available stock ({current_quantity}).', 'danger')
             return redirect(url_for('inventory.stock_movement', item_id=item_id))
         
         mv = StockTransaction(
             organization_id=org_id, 
             inventory_item_id=item.id, 
             type=db_type,
-            quantity=form.quantity.data, 
+            quantity=form_quantity, 
             performed_by=current_user.id, 
             reason=form.reason.data
         )
@@ -311,12 +315,13 @@ def stock_movement(item_id):
         if current_user.can(P.STOCK_APPROVE):
             mv.approved = True
             mv.approved_by = current_user.id
-            old_qty = item.quantity
-            item.quantity += form.quantity.data if mv_type == 'add' else -form.quantity.data
+            old_qty = current_quantity
+            item.quantity = current_quantity + form_quantity if mv_type == 'add' else current_quantity - form_quantity
             
             # Trigger low stock alert if it just dropped below min level
-            if mv_type == 'remove' and item.quantity <= item.min_stock_level < old_qty:
+            if mv_type == 'remove' and float(item.quantity) <= float(item.min_stock_level or 0) < old_qty:
                 notify_low_stock(item)
+                push_low_stock(item)
                 
             flash('Stock movement recorded and inventory updated.', 'success')
         else:

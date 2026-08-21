@@ -14,6 +14,7 @@ from app.models import (Category, InventoryItem, NewItemRequest,
                         Project, PurchaseRecord, PurchaseOrderItem, Supplier, Profile, Location, Membership)
 from app.rbac import P
 from app.services.mailer import notify_new_request, notify_status_change
+from app.services.notifications import push_new_request, push_status_change
 
 requests_bp = Blueprint('requests', __name__, url_prefix='/requests')
 
@@ -132,6 +133,8 @@ def create_request():
         if created > 0:
             flash(f'{created} item request(s) submitted.', 'success')
             notify_new_request(created_requests)
+            for req in created_requests:
+                push_new_request(req)
         else:
             flash('No items were submitted successfully. Please ensure all required fields are filled.', 'warning')
             
@@ -155,6 +158,7 @@ def approve_request(request_id):
     item_request.date_approved  = datetime.utcnow()
     db.session.commit(); flash('Request approved.', 'success')
     notify_status_change(item_request, old_status='new')
+    push_status_change(item_request, new_status='approved')
     return redirect(url_for('requests.view_request', request_id=request_id))
 
 
@@ -172,6 +176,7 @@ def deny_request(request_id):
     item_request.date_approved  = datetime.utcnow()
     db.session.commit(); flash('Request denied.', 'success')
     notify_status_change(item_request, old_status='new')
+    push_status_change(item_request, new_status='denied')
     return redirect(url_for('requests.view_request', request_id=request_id))
 
 
@@ -348,6 +353,7 @@ def update_request_status(request_id):
         item_request.date_received = datetime.utcnow()
     db.session.commit(); flash('Request status updated.', 'success')
     notify_status_change(item_request, old_status=old_status)
+    push_status_change(item_request, new_status=new_status)
     if new_status == 'received':
         return redirect(url_for('requests.add_to_inventory_prompt',
                                 request_id=request_id))
@@ -373,6 +379,7 @@ def mark_request_received(request_id):
     
     flash('Request marked as received. Please add to inventory.', 'success')
     notify_status_change(item_request, old_status=old_status)
+    push_status_change(item_request, new_status='received')
     
     return redirect(url_for('requests.add_to_inventory_prompt', request_id=request_id))
 

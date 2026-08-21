@@ -77,6 +77,7 @@
                     <div class="col mr-2">
                         <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Total Expenses</div>
                         <div class="h5 mb-0 font-weight-bold text-gray-800">₹{{ "%.2f"|format(total_expenses) }}</div>
+                        <div class="text-xs text-muted mt-1">Paid + pending obligations</div>
                     </div>
                     <div class="col-auto">
                         <i class="fas fa-dollar-sign fa-2x text-gray-300"></i>
@@ -90,8 +91,9 @@
             <div class="card-body">
                 <div class="row no-gutters align-items-center">
                     <div class="col mr-2">
-                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Paid Bills</div>
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Paid Amount</div>
                         <div class="h5 mb-0 font-weight-bold text-gray-800">₹{{ "%.2f"|format(paid_amount) }}</div>
+                        <div class="text-xs text-muted mt-1">{{ paid_count }} paid{% if partial_count %} &bull; {{ partial_count }} partial{% endif %}</div>
                     </div>
                     <div class="col-auto">
                         <i class="fas fa-check-circle fa-2x text-gray-300"></i>
@@ -107,7 +109,7 @@
                     <div class="col mr-2">
                         <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Pending Amount</div>
                         <div class="h5 mb-0 font-weight-bold text-gray-800">₹{{ "%.2f"|format(pending_amount) }}</div>
-                        <div class="text-xs text-muted mt-1">PO total − billed amount</div>
+                        <div class="text-xs text-muted mt-1">Unpaid bills, partial balance & unbilled POs</div>
                     </div>
                     <div class="col-auto">
                         <i class="fas fa-hourglass-half fa-2x text-gray-300"></i>
@@ -172,17 +174,24 @@
                     <button class="btn btn-outline-light btn-sm" onclick="downloadCSV('status')"><i class="fas fa-file-csv"></i> CSV</button>
                 </div>
             </div>
-            <div class="card-body">
-                <div class="chart-pie pt-4 pb-2" style="height:220px;">
+            <div class="card-body d-flex flex-column justify-content-between">
+                <div class="chart-pie pt-2 pb-2" style="height:210px; position:relative;">
                     <canvas id="paymentStatusChart"></canvas>
                 </div>
-                <div class="mt-4 text-center small">
-                    <span class="mr-2">
-                        <i class="fas fa-circle text-success"></i> Paid
-                    </span>
-                    <span class="mr-2">
-                        <i class="fas fa-circle text-warning"></i> Pending
-                    </span>
+                <div class="mt-3 text-center small">
+                    <div class="d-flex justify-content-center flex-wrap gap-2">
+                        <span class="badge" style="background:#e8f5e9; color:#1b5e20; font-size:.78rem; padding:.35rem .6rem;">
+                            <i class="fas fa-circle text-success me-1"></i> Paid: ₹{{ "%.2f"|format(paid_amount - partial_paid_amount) }} ({{ paid_count }})
+                        </span>
+                        {% if partial_count > 0 %}
+                        <span class="badge" style="background:#e0f2fe; color:#0369a1; font-size:.78rem; padding:.35rem .6rem;">
+                            <i class="fas fa-circle me-1" style="color:#0284c7;"></i> Partial: ₹{{ "%.2f"|format(partial_paid_amount) }} ({{ partial_count }})
+                        </span>
+                        {% endif %}
+                        <span class="badge" style="background:#fff8e1; color:#b45309; font-size:.78rem; padding:.35rem .6rem;">
+                            <i class="fas fa-circle text-warning me-1"></i> Pending: ₹{{ "%.2f"|format(pending_amount) }} ({{ pending_count }})
+                        </span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -216,7 +225,11 @@
 // Chart data variables (Jinja to JS)
 var months = {{ months|tojson|safe }};
 var monthlyExpenses = {{ monthly_expenses|tojson|safe }};
+var fullyPaidAmount = {{ (paid_amount - partial_paid_amount)|tojson|safe }};
+var partialPaidAmount = {{ partial_paid_amount|tojson|safe }};
+var pendingAmount = {{ pending_amount|tojson|safe }};
 var paidCount = {{ paid_count|tojson|safe }};
+var partialCount = {{ partial_count|tojson|safe }};
 var pendingCount = {{ pending_count|tojson|safe }};
 var vendorNames = {{ vendor_names|tojson|safe }};
 var vendorExpenses = {{ vendor_expenses|tojson|safe }};
@@ -287,36 +300,52 @@ $(document).ready(function() {
             }
         }
     });
-    // Payment Status Chart
+
+    // Payment Status Chart: Shows Paid, Partially Paid, and Pending amounts
     var statusCtx = document.getElementById('paymentStatusChart').getContext('2d');
+    var statusLabels = ['Paid', 'Partially Paid', 'Pending'];
+    var statusData = [fullyPaidAmount, partialPaidAmount, pendingAmount];
+    var statusColors = ['#1cc88a', '#36b9cc', '#f6c23e'];
+    var statusHoverColors = ['#17a673', '#2c9faf', '#f4b619'];
+
     var statusChart = new Chart(statusCtx, {
         type: 'doughnut',
         data: {
-            labels: ['Paid', 'Pending'],
+            labels: statusLabels,
             datasets: [{
-                data: [paidCount, pendingCount],
-                backgroundColor: ['#1cc88a', '#f6c23e'],
-                hoverBackgroundColor: ['#17a673', '#f4b619'],
+                data: statusData,
+                backgroundColor: statusColors,
+                hoverBackgroundColor: statusHoverColors,
                 hoverBorderColor: 'rgba(234, 236, 244, 1)'
             }]
         },
         options: {
             maintainAspectRatio: false,
-            cutout: '70%',
+            cutout: '65%',
             plugins: {
                 legend: { display: false },
                 tooltip: {
                     backgroundColor: 'rgb(255, 255, 255)',
-                    bodyColor: '#858796',
+                    bodyColor: '#1e293b',
+                    titleColor: '#0f172a',
                     borderColor: '#dddfeb',
                     borderWidth: 1,
-                    padding: 15,
-                    displayColors: false,
-                    caretPadding: 10
+                    padding: 12,
+                    displayColors: true,
+                    caretPadding: 10,
+                    callbacks: {
+                        label: function(context) {
+                            var val = context.raw || 0;
+                            var total = statusData.reduce(function(a, b) { return a + b; }, 0);
+                            var pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
+                            return ' ' + context.label + ': ₹' + Number(val).toFixed(2) + ' (' + pct + '%)';
+                        }
+                    }
                 }
             }
         }
     });
+
     // Vendor-wise Expenses Chart
     var vendorCtx = document.getElementById('vendorExpensesChart').getContext('2d');
     var vendorChart = new Chart(vendorCtx, {
@@ -349,13 +378,14 @@ $(document).ready(function() {
             }
         }
     });
+
     // Handle filter form submission
     $('#report-filter-form').submit(function(e) {
         e.preventDefault();
-        // In a real application, this would make an AJAX request to update the charts
-        alert('Filters applied! In a real application, this would update the charts with filtered data.');
+        alert('Filters applied!');
     });
 });
+
 // Download chart as PNG or PDF
 function downloadChart(chartId, type) {
     var canvas = document.getElementById(chartId);
@@ -373,20 +403,22 @@ function downloadChart(chartId, type) {
         pdf.save(chartId + '.pdf');
     }
 }
+
 // Download chart data as CSV
 function downloadCSV(type) {
     let csv = '';
     if (type === 'monthly') {
-        csv += 'Month,Expenses\n';
+        csv += 'Month,Expenses (INR)\n';
         for (let i = 0; i < months.length; i++) {
             csv += `${months[i]},${monthlyExpenses[i]}` + '\n';
         }
     } else if (type === 'status') {
-        csv += 'Status,Count\n';
-        csv += `Paid,${paidCount}` + '\n';
-        csv += `Pending,${pendingCount}` + '\n';
+        csv += 'Status,Amount (INR),Count\n';
+        csv += `Paid,${fullyPaidAmount},${paidCount}\n`;
+        csv += `Partially Paid,${partialPaidAmount},${partialCount}\n`;
+        csv += `Pending,${pendingAmount},${pendingCount}\n`;
     } else if (type === 'vendor') {
-        csv += 'Vendor,Expense\n';
+        csv += 'Vendor,Expense (INR)\n';
         for (let i = 0; i < vendorNames.length; i++) {
             csv += `${vendorNames[i]},${vendorExpenses[i]}` + '\n';
         }

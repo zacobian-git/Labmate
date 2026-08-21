@@ -3242,3 +3242,51 @@ razorpay.errors.BadRequestError: The ID provided is invalid or could not be foun
 2026-08-20 00:52:22,933 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
 2026-08-20 00:53:05,071 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
 2026-08-20 00:58:17,459 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 18:58:03,371 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 18:58:10,370 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 18:58:30,617 INFO: Login: user=mexiv31705@novelv.com role=admin ip=127.0.0.1 [in C:\Users\AVINASH\Documents\Labmate\app\routes\auth.py:96]
+2026-08-21 19:38:25,216 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 19:38:32,083 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 19:41:26,474 WARNING: Slow request: GET /inventory/qr/ad3d21d3-6f37-48fd-a0ca-9a4ff23c977e.svg took 4.13s [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:112]
+2026-08-21 19:41:38,526 ERROR: Unhandled exception: property 'approved_by' of 'StockTransaction' object has no setter
+Traceback (most recent call last):
+  File "C:\Users\AVINASH\AppData\Local\Programs\Python\Python313\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "C:\Users\AVINASH\AppData\Local\Programs\Python\Python313\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "C:\Users\AVINASH\Documents\Labmate\app\auth.py", line 304, in wrapped
+    return f(*args, **kwargs)
+  File "C:\Users\AVINASH\Documents\Labmate\app\decorators.py", line 75, in wrapped
+    return f(*args, **kwargs)
+  File "C:\Users\AVINASH\Documents\Labmate\app\routes\inventory.py", line 316, in stock_movement
+    mv.approved_by = current_user.id
+    ^^^^^^^^^^^^^^
+AttributeError: property 'approved_by' of 'StockTransaction' object has no setter
+ [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:262]
+2026-08-21 19:43:41,620 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 19:47:08,132 WARNING: Slow request: GET /inventory/qr/ad3d21d3-6f37-48fd-a0ca-9a4ff23c977e.svg took 2.12s [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:112]
+2026-08-21 19:58:49,770 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 19:59:19,955 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 20:01:06,907 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 20:18:33,590 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 20:18:52,065 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 20:20:05,859 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 20:20:19,433 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 20:20:45,919 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 20:21:14,339 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 20:21:26,037 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 20:21:58,272 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 20:35:31,012 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 20:37:54,834 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 20:38:29,769 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 20:38:48,294 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 20:39:20,142 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 21:05:33,562 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 21:07:28,326 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 21:18:15,146 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 21:18:53,861 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 21:19:16,277 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 21:19:38,884 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 21:19:49,966 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]
+2026-08-21 21:22:34,501 INFO: LABMATE startup complete [in C:\Users\AVINASH\Documents\Labmate\app\__init__.py:325]

@@ -1,10 +1,12 @@
-"""Main blueprint: dashboard, profile, notifications, health check."""
+import queue
+import uuid
 from datetime import date, datetime, timedelta, timezone
 
 import bleach
-from flask import (Blueprint, current_app, flash, g, jsonify,
-                   redirect, render_template, request, url_for)
+from flask import (Blueprint, Response, current_app, flash, g, jsonify,
+                   redirect, render_template, request, stream_with_context, url_for)
 from app.auth import current_user, login_required
+from app.services.notifications import broker
 
 from app.extensions import db
 from app.models import (Bill, Category, InventoryItem, NewItemRequest,
@@ -222,6 +224,48 @@ def notifications():
         })
 
     return jsonify({'notifications': items})
+
+
+@main_bp.route('/notifications/stream')
+@login_required
+def notification_stream():
+    """Server-Sent Events (SSE) endpoint pushing real-time notifications to connected clients."""
+    from app.models import SystemSettings
+    settings = SystemSettings.query.filter_by(organization_id=g.org.id).first()
+    if settings and hasattr(settings, 'enable_push_notifications') and not settings.enable_push_notifications:
+        return Response(": push disabled\n\n", mimetype='text/event-stream')
+
+    org_id = str(g.org.id)
+    user_id = str(current_user.id)
+    client_id = f"{user_id}_{uuid.uuid4().hex[:8]}"
+    role = current_user.role
+
+    def event_generator():
+        q = broker.subscribe(org_id=org_id, user_id=user_id, client_id=client_id, role=role)
+        try:
+            # Send initial connected handshake
+            yield f": connected client {client_id}\n\n"
+            while True:
+                try:
+                    # Wait up to 25 seconds for a notification message
+                    message = q.get(timeout=25)
+                    yield message
+                except queue.Empty:
+                    # Heartbeat ping to prevent timeout
+                    yield ": ping\n\n"
+        finally:
+            broker.unsubscribe(org_id=org_id, client_id=client_id)
+
+    return Response(
+        stream_with_context(event_generator()),
+        mimetype='text/event-stream',
+        headers={
+            'Cache-Control': 'no-cache',
+            'X-Accel-Buffering': 'no',
+            'Connection': 'keep-alive'
+        }
+    )
+
 
 @main_bp.route('/about')
 @login_required

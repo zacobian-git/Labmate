@@ -199,7 +199,7 @@
                                 </span>
                                 <button id="clear-notifications-btn"
                                   style="background:#fee2e2;color:#c62828;border:none;border-radius:50px;
-                                         font-size:.72rem;font-weight:700;padding:.2rem .7rem;cursor:pointer;
+                                         font-size:.7rem;font-weight:700;padding:.2rem .6rem;cursor:pointer;
                                          display:none;transition:all .15s;"
                                   onmouseover="this.style.background='#fca5a5'"
                                   onmouseout="this.style.background='#fee2e2'">
@@ -271,7 +271,7 @@
             });
         });
 
-        // --- Notification Bell AJAX Logic ---
+        // --- Real-Time Push Notification Engine (SSE + Web Push) ---
         var notifIcons = {
             'request':   { icon: 'fa-clipboard-list', color: '#1565c0' },
             'approved':  { icon: 'fa-check-circle',   color: '#2e7d32' },
@@ -281,7 +281,6 @@
             'expiry':    { icon: 'fa-calendar-times', color: '#6a1b9a' },
         };
 
-        // Cleared notifications stored in localStorage as a Set of fingerprints
         var STORAGE_KEY = 'labmate_cleared_notifs';
         function getCleared() {
             try { return new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')); }
@@ -290,67 +289,125 @@
         function saveCleared(set) {
             localStorage.setItem(STORAGE_KEY, JSON.stringify([...set]));
         }
-        // Fingerprint = message + time (stable enough for our use case)
-        function fingerprint(n) { return n.message + '|' + n.time; }
+        function fingerprint(n) { return (n.message || '') + '|' + (n.time || ''); }
 
-        function fetchNotifications() {
+        // Request browser push notification permission
+        function requestPushPermission() {
+            if ('Notification' in window && Notification.permission === 'default') {
+                Notification.requestPermission();
+            }
+        }
+
+        function showBrowserNotification(n) {
+            if ('Notification' in window && Notification.permission === 'granted') {
+                var cleanMsg = (n.message || '').replace(/<[^>]*>?/gm, '');
+                var notif = new Notification('LABMATE Alert', {
+                    body: cleanMsg,
+                    icon: '/static/img/logo.png',
+                    tag: n.type || 'alert'
+                });
+                notif.onclick = function() {
+                    window.focus();
+                    if (n.url) window.location.href = n.url;
+                    notif.close();
+                };
+            }
+        }
+
+        function renderNotifications(notifications) {
             var badge   = document.getElementById('notification-badge');
             var list    = document.getElementById('notification-list');
             var clearBtn = document.getElementById('clear-notifications-btn');
-            badge.style.display = 'none';
-            list.innerHTML = '<li class="dropdown-item text-center py-3"><div class="spinner-border text-primary" role="status" style="width:1.5rem;height:1.5rem;"></div></li>';
+            var cleared = getCleared();
+            var visible = (notifications || []).filter(n => !cleared.has(fingerprint(n)));
+
+            if (visible.length > 0) {
+                badge.textContent = visible.length;
+                badge.style.display = 'inline-block';
+                clearBtn.style.display = 'inline-block';
+                list.innerHTML = '';
+                visible.forEach(function(n) {
+                    var meta = notifIcons[n.type] || { icon: 'fa-bell', color: '#64748b' };
+                    var li   = document.createElement('li');
+                    var a    = document.createElement('a');
+                    a.className = 'dropdown-item d-flex align-items-start gap-2 py-2';
+                    a.href = n.url || '#';
+                    a.style.borderBottom = '1px solid #f1f5f9';
+                    a.innerHTML =
+                        '<span style="width:28px;height:28px;border-radius:50%;background:' + meta.color + '22;' +
+                        'display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;">' +
+                        '<i class="fas ' + meta.icon + '" style="font-size:.7rem;color:' + meta.color + ';"></i></span>' +
+                        '<span><span style="font-size:.82rem;color:#1e293b;">' + n.message + '</span>' +
+                        '<br><small style="color:#94a3b8;font-size:.72rem;">' + (n.time || '') + '</small></span>';
+                    li.appendChild(a);
+                    list.appendChild(li);
+                });
+            } else {
+                badge.style.display = 'none';
+                clearBtn.style.display = 'none';
+                list.innerHTML = '<li><span class="dropdown-item text-muted" style="font-size:.85rem;padding:1rem;">No new notifications</span></li>';
+            }
+        }
+
+        function fetchNotifications() {
             fetch("{{ url_for('main.notifications') }}")
                 .then(r => r.json())
                 .then(data => {
-                    var cleared = getCleared();
-                    var visible = (data.notifications || []).filter(n => !cleared.has(fingerprint(n)));
-
-                    if (visible.length > 0) {
-                        badge.textContent = visible.length;
-                        badge.style.display = 'inline-block';
-                        clearBtn.style.display = 'inline-block';
-                        list.innerHTML = '';
-                        visible.forEach(function(n) {
-                            var meta = notifIcons[n.type] || { icon: 'fa-bell', color: '#64748b' };
-                            var li   = document.createElement('li');
-                            var a    = document.createElement('a');
-                            a.className = 'dropdown-item d-flex align-items-start gap-2 py-2';
-                            a.href = n.url;
-                            a.style.borderBottom = '1px solid #f1f5f9';
-                            a.innerHTML =
-                                '<span style="width:28px;height:28px;border-radius:50%;background:' + meta.color + '22;' +
-                                'display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;">' +
-                                '<i class="fas ' + meta.icon + '" style="font-size:.7rem;color:' + meta.color + ';"></i></span>' +
-                                '<span><span style="font-size:.82rem;color:#1e293b;">' + n.message + '</span>' +
-                                '<br><small style="color:#94a3b8;font-size:.72rem;">' + n.time + '</small></span>';
-                            li.appendChild(a);
-                            list.appendChild(li);
-                        });
-                    } else {
-                        badge.style.display = 'none';
-                        clearBtn.style.display = 'none';
-                        list.innerHTML = '<li><span class="dropdown-item text-muted" style="font-size:.85rem;padding:1rem;">No new notifications</span></li>';
-                    }
+                    renderNotifications(data.notifications || []);
                 })
-                .catch(function() {
-                    badge.style.display = 'none';
-                    clearBtn.style.display = 'none';
-                    list.innerHTML = '<li><span class="dropdown-item text-danger" style="font-size:.85rem;">Failed to load notifications</span></li>';
-                });
+                .catch(function() {});
         }
 
-        // Clear all — mark current notifications as cleared in localStorage
+        // Connect real-time Server-Sent Events (SSE) Push Stream
+        var sseSource = null;
+        function connectNotificationStream() {
+            if (!('EventSource' in window)) return;
+            try {
+                if (sseSource) sseSource.close();
+                sseSource = new EventSource("{{ url_for('main.notification_stream') }}");
+
+                sseSource.onmessage = function(event) {
+                    if (!event.data) return;
+                    try {
+                        var notif = JSON.parse(event.data);
+                        // Trigger desktop browser push alert
+                        showBrowserNotification(notif);
+                        
+                        // Shake bell icon for visual feedback
+                        var bell = document.querySelector('#notificationDropdown i.fa-bell');
+                        if (bell) {
+                            bell.classList.add('animate__animated', 'animate__headShake');
+                            setTimeout(function() { bell.classList.remove('animate__animated', 'animate__headShake'); }, 1000);
+                        }
+
+                        // Refresh notifications list instantly
+                        fetchNotifications();
+                    } catch(err) {
+                        console.debug("SSE Parse notice:", err);
+                    }
+                };
+
+                sseSource.onerror = function() {
+                    sseSource.close();
+                    // Reconnect with backoff after 10s if connection dropped
+                    setTimeout(connectNotificationStream, 10000);
+                };
+            } catch(e) {
+                console.debug("SSE connect error:", e);
+            }
+        }
+
+        // Clear all notifications
         var clearBtn = document.getElementById('clear-notifications-btn');
         if (clearBtn) {
             clearBtn.addEventListener('click', function(e) {
-                e.stopPropagation(); // don't close dropdown
+                e.stopPropagation();
                 fetch("{{ url_for('main.notifications') }}")
                     .then(r => r.json())
                     .then(data => {
                         var cleared = getCleared();
                         (data.notifications || []).forEach(n => cleared.add(fingerprint(n)));
                         saveCleared(cleared);
-                        // Update UI immediately
                         var badge = document.getElementById('notification-badge');
                         var list  = document.getElementById('notification-list');
                         badge.style.display = 'none';
@@ -359,13 +416,16 @@
                     });
             });
         }
-        // Fetch notifications when dropdown is shown
+
         var notifDropdown = document.getElementById('notificationDropdown');
-        notifDropdown && notifDropdown.addEventListener('show.bs.dropdown', fetchNotifications);
-        // Optionally, poll every 60s:
-        setInterval(fetchNotifications, 60000);
-        // Initial fetch
+        notifDropdown && notifDropdown.addEventListener('show.bs.dropdown', function() {
+            requestPushPermission();
+            fetchNotifications();
+        });
+
+        // Initialize push stream and initial state
         fetchNotifications();
+        connectNotificationStream();
     });
     </script>
 
