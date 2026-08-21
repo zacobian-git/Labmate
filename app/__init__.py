@@ -1,5 +1,5 @@
 """
-LABMATE – Lab Inventory Management System (multi-tenant)
+LABCORE – Lab Inventory Management System (multi-tenant)
 Application factory — optimized for security, performance, and reliability.
 """
 import logging
@@ -305,12 +305,12 @@ def _configure_logging(app: Flask) -> None:
     if not app.debug and not app.testing:
         for log_dir in (
             os.path.join(os.path.dirname(app.root_path), 'logs'),
-            '/tmp/labmate_logs',
+            '/tmp/labcore_logs',
         ):
             try:
                 os.makedirs(log_dir, exist_ok=True)
                 fh = RotatingFileHandler(
-                    os.path.join(log_dir, 'labmate.log'),
+                    os.path.join(log_dir, 'labcore.log'),
                     maxBytes=10_240_000, backupCount=10)
                 fh.setFormatter(logging.Formatter(
                     '%(asctime)s %(levelname)s: %(message)s '
@@ -322,7 +322,7 @@ def _configure_logging(app: Flask) -> None:
                 continue
 
     app.logger.setLevel(log_level)
-    app.logger.info('LABMATE startup complete')
+    app.logger.info('LABCORE startup complete')
 
 
 def _ensure_upload_dirs(app: Flask) -> None:

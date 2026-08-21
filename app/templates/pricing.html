@@ -3,7 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pricing - LABMATE</title>
+    <title>Pricing - LABCORE</title>
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
+    <!-- Fonts and Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@700;800;900&display=swap" rel="stylesheet">
     <style>
@@ -774,9 +778,9 @@
     <!-- Navigation -->
     <nav>
         <div class="nav-container">
-            <a href="{{ url_for('main.index') }}" class="logo">
-                <i class="fas fa-flask"></i>
-                LABMATE
+            <a href="{{ url_for('main.index') }}" class="logo" style="display:inline-flex; align-items:center; gap:0.65rem;">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="LABCORE Logo" style="height: 32px; width: auto; object-fit: contain;">
+                <span>LABCORE</span>
             </a>
             <ul class="nav-links">
                 <li><a href="{{ url_for('main.index') }}#features">Features</a></li>
@@ -985,7 +989,7 @@
                 </div>
                 <div class="price-period">Contact us for pricing</div>
 
-                <a href="mailto:sales@labmate.com" class="cta-button cta-secondary">
+                <a href="mailto:sales@labcore.com" class="cta-button cta-secondary">
                     <i class="fas fa-envelope"></i>
                     Contact Sales
                 </a>
@@ -1218,7 +1222,7 @@
                         <span>Is there a student or academic discount?</span>
                     </div>
                     <div class="faq-answer">
-                        Yes! We offer special discounts for students and academic labs. Contact us at sales@labmate.com with your academic email to learn more.
+                        Yes! We offer special discounts for students and academic labs. Contact us at sales@labcore.com with your academic email to learn more.
                     </div>
                 </div>
 
@@ -1269,7 +1273,7 @@
     <footer>
         <div class="footer-content">
             <div class="footer-section">
-                <h4><i class="fas fa-flask"></i> LABMATE</h4>
+                <h4 style="display:flex; align-items:center; gap:0.5rem;"><img src="{{ url_for('static', filename='img/logo.png') }}" alt="LABCORE Logo" style="height: 28px; width: auto; object-fit: contain;"> LABCORE</h4>
                 <p>Professional laboratory and equipment management platform for modern labs.</p>
             </div>
             <div class="footer-section">
@@ -1301,7 +1305,7 @@
             </div>
         </div>
         <div class="footer-bottom">
-            <p>&copy; 2026 LABMATE. All rights reserved.</p>
+            <p>&copy; 2026 LABCORE. All rights reserved.</p>
         </div>
     </footer>
 

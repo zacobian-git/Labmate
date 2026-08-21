@@ -1,4 +1,4 @@
-"""Flask extensions used by LabMate."""
+"""Flask extensions used by LabCore."""
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from flask_limiter import Limiter

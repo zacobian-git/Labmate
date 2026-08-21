@@ -1,7 +1,7 @@
 """
 app/decorators.py
 =================
-Flask route-protection decorators for LABMATE's RBAC system.
+Flask route-protection decorators for LABCORE's RBAC system.
 
 Usage examples
 --------------

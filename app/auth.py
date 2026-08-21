@@ -1,4 +1,4 @@
-"""Authentication helpers for LabMate.
+"""Authentication helpers for LabCore.
 
 This version uses the PostgreSQL-backed Profile table directly.
 """
@@ -25,8 +25,8 @@ def generate_verification_token(email_or_id: str) -> str:
     """Generate a timed cryptographic token for email verification (valid 24h)."""
     from flask import current_app
     from itsdangerous import URLSafeTimedSerializer
-    secret = current_app.config.get('SECRET_KEY', 'labmate-secret-fallback')
-    s = URLSafeTimedSerializer(secret, salt='labmate-verify-email')
+    secret = current_app.config.get('SECRET_KEY', 'labcore-secret-fallback')
+    s = URLSafeTimedSerializer(secret, salt='labcore-verify-email')
     return s.dumps(str(email_or_id))
 
 
@@ -34,8 +34,8 @@ def verify_verification_token(token: str, max_age: int = 86400) -> str | None:
     """Verify an email verification token. Return payload (email or id) or None if invalid/expired."""
     from flask import current_app
     from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
-    secret = current_app.config.get('SECRET_KEY', 'labmate-secret-fallback')
-    s = URLSafeTimedSerializer(secret, salt='labmate-verify-email')
+    secret = current_app.config.get('SECRET_KEY', 'labcore-secret-fallback')
+    s = URLSafeTimedSerializer(secret, salt='labcore-verify-email')
     try:
         return s.loads(token, max_age=max_age)
     except (BadSignature, SignatureExpired, Exception) as e:
@@ -47,8 +47,8 @@ def generate_reset_token(email: str) -> str:
     """Generate a timed cryptographic token for password recovery (valid 1h)."""
     from flask import current_app
     from itsdangerous import URLSafeTimedSerializer
-    secret = current_app.config.get('SECRET_KEY', 'labmate-secret-fallback')
-    s = URLSafeTimedSerializer(secret, salt='labmate-reset-password')
+    secret = current_app.config.get('SECRET_KEY', 'labcore-secret-fallback')
+    s = URLSafeTimedSerializer(secret, salt='labcore-reset-password')
     return s.dumps(_normalize_email(email))
 
 
@@ -56,8 +56,8 @@ def verify_reset_token(token: str, max_age: int = 3600) -> str | None:
     """Verify a password reset token. Return email or None if invalid/expired."""
     from flask import current_app
     from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
-    secret = current_app.config.get('SECRET_KEY', 'labmate-secret-fallback')
-    s = URLSafeTimedSerializer(secret, salt='labmate-reset-password')
+    secret = current_app.config.get('SECRET_KEY', 'labcore-secret-fallback')
+    s = URLSafeTimedSerializer(secret, salt='labcore-reset-password')
     try:
         return s.loads(token, max_age=max_age)
     except (BadSignature, SignatureExpired, Exception) as e:

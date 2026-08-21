@@ -4,8 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="description" content="LABMATE – Laboratory Management System">
-    <title>{% block title %}LABMATE{% endblock %}</title>
+    <meta name="description" content="LABCORE – Laboratory Management System">
+    <title>{% block title %}LABCORE{% endblock %}</title>
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
     <!-- Preconnect for performance -->
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
@@ -29,12 +32,12 @@
       #page-loader.done    { transform:scaleX(1);   opacity:0; }
 
       /* ── Flash messages ────────────────────────────────────────────────── */
-      .labmate-alert { border-radius:10px; border:none; padding:.8rem 1.1rem;
+      .labcore-alert { border-radius:10px; border:none; padding:.8rem 1.1rem;
                        font-size:.875rem; display:flex; align-items:center;
                        gap:.6rem; box-shadow:0 2px 12px rgba(0,0,0,.08);
                        animation:alertIn .25s ease; }
       @keyframes alertIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:none} }
-      .labmate-alert .btn-close { margin-left:auto; }
+      .labcore-alert .btn-close { margin-left:auto; }
 
         .dropdown-menu {
             animation: fadeIn 0.2s ease-out;
@@ -115,15 +118,17 @@
     {% if not hide_navbar %}
     <nav class="navbar navbar-expand-lg shadow-sm">
         <div class="container-fluid px-2 px-md-4">
-            <a class="navbar-brand" href="{{ url_for('main.index') }}">
+            <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('main.index') }}">
                 {% if g_settings and g_settings.logo_url %}
                     {% if g_settings.logo_url.startswith('http') %}
-                        <img src="{{ g_settings.logo_url }}" alt="Logo" style="max-height: 32px; margin-right: 8px;">
+                        <img src="{{ g_settings.logo_url }}" alt="Logo" style="max-height: 32px; margin-right: 4px;">
                     {% else %}
-                        <img src="{{ url_for('static', filename='uploads/logos/' + g_settings.organization_logo) }}" alt="Logo" style="max-height: 32px; margin-right: 8px;">
+                        <img src="{{ url_for('static', filename='uploads/logos/' + g_settings.organization_logo) }}" alt="Logo" style="max-height: 32px; margin-right: 4px;">
                     {% endif %}
+                {% else %}
+                    <img src="{{ url_for('static', filename='img/logo.png') }}" alt="LABCORE Logo" style="height: 28px; width: auto; object-fit: contain;">
                 {% endif %}
-                <i class="fas fa-flask"></i> LABMATE
+                <span>LABCORE</span>
             </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
@@ -240,7 +245,7 @@
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="{{ url_for('main.help_support') }}"><i class="fas fa-question-circle me-2 text-info"></i>Help & Support</a></li>
                             <li><a class="dropdown-item" href="{{ url_for('main.feedback') }}"><i class="fas fa-comment-dots me-2 text-warning"></i>Provide Feedback</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('main.about') }}"><i class="fas fa-info-circle me-2 text-success"></i>About LABMATE</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('main.about') }}"><i class="fas fa-info-circle me-2 text-success"></i>About LABCORE</a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item text-danger" href="{{ url_for('auth.logout') }}"><i class="fas fa-sign-out-alt me-2"></i>Logout</a></li>
                         </ul>
@@ -281,7 +286,7 @@
             'expiry':    { icon: 'fa-calendar-times', color: '#6a1b9a' },
         };
 
-        var STORAGE_KEY = 'labmate_cleared_notifs';
+        var STORAGE_KEY = 'labcore_cleared_notifs';
         function getCleared() {
             try { return new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')); }
             catch(e) { return new Set(); }
@@ -301,7 +306,7 @@
         function showBrowserNotification(n) {
             if ('Notification' in window && Notification.permission === 'granted') {
                 var cleanMsg = (n.message || '').replace(/<[^>]*>?/gm, '');
-                var notif = new Notification('LABMATE Alert', {
+                var notif = new Notification('LABCORE Alert', {
                     body: cleanMsg,
                     icon: '/static/img/logo.png',
                     tag: n.type || 'alert'
@@ -448,7 +453,7 @@
                     {% for category, message in messages %}
                     {% set icons = {'success':'fa-circle-check','danger':'fa-circle-xmark','warning':'fa-triangle-exclamation','info':'fa-circle-info'} %}
                     {% set colors = {'success':'#10b981','danger':'#ef4444','warning':'#f59e0b','info':'#0ea5e9'} %}
-                    <div class="alert labmate-alert alert-{{ category }} alert-dismissible fade show mb-2" role="alert">
+                    <div class="alert labcore-alert alert-{{ category }} alert-dismissible fade show mb-2" role="alert">
                         <i class="fas {{ icons.get(category, 'fa-bell') }}" style="color:{{ colors.get(category,'#64748b') }}; font-size:1.1rem; flex-shrink:0;"></i>
                         <span>{{ message }}</span>
                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
@@ -466,7 +471,7 @@
     {% if not hide_navbar %}
     <footer class="footer mt-auto py-3 bg-white border-top">
         <div class="container-fluid text-center">
-            <span class="text-muted small">LABMATE &copy; {{ now.year }} — Laboratory Management System</span>
+            <span class="text-muted small">LABCORE &copy; {{ now.year }} — Laboratory Management System</span>
         </div>
     </footer>
     {% endif %}
@@ -523,7 +528,7 @@
     })();
 
     // ── Auto-dismiss flash alerts after 5 s ────────────────────────────────
-    document.querySelectorAll('.labmate-alert').forEach(el => {
+    document.querySelectorAll('.labcore-alert').forEach(el => {
       setTimeout(() => {
         const bsAlert = bootstrap.Alert.getOrCreateInstance(el);
         if (bsAlert) bsAlert.close();

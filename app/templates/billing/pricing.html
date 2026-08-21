@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Subscription Plans &amp; Pricing — LABMATE{% endblock %}
+{% block title %}Subscription Plans &amp; Pricing — LABCORE{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -693,7 +693,7 @@
           const rzp = new Razorpay({
             key: data.key_id,
             subscription_id: data.subscription_id,
-            name: 'LabMate',
+            name: 'LabCore',
             description: data.plan_name || planName,
             handler: async function (res) {
               messageBox('Payment authorized! Verifying subscription and activating plan...', 'info');

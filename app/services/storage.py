@@ -1,4 +1,4 @@
-"""Simple local file storage for LabMate.
+"""Simple local file storage for LabCore.
 
 Files are stored in the project's upload folder.
 """

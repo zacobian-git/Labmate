@@ -1,4 +1,4 @@
-// Main JavaScript for LABMATE
+// Main JavaScript for LABCORE
 
 document.addEventListener('DOMContentLoaded', () => {
     // Bootstrap tooltips & popovers

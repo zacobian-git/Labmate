@@ -62,18 +62,18 @@ def _create_activated_subscription(event: str, entity: dict) -> subscription | N
         return None
     notes = entity.get('notes') or {}
     try:
-        organization_id = uuid.UUID(str(notes['labmate_organization_id']))
-        plan_id = uuid.UUID(str(notes['labmate_plan_id']))
-        user_id = uuid.UUID(str(notes['labmate_user_id']))
+        organization_id = uuid.UUID(str(notes['labcore_organization_id']))
+        plan_id = uuid.UUID(str(notes['labcore_plan_id']))
+        user_id = uuid.UUID(str(notes['labcore_user_id']))
     except (KeyError, TypeError, ValueError):
-        current_app.logger.warning('Activated Razorpay subscription %s has invalid LabMate notes', entity['id'])
+        current_app.logger.warning('Activated Razorpay subscription %s has invalid LabCore notes', entity['id'])
         return None
 
     plan = db.session.get(plans, plan_id)
     member = Membership.query.filter_by(user_id=user_id, organization_id=organization_id).first()
     if (not plan or not plan.is_active or plan.razorpay_plan_id != entity.get('plan_id')
             or not db.session.get(Profile, user_id) or not member):
-        current_app.logger.warning('Activated Razorpay subscription %s failed LabMate ownership validation', entity['id'])
+        current_app.logger.warning('Activated Razorpay subscription %s failed LabCore ownership validation', entity['id'])
         return None
 
     local = subscription(

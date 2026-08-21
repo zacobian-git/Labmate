@@ -1,4 +1,4 @@
-"""Database models for LABMATE.
+"""Database models for LABCORE.
 
 All models use UUID primary keys and map to the PostgreSQL schema used by the app.
 The app stores profile metadata and membership information directly in the database.

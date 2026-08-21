@@ -229,7 +229,7 @@ def verify_email(token: str):
     profile.verified_at = datetime.now(timezone.utc)
     try:
         db.session.commit()
-        flash('Your email has been verified successfully! You now have full access to LABMATE.', 'success')
+        flash('Your email has been verified successfully! You now have full access to LABCORE.', 'success')
         return render_template('auth/verify_email.html', success=True, user=profile)
     except Exception as e:
         db.session.rollback()

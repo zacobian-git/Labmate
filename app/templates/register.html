@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set hide_navbar = True %}
-{% block title %}Create Organisation — LABMATE{% endblock %}
+{% block title %}Create Organisation — LABCORE{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -177,9 +177,9 @@
 {% block content %}
 <div class="auth-wrapper">
   <nav class="landing-nav">
-    <a class="nav-logo" href="{{ url_for('auth.login') }}">
-      <div class="nav-logo-icon"><i class="fas fa-flask"></i></div>
-      <span class="nav-logo-text">LAB<span>MATE</span></span>
+    <a class="nav-logo" href="{{ url_for('main.index') }}">
+      <img src="{{ url_for('static', filename='img/logo.png') }}" alt="LABCORE Logo" style="height: 28px; width: auto; object-fit: contain;">
+      <span class="nav-logo-text">LAB<span>CORE</span></span>
     </a>
     <div class="nav-actions">
       <a href="{{ url_for('auth.login') }}" class="btn-primary" style="width: auto; padding: 0.5rem 1rem;">Sign In</a>
@@ -188,7 +188,7 @@
 
   <div class="auth-card">
     <div class="auth-header">
-      <div class="auth-logo"><i class="fas fa-flask"></i></div>
+      <img src="{{ url_for('static', filename='img/logo.png') }}" alt="LABCORE Logo" style="height: 52px; width: auto; margin: 0 auto 1.25rem; display: block; filter: drop-shadow(0 4px 12px rgba(6, 182, 212, 0.35));">
       <h1 class="auth-title">Create Organisation</h1>
       <p class="auth-subtitle">Set up your lab inventory workspace</p>
     </div>

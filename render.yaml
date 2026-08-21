@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: labmate-web
+    name: labcore-web
     runtime: python
     region: oregon
     plan: free
@@ -23,7 +23,7 @@ services:
       - key: SESSION_COOKIE_SECURE
         value: "true"
       - key: UPLOAD_FOLDER
-        value: "/tmp/labmate_uploads"
+        value: "/tmp/labcore_uploads"
       - key: MAX_CONTENT_LENGTH
         value: "16777216"
       - key: MAIL_SERVER

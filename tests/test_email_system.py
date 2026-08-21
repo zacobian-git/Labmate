@@ -146,7 +146,7 @@ class EmailSystemTests(unittest.TestCase):
         # 2. Reset password email
         r_token = generate_reset_token(profile.email)
         self.assertTrue(send_password_reset_email(profile, r_token))
-        self.assertIn("Reset your LABMATE password", mock_send.call_args[1]['subject'])
+        self.assertIn("Reset your LABCORE password", mock_send.call_args[1]['subject'])
 
         # 3. User invited email
         self.assertTrue(notify_user_invited(f"new_{uuid.uuid4().hex[:6]}@lab.edu", "Admin", "BioLab", temp_password="TempPassword123!"))

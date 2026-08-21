@@ -1,5 +1,5 @@
 """
-Email service for LABMATE.
+Email service for LABCORE.
 
 Handles:
   1. Transactional Auth Emails:
@@ -17,8 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
-import urllib.error
-import urllib.request
+from urllib import error as urllib_error, request as urllib_request
 
 from flask import current_app
 from flask_mail import Message
@@ -161,7 +160,7 @@ _BASE_TEMPLATE = """
 <body>
 <div class="container">
   <div class="header">
-    <div class="brand-badge">LABMATE</div>
+    <div class="brand-badge">LABCORE</div>
     <h1>{title}</h1>
     <p>{subtitle}</p>
   </div>
@@ -169,7 +168,7 @@ _BASE_TEMPLATE = """
     {body}
   </div>
   <div class="footer">
-    Sent by <strong>LABMATE</strong> &mdash; Smart Laboratory Inventory Management.<br>
+    Sent by <strong>LABCORE</strong> &mdash; Smart Laboratory Inventory Management.<br>
     Please do not reply directly to this automated email.
   </div>
 </div>
@@ -220,13 +219,13 @@ def send_verification_email(profile, token: str) -> bool:
 
     body = f"""
     <p>Hi <strong>{name}</strong>,</p>
-    <p>Thank you for joining LABMATE! Please verify your email address to confirm your account and access all laboratory inventory tools.</p>
+    <p>Thank you for joining LABCORE! Please verify your email address to confirm your account and access all laboratory inventory tools.</p>
     <div class="btn-wrapper">
       <a href="{verify_url}" class="btn" style="color:#ffffff !important;">Verify Email Address</a>
     </div>
     <div class="note-box">
       <strong>Link expires in 24 hours.</strong><br>
-      If you did not register for LABMATE, you can safely ignore this email.
+      If you did not register for LABCORE, you can safely ignore this email.
     </div>
     <p style="font-size:0.82rem; color:#94a3b8; word-break:break-all;">
       Or copy and paste this link into your browser:<br>
@@ -236,7 +235,7 @@ def send_verification_email(profile, token: str) -> bool:
 
     html = _render(
         title="Verify Your Email Address",
-        subtitle="Confirm your email to complete your LABMATE account setup",
+        subtitle="Confirm your email to complete your LABCORE account setup",
         body=body,
         hdr_from="#1e40af",
         hdr_to="#3b82f6",
@@ -244,7 +243,7 @@ def send_verification_email(profile, token: str) -> bool:
     )
 
     return _send(
-        subject="Verify your email address — LABMATE",
+        subject="Verify your email address — LABCORE",
         recipients=[profile.email],
         html=html,
     )
@@ -261,7 +260,7 @@ def send_password_reset_email(profile, token: str) -> bool:
 
     body = f"""
     <p>Hi <strong>{name}</strong>,</p>
-    <p>We received a request to reset the password for your LABMATE account.</p>
+    <p>We received a request to reset the password for your LABCORE account.</p>
     <div class="btn-wrapper">
       <a href="{reset_url}" class="btn" style="color:#ffffff !important;">Reset My Password</a>
     </div>
@@ -277,7 +276,7 @@ def send_password_reset_email(profile, token: str) -> bool:
 
     html = _render(
         title="Reset Your Password",
-        subtitle="Secure password recovery request for your LABMATE account",
+        subtitle="Secure password recovery request for your LABCORE account",
         body=body,
         hdr_from="#0f172a",
         hdr_to="#334155",
@@ -285,7 +284,7 @@ def send_password_reset_email(profile, token: str) -> bool:
     )
 
     return _send(
-        subject="Reset your LABMATE password",
+        subject="Reset your LABCORE password",
         recipients=[profile.email],
         html=html,
     )
@@ -301,8 +300,8 @@ def notify_user_invited(email: str, inviter_name: str, org_name: str, temp_passw
 
     body = f"""
     <p>Hello,</p>
-    <p><strong>{inviter_name}</strong> has invited you to join the <strong>{org_name}</strong> team on <strong>LABMATE</strong>.</p>
-    <p>LABMATE helps your lab track inventory, chemicals, equipment, and streamline purchase orders effortlessly.</p>
+    <p><strong>{inviter_name}</strong> has invited you to join the <strong>{org_name}</strong> team on <strong>LABCORE</strong>.</p>
+    <p>LABCORE helps your lab track inventory, chemicals, equipment, and streamline purchase orders effortlessly.</p>
     """
 
     if temp_password:
@@ -325,12 +324,12 @@ def notify_user_invited(email: str, inviter_name: str, org_name: str, temp_passw
     else:
         body += f"""
         <div class="btn-wrapper">
-          <a href="{login_url}" class="btn" style="color:#ffffff !important;">Sign In to LABMATE</a>
+          <a href="{login_url}" class="btn" style="color:#ffffff !important;">Sign In to LABCORE</a>
         </div>
         """
 
     html = _render(
-        title="Welcome to LABMATE",
+        title="Welcome to LABCORE",
         subtitle=f"You have been invited to join {org_name}",
         body=body,
         hdr_from="#4338ca",
@@ -339,7 +338,7 @@ def notify_user_invited(email: str, inviter_name: str, org_name: str, temp_passw
     )
 
     return _send(
-        subject=f"You're invited to join {org_name} on LABMATE",
+        subject=f"You're invited to join {org_name} on LABCORE",
         recipients=[email],
         html=html,
     )
@@ -376,7 +375,7 @@ def notify_new_request(item_request) -> bool:
     if not recipients:
         return False
 
-    org_name = settings.organization_name if (settings and settings.organization_name) else 'LABMATE'
+    org_name = settings.organization_name if (settings and settings.organization_name) else 'LABCORE'
     app_url = _app_url()
 
     body = ""
@@ -435,7 +434,7 @@ def notify_status_change(item_request, old_status: str) -> bool:
         logger.info(f"Skipping status change notification (disabled in settings for org {org_id})")
         return False
 
-    org_name = settings.organization_name if (settings and settings.organization_name) else 'LABMATE'
+    org_name = settings.organization_name if (settings and settings.organization_name) else 'LABCORE'
     new_status = item_request.status
 
     themes = {
@@ -515,7 +514,7 @@ def notify_po_sent(po) -> bool:
         return False
 
     settings = SystemSettings.query.filter_by(organization_id=org_id).first()
-    org_name = settings.organization_name if (settings and settings.organization_name) else 'LABMATE'
+    org_name = settings.organization_name if (settings and settings.organization_name) else 'LABCORE'
 
     items_html = ""
     if po.items_json:
@@ -594,7 +593,7 @@ def notify_low_stock(item) -> bool:
         return False
 
     settings = SystemSettings.query.filter_by(organization_id=org_id).first()
-    org_name = settings.organization_name if (settings and settings.organization_name) else 'LABMATE'
+    org_name = settings.organization_name if (settings and settings.organization_name) else 'LABCORE'
     app_url = _app_url()
     link = f"{app_url}/inventory/view/{item.id}" if app_url else f"/inventory/view/{item.id}"
 
@@ -634,7 +633,7 @@ def send_test_email(recipient: str) -> bool:
         return False
 
     body = """
-    <p>Congratulations! Your LABMATE email delivery system is functioning correctly.</p>
+    <p>Congratulations! Your LABCORE email delivery system is functioning correctly.</p>
     <div class="note-box" style="border-left-color:#10b981; background:#ecfdf5;">
       <strong>System Verification Successful:</strong><br>
       Transactional emails (verification links, password resets) and notifications are ready for your lab.
@@ -643,7 +642,7 @@ def send_test_email(recipient: str) -> bool:
 
     html = _render(
         title="Email Test Successful",
-        subtitle="LABMATE email system verification",
+        subtitle="LABCORE email system verification",
         body=body,
         hdr_from="#065f46",
         hdr_to="#059669",
@@ -651,7 +650,7 @@ def send_test_email(recipient: str) -> bool:
     )
 
     return _send(
-        subject="LABMATE Email Test — Delivery Confirmed",
+        subject="LABCORE Email Test — Delivery Confirmed",
         recipients=[recipient],
         html=html,
     )
@@ -697,7 +696,7 @@ def _send(subject: str, recipients: list[str] | str, html: str) -> bool:
 
     # Format sender if simple email is provided
     if '@' in sender and '<' not in sender:
-        sender_formatted = f"LABMATE <{sender}>"
+        sender_formatted = f"LABCORE <{sender}>"
     else:
         sender_formatted = sender
 
@@ -711,18 +710,18 @@ def _send(subject: str, recipients: list[str] | str, html: str) -> bool:
                 'html': html,
             }).encode('utf-8')
 
-            req = urllib.request.Request(
+            req = urllib_request.Request(
                 'https://api.resend.com/emails',
                 data=payload,
                 headers={
                     'Authorization': f'Bearer {api_key}',
                     'Content-Type': 'application/json',
-                    'User-Agent': 'LABMATE-Email-Service/2.0',
+                    'User-Agent': 'LABCORE-Email-Service/2.0',
                 },
                 method='POST',
             )
 
-            with urllib.request.urlopen(req, timeout=12) as resp:
+            with urllib_request.urlopen(req, timeout=12) as resp:
                 resp_body = json.loads(resp.read().decode('utf-8'))
                 email_id = resp_body.get('id', 'ok')
                 current_app.logger.info(
@@ -730,7 +729,7 @@ def _send(subject: str, recipients: list[str] | str, html: str) -> bool:
                 )
                 return True
 
-        except urllib.error.HTTPError as he:
+        except urllib_error.HTTPError as he:
             err_msg = he.read().decode('utf-8', errors='ignore')
             current_app.logger.warning(
                 f"Resend API HTTPError ({he.code}): {err_msg}. Attempting SMTP fallback..."

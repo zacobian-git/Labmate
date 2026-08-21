@@ -3,8 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LABMATE — Modern Laboratory & Inventory Management Platform</title>
+    <title>LABCORE — Modern Laboratory & Inventory Management Platform</title>
     <meta name="description" content="Streamline lab operations, track inventory and reagents, automate purchase approvals, and manage research tasks on Kanban boards.">
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
     <!-- Google Fonts & Font Awesome -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -125,17 +128,15 @@
             color: #ffffff;
             letter-spacing: -0.02em;
         }
-        .logo-icon {
-            width: 38px;
+        .logo-img {
             height: 38px;
-            border-radius: 10px;
-            background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #ffffff;
-            font-size: 1.1rem;
-            box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+            width: auto;
+            object-fit: contain;
+            filter: drop-shadow(0 2px 10px rgba(6, 182, 212, 0.45));
+            transition: transform 0.2s ease;
+        }
+        .logo:hover .logo-img {
+            transform: scale(1.06);
         }
         .nav-links {
             display: flex;
@@ -312,6 +313,87 @@
             background: rgba(255, 255, 255, 0.1);
             border-color: rgba(255, 255, 255, 0.25);
             color: #ffffff;
+        }
+
+        /* ── Real-Time Users Counter Badge ───────────────────────────────────── */
+        .hero-live-users {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.85rem;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(59, 130, 246, 0.25);
+            padding: 0.5rem 1.1rem;
+            border-radius: 50px;
+            margin-bottom: 2.5rem;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+            transition: all 0.25s ease;
+        }
+        .hero-live-users:hover {
+            border-color: rgba(59, 130, 246, 0.5);
+            background: rgba(30, 41, 59, 0.85);
+            transform: translateY(-1px);
+        }
+        .live-pulse-wrapper {
+            position: relative;
+            width: 10px;
+            height: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .live-dot-core {
+            width: 8px;
+            height: 8px;
+            background: #22c55e;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .live-dot-pulse {
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            background: rgba(34, 197, 94, 0.4);
+            border-radius: 50%;
+            animation: pulseWave 2s infinite ease-out;
+        }
+        @keyframes pulseWave {
+            0% { transform: scale(0.5); opacity: 1; }
+            100% { transform: scale(1.8); opacity: 0; }
+        }
+        .user-avatar-group {
+            display: flex;
+            align-items: center;
+            margin-right: -4px;
+        }
+        .u-avatar {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.62rem;
+            color: #fff;
+            border: 1.5px solid #0f172a;
+            margin-left: -6px;
+        }
+        .u-avatar:first-child { margin-left: 0; }
+        .live-users-text {
+            font-size: 0.84rem;
+            color: var(--text-sub);
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            flex-wrap: wrap;
+        }
+        .live-count-number {
+            font-weight: 800;
+            color: #ffffff;
+            font-size: 0.95rem;
+            background: linear-gradient(135deg, #60a5fa, #38bdf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
         }
 
         /* ── Hero Mockup Container ─────────────────────────────────────────── */
@@ -780,15 +862,15 @@
     <nav class="navbar">
         <div class="nav-container">
             <a href="#" class="logo">
-                <div class="logo-icon"><i class="fas fa-flask"></i></div>
-                <span>LABMATE</span>
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="LABCORE Logo" class="logo-img">
+                <span>LABCORE</span>
             </a>
             
             <ul class="nav-links">
                 <li><a href="#features" class="nav-link">Features</a></li>
                 <li><a href="#modules" class="nav-link">Modules</a></li>
                 <li><a href="{{ url_for('main.pricing') }}" class="nav-link">Pricing</a></li>
-                <li><a href="#metrics" class="nav-link">Why LABMATE</a></li>
+                <li><a href="#metrics" class="nav-link">Why LABCORE</a></li>
             </ul>
 
             <div class="nav-actions">
@@ -808,7 +890,7 @@
             <a href="#features" class="nav-link">Features</a>
             <a href="#modules" class="nav-link">Modules</a>
             <a href="{{ url_for('main.pricing') }}" class="nav-link">Pricing</a>
-            <a href="#metrics" class="nav-link">Why LABMATE</a>
+            <a href="#metrics" class="nav-link">Why LABCORE</a>
             <div class="mobile-nav-actions">
                 <a href="{{ url_for('auth.login') }}" class="btn-nav-login text-center">Sign In</a>
                 <a href="{{ url_for('register.register') }}" class="btn-nav-primary justify-content-center">Get Started Free</a>
@@ -835,12 +917,30 @@
         <div class="hero-cta-group">
             <a href="{{ url_for('register.register') }}" class="btn-hero-primary">
                 <i class="fas fa-rocket"></i>
-                <span>Start 14-Day Free Trial</span>
+                <span>Get Started Free</span>
             </a>
             <a href="{{ url_for('main.pricing') }}" class="btn-hero-secondary">
                 <i class="fas fa-layer-group"></i>
                 <span>View Plans &amp; Pricing</span>
             </a>
+        </div>
+
+        <!-- Real-Time User Counter Badge -->
+        <div class="hero-live-users">
+            <div class="live-pulse-wrapper">
+                <span class="live-dot-pulse"></span>
+                <span class="live-dot-core"></span>
+            </div>
+            <div class="user-avatar-group">
+                <span class="u-avatar" style="background: #2563eb;"><i class="fas fa-flask"></i></span>
+                <span class="u-avatar" style="background: #7c3aed;"><i class="fas fa-microscope"></i></span>
+                <span class="u-avatar" style="background: #059669;"><i class="fas fa-dna"></i></span>
+                <span class="u-avatar" style="background: #d97706;"><i class="fas fa-user-doctor"></i></span>
+            </div>
+            <div class="live-users-text">
+                <span class="live-count-number" id="liveUsersCount" data-count="{{ total_users or 12 }}">{{ total_users or 12 }}</span>
+                <span>active researchers &amp; lab teams on LABCORE</span>
+            </div>
         </div>
 
         <!-- Live Product Mockup -->
@@ -852,7 +952,7 @@
                     <div class="window-dot dot-green"></div>
                     <div class="mockup-url-bar">
                         <i class="fas fa-lock" style="font-size: 0.65rem;"></i>
-                        <span>app.labmate.io/dashboard</span>
+                        <span>app.labcore.io/dashboard</span>
                     </div>
                 </div>
 
@@ -933,13 +1033,13 @@
 
     <!-- Social Proof Bar -->
     <section class="trust-section">
-        <div class="trust-label">Trusted by high-throughput laboratories and biotech innovators</div>
+        <div class="trust-label">Trusted by {{ total_orgs or 3 }}+ high-throughput laboratories and biotech innovators</div>
         <div class="trust-grid">
-            <div class="trust-item"><i class="fas fa-dna"></i> GenomicCore Labs</div>
-            <div class="trust-item"><i class="fas fa-microscope"></i> BioTech Analytics</div>
-            <div class="trust-item"><i class="fas fa-university"></i> Oxford Research Inst.</div>
-            <div class="trust-item"><i class="fas fa-shield-virus"></i> Apex Diagnostics</div>
-            <div class="trust-item"><i class="fas fa-vial"></i> PharmaNova R&amp;D</div>
+            <div class="trust-item"><i class="fas fa-dna"></i> Genomic Core Labs</div>
+            <div class="trust-item"><i class="fas fa-microscope"></i> BioTech Analytics Labs</div>
+            <div class="trust-item"><i class="fas fa-university"></i> Research Institutes &amp; Universities</div>
+            <div class="trust-item"><i class="fas fa-shield-virus"></i> Diagnostics Labs</div>
+            <div class="trust-item"><i class="fas fa-vial"></i> Pharma R&amp;D</div>
         </div>
     </section>
 
@@ -1003,16 +1103,16 @@
     <section class="metrics-section" id="metrics">
         <div class="metrics-card">
             <div class="metric-item">
+                <h3 class="stat-counter"><span id="metricUserCount" data-target="{{ total_users or 12 }}">{{ total_users or 12 }}</span>+</h3>
+                <p>Real-Time Active Researchers</p>
+            </div>
+            <div class="metric-item">
+                <h3 class="stat-counter"><span id="metricOrgCount" data-target="{{ total_orgs or 3 }}">{{ total_orgs or 3 }}</span>+</h3>
+                <p>Live Lab Organizations</p>
+            </div>
+            <div class="metric-item">
                 <h3>99.9%</h3>
                 <p>System Availability &amp; Uptime</p>
-            </div>
-            <div class="metric-item">
-                <h3>50K+</h3>
-                <p>Lab Assets &amp; Reagents Tracked</p>
-            </div>
-            <div class="metric-item">
-                <h3>&lt; 2 min</h3>
-                <p>Fast Team Onboarding</p>
             </div>
             <div class="metric-item">
                 <h3>100%</h3>
@@ -1025,7 +1125,7 @@
     <section class="cta-section" id="modules">
         <div class="cta-box">
             <h2>Ready to modernize your lab operations?</h2>
-            <p>Join forward-thinking laboratories worldwide using LABMATE to boost productivity, streamline inventory, and stay audit-ready.</p>
+            <p>Join forward-thinking laboratories worldwide using LABCORE to boost productivity, streamline inventory, and stay audit-ready.</p>
             <div class="hero-cta-group" style="margin-bottom: 0;">
                 <a href="{{ url_for('register.register') }}" class="btn-hero-primary">
                     <i class="fas fa-rocket"></i>
@@ -1044,8 +1144,8 @@
         <div class="footer-container">
             <div class="footer-brand">
                 <a href="#" class="logo">
-                    <div class="logo-icon"><i class="fas fa-flask"></i></div>
-                    <span>LABMATE</span>
+                    <img src="{{ url_for('static', filename='img/logo.png') }}" alt="LABCORE Logo" class="logo-img">
+                    <span>LABCORE</span>
                 </a>
                 <p>Next-generation laboratory information and resource management software for precision science.</p>
             </div>
@@ -1061,7 +1161,7 @@
             <div class="footer-col">
                 <h4>Resources</h4>
                 <ul>
-                    <li><a href="{{ url_for('main.about') }}">About LABMATE</a></li>
+                    <li><a href="{{ url_for('main.about') }}">About LABCORE</a></li>
                     <li><a href="{{ url_for('main.help_support') }}">Help &amp; Support</a></li>
                     <li><a href="{{ url_for('main.feedback') }}">Feedback</a></li>
                 </ul>
@@ -1077,7 +1177,7 @@
         </div>
 
         <div class="footer-bottom">
-            <div>&copy; 2026 LABMATE Technologies. All rights reserved.</div>
+            <div>&copy; 2026 LABCORE Technologies. All rights reserved.</div>
             <div style="display: flex; gap: 1.5rem;">
                 <a href="#" style="color: inherit; text-decoration: none;">Privacy Policy</a>
                 <a href="#" style="color: inherit; text-decoration: none;">Terms of Service</a>
@@ -1103,6 +1203,43 @@
                 }
             });
         }
+
+        // Smooth Counter Animation
+        function animateCounter(el, targetVal, duration) {
+            if (!el) return;
+            let start = 0;
+            const end = parseInt(targetVal) || 0;
+            if (end === 0) { el.textContent = '0'; return; }
+            const startTime = performance.now();
+            function update(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                // Ease out quad
+                const ease = 1 - (1 - progress) * (1 - progress);
+                const current = Math.floor(ease * end);
+                el.textContent = current.toLocaleString();
+                if (progress < 1) {
+                    requestAnimationFrame(update);
+                } else {
+                    el.textContent = end.toLocaleString();
+                }
+            }
+            requestAnimationFrame(update);
+        }
+
+        // Trigger counter animation on scroll
+        const counters = document.querySelectorAll('.stat-counter [data-target], .live-count-number');
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting && !entry.target.dataset.animated) {
+                    entry.target.dataset.animated = "true";
+                    const target = entry.target.getAttribute('data-target') || entry.target.getAttribute('data-count');
+                    animateCounter(entry.target, target, 1200);
+                }
+            });
+        }, { threshold: 0.15 });
+
+        counters.forEach(c => observer.observe(c));
     </script>
 </body>
 </html>

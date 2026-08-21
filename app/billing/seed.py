@@ -1,7 +1,7 @@
 """
 app/billing/seed.py
 ===================
-Initial seed data and helper functions for LabMate subscription plans.
+Initial seed data and helper functions for LabCore subscription plans.
 """
 
 from __future__ import annotations

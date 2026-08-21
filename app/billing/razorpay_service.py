@@ -54,10 +54,10 @@ def create_or_get_plan(name: str, amount_in_inr: float | Decimal, period: str = 
             'period': norm_period,
             'interval': 1,
             'item': {
-                'name': f"LABMATE {name}",
+                'name': f"LABCORE {name}",
                 'amount': amount_subunits,
                 'currency': 'INR',
-                'description': f"LABMATE {name} Subscription",
+                'description': f"LABCORE {name} Subscription",
             }
         })
         return resp.get('id')

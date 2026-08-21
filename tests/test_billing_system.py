@@ -1,4 +1,4 @@
-"""Tests for the LabMate Billing and Subscription System."""
+"""Tests for the LabCore Billing and Subscription System."""
 import hashlib
 import hmac
 import os

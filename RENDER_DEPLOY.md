@@ -1,4 +1,4 @@
-# Deploying LabMate on Render
+# Deploying LabCore on Render
 
 The included `render.yaml` creates a Python web service with the following
 commands:
@@ -24,7 +24,7 @@ database migration.
 ## File uploads
 
 Render's free web service filesystem is ephemeral. The supplied configuration
-uses `/tmp/labmate_uploads`, so uploaded files disappear when the service
+uses `/tmp/labcore_uploads`, so uploaded files disappear when the service
 restarts or redeploys. For production uploads, either use object storage or
 move to a paid Render service, attach a disk, and set `UPLOAD_FOLDER` to a
 directory below that disk's mount path (for example `/var/data/uploads`).
@@ -37,5 +37,5 @@ Set the Razorpay webhook URL to:
 https://<your-render-service>.onrender.com/billing/webhooks/razorpay
 ```
 
-Subscribe to `subscription.activated` at minimum. LabMate intentionally does
+Subscribe to `subscription.activated` at minimum. LabCore intentionally does
 not grant paid access until it receives this signed event.
