@@ -34,7 +34,7 @@ DEFAULT_PLANS: List[Dict[str, Any]] = [
         "max_user": 3,
         "storage_limit": 250,  # 250 MB
         "is_active": True,
-        "razorpay_plan_id": "plan_basic_monthly",
+        "razorpay_plan_id": "plan_TSnlMujwLAq43J",
         "features": [
             "Up to 3 users",
             "Up to 200 inventory items",
@@ -52,7 +52,7 @@ DEFAULT_PLANS: List[Dict[str, Any]] = [
         "max_user": 3,
         "storage_limit": 250,  # 250 MB
         "is_active": True,
-        "razorpay_plan_id": "plan_basic_annual",
+        "razorpay_plan_id": "plan_TSnnJNHmO7S4F8",
         "features": [
             "Up to 3 users",
             "Up to 200 inventory items",
@@ -71,7 +71,7 @@ DEFAULT_PLANS: List[Dict[str, Any]] = [
         "max_user": 10,
         "storage_limit": 10240,  # 10 GB
         "is_active": True,
-        "razorpay_plan_id": "plan_pro_monthly",
+        "razorpay_plan_id": "plan_TSnmSHuBSWzmDn",
         "features": [
             "Up to 10 users",
             "Unlimited inventory items",
@@ -91,7 +91,7 @@ DEFAULT_PLANS: List[Dict[str, Any]] = [
         "max_user": 10,
         "storage_limit": 10240,  # 10 GB
         "is_active": True,
-        "razorpay_plan_id": "plan_pro_annual",
+        "razorpay_plan_id": "plan_TSnp4AJwnqxjwl",
         "features": [
             "Up to 10 users",
             "Unlimited inventory items",
@@ -112,7 +112,7 @@ DEFAULT_PLANS: List[Dict[str, Any]] = [
         "max_user": 100,
         "storage_limit": 102400,  # 100 GB
         "is_active": True,
-        "razorpay_plan_id": "plan_enterprise_monthly",
+        "razorpay_plan_id": "plan_TSnoLqmIg2VHaR",
         "features": [
             "Unlimited users",
             "Unlimited data & items",
