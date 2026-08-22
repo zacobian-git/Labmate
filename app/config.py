@@ -6,7 +6,10 @@ load_dotenv()
 
 def _db_url():
     """Return the configured database URL without changing its SSL policy."""
-    return os.getenv("DATABASE_URL")
+    url = os.getenv("DATABASE_URL")
+    if url and url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql://", 1)
+    return url
 
 
 def _positive_int_env(name: str, default: int) -> int:

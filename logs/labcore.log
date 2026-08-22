@@ -105,3 +105,6 @@ UnboundLocalError: cannot access local variable 'InventoryItem' where it is not 
 2026-08-22 15:49:33,935 INFO: LABCORE startup complete [in C:\Users\91739\Music\Labmate\app\__init__.py:324]
 2026-08-22 15:49:35,414 INFO: LABCORE startup complete [in C:\Users\91739\Music\Labmate\app\__init__.py:324]
 2026-08-22 15:49:37,272 INFO: LABCORE startup complete [in C:\Users\91739\Music\Labmate\app\__init__.py:324]
+2026-08-22 16:02:33,170 INFO: Logout: user=avinasht2098@gmail.com ip=127.0.0.1 [in C:\Users\91739\Music\Labmate\app\routes\auth.py:121]
+2026-08-22 16:02:44,564 INFO: Login: user=avinasht2098@gmail.com role=admin ip=127.0.0.1 [in C:\Users\91739\Music\Labmate\app\routes\auth.py:94]
+2026-08-22 16:26:58,365 INFO: LABCORE startup complete [in C:\Users\91739\Music\Labmate\app\__init__.py:324]
