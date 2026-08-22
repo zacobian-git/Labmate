@@ -62,11 +62,15 @@ def _ensure_razorpay_plan_id(plan) -> str:
 def _begin_paid_subscription(org, plan):
     """Create a Razorpay Checkout subscription."""
     rp_plan_id = _ensure_razorpay_plan_id(plan)
-    remote = razorpay_service.create_subscription(rp_plan_id, {
-        'labcore_organization_id': str(org.id),
-        'labcore_plan_id': str(plan.id),
-        'labcore_user_id': str(current_user.id),
-    })
+    remote = razorpay_service.create_subscription(
+        rp_plan_id,
+        {
+            'labcore_organization_id': str(org.id),
+            'labcore_plan_id': str(plan.id),
+            'labcore_user_id': str(current_user.id),
+        },
+        period=plan.billing_period,
+    )
     remote_id = remote.get('id')
     if not remote_id:
         raise ValueError('Razorpay did not return a subscription ID.')

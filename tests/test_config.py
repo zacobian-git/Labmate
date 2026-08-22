@@ -20,9 +20,9 @@ class DatabaseUrlConfigTests(unittest.TestCase):
 
     def test_subscription_count_falls_back_for_invalid_or_non_positive_values(self):
         with patch.dict(os.environ, {'RAZORPAY_SUBSCRIPTION_TOTAL_COUNT': 'invalid'}, clear=True):
-            self.assertEqual(config_module._positive_int_env('RAZORPAY_SUBSCRIPTION_TOTAL_COUNT', 120), 120)
+            self.assertEqual(config_module._positive_int_env('RAZORPAY_SUBSCRIPTION_TOTAL_COUNT', 60), 60)
         with patch.dict(os.environ, {'RAZORPAY_SUBSCRIPTION_TOTAL_COUNT': '0'}, clear=True):
-            self.assertEqual(config_module._positive_int_env('RAZORPAY_SUBSCRIPTION_TOTAL_COUNT', 120), 120)
+            self.assertEqual(config_module._positive_int_env('RAZORPAY_SUBSCRIPTION_TOTAL_COUNT', 60), 60)
 
 
 if __name__ == '__main__':

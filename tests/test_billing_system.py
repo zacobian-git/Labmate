@@ -259,6 +259,43 @@ class TestBillingSystem(unittest.TestCase):
         self.assertIsNotNone(pay_row)
         self.assertEqual(pay_row.amount, Decimal('999.00'))
 
+    def test_resolve_total_count_limits(self):
+        """Test that total_count is correctly bounded within Razorpay API limits."""
+        from app.billing.razorpay_service import _resolve_total_count, create_subscription
+
+        # Monthly defaults and caps (max 100)
+        self.assertEqual(_resolve_total_count(period='monthly'), 60)
+        self.assertEqual(_resolve_total_count(period='monthly', total_count=120), 100)
+        self.assertEqual(_resolve_total_count(period='monthly', total_count=50), 50)
+
+        # Yearly defaults and caps (max 10)
+        self.assertEqual(_resolve_total_count(period='yearly'), 10)
+        self.assertEqual(_resolve_total_count(period='annual', total_count=20), 10)
+        self.assertEqual(_resolve_total_count(period='yearly', total_count=5), 5)
+
+        # Weekly defaults and caps (max 1040)
+        self.assertEqual(_resolve_total_count(period='weekly'), 52)
+        self.assertEqual(_resolve_total_count(period='weekly', total_count=2000), 1040)
+
+        # Daily defaults and caps (max 7300)
+        self.assertEqual(_resolve_total_count(period='daily'), 365)
+        self.assertEqual(_resolve_total_count(period='daily', total_count=10000), 7300)
+
+        # Test create_subscription passes bounded total_count to razorpay client
+        with patch('app.billing.razorpay_service.client') as mock_client_fn:
+            mock_client = MagicMock()
+            mock_client_fn.return_value = mock_client
+            mock_client.subscription.create.return_value = {'id': 'sub_test_123'}
+
+            create_subscription('plan_123', {'test': '1'}, period='yearly')
+            mock_client.subscription.create.assert_called_once_with({
+                'plan_id': 'plan_123',
+                'total_count': 10,
+                'customer_notify': 1,
+                'notes': {'test': '1'},
+            })
+
 
 if __name__ == '__main__':
     unittest.main()
+

@@ -66,12 +66,53 @@ def create_or_get_plan(name: str, amount_in_inr: float | Decimal, period: str = 
         raise
 
 
-def create_subscription(razorpay_plan_id: str, notes: dict[str, str]) -> dict:
+def _resolve_total_count(period: str | None = None, total_count: int | None = None) -> int:
+    """
+    Resolve total_count for Razorpay subscription creation within allowed bounds.
+    Razorpay limits:
+    - Monthly: maximum total_count is 100 cycles.
+    - Yearly/Annual: maximum total_count is 10 cycles (for interval=1).
+    - Weekly: maximum total_count is 1040 cycles.
+    - Daily: maximum total_count is 7300 cycles.
+    """
+    norm_period = (period or '').strip().lower()
+    if norm_period in {'yearly', 'annual'}:
+        max_allowed = 10
+        default_val = 10
+        configured = int(current_app.config.get('RAZORPAY_SUBSCRIPTION_YEARLY_TOTAL_COUNT', default_val))
+    elif norm_period == 'weekly':
+        max_allowed = 1040
+        default_val = 52
+        configured = int(current_app.config.get('RAZORPAY_SUBSCRIPTION_WEEKLY_TOTAL_COUNT', default_val))
+    elif norm_period == 'daily':
+        max_allowed = 7300
+        default_val = 365
+        configured = int(current_app.config.get('RAZORPAY_SUBSCRIPTION_DAILY_TOTAL_COUNT', default_val))
+    else:  # monthly / default
+        max_allowed = 100
+        default_val = 60
+        configured = int(current_app.config.get('RAZORPAY_SUBSCRIPTION_TOTAL_COUNT', default_val))
+
+    count = total_count if total_count is not None else configured
+    if count < 1:
+        count = default_val
+    if count > max_allowed:
+        count = max_allowed
+    return count
+
+
+def create_subscription(
+    razorpay_plan_id: str,
+    notes: dict[str, str],
+    total_count: int | None = None,
+    period: str | None = None,
+) -> dict:
+    resolved_count = _resolve_total_count(period=period, total_count=total_count)
     return client().subscription.create({
         'plan_id': razorpay_plan_id,
         # A long-lived SaaS subscription; plan cycle/interval is defined in
         # Razorpay, not by a browser supplied amount.
-        'total_count': int(current_app.config.get('RAZORPAY_SUBSCRIPTION_TOTAL_COUNT', 120)),
+        'total_count': resolved_count,
         'customer_notify': 1,
         'notes': notes,
     })
