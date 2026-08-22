@@ -218,6 +218,32 @@
 
         var posData = {};
 
+        // Preload initial pos data (newest created first)
+        {% for po in purchase_orders %}
+        posData["{{ po.id }}"] = {
+            id: "{{ po.id }}",
+            po_number: {{ po.po_number|tojson }},
+            supplier_id: "{{ po.supplier_id }}",
+            supplier_name: {{ (po.supplier.name if po.supplier else '')|tojson }},
+            subtotal: {{ (po.subtotal or 0)|float }},
+            tax: {{ (po.tax or 0)|float }},
+            shipping: {{ (po.shipping or 0)|float }},
+            total: {{ (po.total or po.total_amount or 0)|float }},
+            date: "{{ po.created_at.strftime('%Y-%m-%d') if po.created_at else '' }}"
+        };
+        {% endfor %}
+
+        function formatPoLabel(po) {
+            var label = po.po_number.startsWith('PO-') ? po.po_number : ('PO-' + po.po_number);
+            if (po.date) {
+                label += ' (' + po.date + ')';
+            }
+            if (po.supplier_name && !$("#supplier_id").val()) {
+                label += ' - ' + po.supplier_name;
+            }
+            return label;
+        }
+
         function calculateBillTotals(source) {
             var subtotal = parseFloat($("#subtotal").val()) || 0;
             var tax = parseFloat($("#tax").val()) || 0;
@@ -245,7 +271,7 @@
             calculateBillTotals('total');
         });
         
-        // Filter purchase orders by selected supplier
+        // Filter purchase orders by selected supplier (last created PO listed first at top)
         $("#supplier_id").change(function() {
             var supplierId = $(this).val();
             if (supplierId) {
@@ -254,12 +280,11 @@
                     var currentVal = $poSelect.val();
                     $poSelect.empty();
                     $poSelect.append($('<option>', {value: "0", text: 'None'}));
-                    posData = {};
                     $.each(data, function(index, po) {
                         posData[po.id] = po;
                         $poSelect.append($('<option>', {
                             value: po.id,
-                            text: 'PO-' + po.po_number + ' (' + po.date + ')'
+                            text: formatPoLabel(po)
                         }));
                     });
                     if (currentVal && posData[currentVal]) {
@@ -267,16 +292,33 @@
                     }
                 });
             } else {
-                $("#purchase_record_id").empty().append($('<option>', {value: "0", text: 'None'}));
-                posData = {};
+                $.getJSON("{{ url_for('purchasing.get_purchase_orders_api') }}", function(data) {
+                    var $poSelect = $("#purchase_record_id");
+                    var currentVal = $poSelect.val();
+                    $poSelect.empty();
+                    $poSelect.append($('<option>', {value: "0", text: 'None'}));
+                    $.each(data, function(index, po) {
+                        posData[po.id] = po;
+                        $poSelect.append($('<option>', {
+                            value: po.id,
+                            text: formatPoLabel(po)
+                        }));
+                    });
+                    if (currentVal && posData[currentVal]) {
+                        $poSelect.val(currentVal);
+                    }
+                });
             }
         });
 
-        // Auto-fill values when a purchase order is chosen
+        // Auto-fill values and sync supplier when a purchase order is chosen
         $("#purchase_record_id").change(function() {
             var poId = $(this).val();
             if (poId && poId !== "0" && posData[poId]) {
                 var po = posData[poId];
+                if (po.supplier_id && (!$("#supplier_id").val() || $("#supplier_id").val() !== po.supplier_id)) {
+                    $("#supplier_id").val(po.supplier_id);
+                }
                 if (po.subtotal !== undefined && po.subtotal > 0) {
                     $("#subtotal").val(po.subtotal.toFixed(2));
                 }
@@ -314,6 +356,9 @@
         
         // Initial setup
         $("#payment_status").trigger("change");
+        if ($("#purchase_record_id").val() && $("#purchase_record_id").val() !== "0") {
+            $("#purchase_record_id").trigger("change");
+        }
         if ($("#total_amount").val()) {
             calculateBillTotals('total');
         }

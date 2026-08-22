@@ -364,18 +364,23 @@ def mark_po_received(po_id):
 def get_purchase_orders_api():
     org_id = _oid()
     vendor_id = request.args.get('vendor_id') or request.args.get('supplier_id')
-    if not vendor_id:
-        return jsonify([])
-    try:
-        v_uuid = uuid.UUID(vendor_id)
-    except (ValueError, TypeError):
-        return jsonify([])
-    pos = PurchaseRecord.for_org(org_id).filter_by(supplier_id=v_uuid).order_by(
-        PurchaseRecord.created_at.desc()).all()
+    query = PurchaseRecord.for_org(org_id)
+    if vendor_id:
+        try:
+            v_uuid = uuid.UUID(vendor_id)
+            query = query.filter_by(supplier_id=v_uuid)
+        except (ValueError, TypeError):
+            return jsonify([])
+    pos = query.order_by(
+        PurchaseRecord.created_at.desc().nullslast(),
+        PurchaseRecord.id.desc()
+    ).all()
     return jsonify([{
         'id': str(po.id),
         'po_number': po.po_number,
-        'date': po.created_at.strftime('%Y-%m-%d'),
+        'supplier_id': str(po.supplier_id) if po.supplier_id else '',
+        'supplier_name': po.supplier.name if po.supplier else '',
+        'date': po.created_at.strftime('%Y-%m-%d') if po.created_at else '',
         'subtotal': float(po.subtotal or 0),
         'tax': float(po.tax or 0),
         'shipping': float(po.shipping or 0),
@@ -434,10 +439,25 @@ def add_bill():
     org_id = _oid()
     form    = BillForm()
     vendors = Supplier.for_org(org_id).order_by(Supplier.name).all()
-    pos     = PurchaseRecord.for_org(org_id).order_by(PurchaseRecord.created_at.desc()).all()
+    pos     = PurchaseRecord.for_org(org_id).order_by(
+        PurchaseRecord.created_at.desc().nullslast(),
+        PurchaseRecord.id.desc()
+    ).all()
     form.supplier_id.choices = [(str(v.id), v.name) for v in vendors]
     form.purchase_record_id.choices = ([("0", 'None')] +
-                                [(str(po.id), f'{po.po_number} - {po.supplier.name}') for po in pos])
+                                [(str(po.id), f'{po.po_number} ({po.created_at.strftime("%Y-%m-%d") if po.created_at else ""}) - {po.supplier.name if po.supplier else ""}') for po in pos])
+
+    if request.method == 'GET':
+        po_id_param = request.args.get('po_id')
+        if po_id_param:
+            try:
+                target_po = PurchaseRecord.for_org(org_id).filter_by(id=uuid.UUID(po_id_param)).first()
+                if target_po:
+                    form.purchase_record_id.data = str(target_po.id)
+                    form.supplier_id.data = str(target_po.supplier_id)
+            except Exception:
+                pass
+
     if form.validate_on_submit():
         subtotal_raw = request.form.get('subtotal')
         tax_val = float(form.tax.data or 0)
@@ -487,11 +507,14 @@ def edit_bill(bill_id):
     org_id = _oid()
     bill = Bill.for_org(org_id).filter_by(id=bill_id).first_or_404()
     form = BillForm(obj=bill)
-    form.supplier_id.choices = [(str(v.id), v.name) for v in Supplier.for_org(org_id).all()]
-    form.purchase_record_id.choices     = ([("0", 'None')] +
-                                [(str(po.id), f'PO-{po.po_number} ({po.created_at.strftime("%Y-%m-%d")})')
-                                 for po in PurchaseRecord.for_org(org_id).order_by(
-                                     PurchaseRecord.created_at.desc()).all()])
+    pos = PurchaseRecord.for_org(org_id).order_by(
+        PurchaseRecord.created_at.desc().nullslast(),
+        PurchaseRecord.id.desc()
+    ).all()
+    form.supplier_id.choices = [(str(v.id), v.name) for v in Supplier.for_org(org_id).order_by(Supplier.name).all()]
+    form.purchase_record_id.choices = ([("0", 'None')] +
+                                [(str(po.id), f'{po.po_number} ({po.created_at.strftime("%Y-%m-%d") if po.created_at else ""}) - {po.supplier.name if po.supplier else ""}')
+                                 for po in pos])
     
     if request.method == 'GET':
         form.supplier_id.data = str(bill.supplier_id)
@@ -536,7 +559,7 @@ def edit_bill(bill_id):
         bill.notes = form.notes.data
         db.session.commit(); flash('Bill updated.', 'success')
         return redirect(url_for('purchasing.bills'))
-    return render_template('purchasing/edit_bill.html', form=form, bill=bill)
+    return render_template('purchasing/edit_bill.html', form=form, bill=bill, purchase_orders=pos)
 
 
 @purchasing_bp.route('/bills/delete/<uuid:bill_id>', methods=['POST'])

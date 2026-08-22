@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.auth import current_user, login_required
 from app.decorators import admin_required
-from app.extensions import db, limiter
+from app.extensions import db
 from app.models import payments, plans, subscription
 from app.billing import razorpay_service
 from app.billing.access import active_subscription, get_plan_quotas
@@ -116,7 +116,6 @@ def payment_history():
 @billing_bp.route('/create-subscription', methods=['POST'])
 @login_required
 @admin_required
-@limiter.limit('30 per hour')
 def create_subscription():
     org, error = _org_or_error()
     if error:
@@ -299,7 +298,6 @@ def verify_payment():
 @billing_bp.route('/change-plan', methods=['POST'])
 @login_required
 @admin_required
-@limiter.limit('10 per hour')
 def change_plan():
     org, error = _org_or_error()
     if error:
@@ -346,7 +344,6 @@ def change_plan():
 @billing_bp.route('/cancel', methods=['POST'])
 @login_required
 @admin_required
-@limiter.limit('10 per hour')
 def cancel():
     org, error = _org_or_error()
     if error:

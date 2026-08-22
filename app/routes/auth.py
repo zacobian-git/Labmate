@@ -6,7 +6,6 @@ from flask import (Blueprint, flash, redirect, render_template,
 
 from app.auth import (current_user, reset_password_for_email, sign_in,
                       sign_out, store_session, update_user_password)
-from app.extensions import limiter
 from app.forms import ForgotPasswordForm, LoginForm, ResetPasswordForm
 
 auth_bp = Blueprint('auth', __name__)
@@ -22,7 +21,6 @@ def _safe_next(next_url: str | None) -> str:
 
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
-@limiter.limit('5 per minute; 10 per hour', error_message='Too many login attempts. Try again later.')
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('main.index'))
@@ -129,7 +127,6 @@ def logout():
 
 
 @auth_bp.route('/forgot-password', methods=['GET', 'POST'])
-@limiter.limit('5 per minute', error_message='Too many reset requests. Please wait a moment.')
 def forgot_password():
     if current_user.is_authenticated:
         return redirect(url_for('main.index'))
@@ -240,7 +237,6 @@ def verify_email(token: str):
 
 
 @auth_bp.route('/resend-verification', methods=['GET', 'POST'])
-@limiter.limit('3 per minute', error_message='Too many requests. Please wait a moment.')
 def resend_verification():
     """
     Resend verification email to the user.

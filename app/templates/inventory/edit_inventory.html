@@ -1,235 +1,222 @@
 {% extends "base.html" %}
+{% block title %}Edit Inventory Item: {{ item.name }} — LABCORE{% endblock %}
 
-{% block title %}Edit Inventory Item - LABCORE{% endblock %}
+{% block extra_css %}
+<style>
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.anim{animation:fadeUp .45s cubic-bezier(.22,1,.36,1) both}
+.anim-d1{animation-delay:.06s}.anim-d2{animation-delay:.12s}.anim-d3{animation-delay:.18s}
+
+.pg-hero{background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%);border-radius:1rem;padding:1.75rem 2rem;color:#fff;position:relative;overflow:hidden}
+.pg-hero::before{content:'';position:absolute;top:-50%;right:-10%;width:280px;height:280px;background:radial-gradient(circle,rgba(99,102,241,.15) 0%,transparent 70%);pointer-events:none}
+.pg-hero h1{font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin:.3rem 0 0}
+.pg-hero .sub{color:#94a3b8;font-size:.85rem}
+
+.f-card{background:#fff;border:1px solid #e2e8f0;border-radius:1rem;box-shadow:0 1px 3px rgba(0,0,0,.04);transition:box-shadow .25s}
+.f-card:hover{box-shadow:0 6px 24px rgba(0,0,0,.06)}
+.f-head{padding:1rem 1.25rem;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;gap:.55rem}
+.f-head .ic{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.8rem;flex-shrink:0}
+.f-head h3{font-size:.9rem;font-weight:700;color:#0f172a;margin:0}
+.f-body{padding:1.25rem}
+
+.form-label{font-size:.78rem;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.4px;margin-bottom:.35rem}
+.form-control,.form-select{border-radius:10px;border:1.5px solid #e2e8f0;padding:.55rem .85rem;font-size:.88rem;transition:border-color .2s,box-shadow .2s}
+.form-control:focus,.form-select:focus{border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.12)}
+.text-danger{font-size:.78rem}
+
+.sep{border:none;border-top:2px dashed #e2e8f0;margin:1.5rem 0}
+
+.btn-submit{background:linear-gradient(135deg,#2563eb,#6366f1);color:#fff;border:none;border-radius:10px;padding:.6rem 2rem;font-weight:700;font-size:.88rem;transition:all .2s}
+.btn-submit:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(99,102,241,.3);color:#fff}
+.btn-cancel{border-radius:10px;font-weight:600;font-size:.88rem;padding:.6rem 1.5rem}
+
+.chem-section{background:linear-gradient(135deg,#fef2f2,#fff5f5);border:1.5px solid #fecaca;border-radius:12px;padding:1.25rem}
+.form-check-input:checked{background-color:#ef4444;border-color:#ef4444}
+
+/* Quick-add button styling */
+.input-group .btn-qadd{border-radius:0 10px 10px 0;border:1.5px solid #e2e8f0;border-left:0;background:#f8fafc;color:#6366f1;font-weight:700;transition:all .2s}
+.input-group .btn-qadd:hover{background:#6366f1;color:#fff}
+.input-group .form-select{border-radius:10px 0 0 10px}
+
+/* Modal styling */
+.modal-content{border-radius:1rem;border:none;box-shadow:0 20px 60px rgba(0,0,0,.15)}
+.modal-header{padding:1.25rem 1.5rem;border-bottom:1px solid #f1f5f9}
+.modal-body{padding:1.25rem 1.5rem}
+.modal-footer{padding:1rem 1.5rem;border-top:1px solid #f1f5f9}
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-12">
-        <h2>Edit Inventory Item: {{ item.name }}</h2>
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}">{{ item.name }}</a></li>
-                <li class="breadcrumb-item active">Edit</li>
-            </ol>
-        </nav>
-    </div>
+<!-- Hero -->
+<div class="pg-hero mb-4 anim">
+  <p class="sub mb-0">
+    <a href="{{ url_for('main.index') }}" class="text-white text-decoration-none opacity-75">Dashboard</a>
+    <span class="mx-1 opacity-50">/</span>
+    <a href="{{ url_for('inventory.inventory') }}" class="text-white text-decoration-none opacity-75">Inventory</a>
+    <span class="mx-1 opacity-50">/</span>
+    <a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}" class="text-white text-decoration-none opacity-75">{{ item.name }}</a>
+    <span class="mx-1 opacity-50">/</span>
+    <span class="opacity-50">Edit Item</span>
+  </p>
+  <h1><i class="fas fa-edit me-2" style="color:#6366f1"></i>Edit Inventory Item: {{ item.name }}</h1>
 </div>
 
-<div class="row">
-    <div class="col-md-12">
-        <div class="card shadow">
-            <div class="card-header bg-primary text-white">
-                <h5 class="card-title mb-0">Edit Item Information</h5>
-            </div>
-            <div class="card-body">
-                <form method="POST" action="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" enctype="multipart/form-data" novalidate>
-                    {{ form.hidden_tag() }}
-                    
-                    <div class="row mb-3">
-                        <div class="col-md-6">
-                            <label for="name" class="form-label">Item Name</label>
-                            {{ form.name(class="form-control", placeholder="Enter item name", value=item.name) }}
-                            {% if form.name.errors %}
-                                <div class="text-danger">
-                                    {% for error in form.name.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-6">
-                            <label for="catalog_number" class="form-label">Catalog Number</label>
-                            {{ form.catalog_number(class="form-control", placeholder="Enter catalog number", value=item.catalog_number) }}
-                            {% if form.catalog_number.errors %}
-                                <div class="text-danger">
-                                    {% for error in form.catalog_number.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    
-                    <div class="row mb-3">
-                        <div class="col-md-6">
-                            <label for="category_id" class="form-label">Category</label>
-                            <div class="input-group select2-input-group">
-                                {{ form.category_id(class="form-select") }}
-                                <button type="button" class="btn btn-outline-primary px-3" data-bs-toggle="modal" data-bs-target="#addCategoryModal" title="Add New Category">
-                                    <i class="fas fa-plus"></i>
-                                </button>
-                            </div>
-                            {% if form.category_id.errors %}
-                                <div class="text-danger mt-1">
-                                    {% for error in form.category_id.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-6">
-                            <label for="supplier_id" class="form-label">Supplier</label>
-                            <div class="input-group select2-input-group">
-                                {{ form.supplier_id(class="form-select") }}
-                                <button type="button" class="btn btn-outline-primary px-3" data-bs-toggle="modal" data-bs-target="#addSupplierModal" title="Add New Supplier">
-                                    <i class="fas fa-plus"></i>
-                                </button>
-                            </div>
-                            {% if form.supplier_id.errors %}
-                                <div class="text-danger mt-1">
-                                    {% for error in form.supplier_id.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    
-                    <div class="row mb-3">
-                        <div class="col-md-4">
-                            <label for="quantity" class="form-label">Quantity</label>
-                            {{ form.quantity(class="form-control", placeholder="Enter quantity", value=item.quantity) }}
-                            {% if form.quantity.errors %}
-                                <div class="text-danger">
-                                    {% for error in form.quantity.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-4">
-                            <label for="pack_size" class="form-label">Pack Size</label>
-                            {{ form.pack_size(class="form-control", placeholder="e.g., 500ml, 100pcs", value=item.pack_size) }}
-                            {% if form.pack_size.errors %}
-                                <div class="text-danger">
-                                    {% for error in form.pack_size.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-4">
-                            <label for="min_stock_alert" class="form-label">Minimum Stock Alert</label>
-                            {{ form.min_stock_alert(class="form-control", placeholder="Enter minimum stock level", value=item.min_stock_alert) }}
-                            {% if form.min_stock_alert.errors %}
-                                <div class="text-danger">
-                                    {% for error in form.min_stock_alert.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    
-                    <div class="row mb-3">
-                        <div class="col-md-4">
-                            <label for="location_id" class="form-label">Storage Location</label>
-                            <div class="input-group select2-input-group">
-                                {{ form.location_id(class="form-select") }}
-                                <button type="button" class="btn btn-outline-primary px-3" data-bs-toggle="modal" data-bs-target="#addLocationModal" title="Add New Storage Location">
-                                    <i class="fas fa-plus"></i>
-                                </button>
-                            </div>
-                            {% if form.location_id.errors %}
-                                <div class="text-danger">
-                                    {% for error in form.location_id.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-4">
-                            <label for="unit_price" class="form-label">Unit Price (₹)</label>
-                            {{ form.unit_price(class="form-control", placeholder="Enter unit price", value=item.unit_price) }}
-                            {% if form.unit_price.errors %}
-                                <div class="text-danger">
-                                    {% for error in form.unit_price.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-4">
-                            <label for="expiry_date" class="form-label">Expiry Date</label>
-                            {{ form.expiry_date(class="form-control datepicker", placeholder="YYYY-MM-DD", value=item.expiry_date.strftime('%Y-%m-%d') if item.expiry_date else '') }}
-                            {% if form.expiry_date.errors %}
-                                <div class="text-danger">
-                                    {% for error in form.expiry_date.errors %}
-                                        {{ error }}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    
-                    <div class="row mb-3">
-                        <div class="col-md-6">
-                            <label for="company" class="form-label">Company</label>
-                            {{ form.company(class="form-control", placeholder="Enter company name", value=item.company) }}
-                        </div>
-                        <div class="col-md-6">
-                            <label for="barcode" class="form-label">Barcode / QR Code</label>
-                            {{ form.barcode(class="form-control", placeholder="Scan or enter barcode", value=item.barcode) }}
-                        </div>
-                    </div>
+<form method="POST" action="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" enctype="multipart/form-data">
+{{ form.hidden_tag() }}
 
-                    <hr class="my-4">
-                    <h6 class="text-danger fw-bold"><i class="fas fa-biohazard me-2"></i>Chemical Safety & MSDS</h6>
-                    
-                    <div class="row mb-3">
-                        <div class="col-md-3 d-flex align-items-center">
-                            <div class="form-check form-switch mt-4">
-                                {{ form.is_chemical(class="form-check-input", id="is_chemical", checked=item.is_chemical) }}
-                                <label class="form-check-label fw-bold" for="is_chemical">Is Hazardous?</label>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <label for="hazard_flags" class="form-label text-danger">Hazard Flags</label>
-                            {{ form.hazard_flags(class="form-select") }}
-                        </div>
-                        <div class="col-md-3">
-                            <label for="storage_reqs" class="form-label text-info">Storage Rule</label>
-                            {{ form.storage_reqs(class="form-select") }}
-                        </div>
-                        <div class="col-md-3">
-                            <label for="msds_file" class="form-label text-secondary">Upload MSDS PDF</label>
-                            {{ form.msds_file(class="form-control") }}
-                        </div>
-                    </div>
-                    
-                    <hr class="my-4">
-                    
-                    <div class="mb-3">
-                        <label for="notes" class="form-label">Notes</label>
-                        {{ form.notes(class="form-control", rows=3, placeholder="Enter any additional notes about this item", value=item.notes) }}
-                        {% if form.notes.errors %}
-                            <div class="text-danger">
-                                {% for error in form.notes.errors %}
-                                    {{ error }}
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-                    
-                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}" class="btn btn-outline-secondary">Cancel</a>
-                        {{ form.submit(class="btn btn-primary", value="Update Item") }}
-                    </div>
-                </form>
+<div class="row g-4">
+  <!-- Left: Main info -->
+  <div class="col-lg-8">
+    <!-- Basic Info -->
+    <div class="f-card anim anim-d1 mb-4">
+      <div class="f-head">
+        <div class="ic" style="background:#eff6ff;color:#2563eb"><i class="fas fa-box"></i></div>
+        <h3>Basic Information</h3>
+      </div>
+      <div class="f-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="name">Item Name <span class="text-danger">*</span></label>
+            {{ form.name(class="form-control", id="name", placeholder="e.g. Sodium Chloride") }}
+            {% for e in form.name.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="catalog_number">Catalog Number</label>
+            {{ form.catalog_number(class="form-control", id="catalog_number", placeholder="e.g. S7653") }}
+            {% for e in form.catalog_number.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="category_id">Category <span class="text-danger">*</span></label>
+            <div class="input-group">
+              {{ form.category_id(class="form-select", id="category_id") }}
+              <button type="button" class="btn btn-qadd px-3" data-bs-toggle="modal" data-bs-target="#addCategoryModal" title="Quick Add"><i class="fas fa-plus"></i></button>
             </div>
+            {% for e in form.category_id.errors %}<div class="text-danger mt-1">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="supplier_id">Supplier <span class="text-danger">*</span></label>
+            <div class="input-group">
+              {{ form.supplier_id(class="form-select", id="supplier_id") }}
+              <button type="button" class="btn btn-qadd px-3" data-bs-toggle="modal" data-bs-target="#addSupplierModal" title="Quick Add"><i class="fas fa-plus"></i></button>
+            </div>
+            {% for e in form.supplier_id.errors %}<div class="text-danger mt-1">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="company">Company / Manufacturer</label>
+            {{ form.company(class="form-control", id="company", placeholder="Manufacturer name") }}
+            {% for e in form.company.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="barcode">Barcode / QR</label>
+            {{ form.barcode(class="form-control", id="barcode", placeholder="Scan or enter barcode") }}
+            {% for e in form.barcode.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+          </div>
         </div>
+      </div>
     </div>
+
+    <!-- Stock & Pricing -->
+    <div class="f-card anim anim-d2 mb-4">
+      <div class="f-head">
+        <div class="ic" style="background:#ecfdf5;color:#10b981"><i class="fas fa-cubes"></i></div>
+        <h3>Stock &amp; Pricing</h3>
+      </div>
+      <div class="f-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label" for="quantity">Quantity <span class="text-danger">*</span></label>
+            {{ form.quantity(class="form-control", id="quantity", placeholder="0") }}
+            {% for e in form.quantity.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="pack_size">Pack Size</label>
+            {{ form.pack_size(class="form-control", id="pack_size", placeholder="e.g. 500ml") }}
+            {% for e in form.pack_size.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="min_stock_level">Min Stock Alert</label>
+            {{ form.min_stock_level(class="form-control", id="min_stock_level", placeholder="5") }}
+            {% for e in form.min_stock_level.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="location_id">Storage Location</label>
+            <div class="input-group">
+              {{ form.location_id(class="form-select", id="location_id") }}
+              <button type="button" class="btn btn-qadd px-3" data-bs-toggle="modal" data-bs-target="#addLocationModal" title="Add Storage Location"><i class="fas fa-plus"></i></button>
+            </div>
+            {% for e in form.location_id.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="unit_price">Unit Price (₹)</label>
+            {{ form.unit_price(class="form-control", id="unit_price", placeholder="0.00") }}
+            {% for e in form.unit_price.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="expiry_date">Expiry Date</label>
+            {{ form.expiry_date(class="form-control", id="expiry_date", placeholder="YYYY-MM-DD", type="date") }}
+            {% for e in form.expiry_date.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Safety + Actions -->
+  <div class="col-lg-4">
+    <!-- Chemical Safety -->
+    <div class="f-card anim anim-d2 mb-4">
+      <div class="f-head">
+        <div class="ic" style="background:#fef2f2;color:#ef4444"><i class="fas fa-shield-alt"></i></div>
+        <h3>Chemical Safety</h3>
+      </div>
+      <div class="f-body">
+        <div class="chem-section mb-3">
+          <div class="form-check form-switch">
+            {{ form.is_chemical(class="form-check-input", id="is_chemical") }}
+            <label class="form-check-label fw-bold" for="is_chemical">Hazardous Material</label>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="hazard_flags">Hazard Flags</label>
+          {{ form.hazard_flags(class="form-select", id="hazard_flags") }}
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="storage_reqs">Storage Requirements</label>
+          {{ form.storage_reqs(class="form-select", id="storage_reqs") }}
+        </div>
+        <div>
+          <label class="form-label" for="msds_file">MSDS Document (PDF)</label>
+          {% if item.msds_file_path %}
+          <div class="mb-2 p-2 bg-light rounded border d-flex align-items-center justify-content-between">
+            <span class="text-truncate small" style="max-width: 170px;"><i class="fas fa-file-pdf text-danger me-1"></i>Attached MSDS</span>
+            <a href="{{ url_for('inventory.msds_preview', item_id=item.id) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size:0.75rem;">View</a>
+          </div>
+          {% endif %}
+          {{ form.msds_file(class="form-control", id="msds_file") }}
+          {% for e in form.msds_file.errors %}<div class="text-danger">{{ e }}</div>{% endfor %}
+          <div class="form-text" style="font-size:.72rem">{% if item.msds_file_path %}Upload new PDF to replace existing.{% else %}Max 10MB. PDF format only.{% endif %}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action buttons -->
+    <div class="f-card anim anim-d3 mb-4">
+      <div class="f-body text-center">
+        <button type="submit" class="btn btn-submit w-100 mb-2"><i class="fas fa-save me-2"></i>Update Item</button>
+        <a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}" class="btn btn-cancel btn-outline-secondary w-100">Cancel</a>
+      </div>
+    </div>
+  </div>
 </div>
+</form>
 
 <!-- Add Storage Location Modal -->
-<div class="modal fade" id="addLocationModal" tabindex="-1" aria-labelledby="addLocationModalLabel" aria-hidden="true">
+<div class="modal fade" id="addLocationModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog">
-    <div class="modal-content glassmorphism">
-      <div class="modal-header border-bottom-0">
-        <h5 class="modal-title fw-bold" id="addLocationModalLabel"><i class="fas fa-map-marker-alt text-primary me-2"></i>Add Storage Location</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="fas fa-map-marker-alt text-primary me-2"></i>Add Storage Location</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
         <form id="addLocationForm">
@@ -250,21 +237,21 @@
           </div>
         </form>
       </div>
-      <div class="modal-footer border-top-0">
+      <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-primary" id="saveLocationBtn">Save Location</button>
+        <button type="button" class="btn btn-submit" id="saveLocationBtn">Save Location</button>
       </div>
     </div>
   </div>
 </div>
 
 <!-- Add Category Modal -->
-<div class="modal fade" id="addCategoryModal" tabindex="-1" aria-labelledby="addCategoryModalLabel" aria-hidden="true">
+<div class="modal fade" id="addCategoryModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog">
-    <div class="modal-content glassmorphism">
-      <div class="modal-header border-bottom-0">
-        <h5 class="modal-title fw-bold" id="addCategoryModalLabel"><i class="fas fa-tags text-primary me-2"></i>Add Category</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="fas fa-tags text-primary me-2"></i>Add Category</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
         <form id="addCategoryForm">
@@ -278,188 +265,129 @@
           </div>
         </form>
       </div>
-      <div class="modal-footer border-top-0">
+      <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-primary" id="saveCategoryBtn">Save Category</button>
+        <button type="button" class="btn btn-submit" id="saveCategoryBtn">Save Category</button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Add Vendor Modal -->
-<div class="modal fade" id="addSupplierModal" tabindex="-1" aria-labelledby="addSupplierModalLabel" aria-hidden="true">
+<!-- Add Supplier Modal -->
+<div class="modal fade" id="addSupplierModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog">
-    <div class="modal-content glassmorphism">
-      <div class="modal-header border-bottom-0">
-        <h5 class="modal-title fw-bold" id="addSupplierModalLabel"><i class="fas fa-building text-primary me-2"></i>Add Supplier</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="fas fa-building text-primary me-2"></i>Add Supplier</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
-        <form id="addVendorForm">
+        <form id="addSupplierForm">
           <div class="mb-3">
-            <label class="form-label">Vendor Name <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" name="name" id="newVendorName" required>
+            <label class="form-label">Supplier Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" name="name" id="newSupplierName" required>
           </div>
           <div class="mb-3">
             <label class="form-label">Contact Person</label>
-            <input type="text" class="form-control" name="contact_person" id="newVendorContact">
+            <input type="text" class="form-control" name="contact_person" id="newSupplierContact">
           </div>
           <div class="mb-3">
             <label class="form-label">Email</label>
-            <input type="email" class="form-control" name="email" id="newVendorEmail">
+            <input type="email" class="form-control" name="email" id="newSupplierEmail">
           </div>
           <div class="mb-3">
             <label class="form-label">Phone</label>
-            <input type="text" class="form-control" name="phone" id="newVendorPhone">
+            <input type="text" class="form-control" name="phone" id="newSupplierPhone">
           </div>
         </form>
       </div>
-      <div class="modal-footer border-top-0">
+      <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-primary" id="saveVendorBtn">Save Vendor</button>
+        <button type="button" class="btn btn-submit" id="saveSupplierBtn">Save Supplier</button>
       </div>
     </div>
   </div>
 </div>
-
 {% endblock %}
 
 {% block extra_js %}
-<style>
-/* Adjust select2 to fit next to prepend button */
-.select2-input-group { display: flex; flex-wrap: nowrap; align-items: stretch; }
-.select2-input-group .select2-container { flex: 1 1 auto; width: auto !important; }
-.select2-input-group .select2-selection { border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; height: 100%; border-right: 0; }
-.select2-input-group button { border-top-left-radius: 0; border-bottom-left-radius: 0; }
-</style>
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Set the selected values for category, vendor, and chemical settings
-        document.getElementById('category_id').value = '{{ item.category_id }}';
-        document.getElementById('supplier_id').value = '{{ item.supplier_id }}';
-        {% if item.location_id %}
-        document.getElementById('location_id').value = '{{ item.location_id }}';
-        {% endif %}
-        
-        {% if item.hazard_flags %}
-        document.getElementById('hazard_flags').value = '{{ item.hazard_flags }}';
-        {% endif %}
-        {% if item.storage_reqs %}
-        document.getElementById('storage_reqs').value = '{{ item.storage_reqs }}';
-        {% endif %}
-        
-        // --- Quick Add Category AJAX ---
-        const saveCatBtn = document.getElementById('saveCategoryBtn');
+document.addEventListener('DOMContentLoaded', function() {
+    // --- Quick Add Category ---
+    const saveCatBtn = document.getElementById('saveCategoryBtn');
+    if (saveCatBtn) {
         saveCatBtn.addEventListener('click', function() {
             const name = document.getElementById('newCategoryName').value.trim();
             if (!name) return alert('Category Name is required');
             const desc = document.getElementById('newCategoryDesc').value.trim();
-            
             saveCatBtn.disabled = true;
             saveCatBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
-            
             fetch("{{ url_for('inventory.api_add_category') }}", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
+                method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ name: name, description: desc })
-            })
-            .then(res => res.json())
-            .then(data => {
-                saveCatBtn.disabled = false;
-                saveCatBtn.innerHTML = 'Save Category';
+            }).then(r => r.json()).then(data => {
+                saveCatBtn.disabled = false; saveCatBtn.innerHTML = 'Save Category';
                 if (data.status === 'success') {
                     const sel = document.getElementById('category_id');
-                    const opt = new Option(data.category.name, data.category.id, true, true);
-                    sel.appendChild(opt);
-                    if($(sel).data('select2')) { $(sel).trigger('change'); }
+                    sel.appendChild(new Option(data.category.name, data.category.id, true, true));
+                    if($(sel).data('select2')) $(sel).trigger('change');
                     bootstrap.Modal.getInstance(document.getElementById('addCategoryModal')).hide();
                     document.getElementById('addCategoryForm').reset();
                 } else { alert(data.message || 'Error occurred'); }
-            })
-            .catch(err => {
-                saveCatBtn.disabled = false;
-                saveCatBtn.innerHTML = 'Save Category';
-                alert('Connection error');
-            });
+            }).catch(() => { saveCatBtn.disabled = false; saveCatBtn.innerHTML = 'Save Category'; alert('Connection error'); });
         });
+    }
 
-        // --- Quick Add Storage Location AJAX ---
-        const saveLocBtn = document.getElementById('saveLocationBtn');
+    // --- Quick Add Storage Location ---
+    const saveLocBtn = document.getElementById('saveLocationBtn');
+    if (saveLocBtn) {
         saveLocBtn.addEventListener('click', function() {
             const name = document.getElementById('newLocationName').value.trim();
             if (!name) return alert('Location Name is required');
-            const payload = {
-                name: name,
-                type: document.getElementById('newLocationType').value
-            };
-            
+            const type = document.getElementById('newLocationType').value;
             saveLocBtn.disabled = true;
             saveLocBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
-            
             fetch("{{ url_for('inventory.api_add_location') }}", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
-            })
-            .then(res => res.json())
-            .then(data => {
-                saveLocBtn.disabled = false;
-                saveLocBtn.innerHTML = 'Save Location';
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: name, type: type })
+            }).then(r => r.json()).then(data => {
+                saveLocBtn.disabled = false; saveLocBtn.innerHTML = 'Save Location';
                 if (data.status === 'success') {
                     const sel = document.getElementById('location_id');
-                    const opt = new Option(data.location.name, data.location.id, true, true);
-                    sel.appendChild(opt);
-                    if($(sel).data('select2')) { $(sel).trigger('change'); }
+                    sel.appendChild(new Option(data.location.name, data.location.id, true, true));
+                    if($(sel).data('select2')) $(sel).trigger('change');
                     bootstrap.Modal.getInstance(document.getElementById('addLocationModal')).hide();
                     document.getElementById('addLocationForm').reset();
                 } else { alert(data.message || 'Error occurred'); }
-            })
-            .catch(err => {
-                saveLocBtn.disabled = false;
-                saveLocBtn.innerHTML = 'Save Location';
-                alert('Connection error');
-            });
+            }).catch(() => { saveLocBtn.disabled = false; saveLocBtn.innerHTML = 'Save Location'; alert('Connection error'); });
         });
+    }
 
-        // --- Quick Add Vendor AJAX ---
-        const saveVenBtn = document.getElementById('saveVendorBtn');
-        saveVenBtn.addEventListener('click', function() {
-            const name = document.getElementById('newVendorName').value.trim();
-            if (!name) return alert('Vendor Name is required');
-            const payload = {
-                name: name,
-                contact_person: document.getElementById('newVendorContact').value.trim(),
-                email: document.getElementById('newVendorEmail').value.trim(),
-                phone: document.getElementById('newVendorPhone').value.trim()
-            };
-            
-            saveVenBtn.disabled = true;
-            saveVenBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
-            
+    // --- Quick Add Supplier ---
+    const saveSuppBtn = document.getElementById('saveSupplierBtn');
+    if (saveSuppBtn) {
+        saveSuppBtn.addEventListener('click', function() {
+            const name = document.getElementById('newSupplierName').value.trim();
+            if (!name) return alert('Supplier Name is required');
+            const payload = { name, contact_person: document.getElementById('newSupplierContact').value.trim(),
+                email: document.getElementById('newSupplierEmail').value.trim(), phone: document.getElementById('newSupplierPhone').value.trim() };
+            saveSuppBtn.disabled = true;
+            saveSuppBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
             fetch("{{ url_for('purchasing.api_add_vendor') }}", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
+                method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload)
-            })
-            .then(res => res.json())
-            .then(data => {
-                saveVenBtn.disabled = false;
-                saveVenBtn.innerHTML = 'Save Vendor';
+            }).then(r => r.json()).then(data => {
+                saveSuppBtn.disabled = false; saveSuppBtn.innerHTML = 'Save Supplier';
                 if (data.status === 'success') {
                     const sel = document.getElementById('supplier_id');
-                    const opt = new Option(data.vendor.name, data.vendor.id, true, true);
-                    sel.appendChild(opt);
-                    if($(sel).data('select2')) { $(sel).trigger('change'); }
+                    sel.appendChild(new Option(data.vendor.name, data.vendor.id, true, true));
+                    if($(sel).data('select2')) $(sel).trigger('change');
                     bootstrap.Modal.getInstance(document.getElementById('addSupplierModal')).hide();
-                    document.getElementById('addVendorForm').reset();
+                    document.getElementById('addSupplierForm').reset();
                 } else { alert(data.message || 'Error occurred'); }
-            })
-            .catch(err => {
-                saveVenBtn.disabled = false;
-                saveVenBtn.innerHTML = 'Save Vendor';
-                alert('Connection error');
-            });
+            }).catch(() => { saveSuppBtn.disabled = false; saveSuppBtn.innerHTML = 'Save Supplier'; alert('Connection error'); });
         });
-    });
+    }
+});
 </script>
 {% endblock %}

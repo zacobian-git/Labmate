@@ -471,7 +471,7 @@
       <div class="empty-icon"><i class="fas fa-file-invoice-dollar"></i></div>
       <h6>No bills linked to this PO</h6>
       <p>Add a bill once you receive the vendor invoice.</p>
-      <a href="{{ url_for('purchasing.add_bill') }}" class="btn-act btn-pdf mt-2" style="margin:0 auto; display:inline-flex;">
+      <a href="{{ url_for('purchasing.add_bill', po_id=po.id) }}" class="btn-act btn-pdf mt-2" style="margin:0 auto; display:inline-flex;">
         <i class="fas fa-plus-circle"></i> Add Bill for this PO
       </a>
     </div>

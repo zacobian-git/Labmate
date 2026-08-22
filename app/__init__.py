@@ -13,7 +13,7 @@ from sqlalchemy import inspect, text
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.config import Config
-from app.extensions import csrf, db, limiter, mail
+from app.extensions import csrf, db, mail
 
 
 def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
@@ -35,7 +35,6 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     # ── Extensions ────────────────────────────────────────────────────────────
     db.init_app(app)
     csrf.init_app(app)
-    limiter.init_app(app)
     mail.init_app(app)
 
 
@@ -115,7 +114,7 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
                 )
         return response
 
-    # ── Limiter error handler ──────────────────────────────────────────────────
+    # ── 429 error handler ──────────────────────────────────────────────────────
     @app.errorhandler(429)
     def rate_limit_hit(e):
         if (request.accept_mimetypes.accept_json

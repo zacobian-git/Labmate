@@ -105,19 +105,28 @@ def edit_inventory(item_id):
     form = _inventory_form(obj=item)
     
     if request.method == 'GET':
-        form.item_name.data = item.name
-        form.quantity.data = item.quantity
-        form.min_stock_level.data = item.min_stock_level
-        form.supplier_id.data = str(item.supplier_id)
-        form.location_id.data = str(item.location_id) if item.location_id else None
-        form.category_id.data = str(item.category_id)
+        form.name.data = item.name
+        form.catalog_number.data = item.catalog_number or ''
+        form.category_id.data = str(item.category_id) if item.category_id else ''
+        form.supplier_id.data = str(item.supplier_id) if item.supplier_id else ''
+        form.quantity.data = float(item.quantity) if item.quantity is not None else 0
+        form.pack_size.data = item.pack_size or ''
+        form.location_id.data = str(item.location_id) if item.location_id else ''
+        form.unit_price.data = float(item.unit_price) if item.unit_price is not None else None
+        form.expiry_date.data = item.expiry_date
+        form.min_stock_level.data = float(item.min_stock_level) if item.min_stock_level is not None else 5
+        form.company.data = item.company or ''
+        form.barcode.data = item.barcode or ''
+        form.is_chemical.data = bool(item.is_chemical)
+        form.hazard_flags.data = item.hazard_flags or ''
+        form.storage_reqs.data = item.storage_reqs or ''
 
     if form.validate_on_submit():
-        item.name = form.item_name.data
+        item.name = form.name.data
         item.catalog_number = form.catalog_number.data
-        item.category_id = uuid.UUID(form.category_id.data)
-        item.supplier_id = uuid.UUID(form.supplier_id.data)
-        item.quantity = float(form.quantity.data)
+        item.category_id = uuid.UUID(form.category_id.data) if form.category_id.data else None
+        item.supplier_id = uuid.UUID(form.supplier_id.data) if form.supplier_id.data else None
+        item.quantity = float(form.quantity.data) if form.quantity.data is not None else 0
         item.pack_size = form.pack_size.data
         item.location_id = uuid.UUID(form.location_id.data) if form.location_id.data else None
         item.unit_price = form.unit_price.data
@@ -125,8 +134,8 @@ def edit_inventory(item_id):
         item.min_stock_level = form.min_stock_level.data
         item.company = form.company.data
         item.barcode = form.barcode.data
-        item.is_chemical = form.is_chemical.data
-        item.hazard_flags = form.hazard_flags.data
+        item.is_chemical = bool(form.is_chemical.data)
+        item.hazard_flags = form.hazard_flags.data if form.is_chemical.data else None
         item.storage_reqs = form.storage_reqs.data
 
         if 'msds_file' in request.files and request.files['msds_file'].filename:
