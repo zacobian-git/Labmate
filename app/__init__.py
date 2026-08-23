@@ -80,8 +80,8 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
             "style-src 'self' 'unsafe-inline' "
             "  cdn.jsdelivr.net cdnjs.cloudflare.com fonts.googleapis.com; "
             "font-src 'self' cdnjs.cloudflare.com fonts.gstatic.com; "
-            "img-src 'self' data: blob: https://*.razorpay.com; "
-            "connect-src 'self' https://*.razorpay.com; "
+            "img-src 'self' data: blob: https://*.razorpay.com https://*.supabase.co; "
+            "connect-src 'self' https://*.razorpay.com https://*.supabase.co; "
             "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; "
             "frame-ancestors 'none';"
         )
