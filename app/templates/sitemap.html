@@ -1,0 +1,894 @@
+{% extends "base.html" %}
+
+{% block title %}Site Map — LABCORE{% endblock %}
+
+{% block extra_css %}
+<style>
+    .sitemap-hero {
+        background: linear-gradient(135deg, rgba(30, 41, 59, 0.05) 0%, rgba(59, 130, 246, 0.08) 100%);
+        border-radius: 16px;
+        padding: 2.5rem 2rem;
+        margin-bottom: 2rem;
+        border: 1px solid rgba(226, 232, 240, 0.8);
+        position: relative;
+        overflow: hidden;
+    }
+    .sitemap-hero::before {
+        content: '';
+        position: absolute;
+        top: -60px;
+        right: -60px;
+        width: 220px;
+        height: 220px;
+        background: radial-gradient(circle, rgba(59, 130, 246, 0.15), transparent 70%);
+        border-radius: 50%;
+        pointer-events: none;
+    }
+    .sitemap-search-box {
+        position: relative;
+        max-width: 540px;
+    }
+    .sitemap-search-box input {
+        border-radius: 30px;
+        padding-left: 2.8rem;
+        padding-right: 1.2rem;
+        height: 48px;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.04);
+        border: 1px solid #cbd5e1;
+        font-size: 0.95rem;
+        transition: all 0.2s ease;
+    }
+    .sitemap-search-box input:focus {
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15);
+    }
+    .sitemap-search-box .search-icon {
+        position: absolute;
+        left: 1.1rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        font-size: 1.1rem;
+    }
+    .category-card {
+        border-radius: 14px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+    .category-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+    }
+    .category-header {
+        padding: 1.25rem 1.4rem;
+        border-bottom: 1px solid #f1f5f9;
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+    }
+    .category-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.2rem;
+        flex-shrink: 0;
+    }
+    .category-body {
+        padding: 1rem 1.4rem 1.4rem 1.4rem;
+        flex-grow: 1;
+    }
+    .sitemap-link-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+    .sitemap-item {
+        padding: 0.65rem 0;
+        border-bottom: 1px dashed #f1f5f9;
+        transition: background 0.15s ease;
+    }
+    .sitemap-item:last-child {
+        border-bottom: none;
+    }
+    .sitemap-link {
+        color: #1e293b;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.92rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        transition: color 0.15s ease;
+    }
+    .sitemap-link:hover {
+        color: #2563eb;
+        text-decoration: underline;
+    }
+    .sitemap-desc {
+        font-size: 0.82rem;
+        color: #64748b;
+        margin-top: 0.15rem;
+        margin-bottom: 0.35rem;
+        line-height: 1.4;
+    }
+    .badge-access {
+        font-size: 0.72rem;
+        padding: 0.2rem 0.55rem;
+        border-radius: 20px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+    }
+    .badge-public { background-color: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
+    .badge-member { background-color: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
+    .badge-purchasing { background-color: #fef3c7; color: #d97706; border: 1px solid #fde68a; }
+    .badge-admin { background-color: #f5f3ff; color: #7c3aed; border: 1px solid #ddd6fe; }
+    .badge-superadmin { background-color: #fff1f2; color: #e11d48; border: 1px solid #fecdd3; }
+    .filter-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 1rem;
+    }
+    .filter-pill {
+        cursor: pointer;
+        padding: 0.4rem 0.9rem;
+        border-radius: 20px;
+        font-size: 0.84rem;
+        font-weight: 500;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #475569;
+        transition: all 0.2s ease;
+        user-select: none;
+    }
+    .filter-pill:hover, .filter-pill.active {
+        background: #3b82f6;
+        color: #ffffff;
+        border-color: #3b82f6;
+    }
+    .stat-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        padding: 0.35rem 0.75rem;
+        border-radius: 30px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #334155;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 px-md-3">
+    <!-- Breadcrumb & Header -->
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb" style="font-size: 0.88rem;">
+            <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}" class="text-decoration-none">Home</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Site Map</li>
+        </ol>
+    </nav>
+
+    <!-- Hero Header -->
+    <div class="sitemap-hero">
+        <div class="row align-items-center">
+            <div class="col-lg-7">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="stat-badge"><i class="fas fa-sitemap text-primary"></i> Complete Directory</span>
+                    <span class="stat-badge"><i class="fas fa-layer-group text-success"></i> 9 Core Modules</span>
+                    <span class="stat-badge" id="routeCountBadge"><i class="fas fa-link text-info"></i> 40+ Features</span>
+                </div>
+                <h1 class="h2 fw-bold text-dark mb-2">LABCORE Site Map</h1>
+                <p class="text-muted mb-4" style="max-width: 620px;">
+                    Explore all public resources, research workflows, inventory management tools, procurement systems, and administration portals in one structured overview.
+                </p>
+
+                <!-- Search Input -->
+                <div class="sitemap-search-box">
+                    <i class="fas fa-search search-icon"></i>
+                    <input type="text" id="sitemapSearch" class="form-control" placeholder="Search pages, routes, features or permissions (Press '/' to focus)..." autocomplete="off">
+                </div>
+
+                <!-- Quick Category Filter Pills -->
+                <div class="filter-pills">
+                    <span class="filter-pill active" data-filter="all">All Modules</span>
+                    <span class="filter-pill" data-filter="public">Public &amp; Discovery</span>
+                    <span class="filter-pill" data-filter="inventory">Inventory &amp; Reagents</span>
+                    <span class="filter-pill" data-filter="purchasing">Purchasing &amp; POs</span>
+                    <span class="filter-pill" data-filter="requests">Item Requisitions</span>
+                    <span class="filter-pill" data-filter="equipment">Equipment</span>
+                    <span class="filter-pill" data-filter="projects">Projects &amp; Tasks</span>
+                    <span class="filter-pill" data-filter="admin">Admin &amp; RBAC</span>
+                    <span class="filter-pill" data-filter="billing">Billing</span>
+                    <span class="filter-pill" data-filter="superadmin">Superadmin</span>
+                </div>
+            </div>
+            <div class="col-lg-5 mt-4 mt-lg-0 text-lg-end">
+                <div class="p-3 bg-white rounded-3 shadow-sm border d-inline-block text-start" style="max-width: 320px;">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <i class="fas fa-code text-primary fa-lg"></i>
+                        <h6 class="fw-bold mb-0">Search Engine Sitemap</h6>
+                    </div>
+                    <p class="text-muted small mb-3">
+                        Crawlers and indexing bots can fetch the machine-readable XML feed and crawler guidelines below.
+                    </p>
+                    <div class="d-flex gap-2">
+                        <a href="{{ url_for('main.sitemap_xml') }}" class="btn btn-sm btn-outline-primary" target="_blank">
+                            <i class="fas fa-file-code me-1"></i> sitemap.xml
+                        </a>
+                        <a href="{{ url_for('main.robots_txt') }}" class="btn btn-sm btn-outline-secondary" target="_blank">
+                            <i class="fas fa-robot me-1"></i> robots.txt
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Empty search result state -->
+    <div id="noResultsState" class="text-center py-5 d-none">
+        <div class="text-muted mb-3"><i class="fas fa-search fa-3x"></i></div>
+        <h5 class="fw-bold">No matching pages found</h5>
+        <p class="text-muted">Try refining your search keyword or selecting a different module filter.</p>
+        <button class="btn btn-sm btn-outline-primary" onclick="resetSearch()">Reset Filters</button>
+    </div>
+
+    <!-- Site Map Grid -->
+    <div class="row g-4" id="sitemapGrid">
+        
+        <!-- 1. Public & Discovery -->
+        <div class="col-lg-4 col-md-6 sitemap-category-col" data-category="public">
+            <div class="category-card">
+                <div class="category-header">
+                    <div class="category-icon" style="background:#eff6ff; color:#2563eb;">
+                        <i class="fas fa-compass"></i>
+                    </div>
+                    <div>
+                        <h5 class="fw-bold mb-0">Public &amp; Discovery</h5>
+                        <small class="text-muted">Marketing, onboarding &amp; information</small>
+                    </div>
+                </div>
+                <div class="category-body">
+                    <ul class="sitemap-link-list">
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('main.index') }}" class="sitemap-link">
+                                    <i class="fas fa-home text-muted small"></i> Home / Landing
+                                </a>
+                                <span class="badge-access badge-public">Public</span>
+                            </div>
+                            <div class="sitemap-desc">Product overview, platform counters, feature highlights and value proposition.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('billing.pricing') }}" class="sitemap-link">
+                                    <i class="fas fa-tags text-muted small"></i> Pricing &amp; Plans
+                                </a>
+                                <span class="badge-access badge-public">Public</span>
+                            </div>
+                            <div class="sitemap-desc">Tier breakdowns (Free, Starter, Pro, Enterprise) and feature comparison.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('register.register') }}" class="sitemap-link">
+                                    <i class="fas fa-user-plus text-muted small"></i> Register Organization
+                                </a>
+                                <span class="badge-access badge-public">Public</span>
+                            </div>
+                            <div class="sitemap-desc">Create a new lab organization tenant and set up initial lab admin account.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('auth.login') }}" class="sitemap-link">
+                                    <i class="fas fa-sign-in-alt text-muted small"></i> Member Sign In
+                                </a>
+                                <span class="badge-access badge-public">Public</span>
+                            </div>
+                            <div class="sitemap-desc">Secure portal authentication for lab technicians, researchers, and managers.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('auth.forgot_password') }}" class="sitemap-link">
+                                    <i class="fas fa-key text-muted small"></i> Password Reset
+                                </a>
+                                <span class="badge-access badge-public">Public</span>
+                            </div>
+                            <div class="sitemap-desc">Self-service password recovery with timed verification email tokens.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('main.about') }}" class="sitemap-link">
+                                    <i class="fas fa-info-circle text-muted small"></i> About LABCORE
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">Platform architecture, version releases, GxP security, and development credits.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('main.help_support') }}" class="sitemap-link">
+                                    <i class="fas fa-question-circle text-muted small"></i> Help &amp; Support
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">User guides, quick-start walkthroughs, and operational documentation.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('main.feedback') }}" class="sitemap-link">
+                                    <i class="fas fa-comment-dots text-muted small"></i> Feedback &amp; Suggestions
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">Submit feedback, feature requests, and usability reviews to product engineers.</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Inventory & Reagents -->
+        <div class="col-lg-4 col-md-6 sitemap-category-col" data-category="inventory">
+            <div class="category-card">
+                <div class="category-header">
+                    <div class="category-icon" style="background:#f0fdf4; color:#16a34a;">
+                        <i class="fas fa-boxes"></i>
+                    </div>
+                    <div>
+                        <h5 class="fw-bold mb-0">Inventory &amp; Reagents</h5>
+                        <small class="text-muted">Stock, chemicals, lots &amp; safety</small>
+                    </div>
+                </div>
+                <div class="category-body">
+                    <ul class="sitemap-link-list">
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('inventory.inventory') }}" class="sitemap-link">
+                                    <i class="fas fa-table-list text-muted small"></i> Master Inventory List
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">View, filter, and search chemicals, reagents, consumables, and biological samples.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('inventory.add_inventory') }}" class="sitemap-link">
+                                    <i class="fas fa-plus-circle text-muted small"></i> Add Inventory Item
+                                </a>
+                                <span class="badge-access badge-member">Inventory Role</span>
+                            </div>
+                            <div class="sitemap-desc">Register new chemical reagents with CAS numbers, lot codes, storage temp, and MSDS.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('inventory.low_stock') }}" class="sitemap-link">
+                                    <i class="fas fa-triangle-exclamation text-warning small"></i> Low Stock Monitor
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">Real-time alerts for reagents running below minimum threshold with quick re-order triggers.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('inventory.expiry_report') }}" class="sitemap-link">
+                                    <i class="fas fa-hourglass-half text-danger small"></i> Reagent Expiry Tracker
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">30/60/90 day expiry timeline for sensitive biologicals, enzymes, and standards.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('inventory.categories') }}" class="sitemap-link">
+                                    <i class="fas fa-folder-tree text-muted small"></i> Category Management
+                                </a>
+                                <span class="badge-access badge-member">Inventory Role</span>
+                            </div>
+                            <div class="sitemap-desc">Organize items across custom biological, chemical, glass, and consumable taxonomies.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('inventory.usage_report') }}" class="sitemap-link">
+                                    <i class="fas fa-chart-line text-muted small"></i> Stock Movements &amp; Usage
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">Audit history of check-in, check-out, and stock adjustments with timestamped records.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('inventory.import_inventory') }}" class="sitemap-link">
+                                    <i class="fas fa-file-import text-muted small"></i> Import Spreadsheet
+                                </a>
+                                <span class="badge-access badge-member">Inventory Role</span>
+                            </div>
+                            <div class="sitemap-desc">Bulk ingest Excel / CSV inventory datasets into your organization.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('inventory.export_inventory') }}" class="sitemap-link">
+                                    <i class="fas fa-file-export text-muted small"></i> Export Inventory
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">Download complete inventory data in CSV/Excel format for audits or reporting.</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Procurement & Purchasing -->
+        <div class="col-lg-4 col-md-6 sitemap-category-col" data-category="purchasing">
+            <div class="category-card">
+                <div class="category-header">
+                    <div class="category-icon" style="background:#fefce8; color:#ca8a04;">
+                        <i class="fas fa-shopping-cart"></i>
+                    </div>
+                    <div>
+                        <h5 class="fw-bold mb-0">Procurement &amp; Purchasing</h5>
+                        <small class="text-muted">Purchase orders, vendors &amp; invoices</small>
+                    </div>
+                </div>
+                <div class="category-body">
+                    <ul class="sitemap-link-list">
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('purchasing.purchase_orders') }}" class="sitemap-link">
+                                    <i class="fas fa-file-invoice text-muted small"></i> Purchase Orders Directory
+                                </a>
+                                <span class="badge-access badge-purchasing">Purchasing</span>
+                            </div>
+                            <div class="sitemap-desc">Draft, approve, send, and track status of purchase orders across suppliers.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('purchasing.create_purchase_order') }}" class="sitemap-link">
+                                    <i class="fas fa-file-circle-plus text-muted small"></i> Create Purchase Order
+                                </a>
+                                <span class="badge-access badge-purchasing">Purchasing</span>
+                            </div>
+                            <div class="sitemap-desc">Generate formal POs with multi-line item entries, GST calculation, and PDF export.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('purchasing.vendors') }}" class="sitemap-link">
+                                    <i class="fas fa-building text-muted small"></i> Vendor &amp; Supplier Directory
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">Database of certified reagent vendors, contact persons, tax IDs, and payment terms.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('purchasing.add_vendor') }}" class="sitemap-link">
+                                    <i class="fas fa-plus text-muted small"></i> Register New Vendor
+                                </a>
+                                <span class="badge-access badge-purchasing">Purchasing</span>
+                            </div>
+                            <div class="sitemap-desc">Add new suppliers with catalog numbers, email addresses, and address books.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('purchasing.bills') }}" class="sitemap-link">
+                                    <i class="fas fa-receipt text-muted small"></i> Invoices &amp; Bills
+                                </a>
+                                <span class="badge-access badge-purchasing">Purchasing</span>
+                            </div>
+                            <div class="sitemap-desc">Manage received vendor invoices, payment reconciliations, and due dates.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('purchasing.add_bill') }}" class="sitemap-link">
+                                    <i class="fas fa-upload text-muted small"></i> Log Vendor Bill
+                                </a>
+                                <span class="badge-access badge-purchasing">Purchasing</span>
+                            </div>
+                            <div class="sitemap-desc">Record vendor invoices with cloud receipt storage and project budget allocation.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('purchasing.financial_dashboard') }}" class="sitemap-link">
+                                    <i class="fas fa-chart-pie text-muted small"></i> Spending &amp; Budget Analytics
+                                </a>
+                                <span class="badge-access badge-admin">Admin / Purchasing</span>
+                            </div>
+                            <div class="sitemap-desc">Visual breakdown of lab expenses, monthly burn rate, and category spend.</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Requisitions & Item Requests -->
+        <div class="col-lg-4 col-md-6 sitemap-category-col" data-category="requests">
+            <div class="category-card">
+                <div class="category-header">
+                    <div class="category-icon" style="background:#fdf2f8; color:#db2777;">
+                        <i class="fas fa-clipboard-list"></i>
+                    </div>
+                    <div>
+                        <h5 class="fw-bold mb-0">Item Requisitions</h5>
+                        <small class="text-muted">Staff requests &amp; approval pipeline</small>
+                    </div>
+                </div>
+                <div class="category-body">
+                    <ul class="sitemap-link-list">
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('requests.view_requests') }}" class="sitemap-link">
+                                    <i class="fas fa-list-check text-muted small"></i> Requisitions Board
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">Overview of all submitted lab requests, approval statuses, and fulfillment tracking.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('requests.create_request') }}" class="sitemap-link">
+                                    <i class="fas fa-paper-plane text-muted small"></i> Submit New Requisition
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">Researchers can request reagents or consumables specifying priority, quantity, and notes.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('requests.view_requests', status='new') }}" class="sitemap-link">
+                                    <i class="fas fa-user-check text-muted small"></i> Pending Approval Queue
+                                </a>
+                                <span class="badge-access badge-admin">Admin / Purchasing</span>
+                            </div>
+                            <div class="sitemap-desc">Review, approve, deny, or auto-convert approved requisitions into Purchase Orders.</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. Equipment & Instruments -->
+        <div class="col-lg-4 col-md-6 sitemap-category-col" data-category="equipment">
+            <div class="category-card">
+                <div class="category-header">
+                    <div class="category-icon" style="background:#faf5ff; color:#9333ea;">
+                        <i class="fas fa-microscope"></i>
+                    </div>
+                    <div>
+                        <h5 class="fw-bold mb-0">Equipment &amp; Instruments</h5>
+                        <small class="text-muted">Roster, bookings &amp; maintenance</small>
+                    </div>
+                </div>
+                <div class="category-body">
+                    <ul class="sitemap-link-list">
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('equipment.index') }}" class="sitemap-link">
+                                    <i class="fas fa-cubes-stacked text-muted small"></i> Machine Roster
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">Directory of all lab apparatus (centrifuges, autoclaves, HPLC, microscopes).</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('equipment.add') }}" class="sitemap-link">
+                                    <i class="fas fa-plus text-muted small"></i> Register Equipment
+                                </a>
+                                <span class="badge-access badge-member">Lab Manager</span>
+                            </div>
+                            <div class="sitemap-desc">Register equipment with serial numbers, location rooms, and calibration schedules.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('equipment.index') }}" class="sitemap-link">
+                                    <i class="fas fa-calendar-check text-muted small"></i> Booking &amp; Slot Calendar
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">Reserve instrument time slots, prevent experiment clashes, and record runtime.</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. Projects & Kanban Tasks -->
+        <div class="col-lg-4 col-md-6 sitemap-category-col" data-category="projects">
+            <div class="category-card">
+                <div class="category-header">
+                    <div class="category-icon" style="background:#ecfeff; color:#0891b2;">
+                        <i class="fas fa-project-diagram"></i>
+                    </div>
+                    <div>
+                        <h5 class="fw-bold mb-0">Projects &amp; Tasks</h5>
+                        <small class="text-muted">Research experiments &amp; kanban</small>
+                    </div>
+                </div>
+                <div class="category-body">
+                    <ul class="sitemap-link-list">
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('projects.list_projects') }}" class="sitemap-link">
+                                    <i class="fas fa-folder-open text-muted small"></i> Research Projects
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">Organize research protocols, grants, experimental phases, and milestone targets.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('projects.list_projects') }}" class="sitemap-link">
+                                    <i class="fas fa-square-kanban text-muted small"></i> Kanban Task Boards
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">Interactive task boards with custom swimlanes, assignment tags, and progress states.</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 7. Administration & Organization -->
+        <div class="col-lg-4 col-md-6 sitemap-category-col" data-category="admin">
+            <div class="category-card">
+                <div class="category-header">
+                    <div class="category-icon" style="background:#f5f3ff; color:#7c3aed;">
+                        <i class="fas fa-shield-halved"></i>
+                    </div>
+                    <div>
+                        <h5 class="fw-bold mb-0">Admin &amp; RBAC Console</h5>
+                        <small class="text-muted">Team, settings &amp; compliance</small>
+                    </div>
+                </div>
+                <div class="category-body">
+                    <ul class="sitemap-link-list">
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('admin.users') }}" class="sitemap-link">
+                                    <i class="fas fa-users text-muted small"></i> Lab User Management
+                                </a>
+                                <span class="badge-access badge-admin">Admin</span>
+                            </div>
+                            <div class="sitemap-desc">View roster of researchers, assign lab roles, and manage active memberships.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('admin.add_user') }}" class="sitemap-link">
+                                    <i class="fas fa-user-plus text-muted small"></i> Invite Team Member
+                                </a>
+                                <span class="badge-access badge-admin">Admin</span>
+                            </div>
+                            <div class="sitemap-desc">Send onboarding email invitations to researchers, lab assistants, and staff.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('perm_mgmt.permission_matrix') }}" class="sitemap-link">
+                                    <i class="fas fa-table-cells text-muted small"></i> Granular RBAC Matrix
+                                </a>
+                                <span class="badge-access badge-admin">Admin</span>
+                            </div>
+                            <div class="sitemap-desc">Atomic permission matrix with role presets, cloning, and custom privilege overrides.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('admin.system_settings') }}" class="sitemap-link">
+                                    <i class="fas fa-sliders text-muted small"></i> Organization Settings
+                                </a>
+                                <span class="badge-access badge-admin">Admin</span>
+                            </div>
+                            <div class="sitemap-desc">Configure lab branding logo, currency, notification dispatch, and timezone.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('admin.audit_logs') }}" class="sitemap-link">
+                                    <i class="fas fa-shield-alt text-muted small"></i> GxP Audit Trail
+                                </a>
+                                <span class="badge-access badge-admin">Admin</span>
+                            </div>
+                            <div class="sitemap-desc">Immutable audit logs of all user actions, logins, deletions, and status modifications.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('main.profile') }}" class="sitemap-link">
+                                    <i class="fas fa-id-badge text-muted small"></i> User Profile &amp; Avatar
+                                </a>
+                                <span class="badge-access badge-member">Member</span>
+                            </div>
+                            <div class="sitemap-desc">Update contact details, bio, department, and custom user avatar.</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 8. Billing & Subscriptions -->
+        <div class="col-lg-4 col-md-6 sitemap-category-col" data-category="billing">
+            <div class="category-card">
+                <div class="category-header">
+                    <div class="category-icon" style="background:#ecfdf5; color:#059669;">
+                        <i class="fas fa-credit-card"></i>
+                    </div>
+                    <div>
+                        <h5 class="fw-bold mb-0">Billing &amp; Subscription</h5>
+                        <small class="text-muted">Plans, limits &amp; payment history</small>
+                    </div>
+                </div>
+                <div class="category-body">
+                    <ul class="sitemap-link-list">
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('billing.dashboard') }}" class="sitemap-link">
+                                    <i class="fas fa-gauge-high text-muted small"></i> Subscription Dashboard
+                                </a>
+                                <span class="badge-access badge-admin">Admin</span>
+                            </div>
+                            <div class="sitemap-desc">Active plan quotas, member limits, inventory capacity, and renewal scheduling.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('billing.pricing') }}" class="sitemap-link">
+                                    <i class="fas fa-arrow-up-right-dots text-muted small"></i> Plan Upgrades
+                                </a>
+                                <span class="badge-access badge-public">Public / Admin</span>
+                            </div>
+                            <div class="sitemap-desc">Upgrade or switch billing cycles with instant Razorpay checkout integration.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('billing.payment_history') }}" class="sitemap-link">
+                                    <i class="fas fa-file-invoice-dollar text-muted small"></i> Payment History &amp; Receipts
+                                </a>
+                                <span class="badge-access badge-admin">Admin</span>
+                            </div>
+                            <div class="sitemap-desc">Review subscription payment transaction records and receipts.</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 9. Superadmin (Master Console) -->
+        <div class="col-lg-4 col-md-6 sitemap-category-col" data-category="superadmin">
+            <div class="category-card">
+                <div class="category-header">
+                    <div class="category-icon" style="background:#fff1f2; color:#e11d48;">
+                        <i class="fas fa-crown"></i>
+                    </div>
+                    <div>
+                        <h5 class="fw-bold mb-0">Platform Superadmin</h5>
+                        <small class="text-muted">Master platform console</small>
+                    </div>
+                </div>
+                <div class="category-body">
+                    <ul class="sitemap-link-list">
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('superadmin.dashboard') }}" class="sitemap-link">
+                                    <i class="fas fa-chart-simple text-muted small"></i> Master Console
+                                </a>
+                                <span class="badge-access badge-superadmin">Superadmin</span>
+                            </div>
+                            <div class="sitemap-desc">Global platform overview, tenant growth, MRR metrics, and system diagnostics.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('superadmin.organisations') }}" class="sitemap-link">
+                                    <i class="fas fa-building-user text-muted small"></i> Multi-Tenant Organizations
+                                </a>
+                                <span class="badge-access badge-superadmin">Superadmin</span>
+                            </div>
+                            <div class="sitemap-desc">Monitor all tenant labs, suspend delinquent accounts, and inspect instance health.</div>
+                        </li>
+                        <li class="sitemap-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <a href="{{ url_for('superadmin.all_users') }}" class="sitemap-link">
+                                    <i class="fas fa-users-viewfinder text-muted small"></i> Global Users Directory
+                                </a>
+                                <span class="badge-access badge-superadmin">Superadmin</span>
+                            </div>
+                            <div class="sitemap-desc">Cross-tenant user search, verification overrides, and security administration.</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('sitemapSearch');
+    const filterPills = document.querySelectorAll('.filter-pill');
+    const categoryCols = document.querySelectorAll('.sitemap-category-col');
+    const noResultsState = document.getElementById('noResultsState');
+    const routeCountBadge = document.getElementById('routeCountBadge');
+
+    // Count total routes rendered on page
+    const totalItems = document.querySelectorAll('.sitemap-item').length;
+    if (routeCountBadge && totalItems) {
+        routeCountBadge.innerHTML = `<i class="fas fa-link text-info"></i> ${totalItems} Pages Indexed`;
+    }
+
+    // Keyboard shortcut '/' to focus search
+    document.addEventListener('keydown', function(e) {
+        if (e.key === '/' && document.activeElement !== searchInput) {
+            e.preventDefault();
+            searchInput.focus();
+        }
+    });
+
+    let activeFilter = 'all';
+
+    function filterSitemap() {
+        const query = (searchInput.value || '').trim().toLowerCase();
+        let visibleCategoriesCount = 0;
+        let visibleItemsCount = 0;
+
+        categoryCols.forEach(col => {
+            const cat = col.getAttribute('data-category');
+            const matchesPill = (activeFilter === 'all' || cat === activeFilter);
+
+            let colHasVisibleItems = false;
+            const items = col.querySelectorAll('.sitemap-item');
+
+            items.forEach(item => {
+                const text = item.textContent.toLowerCase();
+                const matchesQuery = !query || text.includes(query);
+
+                if (matchesPill && matchesQuery) {
+                    item.style.display = '';
+                    colHasVisibleItems = true;
+                    visibleItemsCount++;
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+
+            if (colHasVisibleItems) {
+                col.style.display = '';
+                visibleCategoriesCount++;
+            } else {
+                col.style.display = 'none';
+            }
+        });
+
+        if (visibleCategoriesCount === 0) {
+            noResultsState.classList.remove('d-none');
+        } else {
+            noResultsState.classList.add('d-none');
+        }
+    }
+
+    searchInput.addEventListener('input', filterSitemap);
+
+    filterPills.forEach(pill => {
+        pill.addEventListener('click', function() {
+            filterPills.forEach(p => p.classList.remove('active'));
+            this.classList.add('active');
+            activeFilter = this.getAttribute('data-filter');
+            filterSitemap();
+        });
+    });
+
+    window.resetSearch = function() {
+        searchInput.value = '';
+        activeFilter = 'all';
+        filterPills.forEach(p => p.classList.remove('active'));
+        document.querySelector('.filter-pill[data-filter="all"]').classList.add('active');
+        filterSitemap();
+    };
+});
+</script>
+{% endblock %}

@@ -314,3 +314,81 @@ def feedback():
         flash('Thank you for your feedback! It has been submitted to our team.', 'success')
         return redirect(url_for('main.feedback'))
     return render_template('settings/feedback.html')
+
+
+@main_bp.route('/sitemap')
+def sitemap():
+    """Interactive visual site map page for visitors and team members."""
+    return render_template('sitemap.html')
+
+
+@main_bp.route('/sitemap.xml')
+def sitemap_xml():
+    """Search engine XML sitemap adhering to sitemaps.org protocol."""
+    base_url = request.url_root.rstrip('/')
+    now_str = date.today().isoformat()
+
+    pages = [
+        {'loc': f"{base_url}/", 'lastmod': now_str, 'changefreq': 'daily', 'priority': '1.0'},
+        {'loc': f"{base_url}/billing/pricing", 'lastmod': now_str, 'changefreq': 'weekly', 'priority': '0.9'},
+        {'loc': f"{base_url}/sitemap", 'lastmod': now_str, 'changefreq': 'weekly', 'priority': '0.8'},
+        {'loc': f"{base_url}/register", 'lastmod': now_str, 'changefreq': 'monthly', 'priority': '0.8'},
+        {'loc': f"{base_url}/login", 'lastmod': now_str, 'changefreq': 'monthly', 'priority': '0.8'},
+        {'loc': f"{base_url}/about", 'lastmod': now_str, 'changefreq': 'monthly', 'priority': '0.7'},
+        {'loc': f"{base_url}/help", 'lastmod': now_str, 'changefreq': 'weekly', 'priority': '0.7'},
+        {'loc': f"{base_url}/feedback", 'lastmod': now_str, 'changefreq': 'monthly', 'priority': '0.6'},
+        {'loc': f"{base_url}/forgot-password", 'lastmod': now_str, 'changefreq': 'monthly', 'priority': '0.5'},
+    ]
+
+    xml_lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+    ]
+    for page in pages:
+        xml_lines.append('  <url>')
+        xml_lines.append(f"    <loc>{page['loc']}</loc>")
+        xml_lines.append(f"    <lastmod>{page['lastmod']}</lastmod>")
+        xml_lines.append(f"    <changefreq>{page['changefreq']}</changefreq>")
+        xml_lines.append(f"    <priority>{page['priority']}</priority>")
+        xml_lines.append('  </url>')
+    xml_lines.append('</urlset>')
+
+    response = Response('\n'.join(xml_lines), mimetype='application/xml')
+    response.headers['Content-Type'] = 'application/xml; charset=utf-8'
+    return response
+
+
+@main_bp.route('/robots.txt')
+def robots_txt():
+    """Search engine crawler directives."""
+    base_url = request.url_root.rstrip('/')
+    lines = [
+        "User-agent: *",
+        "Allow: /",
+        "Allow: /static/",
+        "Allow: /billing/pricing",
+        "Allow: /sitemap",
+        "Allow: /sitemap.xml",
+        "Allow: /about",
+        "Allow: /help",
+        "Allow: /feedback",
+        "Allow: /login",
+        "Allow: /register",
+        "Allow: /forgot-password",
+        "Disallow: /admin/",
+        "Disallow: /superadmin/",
+        "Disallow: /api/",
+        "Disallow: /inventory/",
+        "Disallow: /purchasing/",
+        "Disallow: /requests/",
+        "Disallow: /equipment/",
+        "Disallow: /projects/",
+        "Disallow: /profile",
+        "Disallow: /notifications",
+        "",
+        f"Sitemap: {base_url}/sitemap.xml"
+    ]
+    response = Response('\n'.join(lines), mimetype='text/plain')
+    response.headers['Content-Type'] = 'text/plain; charset=utf-8'
+    return response
+
