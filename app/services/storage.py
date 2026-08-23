@@ -176,17 +176,35 @@ class StorageService:
 
         # ── Supabase Backend ────────────────────────────────────────────────
         if StorageService._is_supabase():
+            supabase_path = StorageService._to_supabase_path(bucket_type, path)
+            supabase_url = (
+                current_app.config.get('SUPABASE_URL')
+                if current_app
+                else os.getenv('SUPABASE_URL')
+            )
+
+            # Public buckets (avatars, logos) can be constructed directly or via client
+            if bucket_type in {'avatars', 'logos'}:
+                client = StorageService._get_supabase_client()
+                if client:
+                    try:
+                        res = client.storage.from_(bucket_type).get_public_url(supabase_path)
+                        if res:
+                            return res
+                    except Exception as exc:
+                        logger.warning(f'Failed get_public_url from client: {exc}')
+
+                if supabase_url:
+                    clean_url = supabase_url.rstrip('/')
+                    return f"{clean_url}/storage/v1/object/public/{bucket_type}/{supabase_path}"
+                return None
+
+            # Private buckets (msds, bills, task_attachments) require signed URLs
             client = StorageService._get_supabase_client()
             if not client:
                 return None
 
-            supabase_path = StorageService._to_supabase_path(bucket_type, path)
             try:
-                # Public buckets
-                if bucket_type in {'avatars', 'logos'}:
-                    return client.storage.from_(bucket_type).get_public_url(supabase_path)
-
-                # Private buckets (msds, bills, task_attachments)
                 signed_res = client.storage.from_(bucket_type).create_signed_url(
                     supabase_path, expires_in
                 )

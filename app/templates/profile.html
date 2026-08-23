@@ -22,13 +22,13 @@
                     <div class="d-flex flex-column align-items-center mb-4">
                         <div class="position-relative">
                             {% if user.profile_picture %}
-                                {% if user.profile_picture.startswith('http') %}
-                                <img src="{{ user.profile_picture }}" class="rounded-circle border border-3 border-primary shadow" width="120" height="120" style="object-fit:cover;">
+                                {% if user.profile_picture.startswith('http') or user.profile_picture.startswith('/') %}
+                                <img src="{{ user.profile_picture }}" class="rounded-circle border border-3 border-primary shadow" width="120" height="120" style="object-fit:cover;" alt="Profile Picture">
                                 {% else %}
-                                <img src="{{ url_for('static', filename='profile_pics/' + user.profile_picture) }}" class="rounded-circle border border-3 border-primary shadow" width="120" height="120" style="object-fit:cover;">
+                                <img src="{{ url_for('static', filename='uploads/' + user.profile_picture) }}" class="rounded-circle border border-3 border-primary shadow" width="120" height="120" style="object-fit:cover;" alt="Profile Picture">
                                 {% endif %}
                             {% else %}
-                            <img src="{{ url_for('static', filename='default_profile.png') }}" class="rounded-circle border border-3 border-secondary shadow" width="120" height="120" style="object-fit:cover;">
+                            <img src="{{ url_for('static', filename='default_profile.png') }}" class="rounded-circle border border-3 border-secondary shadow" width="120" height="120" style="object-fit:cover;" alt="Default Profile">
                             {% endif %}
                         </div>
                         <form method="POST" action="{{ url_for('main.profile') }}" enctype="multipart/form-data" class="w-100 mt-3">

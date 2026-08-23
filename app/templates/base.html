@@ -222,10 +222,10 @@
                         <a class="nav-link p-0" href="#" id="profileDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="User profile options">
                             <span class="profile-avatar-btn">
                                 {% if current_user.profile_picture %}
-                                    {% if current_user.profile_picture.startswith('http') %}
+                                    {% if current_user.profile_picture.startswith('http') or current_user.profile_picture.startswith('/') %}
                                         <img src="{{ current_user.profile_picture }}" alt="Profile" class="profile-avatar-img">
                                     {% else %}
-                                        <img src="{{ url_for('static', filename='profile_pics/' + current_user.profile_picture) }}" alt="Profile" class="profile-avatar-img">
+                                        <img src="{{ url_for('static', filename='uploads/' + current_user.profile_picture) }}" alt="Profile" class="profile-avatar-img">
                                     {% endif %}
                                 {% else %}
                                     <span class="profile-avatar-fallback">{{ (current_user.name or current_user.email or 'U')[:1]|upper }}</span>
