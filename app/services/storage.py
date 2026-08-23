@@ -1,8 +1,10 @@
-"""Simple local file storage for LabCore.
+"""File storage service for LabCore.
 
-Files are stored in the project's upload folder.
+Supports both local filesystem and Supabase Storage backend.
+Backend is configured via STORAGE_BACKEND ('supabase' or 'local').
 """
 import logging
+import mimetypes
 import os
 import uuid
 from typing import Optional
@@ -11,17 +13,24 @@ from flask import current_app
 from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
 
+try:
+    from supabase import create_client, Client
+except ImportError:
+    create_client = None
+    Client = None
+
 logger = logging.getLogger(__name__)
 
 
 class StorageService:
-    """Manage uploads using the local filesystem."""
+    """Manage uploads using local filesystem or Supabase Storage."""
 
     BUCKETS = {
         'avatars': 'avatars',
         'logos': 'logos',
         'msds': 'msds',
         'bills': 'bills',
+        'task_attachments': 'task_attachments',
     }
 
     CONFIG = {
@@ -29,7 +38,43 @@ class StorageService:
         'logos': {'path_prefix': '{id}'},
         'msds': {'path_prefix': '{id}'},
         'bills': {'path_prefix': '{id}'},
+        'task_attachments': {'path_prefix': '{id}'},
     }
+
+    @staticmethod
+    def _is_supabase() -> bool:
+        backend = (
+            current_app.config.get('STORAGE_BACKEND')
+            if current_app
+            else os.getenv('STORAGE_BACKEND', 'local')
+        )
+        return str(backend).lower() == 'supabase'
+
+    @staticmethod
+    def _get_supabase_client() -> Optional[Client]:
+        if create_client is None:
+            logger.error('supabase-py package is not installed.')
+            return None
+
+        url = (
+            current_app.config.get('SUPABASE_URL')
+            if current_app
+            else os.getenv('SUPABASE_URL')
+        )
+        key = (
+            current_app.config.get('SUPABASE_SERVICE_ROLE_KEY')
+            if current_app
+            else os.getenv('SUPABASE_SERVICE_ROLE_KEY') or os.getenv('SUPABASE_KEY')
+        )
+        if not url or not key:
+            logger.error('Supabase URL or Service Role Key is missing in configuration.')
+            return None
+
+        try:
+            return create_client(url, key)
+        except Exception as exc:
+            logger.error(f'Failed to initialize Supabase client: {exc}')
+            return None
 
     @staticmethod
     def _base_dir() -> str:
@@ -42,12 +87,19 @@ class StorageService:
     def _generate_path(bucket_type: str, entity_id: str, filename: str) -> str:
         ext = os.path.splitext(filename)[1].lower()
         unique_name = f"{uuid.uuid4()}{ext}"
-        prefix = StorageService.CONFIG[bucket_type]['path_prefix'].format(id=entity_id)
+        prefix = StorageService.CONFIG.get(bucket_type, {}).get('path_prefix', '{id}').format(id=entity_id)
         return f"{bucket_type}/{prefix}/{unique_name}"
 
     @staticmethod
+    def _to_supabase_path(bucket_type: str, path: str) -> str:
+        """Strip bucket_type prefix if present for Supabase bucket sub-path."""
+        if path.startswith(f"{bucket_type}/"):
+            return path[len(bucket_type) + 1:]
+        return path
+
+    @staticmethod
     def upload_file(file: FileStorage, bucket_type: str, entity_id: str) -> Optional[str]:
-        """Save a file to disk and return the relative path."""
+        """Save a file and return its relative storage path."""
         if bucket_type not in StorageService.BUCKETS:
             logger.error(f'Invalid bucket type: {bucket_type}')
             return None
@@ -69,13 +121,40 @@ class StorageService:
             return None
 
         relative_path = StorageService._generate_path(bucket_type, entity_id, filename)
+
+        # ── Supabase Backend ────────────────────────────────────────────────
+        if StorageService._is_supabase():
+            client = StorageService._get_supabase_client()
+            if not client:
+                logger.error('Cannot upload to Supabase: client unavailable')
+                return None
+
+            supabase_path = StorageService._to_supabase_path(bucket_type, relative_path)
+            content_type = (
+                file.content_type
+                or mimetypes.guess_type(filename)[0]
+                or 'application/octet-stream'
+            )
+            try:
+                client.storage.from_(bucket_type).upload(
+                    path=supabase_path,
+                    file=file_content,
+                    file_options={"content-type": content_type, "upsert": "true"}
+                )
+                logger.info(f'Uploaded file to Supabase [{bucket_type}/{supabase_path}]')
+                return relative_path
+            except Exception as exc:
+                logger.error(f'Supabase upload failed for [{bucket_type}/{supabase_path}]: {exc}')
+                return None
+
+        # ── Local Filesystem Backend ────────────────────────────────────────
         destination = os.path.join(StorageService._base_dir(), relative_path)
         os.makedirs(os.path.dirname(destination), exist_ok=True)
 
         try:
             with open(destination, 'wb') as fh:
                 fh.write(file_content)
-            logger.info(f'Uploaded file to {destination}')
+            logger.info(f'Uploaded file to local disk {destination}')
             return relative_path
         except OSError as exc:
             logger.error(f'File write failed for {destination}: {exc}')
@@ -86,17 +165,71 @@ class StorageService:
         """Return a browser-accessible URL for a stored file."""
         if not path or bucket_type not in StorageService.BUCKETS:
             return None
-        if '..' in path or path.startswith('/') or path.startswith('\\'):
+
+        # If already a full URL, return directly
+        if path.startswith('http://') or path.startswith('https://'):
+            return path
+
+        if '..' in path:
             logger.warning(f'Invalid path traversal attempt: {path}')
             return None
+
+        # ── Supabase Backend ────────────────────────────────────────────────
+        if StorageService._is_supabase():
+            client = StorageService._get_supabase_client()
+            if not client:
+                return None
+
+            supabase_path = StorageService._to_supabase_path(bucket_type, path)
+            try:
+                # Public buckets
+                if bucket_type in {'avatars', 'logos'}:
+                    return client.storage.from_(bucket_type).get_public_url(supabase_path)
+
+                # Private buckets (msds, bills, task_attachments)
+                signed_res = client.storage.from_(bucket_type).create_signed_url(
+                    supabase_path, expires_in
+                )
+                if isinstance(signed_res, dict):
+                    return signed_res.get('signedURL') or signed_res.get('signedUrl')
+                if isinstance(signed_res, str):
+                    return signed_res
+                return None
+            except Exception as exc:
+                logger.warning(f'Failed to get Supabase URL for [{bucket_type}/{supabase_path}]: {exc}')
+                return None
+
+        # ── Local Filesystem Backend ────────────────────────────────────────
+        if path.startswith('/') or path.startswith('\\'):
+            logger.warning(f'Invalid path traversal attempt: {path}')
+            return None
+
         return f'/static/uploads/{path}'
 
     @staticmethod
     def download_file(bucket_type: str, path: str) -> Optional[bytes]:
-        """Read a file from disk and return its contents."""
+        """Read a file and return its contents."""
         if not path or bucket_type not in StorageService.BUCKETS:
             return None
-        if '..' in path or path.startswith('/') or path.startswith('\\'):
+        if '..' in path:
+            logger.warning(f'Invalid path traversal attempt: {path}')
+            return None
+
+        # ── Supabase Backend ────────────────────────────────────────────────
+        if StorageService._is_supabase():
+            client = StorageService._get_supabase_client()
+            if not client:
+                return None
+
+            supabase_path = StorageService._to_supabase_path(bucket_type, path)
+            try:
+                return client.storage.from_(bucket_type).download(supabase_path)
+            except Exception as exc:
+                logger.warning(f'Supabase download error for [{bucket_type}/{supabase_path}]: {exc}')
+                return None
+
+        # ── Local Filesystem Backend ────────────────────────────────────────
+        if path.startswith('/') or path.startswith('\\'):
             logger.warning(f'Invalid path traversal attempt: {path}')
             return None
 
@@ -113,10 +246,30 @@ class StorageService:
 
     @staticmethod
     def delete_file(bucket_type: str, path: str) -> bool:
-        """Delete a file from disk if it exists."""
+        """Delete a file from storage if it exists."""
         if not path or bucket_type not in StorageService.BUCKETS:
             return False
-        if '..' in path or path.startswith('/') or path.startswith('\\'):
+        if '..' in path:
+            logger.warning(f'Invalid path traversal attempt: {path}')
+            return False
+
+        # ── Supabase Backend ────────────────────────────────────────────────
+        if StorageService._is_supabase():
+            client = StorageService._get_supabase_client()
+            if not client:
+                return False
+
+            supabase_path = StorageService._to_supabase_path(bucket_type, path)
+            try:
+                client.storage.from_(bucket_type).remove([supabase_path])
+                logger.info(f'Deleted Supabase file [{bucket_type}/{supabase_path}]')
+                return True
+            except Exception as exc:
+                logger.warning(f'Delete error in Supabase for [{bucket_type}/{supabase_path}]: {exc}')
+                return False
+
+        # ── Local Filesystem Backend ────────────────────────────────────────
+        if path.startswith('/') or path.startswith('\\'):
             logger.warning(f'Invalid path traversal attempt: {path}')
             return False
 

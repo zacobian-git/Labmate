@@ -69,3 +69,6 @@ class Config:
     RAZORPAY_SUBSCRIPTION_TOTAL_COUNT = _positive_int_env(
         "RAZORPAY_SUBSCRIPTION_TOTAL_COUNT", 60
     )
+    STORAGE_BACKEND = os.getenv("STORAGE_BACKEND", "local")
+    SUPABASE_URL = os.getenv("SUPABASE_URL")
+    SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
