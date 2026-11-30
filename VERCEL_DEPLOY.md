@@ -2,8 +2,10 @@
 
 Vercel loads `wsgi:app` as a Python Function, as configured in `pyproject.toml`.
 This avoids a name collision between the root `app.py` file and the `app/`
-Python package. The `.python-version` selects the Python 3.12 release series.
-No Gunicorn start command or custom build command is needed.
+Python package. Runtime dependencies are declared in `pyproject.toml`; the
+existing `requirements.txt` remains available for Render and local installs.
+The `.python-version` selects the Python 3.12 release series. No Gunicorn start
+command or custom build command is needed.
 
 ## Configure the Vercel project
 
