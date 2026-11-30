@@ -441,7 +441,9 @@
 
         // Initialize push stream and initial state
         fetchNotifications();
+        {% if not config.get('VERCEL') %}
         connectNotificationStream();
+        {% endif %}
     });
     </script>
 

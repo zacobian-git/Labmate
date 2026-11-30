@@ -1,59 +1,127 @@
-# Deploying LabCore on Vercel
+# Deploy LabCore to Vercel with Supabase
 
-Vercel loads `wsgi:app` as a Python Function, as configured in `pyproject.toml`.
-This avoids a name collision between the root `app.py` file and the `app/`
-Python package. Runtime dependencies are declared in `pyproject.toml`; the
-existing `requirements.txt` remains available for Render and local installs.
-The `.python-version` selects the Python 3.12 release series. No Gunicorn start
-command or custom build command is needed.
+This repository is a Flask application deployed as one Vercel Python Function.
+Vercel loads `wsgi:app` (also declared in `pyproject.toml`); Python 3.12 is
+selected by `.python-version`. No Gunicorn start command or custom build
+command is needed.
 
-## Configure the Vercel project
+## 1. Create the Supabase project and database
 
-Import the repository into Vercel with the repository root as the project root.
-Use the default Python framework settings, then add these environment variables
-for Production (and Preview if those deployments need the same services):
+1. Create a Supabase project and save its database password somewhere secure.
+2. In the project dashboard, open **Connect** and choose **Transaction pooler**.
+   Copy the connection string shown there. Vercel Functions are serverless, so
+   use the transaction pooler (normally port `6543`), not a direct connection.
+3. Replace the password placeholder with your database password. URL-encode
+   reserved characters in the password. Keep the Supabase-provided pooler host
+   and username exactly as shown; the username differs from a direct connection.
+4. Ensure the URL uses `postgresql://` and TLS, for example by retaining or
+   adding `?sslmode=require` as appropriate for the copied URL. Do not commit it.
 
-| Variable | Required | Notes |
-| --- | --- | --- |
-| `FLASK_ENV` | Yes | Set to `production`. |
-| `SECRET_KEY` | Yes | Use a long, random value; do not reuse a local or Render secret. |
-| `DATABASE_URL` | Yes | PostgreSQL connection URL for a managed, externally reachable database. |
-| `SESSION_COOKIE_SECURE` | Yes | Set to `true` so session cookies are sent only over HTTPS. |
-| `AUTO_INIT_DB` | Recommended | Set to `true` for the app's existing startup table/bootstrap behavior. |
-| `STORAGE_BACKEND` | For durable uploads | Set to `supabase` and configure the two Supabase variables below. |
-| `SUPABASE_URL` | For durable uploads | Supabase project URL. |
-| `SUPABASE_SERVICE_ROLE_KEY` | For durable uploads | Server-only service-role key; never expose it to browser code. |
-| `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USE_SSL`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER` | If using email | Configure the mail provider credentials and sender. |
-| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | If using billing | Configure the Razorpay API and webhook credentials. |
+Supabase's SQL editor is where you can run SQL steps below. The application
+stores its own users and data in PostgreSQL; Supabase Auth is not used for
+application login.
 
-Set secrets in Vercel Project Settings rather than committing them to the
-repository. Run the existing SQL migration
-`migrations/20260803_razorpay_billing.sql` against the database before enabling
-subscription checkout.
+## 2. Create Supabase Storage buckets
 
-## Deploy and check
+In **Storage**, create these buckets with the exact names:
 
-Deploy by connecting the Git repository in Vercel, or use the Vercel CLI from
-the repository root:
+| Bucket | Visibility |
+| --- | --- |
+| `avatars` | Public |
+| `logos` | Public |
+| `msds` | Private |
+| `bills` | Private |
+| `task_attachments` | Private |
 
-```text
+The app's server uses the service-role credential for storage operations. Never
+put that credential in browser JavaScript or a variable prefixed with
+`NEXT_PUBLIC_`. Private files are served using signed URLs. Public visibility
+is needed only for avatars and logos.
+
+## 3. Import the repository into Vercel
+
+1. Push the project to GitHub if it is not already there.
+2. In Vercel, choose **Add New → Project**, import the repository, and leave the
+   **Root Directory** at the repository root.
+3. Keep the detected Python settings. Do not set a Node.js build command,
+   Gunicorn start command, or `build.sh` as Vercel's Build Command.
+4. Add the environment variables below in **Project → Settings → Environment
+   Variables**. Start with **Production**; add **Preview** separately if
+   previews should use a separate database and storage project.
+
+| Variable | Value |
+| --- | --- |
+| `FLASK_ENV` | `production` |
+| `SECRET_KEY` | A new, long random secret; generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` and do not reuse a local or Render value. |
+| `DATABASE_URL` | Supabase **Transaction pooler** PostgreSQL URL from Step 1, with TLS enabled. |
+| `SESSION_COOKIE_SECURE` | `true` |
+| `STORAGE_BACKEND` | `supabase` |
+| `SUPABASE_URL` | Project URL from **Project Settings → API**. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only service-role key from **Project Settings → API**. |
+| `AUTO_INIT_DB` | `true` for the first deployment only; change it to `false` after the initial schema is created. |
+
+Add these only if using the corresponding features:
+
+| Feature | Variables |
+| --- | --- |
+| Email | `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USE_SSL`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER` |
+| Razorpay billing | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` |
+
+Vercel's environment variables are applied to new deployments. Redeploy after
+adding or changing them. Do not add a `VERCEL_` prefix to the names above.
+
+## 4. Initialize the database once
+
+The app currently bootstraps its initial tables, compatibility columns, and
+seed data through `AUTO_INIT_DB`. Keep `AUTO_INIT_DB=true` only while creating
+the initial schema:
+
+1. Deploy once with all required variables set.
+2. Open `https://<your-deployment-domain>/health`. It must return HTTP 200 with
+   `"status":"healthy"` and `"database":"connected"`.
+3. In Vercel Project Settings, change `AUTO_INIT_DB` to `false` and redeploy.
+
+Do not leave schema bootstrap enabled for normal production traffic: Vercel
+instances start independently, and schema changes should be applied as a
+controlled deployment operation. Back up an existing database before deploying
+schema changes. For an existing installation, review and apply the applicable
+SQL migrations rather than assuming `db.create_all()` updates existing tables.
+
+Before enabling Razorpay subscriptions, run
+`migrations/20260803_razorpay_billing.sql` in the Supabase SQL editor after the
+base application tables exist. Review/backfill its subscription organization
+ownership before validating the optional constraint described in that file.
+
+## 5. Deploy and verify
+
+You can deploy from the Vercel dashboard on each push, or install/use the CLI
+from the repository root:
+
+```powershell
 npx vercel
 npx vercel --prod
 ```
 
-After deployment, check `/health`. It should return a healthy status and
-confirm the database connection.
+Verify `/health`, then test registration/login, a database write, and a file
+upload plus retrieval. If a deployment fails, inspect **Vercel → Deployments →
+Function Logs** and verify the environment variables and Supabase pooler URL.
 
-## Serverless considerations
+## Production and serverless notes
 
-- Function instances are temporary and can be recreated at any time. The local
-  filesystem (including `/tmp`) is not durable or shared between instances.
-  Configure Supabase Storage for uploaded files; do not rely on local uploads
-  or profile-image writes persisting between requests.
-- Use a managed PostgreSQL database reachable from Vercel. A local SQLite
-  database is not suitable for production serverless instances.
-- Vercel's Python Function serves Flask requests, including the app's existing
-  static-file routes. Keep generated or user-uploaded files out of the
-  deployment bundle and use durable object storage for them.
-- `vercel.json` excludes tests, logs, local uploads, bytecode caches, and
-  environment files from the function bundle.
+- Production startup rejects a missing/default secret, a non-PostgreSQL
+  database URL, or missing Supabase Storage credentials on Vercel. This avoids
+  silently deploying with the development secret or ephemeral local storage.
+- The database engine uses a small per-instance connection pool. Supabase's
+  transaction pooler is still required to handle connections across serverless
+  instances.
+- Vercel instances and their local files are temporary. Uploads use Supabase
+  Storage; `/tmp` and the deployment filesystem are not durable storage.
+  Existing `app/static` assets remain bundled with the Flask app, but user
+  uploads and profile pictures are excluded from the function bundle.
+- The in-memory notification broker and endless Server-Sent Events stream
+  cannot work reliably across independent Vercel instances. The SSE connection
+  is disabled on Vercel; the notifications list still loads when opened.
+- A Vercel Function handles requests, not a persistent Flask server. Background
+  jobs and scheduled work need an external worker/queue or a Vercel Cron Job.
+- `vercel.json` caps the function at 60 seconds and excludes tests, logs,
+  uploads, bytecode, and environment files from the function bundle.

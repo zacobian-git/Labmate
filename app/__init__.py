@@ -28,6 +28,18 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     app.config.from_object(Config)
     if config_dict:
         app.config.update(config_dict)
+    if not app.testing and config_name == 'production':
+        secret_key = app.config.get('SECRET_KEY')
+        if not isinstance(secret_key, str) or len(secret_key) < 32 or secret_key == 'dev-secret-key':
+            raise RuntimeError('Set a unique SECRET_KEY of at least 32 characters before starting in production.')
+        database_url = app.config.get('SQLALCHEMY_DATABASE_URI') or ''
+        if not database_url.startswith(('postgres://', 'postgresql://')):
+            raise RuntimeError('Set DATABASE_URL to a PostgreSQL connection URL in production.')
+        if app.config.get('VERCEL'):
+            if str(app.config.get('STORAGE_BACKEND', '')).lower() != 'supabase':
+                raise RuntimeError('Vercel deployments require STORAGE_BACKEND=supabase.')
+            if not app.config.get('SUPABASE_URL') or not app.config.get('SUPABASE_SERVICE_ROLE_KEY'):
+                raise RuntimeError('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for Vercel deployments.')
     # Render forwards requests through one trusted reverse proxy. Without
     # this, Flask sees HTTP and may generate insecure URLs/cookies.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
@@ -274,7 +286,8 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
             with app.app_context():
                 _init_db(app)
         except Exception as e:
-            app.logger.warning(f'DB init skipped at startup: {e}')
+            app.logger.error(f'DB initialization failed at startup: {e}', exc_info=True)
+            raise
     elif not app.testing:
         app.logger.info('AUTO_INIT_DB is disabled; skipping startup DB bootstrap.')
 
@@ -385,6 +398,7 @@ def _init_db(app: Flask) -> None:
     except Exception as e:
         app.logger.error(f'Database init error: {e}', exc_info=True)
         db.session.rollback()
+        raise
 
     try:
         from app.rbac import seed_permissions_to_db

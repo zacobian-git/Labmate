@@ -146,7 +146,7 @@ def health_check():
                         'timestamp': datetime.now(timezone.utc).isoformat()}), 200
     except Exception as e:
         current_app.logger.error(f'Health check failed: {e}')
-        return jsonify({'status': 'unhealthy', 'error': str(e)}), 500
+        return jsonify({'status': 'unhealthy', 'database': 'disconnected'}), 500
 
 
 @main_bp.route('/profile', methods=['GET', 'POST'])
@@ -257,6 +257,9 @@ def notifications():
 @login_required
 def notification_stream():
     """Server-Sent Events (SSE) endpoint pushing real-time notifications to connected clients."""
+    if current_app.config.get('VERCEL'):
+        return Response(status=204)
+
     from app.models import SystemSettings
     settings = SystemSettings.query.filter_by(organization_id=g.org.id).first()
     if settings and hasattr(settings, 'enable_push_notifications') and not settings.enable_push_notifications:
