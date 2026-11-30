@@ -15,7 +15,8 @@ command is needed.
    reserved characters in the password. Keep the Supabase-provided pooler host
    and username exactly as shown; the username differs from a direct connection.
 4. Ensure the URL uses `postgresql://` and TLS, for example by retaining or
-   adding `?sslmode=require` as appropriate for the copied URL. Do not commit it.
+   adding `?sslmode=require` as appropriate for the copied URL. The app maps
+   this scheme to its installed `psycopg2` driver. Do not commit the URL.
 
 Supabase's SQL editor is where you can run SQL steps below. The application
 stores its own users and data in PostgreSQL; Supabase Auth is not used for
@@ -105,6 +106,8 @@ npx vercel --prod
 Verify `/health`, then test registration/login, a database write, and a file
 upload plus retrieval. If a deployment fails, inspect **Vercel → Deployments →
 Function Logs** and verify the environment variables and Supabase pooler URL.
+If logs report `No module named 'psycopg'`, redeploy the latest code: it selects
+the declared `psycopg2-binary` driver explicitly.
 
 ## Production and serverless notes
 

@@ -11,8 +11,19 @@ class DatabaseUrlConfigTests(unittest.TestCase):
     def test_db_url_does_not_force_sslmode_for_local_urls(self):
         with patch.dict(os.environ, {'DATABASE_URL': 'postgresql://postgres:postgres@localhost:5432/postgres'}, clear=True):
             url = config_module._db_url()
-        self.assertIn('postgresql://', url)
+        self.assertTrue(url.startswith('postgresql+psycopg2://'))
         self.assertNotIn('sslmode=require', url)
+
+    def test_db_url_normalizes_supabase_and_legacy_postgres_schemes(self):
+        for raw_url in (
+            'postgresql://postgres.project:secret@pooler.example.com:6543/postgres?sslmode=require',
+            'postgres://postgres:secret@db.example.com:5432/postgres',
+        ):
+            with self.subTest(raw_url=raw_url):
+                with patch.dict(os.environ, {'DATABASE_URL': raw_url}, clear=True):
+                    url = config_module._db_url()
+                self.assertTrue(url.startswith('postgresql+psycopg2://'))
+                self.assertEqual(url.split('://', 1)[1], raw_url.split('://', 1)[1])
 
     def test_db_url_preserves_explicit_sslmode(self):
         with patch.dict(os.environ, {'DATABASE_URL': 'postgresql://postgres:postgres@db.example.com:5432/app?sslmode=disable'}, clear=True):
@@ -29,7 +40,7 @@ class DatabaseUrlConfigTests(unittest.TestCase):
         base_config = {
             'TESTING': False,
             'SECRET_KEY': 'a' * 48,
-            'SQLALCHEMY_DATABASE_URI': 'postgresql://user:pass@host/db',
+            'SQLALCHEMY_DATABASE_URI': 'postgresql+psycopg2://user:pass@host/db',
             'VERCEL': False,
         }
         cases = (

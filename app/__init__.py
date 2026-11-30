@@ -33,7 +33,7 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
         if not isinstance(secret_key, str) or len(secret_key) < 32 or secret_key == 'dev-secret-key':
             raise RuntimeError('Set a unique SECRET_KEY of at least 32 characters before starting in production.')
         database_url = app.config.get('SQLALCHEMY_DATABASE_URI') or ''
-        if not database_url.startswith(('postgres://', 'postgresql://')):
+        if not database_url.startswith(('postgres://', 'postgresql://', 'postgresql+')):
             raise RuntimeError('Set DATABASE_URL to a PostgreSQL connection URL in production.')
         if app.config.get('VERCEL'):
             if str(app.config.get('STORAGE_BACKEND', '')).lower() != 'supabase':

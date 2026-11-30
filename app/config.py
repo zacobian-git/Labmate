@@ -5,10 +5,11 @@ load_dotenv()
 
 
 def _db_url():
-    """Return the configured database URL without changing its SSL policy."""
+    """Use the installed PostgreSQL driver without changing URL query options."""
     url = os.getenv("DATABASE_URL")
-    if url and url.startswith("postgres://"):
-        url = url.replace("postgres://", "postgresql://", 1)
+    if url and url.startswith(("postgres://", "postgresql://")):
+        remainder = url.split("://", 1)[1]
+        url = f"postgresql+psycopg2://{remainder}"
     return url
 
 
@@ -26,7 +27,9 @@ class Config:
 
     SQLALCHEMY_DATABASE_URI = _db_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    if SQLALCHEMY_DATABASE_URI and SQLALCHEMY_DATABASE_URI.startswith(("postgres://", "postgresql://")):
+    if SQLALCHEMY_DATABASE_URI and SQLALCHEMY_DATABASE_URI.startswith(
+        ("postgres://", "postgresql://", "postgresql+psycopg://", "postgresql+psycopg2://")
+    ):
         # Keep each serverless instance's connection footprint small. Supabase's
         # transaction pooler handles pooling across short-lived function instances.
         SQLALCHEMY_ENGINE_OPTIONS = {
