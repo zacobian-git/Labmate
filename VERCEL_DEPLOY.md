@@ -1,7 +1,7 @@
 # Deploying LabCore on Vercel
 
 Vercel detects the Flask application in `app.py` and runs it as a Python
-Function. The existing `.python-version` selects Python 3.12.9. No Gunicorn
+Function. The `.python-version` selects the Python 3.12 release series. No Gunicorn
 start command or custom build command is needed.
 
 ## Configure the Vercel project
