@@ -4577,3 +4577,4 @@ jinja2.exceptions.UndefinedError: 'total_expenses' is undefined
 2026-12-03 17:04:19,131 INFO: Logout: user=supplier@example.com ip=127.0.0.1 [in c:\Users\91739\Documents\Labmate\app\routes\auth.py:136]
 2026-12-03 17:04:19,250 INFO: Login: user=supplier@example.com role=supplier ip=127.0.0.1 [in c:\Users\91739\Documents\Labmate\app\routes\auth.py:106]
 2026-12-03 17:04:19,535 INFO: LABCORE startup complete [in c:\Users\91739\Documents\Labmate\app\__init__.py:405]
+2026-12-03 17:10:17,853 INFO: Logout: user=poliy96194@jobkeeping.com ip=127.0.0.1 [in C:\Users\91739\Documents\Labmate\app\routes\auth.py:136]
