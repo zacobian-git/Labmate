@@ -1,175 +1,452 @@
-{% extends 'base.html' %}
-{% block title %}System Settings{% endblock %}
+{% extends "base.html" %}
+
+{% block title %}Organisation settings — LABCORE{% endblock %}
+
+{#- Value shown in a field: the submitted value after a failed save, else the stored one. -#}
+{% macro v(name, fallback='') -%}
+  {%- if form is not none -%}{{ form.get(name, '') }}
+  {%- else -%}{{ settings[name] if settings[name] is not none else fallback }}{%- endif -%}
+{%- endmacro %}
+{% macro on(name, default=True) -%}
+  {%- if form is not none -%}{{ 'checked' if name in form }}
+  {%- else -%}{{ 'checked' if (settings[name] if settings[name] is not none else default) }}{%- endif -%}
+{%- endmacro %}
+{% macro invalid(name) %}{{ ' is-invalid' if errors.get(name) }}{% endmacro %}
+{% macro err(name) %}{% if errors.get(name) %}<div class="invalid-feedback d-block">{{ errors[name] }}</div>{% endif %}{% endmacro %}
+
+{% macro toggle(name, title, help, default=True) %}
+<div class="set-row set-row-toggle">
+  <div class="set-label">
+    <label for="{{ name }}" class="fw-semibold">{{ title }}</label>
+    <div class="set-help">{{ help }}</div>
+  </div>
+  <div class="form-check form-switch m-0">
+    <input class="form-check-input" type="checkbox" role="switch" id="{{ name }}" name="{{ name }}" {{ on(name, default) }}>
+  </div>
+</div>
+{% endmacro %}
 
 {% block content %}
-<div class="container mt-4">
-    <h2>System Settings</h2>
-    <p class="text-muted">Configure system-wide settings and preferences</p>
-    
-    <div class="card mb-4">
-        <div class="card-body">
-            <form method="POST" enctype="multipart/form-data">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <ul class="nav nav-tabs" id="settingsTabs" role="tablist">
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link active" id="notifications-tab" data-bs-toggle="tab" data-bs-target="#notifications" type="button" role="tab" aria-controls="notifications" aria-selected="true">Notifications</button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="organization-tab" data-bs-toggle="tab" data-bs-target="#organization" type="button" role="tab" aria-controls="organization" aria-selected="false">Organization</button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="shipping-tab" data-bs-toggle="tab" data-bs-target="#shipping" type="button" role="tab" aria-controls="shipping" aria-selected="false">Shipping/Billing</button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="terms-tab" data-bs-toggle="tab" data-bs-target="#terms" type="button" role="tab" aria-controls="terms" aria-selected="false">Terms & Conditions</button>
-                    </li>
-                </ul>
-                
-                <div class="tab-content p-3 border border-top-0 rounded-bottom" id="settingsTabsContent">
-                    <!-- Notifications Tab -->
-                    <div class="tab-pane fade show active" id="notifications" role="tabpanel" aria-labelledby="notifications-tab">
-                        <h5 class="mb-3">New Item Request Settings</h5>
-                        <div class="form-group form-check mb-3">
-                            <input type="checkbox" class="form-check-input" id="require_new_item_approval" name="require_new_item_approval" 
-                                   {% if settings.require_new_item_approval %}checked{% endif %}>
-                            <label class="form-check-label" for="require_new_item_approval">Require admin approval for new item requests</label>
-                            <small class="form-text text-muted d-block">If disabled, new item requests will be automatically approved</small>
-                        </div>
-                        
-                        <div class="form-group form-check mb-3">
-                            <input type="checkbox" class="form-check-input" id="notify_admins_on_new_request" name="notify_admins_on_new_request" 
-                                   {% if settings.notify_admins_on_new_request %}checked{% endif %}>
-                            <label class="form-check-label" for="notify_admins_on_new_request">Notify admins when new item requests are submitted</label>
-                        </div>
-                        
-                        <div class="form-group form-check mb-3">
-                            <input type="checkbox" class="form-check-input" id="notify_requesters_on_status_change" name="notify_requesters_on_status_change" 
-                                   {% if settings.notify_requesters_on_status_change %}checked{% endif %}>
-                            <label class="form-check-label" for="notify_requesters_on_status_change">Notify requesters when their request status changes</label>
-                        </div>
-                        
-                        <div class="form-group form-check mb-3">
-                            <input type="checkbox" class="form-check-input" id="enable_push_notifications" name="enable_push_notifications" 
-                                   {% if settings.enable_push_notifications is not defined or settings.enable_push_notifications %}checked{% endif %}>
-                            <label class="form-check-label" for="enable_push_notifications">Enable real-time push notifications</label>
-                            <small class="form-text text-muted d-block">Stream live alerts and badge updates directly to active browsers</small>
-                        </div>
-                    </div>
-                    
-                    <!-- Organization Tab -->
-                    <div class="tab-pane fade" id="organization" role="tabpanel" aria-labelledby="organization-tab">
-                        <h5 class="mb-3">Organization Details</h5>
-                        <div class="mb-3">
-                            <label for="organization_name" class="form-label">Organization Name</label>
-                            <input type="text" class="form-control" id="organization_name" name="organization_name" value="{{ settings.organization_name or '' }}">
-                        </div>
-                        <div class="mb-3">
-                            <label for="organization_logo" class="form-label">Organization Logo</label>
-                            <input type="file" class="form-control" id="organization_logo" name="organization_logo">
-                            {% if settings.organization_logo %}
-                                <div class="mt-2">
-                                    {% if settings.logo_url and settings.logo_url.startswith('http') %}
-                                        <img src="{{ settings.logo_url }}" alt="Logo" style="max-height: 50px;">
-                                    {% else %}
-                                        <img src="{{ url_for('static', filename='uploads/logos/' ~ settings.organization_logo) }}" alt="Logo" style="max-height: 50px;">
-                                    {% endif %}
-                                    <small class="form-text text-muted d-block">Current logo: {{ settings.organization_logo }}</small>
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    
-                    <!-- Shipping/Billing Tab -->
-                    <div class="tab-pane fade" id="shipping" role="tabpanel" aria-labelledby="shipping-tab">
-                        <h5 class="mb-3">Shipping Information</h5>
-                        <div class="mb-3">
-                            <label for="shipping_name" class="form-label">Name/Department</label>
-                            <input type="text" class="form-control" id="shipping_name" name="shipping_name" value="{{ settings.shipping_name or '' }}">
-                        </div>
-                        <div class="mb-3">
-                            <label for="shipping_address" class="form-label">Address</label>
-                            <textarea class="form-control" id="shipping_address" name="shipping_address" rows="3">{{ settings.shipping_address or '' }}</textarea>
-                        </div>
-                        <div class="row mb-3">
-                            <div class="col-md-4">
-                                <label for="shipping_contact" class="form-label">Contact Person</label>
-                                <input type="text" class="form-control" id="shipping_contact" name="shipping_contact" value="{{ settings.shipping_contact or '' }}">
-                            </div>
-                            <div class="col-md-4">
-                                <label for="shipping_phone" class="form-label">Phone</label>
-                                <input type="text" class="form-control" id="shipping_phone" name="shipping_phone" value="{{ settings.shipping_phone or '' }}">
-                            </div>
-                            <div class="col-md-4">
-                                <label for="shipping_gst" class="form-label">GST/Tax ID</label>
-                                <input type="text" class="form-control" id="shipping_gst" name="shipping_gst" value="{{ settings.shipping_gst or '' }}">
-                            </div>
-                        </div>
-                        
-                        <hr>
-                        
-                        <h5 class="mb-3">Billing Information</h5>
-                        <div class="form-check mb-3">
-                            <input class="form-check-input" type="checkbox" id="same_as_shipping" name="same_as_shipping" {% if settings.same_as_shipping %}checked{% endif %}>
-                            <label class="form-check-label" for="same_as_shipping">
-                                Same as shipping address
-                            </label>
-                        </div>
-                        
-                        <div id="billing_details" {% if settings.same_as_shipping %}style="display: none;"{% endif %}>
-                            <div class="mb-3">
-                                <label for="billing_name" class="form-label">Name/Department</label>
-                                <input type="text" class="form-control" id="billing_name" name="billing_name" value="{{ settings.billing_name or '' }}">
-                            </div>
-                            <div class="mb-3">
-                                <label for="billing_address" class="form-label">Address</label>
-                                <textarea class="form-control" id="billing_address" name="billing_address" rows="3">{{ settings.billing_address or '' }}</textarea>
-                            </div>
-                            <div class="mb-3">
-                                <label for="billing_gst" class="form-label">GST/Tax ID</label>
-                                <input type="text" class="form-control" id="billing_gst" name="billing_gst" value="{{ settings.billing_gst or '' }}">
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Terms & Conditions Tab -->
-                    <div class="tab-pane fade" id="terms" role="tabpanel" aria-labelledby="terms-tab">
-                        <h5 class="mb-3">Terms and Conditions</h5>
-                        <div class="mb-3">
-                            <label for="payment_terms" class="form-label">Payment Terms</label>
-                            <input type="text" class="form-control" id="payment_terms" name="payment_terms" value="{{ settings.payment_terms or '' }}">
-                        </div>
-                        <div class="mb-3">
-                            <label for="delivery_terms" class="form-label">Delivery Terms</label>
-                            <input type="text" class="form-control" id="delivery_terms" name="delivery_terms" value="{{ settings.delivery_terms or '' }}">
-                        </div>
-                        <div class="mb-3">
-                            <label for="quality_terms" class="form-label">Quality Terms</label>
-                            <input type="text" class="form-control" id="quality_terms" name="quality_terms" value="{{ settings.quality_terms or '' }}">
-                        </div>
-                        <div class="mb-3">
-                            <label for="terms_and_conditions" class="form-label">Additional Terms & Conditions</label>
-                            <textarea class="form-control" id="terms_and_conditions" name="terms_and_conditions" rows="4">{{ settings.terms_and_conditions or '' }}</textarea>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="mt-4">
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Settings</button>
-                </div>
-            </form>
-        </div>
-    </div>
+{% set done = checklist|selectattr(1)|list|length %}
+<div class="page-header">
+  <div>
+    <h1>Organisation settings</h1>
+    <p class="page-subtitle">
+      How {{ g_org.name }} works in LABCORE: branding, currency, inventory rules, approvals, purchase orders and security.
+      {% if settings.updated_at and updated_by %}<br><span class="small">Last changed by {{ updated_by.full_name or updated_by.email }} · {{ settings.updated_at|timeago }}</span>{% endif %}
+    </p>
+  </div>
+  <div class="page-actions">
+    {% if can(P.AUDIT_LOG_VIEW) %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.audit_logs') }}"><i class="fas fa-clock-rotate-left"></i>Change history</a>{% endif %}
+  </div>
 </div>
 
+{% if errors %}
+<div class="alert alert-danger d-flex gap-2 align-items-start" role="alert">
+  <i class="fas fa-circle-exclamation mt-1"></i>
+  <div><strong>{{ errors|length }} setting{{ 's' if errors|length != 1 }} need{{ '' if errors|length != 1 else 's' }} attention.</strong> Fix the highlighted fields and save again.</div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <aside class="col-lg-3">
+    <nav class="settings-nav" aria-label="Settings sections">
+      {% for id, icon, label in [
+          ('general', 'fa-building', 'General'),
+          ('regional', 'fa-globe', 'Currency'),
+          ('inventory', 'fa-boxes-stacked', 'Inventory'),
+          ('requests', 'fa-clipboard-check', 'Requests & approvals'),
+          ('notifications', 'fa-bell', 'Notifications'),
+          ('purchasing', 'fa-file-invoice', 'Purchase orders'),
+          ('addresses', 'fa-location-dot', 'Addresses & tax'),
+          ('security', 'fa-lock', 'Security')] %}
+      <a href="#{{ id }}" class="settings-nav-link" data-section="{{ id }}"><i class="fas {{ icon }} fa-fw"></i>{{ label }}</a>
+      {% endfor %}
+    </nav>
+
+    {% if done < checklist|length %}
+    <div class="card mt-3 setup-card">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-baseline mb-2">
+          <span class="fw-semibold small">Purchase-order readiness</span>
+          <span class="small text-muted">{{ done }}/{{ checklist|length }}</span>
+        </div>
+        <div class="progress mb-3" style="height:6px" role="progressbar" aria-valuenow="{{ done }}" aria-valuemin="0" aria-valuemax="{{ checklist|length }}">
+          <div class="progress-bar" style="width: {{ (100 * done / checklist|length)|round|int }}%"></div>
+        </div>
+        <ul class="list-unstyled small mb-0 setup-list">
+          {% for label, ok, section in checklist %}
+          <li class="{{ 'is-done' if ok }}"><i class="fas {{ 'fa-circle-check' if ok else 'fa-circle' }}"></i>
+            {% if ok %}{{ label }}{% else %}<a href="#{{ section }}">{{ label }}</a>{% endif %}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endif %}
+  </aside>
+
+  <div class="col-lg-9">
+    <form method="POST" enctype="multipart/form-data" id="settingsForm" novalidate data-allow-resubmit>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="section" id="settingsSection" value="">
+
+      {# ── General ─────────────────────────────────────────────────────── #}
+      <section class="card settings-section" id="general">
+        <div class="card-header"><h2><i class="fas fa-building"></i>General</h2><p>Your organisation's identity. The name and logo appear in the navigation bar and on purchase orders.</p></div>
+        <div class="card-body">
+          <div class="set-row">
+            <div class="set-label"><label for="organization_name" class="fw-semibold required">Organisation name</label></div>
+            <div class="set-control">
+              <input type="text" class="form-control{{ invalid('organization_name') }}" id="organization_name" name="organization_name" maxlength="120" required
+                     value="{{ form.get('organization_name', '') if form is not none else g_org.name }}">
+              {{ err('organization_name') }}
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-label"><span class="fw-semibold">Logo</span><div class="set-help">PNG, JPG, WEBP or GIF, up to 2 MB. A wide logo on a transparent background works best.</div></div>
+            <div class="set-control">
+              <div class="logo-field">
+                <div class="logo-preview" id="logoPreview">
+                  {% if settings.logo_url %}<img src="{{ settings.logo_url }}" alt="Current logo">
+                  {% else %}<span class="logo-placeholder">{{ g_org.name[:1]|upper }}</span>{% endif %}
+                </div>
+                <div class="flex-grow-1 min-w-0">
+                  <input type="file" class="form-control{{ invalid('organization_logo') }}" id="organization_logo" name="organization_logo" accept="image/png,image/jpeg,image/webp,image/gif">
+                  {{ err('organization_logo') }}
+                  {% if settings.organization_logo %}
+                  <div class="form-check mt-2">
+                    <input class="form-check-input" type="checkbox" id="remove_logo" name="remove_logo" value="1">
+                    <label class="form-check-label small" for="remove_logo">Remove the current logo</label>
+                  </div>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-label"><label for="contact_email" class="fw-semibold">Contact email</label><div class="set-help">Printed on purchase orders so suppliers know where to reply.</div></div>
+            <div class="set-control">
+              <input type="email" class="form-control{{ invalid('contact_email') }}" id="contact_email" name="contact_email" value="{{ v('contact_email') }}" placeholder="purchasing@yourlab.org">
+              {{ err('contact_email') }}
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-label"><label for="website" class="fw-semibold">Website</label></div>
+            <div class="set-control">
+              <input type="text" class="form-control{{ invalid('website') }}" id="website" name="website" value="{{ v('website') }}" placeholder="https://yourlab.org" maxlength="200">
+              {{ err('website') }}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {# ── Currency ────────────────────────────────────────────────────── #}
+      <section class="card settings-section" id="regional">
+        <div class="card-header"><h2><i class="fas fa-globe"></i>Currency</h2><p>Used for prices, bills, reports, emails and purchase-order PDFs. Amounts already entered are not converted.</p></div>
+        <div class="card-body">
+          <div class="set-row">
+            <div class="set-label"><label for="currency_code" class="fw-semibold">Currency</label></div>
+            <div class="set-control">
+              {% set cur_sel = form.get('currency_code') if form is not none else current.currency %}
+              <select class="form-select{{ invalid('currency_code') }}" id="currency_code" name="currency_code">
+                {% for code, (sym, label) in currencies.items() %}
+                <option value="{{ code }}" data-symbol="{{ sym }}" {% if code == cur_sel %}selected{% endif %}>{{ code }} — {{ label }} ({{ sym|trim }})</option>
+                {% endfor %}
+              </select>
+              {{ err('currency_code') }}
+              <div class="set-preview">Prices will look like <strong id="currencyPreview">{{ currencies[cur_sel][0] if cur_sel in currencies else '₹' }}1,250.00</strong></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {# ── Inventory ───────────────────────────────────────────────────── #}
+      <section class="card settings-section" id="inventory">
+        <div class="card-header"><h2><i class="fas fa-boxes-stacked"></i>Inventory</h2><p>Defaults and warnings for stock and expiry.</p></div>
+        <div class="card-body">
+          <div class="set-row">
+            <div class="set-label"><label for="expiry_warning_days" class="fw-semibold">Expiry warning</label><div class="set-help">How far ahead items count as "expiring soon" on the dashboard, in notifications and in the expiry report.</div></div>
+            <div class="set-control">
+              {% set exp_sel = (form.get('expiry_warning_days')|int if form is not none else current.expiry_days) %}
+              <select class="form-select{{ invalid('expiry_warning_days') }}" id="expiry_warning_days" name="expiry_warning_days">
+                {% for d in expiry_choices %}<option value="{{ d }}" {% if d == exp_sel %}selected{% endif %}>{{ d }} days before expiry</option>{% endfor %}
+                {% if exp_sel not in expiry_choices %}<option value="{{ exp_sel }}" selected>{{ exp_sel }} days before expiry</option>{% endif %}
+              </select>
+              {{ err('expiry_warning_days') }}
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-label"><label for="default_reorder_level" class="fw-semibold">Default reorder level</label><div class="set-help">Pre-filled as the minimum stock level when someone adds a new item. They can still change it per item.</div></div>
+            <div class="set-control">
+              <input type="number" class="form-control set-narrow{{ invalid('default_reorder_level') }}" id="default_reorder_level" name="default_reorder_level" min="0" step="any"
+                     value="{{ form.get('default_reorder_level', '') if form is not none else current.reorder|qty }}">
+              {{ err('default_reorder_level') }}
+            </div>
+          </div>
+          {{ toggle('low_stock_alerts', 'Low-stock alerts', 'Notify by email and in the app when an item falls to or below its reorder level.') }}
+        </div>
+      </section>
+
+      {# ── Requests ────────────────────────────────────────────────────── #}
+      <section class="card settings-section" id="requests">
+        <div class="card-header"><h2><i class="fas fa-clipboard-check"></i>Requests &amp; approvals</h2><p>How item requests from your team are handled.</p></div>
+        <div class="card-body">
+          {{ toggle('require_new_item_approval', 'Require approval for item requests', 'When on, new requests wait for someone with the Approve requests permission. When off, they are approved as soon as they are submitted.') }}
+          {{ toggle('notify_admins_on_new_request', 'Email admins about new requests', 'Admins receive an email for each batch of new requests.') }}
+          {{ toggle('notify_requesters_on_status_change', 'Email requesters when status changes', 'The person who asked is told when their request is approved, denied, ordered or received.') }}
+        </div>
+      </section>
+
+      {# ── Notifications ───────────────────────────────────────────────── #}
+      <section class="card settings-section" id="notifications">
+        <div class="card-header"><h2><i class="fas fa-bell"></i>Notifications</h2><p>In-app alerts and email delivery.</p></div>
+        <div class="card-body">
+          {{ toggle('enable_push_notifications', 'In-app notifications', 'Show alerts in the bell menu for low stock, expiring items and request updates.') }}
+          {% if current_user.is_admin %}
+          <div class="set-row">
+            <div class="set-label"><label for="test_email_recipient" class="fw-semibold">Test email delivery</label><div class="set-help">Send a test message to check that emails from LABCORE arrive.</div></div>
+            <div class="set-control">
+              <div class="input-group">
+                <input type="email" class="form-control" id="test_email_recipient" name="test_email_recipient" form="testEmailForm" value="{{ current_user.email }}">
+                <button type="submit" class="btn btn-outline-secondary" form="testEmailForm" data-no-spinner><i class="fas fa-paper-plane"></i>Send test</button>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </section>
+
+      {# ── Purchasing ──────────────────────────────────────────────────── #}
+      <section class="card settings-section" id="purchasing">
+        <div class="card-header"><h2><i class="fas fa-file-invoice"></i>Purchase orders</h2><p>Numbering and the standard terms printed on every purchase order.</p></div>
+        <div class="card-body">
+          <div class="set-row">
+            <div class="set-label"><label for="po_prefix" class="fw-semibold">Number prefix</label><div class="set-help">Numbers are prefix, year and month, then a running count that restarts each month.</div></div>
+            <div class="set-control">
+              <input type="text" class="form-control set-narrow text-uppercase{{ invalid('po_prefix') }}" id="po_prefix" name="po_prefix" maxlength="12"
+                     value="{{ form.get('po_prefix', '') if form is not none else current.po_prefix }}" data-next="{{ current.next_po }}" data-current="{{ current.po_prefix }}">
+              {{ err('po_prefix') }}
+              <div class="set-preview">Next purchase order: <strong id="poPreview">{{ current.next_po }}</strong></div>
+            </div>
+          </div>
+          {% for name, label, ph in [('payment_terms', 'Payment terms', 'e.g. 50% advance, balance within 30 days of delivery'),
+                                     ('delivery_terms', 'Delivery terms', 'e.g. Deliver within 15 days to the lab address'),
+                                     ('quality_terms', 'Quality terms', 'e.g. Certificate of analysis required with each lot')] %}
+          <div class="set-row">
+            <div class="set-label"><label for="{{ name }}" class="fw-semibold">{{ label }}</label></div>
+            <div class="set-control">
+              <input type="text" class="form-control{{ invalid(name) }}" id="{{ name }}" name="{{ name }}" maxlength="500" value="{{ v(name) }}" placeholder="{{ ph }}">
+              {{ err(name) }}
+            </div>
+          </div>
+          {% endfor %}
+          <div class="set-row set-row-stack">
+            <div class="set-label"><label for="terms_and_conditions" class="fw-semibold">Terms and conditions</label><div class="set-help">Printed at the end of the purchase-order PDF. Put each clause on its own line.</div></div>
+            <div class="set-control">
+              <textarea class="form-control{{ invalid('terms_and_conditions') }}" id="terms_and_conditions" name="terms_and_conditions" rows="6" maxlength="10000">{{ v('terms_and_conditions') }}</textarea>
+              {{ err('terms_and_conditions') }}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {# ── Addresses ───────────────────────────────────────────────────── #}
+      <section class="card settings-section" id="addresses">
+        <div class="card-header"><h2><i class="fas fa-location-dot"></i>Addresses &amp; tax</h2><p>Where suppliers deliver and who they invoice. Shown on purchase orders.</p></div>
+        <div class="card-body">
+          <h3 class="set-subhead">Delivery address</h3>
+          <div class="row g-3 mb-2">
+            <div class="col-md-6">
+              <label for="shipping_name" class="form-label">Name on delivery</label>
+              <input type="text" class="form-control{{ invalid('shipping_name') }}" id="shipping_name" name="shipping_name" value="{{ v('shipping_name') }}" maxlength="200">{{ err('shipping_name') }}
+            </div>
+            <div class="col-md-6">
+              <label for="shipping_contact" class="form-label">Contact person</label>
+              <input type="text" class="form-control{{ invalid('shipping_contact') }}" id="shipping_contact" name="shipping_contact" value="{{ v('shipping_contact') }}" maxlength="120">{{ err('shipping_contact') }}
+            </div>
+            <div class="col-12">
+              <label for="shipping_address" class="form-label">Address</label>
+              <textarea class="form-control{{ invalid('shipping_address') }}" id="shipping_address" name="shipping_address" rows="3" maxlength="1000">{{ v('shipping_address') }}</textarea>{{ err('shipping_address') }}
+            </div>
+            <div class="col-md-6">
+              <label for="shipping_phone" class="form-label">Phone</label>
+              <input type="tel" class="form-control{{ invalid('shipping_phone') }}" id="shipping_phone" name="shipping_phone" value="{{ v('shipping_phone') }}" maxlength="40">{{ err('shipping_phone') }}
+            </div>
+            <div class="col-md-6">
+              <label for="shipping_gst" class="form-label">GSTIN / tax ID</label>
+              <input type="text" class="form-control text-uppercase{{ invalid('shipping_gst') }}" id="shipping_gst" name="shipping_gst" value="{{ v('shipping_gst') }}" maxlength="30">{{ err('shipping_gst') }}
+            </div>
+          </div>
+
+          <h3 class="set-subhead mt-4">Billing address</h3>
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" role="switch" id="same_as_shipping" name="same_as_shipping" {{ on('same_as_shipping') }}>
+            <label class="form-check-label" for="same_as_shipping">Same as delivery address</label>
+          </div>
+          <div class="row g-3" id="billingFields">
+            <div class="col-md-6">
+              <label for="billing_name" class="form-label">Bill to</label>
+              <input type="text" class="form-control{{ invalid('billing_name') }}" id="billing_name" name="billing_name" value="{{ v('billing_name') }}" maxlength="200">{{ err('billing_name') }}
+            </div>
+            <div class="col-md-6">
+              <label for="billing_gst" class="form-label">GSTIN / tax ID</label>
+              <input type="text" class="form-control text-uppercase{{ invalid('billing_gst') }}" id="billing_gst" name="billing_gst" value="{{ v('billing_gst') }}" maxlength="30">{{ err('billing_gst') }}
+            </div>
+            <div class="col-12">
+              <label for="billing_address" class="form-label">Address</label>
+              <textarea class="form-control{{ invalid('billing_address') }}" id="billing_address" name="billing_address" rows="3" maxlength="1000">{{ v('billing_address') }}</textarea>{{ err('billing_address') }}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {# ── Security ────────────────────────────────────────────────────── #}
+      <section class="card settings-section" id="security">
+        <div class="card-header"><h2><i class="fas fa-lock"></i>Security</h2><p>Who can join and how long sessions last.</p></div>
+        <div class="card-body">
+          <div class="set-row">
+            <div class="set-label"><label for="session_timeout_minutes" class="fw-semibold">Sign out when idle</label><div class="set-help">Members are signed out after this long without activity. Useful on shared lab computers.</div></div>
+            <div class="set-control">
+              {% set to_sel = (form.get('session_timeout_minutes')|int if form is not none else current.timeout) %}
+              <select class="form-select set-narrow{{ invalid('session_timeout_minutes') }}" id="session_timeout_minutes" name="session_timeout_minutes">
+                {% for m, label in timeout_choices %}<option value="{{ m }}" {% if m == to_sel %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+              {{ err('session_timeout_minutes') }}
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-label"><label for="allowed_email_domains" class="fw-semibold">Allowed email domains</label><div class="set-help">Only people with these email addresses can be added to the team. Subdomains are included. Leave empty to allow any address.</div></div>
+            <div class="set-control">
+              <input type="text" class="form-control{{ invalid('allowed_email_domains') }}" id="allowed_email_domains" name="allowed_email_domains" value="{{ v('allowed_email_domains') }}" placeholder="university.edu, partnerlab.org">
+              {{ err('allowed_email_domains') }}
+            </div>
+          </div>
+          {% if current_user.is_admin %}
+          <div class="set-row">
+            <div class="set-label"><span class="fw-semibold">Member permissions</span><div class="set-help">Choose what each person can see and do.</div></div>
+            <div class="set-control"><a class="btn btn-outline-secondary" href="{{ url_for('admin.users') }}"><i class="fas fa-user-shield"></i>Team &amp; permissions</a></div>
+          </div>
+          {% endif %}
+        </div>
+      </section>
+
+      <div class="perm-savebar settings-savebar">
+        <div class="small text-muted" id="settingsPending" aria-live="polite">All changes saved</div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-secondary" id="settingsDiscard" disabled><i class="fas fa-rotate-left"></i>Discard</button>
+          <button type="submit" class="btn btn-primary" id="settingsSave"><i class="fas fa-check"></i>Save settings</button>
+        </div>
+      </div>
+    </form>
+    {% if current_user.is_admin %}
+    <form method="POST" action="{{ url_for('admin.test_email') }}" id="testEmailForm" hidden>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Toggle billing details visibility based on checkbox
-        const sameAsShippingCheckbox = document.getElementById('same_as_shipping');
-        const billingDetailsDiv = document.getElementById('billing_details');
-        
-        sameAsShippingCheckbox.addEventListener('change', function() {
-            billingDetailsDiv.style.display = this.checked ? 'none' : 'block';
-        });
-    });
+(function () {
+  'use strict';
+  var form = document.getElementById('settingsForm');
+  var pending = document.getElementById('settingsPending');
+  var discard = document.getElementById('settingsDiscard');
+  var failedSave = {{ 'true' if errors else 'false' }};
+
+  // ── Section navigation: highlight the section in view ──
+  var links = document.querySelectorAll('.settings-nav-link');
+  var sections = Array.prototype.map.call(links, function (a) { return document.getElementById(a.dataset.section); });
+  var sectionInput = document.getElementById('settingsSection');
+  function activate(id) {
+    links.forEach(function (a) { a.classList.toggle('active', a.dataset.section === id); });
+    sectionInput.value = id;
+  }
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) activate(e.target.id); });
+    }, { rootMargin: '-25% 0px -65% 0px' });
+    sections.forEach(function (s) { if (s) io.observe(s); });
+  }
+  activate((location.hash || '#general').slice(1));
+  var firstError = form.querySelector('.is-invalid');
+  if (firstError) { firstError.scrollIntoView({ block: 'center' }); firstError.focus({ preventScroll: true }); }
+
+  // ── Unsaved-change tracking ──
+  function snapshot() {
+    return Array.prototype.map.call(form.elements, function (el) {
+      if (!el.name || el.type === 'hidden') return '';
+      if (el.type === 'checkbox') return el.name + '=' + el.checked;
+      if (el.type === 'file') return el.name + '=' + (el.files.length ? el.files[0].name : '');
+      return el.name + '=' + el.value;
+    }).join('&');
+  }
+  var initial = snapshot();
+  function refresh() {
+    var dirty = failedSave || snapshot() !== initial;
+    discard.disabled = !dirty || failedSave;
+    pending.textContent = failedSave ? 'Not saved — fix the highlighted fields' : (dirty ? 'You have unsaved changes' : 'All changes saved');
+    pending.className = 'small ' + (dirty ? 'fw-semibold text-warning-emphasis' : 'text-muted');
+  }
+  form.addEventListener('input', refresh);
+  form.addEventListener('change', refresh);
+  discard.addEventListener('click', function () { form.reset(); syncAll(); refresh(); });
+  var submitting = false;
+  form.addEventListener('submit', function () { submitting = true; });
+  window.addEventListener('beforeunload', function (e) {
+    if (!submitting && snapshot() !== initial) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  // ── Live previews ──
+  var currency = document.getElementById('currency_code');
+  function syncCurrency() {
+    var o = currency.options[currency.selectedIndex];
+    document.getElementById('currencyPreview').textContent = o.dataset.symbol + '1,250.00';
+  }
+  var prefix = document.getElementById('po_prefix');
+  function syncPrefix() {
+    var p = (prefix.value.trim() || 'PO').toUpperCase();
+    var next = prefix.dataset.next.slice(prefix.dataset.current.length);   // "-YYYYMM-0001"
+    document.getElementById('poPreview').textContent = p + next;
+  }
+  var same = document.getElementById('same_as_shipping');
+  function syncBilling() {
+    var box = document.getElementById('billingFields');
+    box.hidden = same.checked;
+    box.querySelectorAll('input, textarea').forEach(function (el) { el.disabled = same.checked; });
+  }
+  var logoInput = document.getElementById('organization_logo');
+  var preview = document.getElementById('logoPreview');
+  var originalLogo = preview.innerHTML;
+  function syncLogo() {
+    var f = logoInput.files && logoInput.files[0];
+    var remove = document.getElementById('remove_logo');
+    if (f && /^image\//.test(f.type)) {
+      var img = document.createElement('img');
+      img.alt = 'New logo preview';
+      img.src = URL.createObjectURL(f);
+      preview.replaceChildren(img);
+      if (remove) remove.checked = false;
+    } else if (remove && remove.checked) {
+      var span = document.createElement('span');
+      span.className = 'logo-placeholder'; span.textContent = '—';
+      preview.replaceChildren(span);
+    } else {
+      preview.innerHTML = originalLogo;
+    }
+  }
+  function syncAll() { syncCurrency(); syncPrefix(); syncBilling(); syncLogo(); }
+  currency.addEventListener('change', syncCurrency);
+  prefix.addEventListener('input', syncPrefix);
+  same.addEventListener('change', syncBilling);
+  logoInput.addEventListener('change', syncLogo);
+  var rm = document.getElementById('remove_logo');
+  if (rm) rm.addEventListener('change', syncLogo);
+  syncAll();
+  initial = snapshot();
+  refresh();
+})();
 </script>
 {% endblock %}

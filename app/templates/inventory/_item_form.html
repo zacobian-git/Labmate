@@ -1,0 +1,190 @@
+{#- Shared add / edit item form. Expects `form`; `item` is set when editing. -#}
+{% set editing = item is defined and item %}
+{% macro field(f, label, col='col-md-6', required=False, help=None) -%}
+<div class="{{ col }}">
+  <label class="form-label{{ ' required' if required }}" for="{{ f.id }}">{{ label }}</label>
+  {{ caller() if caller else f(class=('form-select' if f.type == 'SelectField' else 'form-control') ~ (' is-invalid' if f.errors else '')) }}
+  {% for e in f.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+  {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
+</div>
+{%- endmacro %}
+{% macro quick_add(f, target, title, allowed) -%}
+<div class="input-group{{ ' has-validation' if f.errors }}">
+  {{ f(class='form-select' ~ (' is-invalid' if f.errors else '')) }}
+  {% if allowed %}<button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#{{ target }}" title="{{ title }}" aria-label="{{ title }}"><i class="fas fa-plus"></i></button>{% endif %}
+</div>
+{%- endmacro %}
+
+<form method="POST" enctype="multipart/form-data" novalidate
+      action="{{ url_for('inventory.edit_inventory', item_id=item.id) if editing else url_for('inventory.add_inventory') }}">
+  {{ form.hidden_tag() }}
+  {% if form.errors %}
+  <div class="notice danger mb-3" role="alert"><i class="fas fa-circle-exclamation"></i>
+    <div><strong>Check the highlighted fields.</strong>The item was not saved.</div></div>
+  {% endif %}
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-box"></i>Item details</h2><p>What it is and where it comes from.</p></div>
+        <div class="card-body">
+          <div class="row g-3">
+            {% call field(form.name, 'Item name', required=True) %}{{ form.name(class='form-control' ~ (' is-invalid' if form.name.errors else ''), placeholder='e.g. Sodium chloride, ACS grade', autofocus=not editing) }}{% endcall %}
+            {% call field(form.catalog_number, 'Catalog number') %}{{ form.catalog_number(class='form-control', placeholder='e.g. S7653') }}{% endcall %}
+            {% call field(form.category_id, 'Category', required=True) %}{{ quick_add(form.category_id, 'addCategoryModal', 'Add a category', can(P.CATEGORY_CREATE)) }}{% endcall %}
+            {% call field(form.supplier_id, 'Supplier', required=True) %}{{ quick_add(form.supplier_id, 'addSupplierModal', 'Add a supplier', can(P.VENDOR_CREATE)) }}{% endcall %}
+            {% call field(form.company, 'Manufacturer') %}{{ form.company(class='form-control', placeholder='e.g. Sigma-Aldrich') }}{% endcall %}
+            {% call field(form.barcode, 'Barcode / QR', help='Scan with a reader or type it. Leave empty to use the item ID on labels.') %}{{ form.barcode(class='form-control', placeholder='Scan or enter') }}{% endcall %}
+          </div>
+        </div>
+      </section>
+
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-cubes"></i>Stock &amp; storage</h2><p>{{ 'Changing the quantity here records a stock count in the item history.' if editing else 'The starting quantity is recorded as the opening balance in the item history.' }}</p></div>
+        <div class="card-body">
+          <div class="row g-3">
+            {% call field(form.quantity, 'Quantity on hand' if editing else 'Opening quantity', col='col-md-4', required=True) %}{{ form.quantity(class='form-control' ~ (' is-invalid' if form.quantity.errors else ''), type='number', step='any', min='0', placeholder='0') }}{% endcall %}
+            {% call field(form.pack_size, 'Pack size', col='col-md-4') %}{{ form.pack_size(class='form-control', placeholder='e.g. 500 mL bottle') }}{% endcall %}
+            {% call field(form.min_stock_level, 'Reorder level', col='col-md-4', help='Flag as low stock at or below this.') %}{{ form.min_stock_level(class='form-control' ~ (' is-invalid' if form.min_stock_level.errors else ''), type='number', step='any', min='0') }}{% endcall %}
+            {% call field(form.location_id, 'Storage location', col='col-md-4') %}{{ quick_add(form.location_id, 'addLocationModal', 'Add a storage location', can(P.CATEGORY_CREATE)) }}{% endcall %}
+            {% call field(form.unit_price, 'Unit price', col='col-md-4') %}
+              <div class="input-group"><span class="input-group-text">{{ currency_symbol }}</span>{{ form.unit_price(class='form-control' ~ (' is-invalid' if form.unit_price.errors else ''), type='number', step='0.01', min='0', placeholder='0.00') }}</div>
+            {% endcall %}
+            {% call field(form.expiry_date, 'Expiry date', col='col-md-4') %}{{ form.expiry_date(class='form-control' ~ (' is-invalid' if form.expiry_date.errors else ''), type='date') }}{% endcall %}
+          </div>
+        </div>
+      </section>
+
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-note-sticky"></i>Notes</h2></div>
+        <div class="card-body">
+          {{ form.notes(class='form-control', rows=3, placeholder='Handling instructions, lot details, anything colleagues should know…', **{'aria-label': 'Notes'}) }}
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-4">
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-shield-halved"></i>Safety</h2><p>Shown prominently on the item page and on printed labels.</p></div>
+        <div class="card-body">
+          <div class="form-check form-switch mb-3">
+            {{ form.is_chemical(class='form-check-input', role='switch') }}
+            <label class="form-check-label fw-semibold" for="{{ form.is_chemical.id }}">Hazardous material</label>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.hazard_flags.id }}">Hazard</label>
+            {{ form.hazard_flags(class='form-select') }}
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.storage_reqs.id }}">Storage temperature</label>
+            {{ form.storage_reqs(class='form-select') }}
+          </div>
+          <div>
+            <label class="form-label" for="{{ form.msds_file.id }}">Safety data sheet (PDF)</label>
+            {% if editing and item.msds_file_path %}
+            <div class="d-flex align-items-center justify-content-between gap-2 p-2 mb-2 border rounded bg-subtle small">
+              <span class="text-truncate"><i class="fas fa-file-pdf text-danger me-1"></i>SDS attached</span>
+              <a href="{{ url_for('inventory.msds_preview', item_id=item.id) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary py-0">View</a>
+            </div>
+            {% endif %}
+            {{ form.msds_file(class='form-control' ~ (' is-invalid' if form.msds_file.errors else ''), accept='application/pdf') }}
+            {% for e in form.msds_file.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            <div class="form-text">{{ 'Upload a new PDF to replace it. ' if editing and item.msds_file_path }}PDF, up to 10 MB.</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="card form-section d-none d-lg-block">
+        <div class="card-body d-grid gap-2">
+          <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>{{ 'Save changes' if editing else 'Add item' }}</button>
+          <a href="{{ url_for('inventory.view_inventory', item_id=item.id) if editing else url_for('inventory.inventory') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sticky-actions form-actions d-lg-none">
+    <a href="{{ url_for('inventory.view_inventory', item_id=item.id) if editing else url_for('inventory.inventory') }}" class="btn btn-outline-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>{{ 'Save changes' if editing else 'Add item' }}</button>
+  </div>
+</form>
+
+{# ── Quick-add dialogs ───────────────────────────────────────────────────── #}
+{% macro quick_modal(id, icon, title, url, select_id, key, fields) %}
+<div class="modal fade" id="{{ id }}" tabindex="-1" aria-labelledby="{{ id }}Title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" data-quick-add="{{ url }}" data-select="{{ select_id }}" data-key="{{ key }}" data-allow-resubmit novalidate>
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="{{ id }}Title"><i class="fas {{ icon }} text-primary me-2"></i>{{ title }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="notice danger mb-3" data-error hidden><i class="fas fa-circle-exclamation"></i><div></div></div>
+        {% for name, label, kind, req in fields %}
+        <div class="mb-3">
+          <label class="form-label{{ ' required' if req }}" for="{{ id }}-{{ name }}">{{ label }}</label>
+          {% if kind == 'select' %}
+          <select class="form-select" id="{{ id }}-{{ name }}" name="{{ name }}">
+            <option value="">Choose…</option>
+            {% for v in ['building', 'room', 'cabinet', 'shelf', 'freezer', 'fridge'] %}<option value="{{ v }}">{{ v|title }}</option>{% endfor %}
+          </select>
+          {% elif kind == 'textarea' %}
+          <textarea class="form-control" id="{{ id }}-{{ name }}" name="{{ name }}" rows="2"></textarea>
+          {% else %}
+          <input type="{{ kind }}" class="form-control" id="{{ id }}-{{ name }}" name="{{ name }}" {{ 'required' if req }}>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary" data-no-spinner><i class="fas fa-plus"></i>Add</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endmacro %}
+{% if can(P.CATEGORY_CREATE) %}
+{{ quick_modal('addCategoryModal', 'fa-tags', 'New category', url_for('inventory.api_add_category'), form.category_id.id, 'category',
+               [('name', 'Name', 'text', True), ('description', 'Description', 'textarea', False)]) }}
+{{ quick_modal('addLocationModal', 'fa-location-dot', 'New storage location', url_for('inventory.api_add_location'), form.location_id.id, 'location',
+               [('name', 'Name', 'text', True), ('type', 'Type', 'select', False)]) }}
+{% endif %}
+{% if can(P.VENDOR_CREATE) %}
+{{ quick_modal('addSupplierModal', 'fa-building', 'New supplier', url_for('purchasing.api_add_vendor'), form.supplier_id.id, 'vendor',
+               [('name', 'Name', 'text', True), ('contact_person', 'Contact person', 'text', False),
+                ('email', 'Email', 'email', False), ('phone', 'Phone', 'tel', False)]) }}
+{% endif %}
+
+<script>
+(function () {
+  'use strict';
+  // Quick-add dialogs: create the record over JSON and select it in the form.
+  document.querySelectorAll('form[data-quick-add]').forEach(function (dlg) {
+    var errorBox = dlg.querySelector('[data-error]');
+    var submit = dlg.querySelector('[type="submit"]');
+    dlg.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var data = {};
+      new FormData(dlg).forEach(function (v, k) { data[k] = String(v).trim(); });
+      if (!data.name) { showError('Enter a name.'); dlg.querySelector('[name="name"]').focus(); return; }
+      submit.disabled = true;
+      fetch(dlg.dataset.quickAdd, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(data)
+      }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (res) {
+        submit.disabled = false;
+        var rec = res[dlg.dataset.key];
+        if (res.status !== 'success' || !rec) { showError(res.message || res.error || 'Could not add it. Try again.'); return; }
+        var sel = document.getElementById(dlg.dataset.select);
+        sel.appendChild(new Option(rec.name, rec.id, true, true));
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        if (window.jQuery && jQuery(sel).data('select2')) jQuery(sel).trigger('change');
+        bootstrap.Modal.getOrCreateInstance(dlg.closest('.modal')).hide();
+        dlg.reset(); errorBox.hidden = true;
+      }).catch(function () { submit.disabled = false; showError('Connection problem. Check your network and try again.'); });
+    });
+    function showError(msg) { errorBox.querySelector('div').textContent = msg; errorBox.hidden = false; }
+  });
+})();
+</script>

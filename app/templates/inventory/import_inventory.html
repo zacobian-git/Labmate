@@ -1,26 +1,78 @@
 {% extends "base.html" %}
-{% block title %}Import Inventory - LABCORE{% endblock %}
+{% block title %}Import inventory — LABCORE{% endblock %}
+
 {% block content %}
-<div class="container mt-4">
-    <h2>Import Inventory</h2>
-    <form action="{{ url_for('inventory.import_inventory') }}" method="post" enctype="multipart/form-data" class="mt-3">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="mb-3">
-            <label for="file" class="form-label">Select Excel file:</label>
-            <input type="file" class="form-control" id="file" name="file" accept=".xlsx,.xls" required>
-        </div>
-        <div class="form-check mb-3">
-            <input class="form-check-input" type="checkbox" id="overwrite" name="overwrite">
-            <label class="form-check-label" for="overwrite">
-                Overwrite duplicates (otherwise, skip duplicates)
-            </label>
-        </div>
-        <button type="submit" class="btn btn-primary">Import</button>
-        <a href="{{ url_for('inventory.inventory') }}" class="btn btn-secondary ms-2">Cancel</a>
-    </form>
-    <div class="mt-3">
-        <p><strong>Required column:</strong> item_name or name</p>
-        <p>Optional columns: catalog_number, category, supplier or vendor, company or company_name, manufacturer, brand, barcode, quantity_in_stock or quantity, unit_price, pack_size, location or storage_location, expiry_date, min_stock_alert, is_chemical, hazard_flags, storage_reqs, notes</p>
-    </div>
+<nav aria-label="breadcrumb" class="mb-2">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Import</li>
+  </ol>
+</nav>
+<div class="page-header">
+  <div>
+    <h1>Import from Excel</h1>
+    <p class="page-subtitle">Add many items at once. Missing categories, suppliers and locations are created for you.</p>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('inventory.import_template') }}" class="btn btn-outline-secondary" data-no-loader><i class="fas fa-download"></i>Download template</a>
+  </div>
 </div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <form action="{{ url_for('inventory.import_inventory') }}" method="post" enctype="multipart/form-data" class="card form-section">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="card-header"><h2 class="panel-title"><i class="fas fa-file-excel"></i>Upload a spreadsheet</h2><p>.xlsx or .xls, first sheet, one item per row, column names in the first row.</p></div>
+      <div class="card-body">
+        <label for="file" class="dropzone" id="dropzone">
+          <i class="fas fa-cloud-arrow-up"></i>
+          <span class="fw-semibold" id="dropLabel">Choose a file or drag it here</span>
+          <span class="small text-muted">Excel workbook, up to 10 MB</span>
+          <input type="file" class="visually-hidden" id="file" name="file" accept=".xlsx,.xls" required>
+        </label>
+        <div class="form-check form-switch mt-3">
+          <input class="form-check-input" type="checkbox" role="switch" id="overwrite" name="overwrite">
+          <label class="form-check-label" for="overwrite">Update items that already exist</label>
+          <div class="form-text">Matched by item name. When off, rows for existing items are skipped. Quantity changes are recorded as stock counts.</div>
+        </div>
+      </div>
+      <div class="card-footer form-actions">
+        <a href="{{ url_for('inventory.inventory') }}" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary" id="importBtn" disabled><i class="fas fa-file-import"></i>Import</button>
+      </div>
+    </form>
+  </div>
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-table-columns"></i>Columns</h2></div>
+      <div class="card-body small">
+        <p class="mb-2"><span class="fw-semibold">Required:</span> <code>item_name</code> (or <code>name</code>)</p>
+        <p class="mb-2 fw-semibold">Optional:</p>
+        <div class="d-flex flex-wrap gap-1">
+          {% for c in ['catalog_number', 'category', 'supplier', 'company', 'quantity', 'pack_size', 'unit_price', 'min_stock_level', 'location', 'expiry_date', 'barcode', 'is_chemical', 'hazard_flags', 'storage_reqs', 'notes'] %}<span class="tag"><code class="text-body">{{ c }}</code></span>{% endfor %}
+        </div>
+        <p class="text-muted mt-3 mb-0">Column names are not case-sensitive, and spaces work as underscores ("Unit Price" = <code>unit_price</code>). Dates as YYYY-MM-DD or Excel dates.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var input = document.getElementById('file'), zone = document.getElementById('dropzone');
+  var label = document.getElementById('dropLabel'), btn = document.getElementById('importBtn');
+  function sync() {
+    var f = input.files[0];
+    label.textContent = f ? f.name : 'Choose a file or drag it here';
+    zone.classList.toggle('has-file', !!f);
+    btn.disabled = !f;
+  }
+  input.addEventListener('change', sync);
+  ['dragenter', 'dragover'].forEach(function (ev) { zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.add('is-over'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { zone.addEventListener(ev, function () { zone.classList.remove('is-over'); }); });
+  zone.addEventListener('drop', function (e) { e.preventDefault(); if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; sync(); } });
+})();
+</script>
 {% endblock %}

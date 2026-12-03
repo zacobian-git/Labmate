@@ -10,6 +10,7 @@ os.environ['SECRET_KEY'] = 'test-secret-key'
 
 from app import create_app
 from app.extensions import db
+from app.models import Profile
 
 
 class TestSitemapEndpoints(unittest.TestCase):
@@ -110,6 +111,20 @@ class TestSitemapEndpoints(unittest.TestCase):
         html = response.data.decode('utf-8')
         self.assertIn('/sitemap', html)
         self.assertIn('Site Map', html)
+        self.assertIn('id="liveUsersCount" data-count="0">0</span>', html)
+        self.assertNotIn('data-count="12"', html)
+        self.assertNotIn('Trusted by 3+', html)
+
+    def test_public_stats_report_database_counts_only(self):
+        response = self.client.get('/api/stats/public')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {'users': 0, 'orgs': 0, 'items': 0})
+
+        db.session.add(Profile(email='real-user@example.com'))
+        db.session.commit()
+
+        response = self.client.get('/api/stats/public')
+        self.assertEqual(response.get_json(), {'users': 1, 'orgs': 0, 'items': 0})
 
 
 if __name__ == '__main__':

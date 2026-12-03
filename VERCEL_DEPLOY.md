@@ -93,6 +93,16 @@ Before enabling Razorpay subscriptions, run
 base application tables exist. Review/backfill its subscription organization
 ownership before validating the optional constraint described in that file.
 
+Before deploying the two-role organization access model, back up the database
+and run `migrations/20261201_organization_admin_user_roles.sql` in the Supabase
+SQL editor. It keeps the oldest current Admin in each organization and converts
+other legacy roles and duplicate Admin memberships to User.
+
+For supplier portal accounts and invoices on an existing database, run
+`migrations/20261202_supplier_portal.sql` in the Supabase SQL editor after the
+base application tables exist. Supplier invoice files use the existing private
+`bills` Storage bucket.
+
 ## 5. Deploy and verify
 
 You can deploy from the Vercel dashboard on each push, or install/use the CLI

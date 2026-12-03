@@ -1,172 +1,154 @@
 {% extends "base.html" %}
-
-{% block title %}Vendor Details - LABCORE{% endblock %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ vendor.name }} — Vendor — LABCORE{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-12">
-        <h2>Vendor: {{ vendor.name }}</h2>
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('purchasing.vendors') }}">Vendors</a></li>
-                <li class="breadcrumb-item active">{{ vendor.name }}</li>
-            </ol>
-        </nav>
+{% set v = vendor %}
+{{ ui.breadcrumb([('Vendors', url_for('purchasing.vendors')), (v.name, None)]) }}
+
+<div class="page-header">
+  <div class="d-flex align-items-center gap-3 min-w-0">
+    <span class="tile-icon" style="width:52px;height:52px;font-size:1.25rem" aria-hidden="true">{{ v.name[:1]|upper }}</span>
+    <div class="min-w-0">
+      <h1>{{ v.name }}</h1>
+      <p class="page-subtitle">{{ [v.contact_person, v.email, v.phone]|select|join(' · ') or 'No contact details on file' }}</p>
     </div>
+  </div>
+  <div class="page-actions">
+    {% if can(P.VENDOR_DELETE) %}
+    <form method="POST" action="{{ url_for('purchasing.delete_vendor', vendor_id=v.id) }}" class="d-inline"
+          data-confirm-title="Delete this vendor?" data-confirm="{{ v.name }} will be permanently removed. This cannot be undone."
+          data-confirm-details="Vendors that still have items, purchase orders or bills cannot be deleted." data-confirm-ok="Delete vendor">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-danger"><i class="fas fa-trash"></i>Delete</button>
+    </form>
+    {% endif %}
+    {% if can(P.VENDOR_EDIT) %}<a href="{{ url_for('purchasing.edit_vendor', vendor_id=v.id) }}" class="btn btn-outline-secondary"><i class="fas fa-pen"></i>Edit</a>{% endif %}
+    {% if can(P.PO_CREATE) %}<a href="{{ url_for('purchasing.create_purchase_order', vendor_id=v.id) }}" class="btn btn-primary"><i class="fas fa-file-invoice"></i>New purchase order</a>{% endif %}
+  </div>
 </div>
 
-<!-- Vendor Details Card -->
-<div class="card shadow mb-4">
-    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-        <h5 class="card-title mb-0">Vendor Details</h5>
-        <div>
-            <a href="{{ url_for('purchasing.edit_vendor', vendor_id=vendor.id) }}" class="btn btn-light btn-sm">
-                <i class="fas fa-edit"></i> Edit
-            </a>
-            <a href="{{ url_for('purchasing.delete_vendor', vendor_id=vendor.id) }}" class="btn btn-danger btn-sm delete-confirm">
-                <i class="fas fa-trash"></i> Delete
-            </a>
-        </div>
-    </div>
-    <div class="card-body">
-        <div class="row">
-            <div class="col-md-6">
-                <p><strong>Name:</strong> {{ vendor.name }}</p>
-                <p><strong>Contact Person:</strong> {{ vendor.contact_person or 'Not specified' }}</p>
-                <p><strong>Email:</strong> {{ vendor.email or 'Not specified' }}</p>
-                <p><strong>Phone:</strong> {{ vendor.phone or 'Not specified' }}</p>
-            </div>
-            <div class="col-md-6">
-                <p><strong>Address:</strong> {{ vendor.address or 'Not specified' }}</p>
-                <p><strong>Items Supplied:</strong> {{ vendor.inventory_items|length }}</p>
-                <p><strong>Purchase Orders:</strong> {{ vendor.purchase_orders|length }}</p>
-                <p><strong>Added on:</strong> {{ vendor.created_at.strftime('%Y-%m-%d') }}</p>
-                <p><strong>GST No.:</strong> {{ vendor.gst_no or 'Not specified' }}</p>
-            </div>
-        </div>
-    </div>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">{{ ui.metric('Total ordered', stats.spend|currency, 'fa-coins', 'brand', ('last order ' ~ (stats.last_order|timeago)) if stats.last_order else 'no orders yet') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Orders', stats.orders, 'fa-file-invoice', '', stats.open ~ ' open') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Owed', stats.outstanding|currency, 'fa-hourglass-half', 'warning' if stats.outstanding else '', stats.unpaid ~ ' unpaid bill' ~ ('s' if stats.unpaid != 1)) }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Items supplied', stats.items, 'fa-boxes-stacked', '', 'in inventory') }}</div>
 </div>
 
-<!-- Action Buttons -->
-<div class="row mb-4">
-    <div class="col-md-12">
-        <a href="{{ url_for('purchasing.view_vendor_items', vendor_id=vendor.id) }}" class="btn btn-primary">
-            <i class="fas fa-boxes"></i> View Items
-        </a>
-        <a href="{{ url_for('purchasing.create_purchase_order', vendor_id=vendor.id) }}" class="btn btn-success">
-            <i class="fas fa-shopping-cart"></i> Create Purchase Order
-        </a>
+<div class="row g-4">
+  <div class="col-lg-8 d-flex flex-column gap-4">
+    <div class="card">
+      <div class="card-header panel-head">
+        <h2 class="panel-title"><i class="fas fa-file-invoice"></i>Recent orders</h2>
+        {% if stats.orders > orders|length %}<a href="{{ url_for('purchasing.purchase_orders', vendor=v.id) }}" class="small">All {{ stats.orders }}</a>{% endif %}
+      </div>
+      {% if orders %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>PO number</th><th class="d-none d-sm-table-cell">Date</th><th class="num">Total</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for po in orders %}
+            <tr>
+              <td><a class="item-name" href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}">{{ po.po_number or 'Draft' }}</a></td>
+              <td class="d-none d-sm-table-cell small">{{ po.created_at.strftime('%d %b %Y') if po.created_at }}</td>
+              <td class="num fw-semibold">{{ po.grand_total|currency }}</td>
+              <td>{{ ui.po_status(po.status) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      {{ ui.empty('No orders yet', '', 'fa-file-invoice') }}
+      {% endif %}
     </div>
-</div>
 
-<!-- Recent Purchase Orders -->
-<div class="card shadow mb-4">
-    <div class="card-header bg-primary text-white">
-        <h5 class="card-title mb-0">Recent Purchase Orders</h5>
+    {% if can(P.BILL_VIEW) %}
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-receipt"></i>Recent bills</h2></div>
+      {% if bills %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Bill</th><th class="d-none d-sm-table-cell">Date</th><th class="num">Amount</th><th class="num d-none d-md-table-cell">Due</th><th>Payment</th></tr></thead>
+          <tbody>
+            {% for b in bills %}
+            <tr>
+              <td><a class="item-name" href="{{ url_for('purchasing.view_bill', bill_id=b.id) }}">{{ b.bill_number or 'Unnumbered bill' }}</a></td>
+              <td class="d-none d-sm-table-cell small">{{ b.date.strftime('%d %b %Y') if b.date }}</td>
+              <td class="num fw-semibold">{{ b.total_amount|currency }}</td>
+              <td class="num d-none d-md-table-cell">{% if b.due_value > 0 %}{{ b.due_value|currency }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+              <td>{{ ui.bill_status(b.payment_status) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      {{ ui.empty('No bills yet', '', 'fa-receipt') }}
+      {% endif %}
     </div>
-    <div class="card-body">
-        {% if vendor.purchase_orders %}
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>PO Number</th>
-                        <th>Date</th>
-                        <th>Status</th>
-                        <th>Total</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% set po_count = 0 %}
-                    {% for po in vendor.purchase_orders|sort(attribute='date', reverse=True) %}
-                    {% if po_count < 5 %}
-                    <tr>
-                        <td>{{ po.po_number }}</td>
-                        <td>{{ po.date.strftime('%Y-%m-%d') }}</td>
-                        <td>
-                            <span class="badge {% if po.status == 'draft' %}bg-secondary{% elif po.status == 'submitted' %}bg-primary{% elif po.status == 'received' %}bg-success{% else %}bg-danger{% endif %}">
-                                {{ po.status|capitalize }}
-                            </span>
-                        </td>
-                        <td>${{ "%.2f"|format(po.total) }}</td>
-                        <td>
-                            <a href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}" class="btn btn-sm btn-primary">
-                                <i class="fas fa-eye"></i>
-                            </a>
-                            <a href="{{ url_for('purchasing.download_po_pdf', po_id=po.id) }}" class="btn btn-sm btn-info">
-                                <i class="fas fa-download"></i>
-                            </a>
-                        </td>
-                    </tr>
-                    {% set po_count = po_count + 1 %}
-                    {% endif %}
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-file-arrow-up"></i>Invoices sent through the supplier portal</h2></div>
+      {% if invoices %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Invoice</th><th class="d-none d-sm-table-cell">Date</th><th class="d-none d-md-table-cell">Order</th><th class="num">Amount</th><th class="text-end"><span class="visually-hidden">Download</span></th></tr></thead>
+          <tbody>
+            {% for inv in invoices %}
+            <tr>
+              <td class="fw-semibold">{{ inv.invoice_number }}</td>
+              <td class="d-none d-sm-table-cell small">{{ inv.invoice_date.strftime('%d %b %Y') if inv.invoice_date }}</td>
+              <td class="d-none d-md-table-cell small">{{ inv.purchase_record.po_number if inv.purchase_record else '—' }}</td>
+              <td class="num">{{ inv.amount|currency }}</td>
+              <td class="text-end"><a class="btn-icon" href="{{ url_for('purchasing.download_supplier_invoice', invoice_id=inv.id) }}" title="Download" aria-label="Download invoice {{ inv.invoice_number }}"><i class="fas fa-download"></i></a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body small text-muted">No invoices have been submitted through the portal.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4 d-flex flex-column gap-4">
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-address-card"></i>Contact</h2></div>
+      <div class="card-body">
+        <dl class="dl-grid" style="grid-template-columns:1fr">
+          <div><dt>Contact person</dt><dd>{{ v.contact_person or '' }}{% if not v.contact_person %}<span class="muted">Not set</span>{% endif %}</dd></div>
+          <div><dt>Email</dt><dd>{% if v.email %}<a href="mailto:{{ v.email }}">{{ v.email }}</a>{% else %}<span class="muted">Not set</span>{% endif %}</dd></div>
+          <div><dt>Phone</dt><dd>{% if v.phone %}<a href="tel:{{ v.phone|replace(' ', '') }}">{{ v.phone }}</a>{% else %}<span class="muted">Not set</span>{% endif %}</dd></div>
+          <div><dt>Address</dt><dd>{{ v.address|nl2br if v.address else '' }}{% if not v.address %}<span class="muted">Not set</span>{% endif %}</dd></div>
+          <div><dt>GST number</dt><dd>{{ v.gst_no or '' }}{% if not v.gst_no %}<span class="muted">Not set</span>{% endif %}</dd></div>
+          <div><dt>Added</dt><dd>{{ v.created_at.strftime('%d %b %Y') if v.created_at else '—' }}</dd></div>
+        </dl>
+        {% if stats.items and can(P.INVENTORY_VIEW) %}<a href="{{ url_for('purchasing.view_vendor_items', vendor_id=v.id) }}" class="btn btn-sm btn-outline-secondary mt-3 w-100"><i class="fas fa-boxes-stacked"></i>Items from this vendor</a>{% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-plug"></i>Supplier portal</h2></div>
+      <div class="card-body">
+        {% if v.portal_user %}
+        <span class="status-pill status-success">Active</span>
+        <p class="small text-muted mt-2 mb-0">{{ v.portal_user.email }} can post delivery updates and upload invoices.</p>
         {% else %}
-        <div class="alert alert-info">
-            <i class="fas fa-info-circle"></i> No purchase orders for this vendor yet.
-        </div>
+        <span class="status-pill status-neutral">Not activated</span>
+        <p class="small text-muted mt-2">Invite the vendor so they can post delivery updates and upload invoices themselves.</p>
+        {% if can(P.VENDOR_EDIT) %}
+        <form method="post" action="{{ url_for('purchasing.invite_supplier_portal', vendor_id=v.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-primary w-100" type="submit" {{ 'disabled' if not v.email }}><i class="fas fa-paper-plane"></i>Send portal invitation</button>
+          {% if not v.email %}<div class="form-text">Add an email address first.</div>{% endif %}
+        </form>
         {% endif %}
-    </div>
-</div>
-
-<!-- Recent Bills -->
-<div class="card shadow">
-    <div class="card-header bg-primary text-white">
-        <h5 class="card-title mb-0">Recent Bills</h5>
-    </div>
-    <div class="card-body">
-        {% if vendor.bills %}
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>Bill Number</th>
-                        <th>Date</th>
-                        <th>Amount</th>
-                        <th>Payment Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% set bill_count = 0 %}
-                    {% for bill in vendor.bills|sort(attribute='date', reverse=True) %}
-                    {% if bill_count < 5 %}
-                    <tr>
-                        <td>{{ bill.bill_number }}</td>
-                        <td>{{ bill.date.strftime('%Y-%m-%d') }}</td>
-                        <td>${{ "%.2f"|format(bill.total_amount) }}</td>
-                        <td>
-                            <span class="badge {% if bill.payment_status == 'pending' %}bg-warning{% else %}bg-success{% endif %}">
-                                {{ bill.payment_status|capitalize }}
-                            </span>
-                        </td>
-                        <td>
-                            <a href="{{ url_for('purchasing.view_bill', bill_id=bill.id) }}" class="btn btn-sm btn-primary">
-                                <i class="fas fa-eye"></i>
-                            </a>
-                            {% if bill.payment_status == 'pending' %}
-                            <a href="{{ url_for('mark_bill_paid', bill_id=bill.id) }}" class="btn btn-sm btn-success">
-                                <i class="fas fa-check"></i> Mark Paid
-                            </a>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% set bill_count = bill_count + 1 %}
-                    {% endif %}
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <div class="alert alert-info">
-            <i class="fas fa-info-circle"></i> No bills for this vendor yet.
-        </div>
         {% endif %}
+      </div>
     </div>
+  </div>
 </div>
 {% endblock %}

@@ -6,7 +6,10 @@ import logging
 import queue
 import threading
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Any, Dict, List, Optional
+
+from markupsafe import Markup
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +102,7 @@ def push_new_request(item_request):
         broker.publish(
             org_id=str(item_request.organization_id),
             payload=payload,
-            target_roles=['admin', 'purchase_manager']
+            target_roles=['admin']
         )
     except Exception as e:
         logger.error("Failed to push new request notification: %s", e)
@@ -136,7 +139,10 @@ def push_low_stock(item):
     try:
         now = datetime.now(timezone.utc)
         payload = {
-            'message': f'Low stock alert: <strong>{item.item_name}</strong> ({item.quantity} {item.unit or "units"} left)',
+            # InventoryItem has no `unit` column; reading it raised and the
+            # alert was silently dropped. Name is escaped: it is user input.
+            'message': str(Markup('Low stock: <strong>{}</strong> ({} left)').format(
+                item.item_name, f'{Decimal(str(item.quantity or 0)).normalize():f}')),
             'url': '/inventory/low-stock',
             'time': now.strftime('%b %d, %H:%M'),
             'type': 'low_stock'
@@ -144,7 +150,7 @@ def push_low_stock(item):
         broker.publish(
             org_id=str(item.organization_id),
             payload=payload,
-            target_roles=['admin', 'staff', 'purchase_manager']
+            target_roles=['admin', 'user']
         )
     except Exception as e:
         logger.error("Failed to push low stock notification: %s", e)
@@ -156,14 +162,14 @@ def push_po_sent(po):
         now = datetime.now(timezone.utc)
         payload = {
             'message': f'Purchase Order <strong>{po.po_number}</strong> has been sent to supplier',
-            'url': f'/purchase-orders/view/{po.id}',
+            'url': f'/purchasing/purchase-orders/view/{po.id}',
             'time': now.strftime('%b %d, %H:%M'),
             'type': 'request'
         }
         broker.publish(
             org_id=str(po.organization_id),
             payload=payload,
-            target_roles=['admin', 'purchase_manager']
+            target_roles=['admin']
         )
     except Exception as e:
         logger.error("Failed to push PO sent notification: %s", e)

@@ -1,454 +1,172 @@
 {% extends "base.html" %}
-{% block title %}Request: {{ request.item_name }} — LABCORE{% endblock %}
-
-{% block extra_css %}
-<style>
-/* body background set globally in style.css */
-
-/* ── Header band ─────────────────────────────────────────────────────────── */
-.det-header {
-  background: linear-gradient(120deg, #1a237e 0%, #3949ab 55%, #1e88e5 100%);
-  border-radius: 18px; padding: 1.6rem 2rem; margin-bottom: 1.6rem;
-  position: relative; overflow: hidden;
-}
-.det-header::after {
-  content:''; position:absolute; width:240px; height:240px; border-radius:50%;
-  background:rgba(255,255,255,.06); right:-40px; top:-60px; pointer-events:none;
-}
-.det-header h1 { font-size:1.4rem; font-weight:800; color:#fff; margin:0; }
-.det-header p  { color:rgba(255,255,255,.7); margin:.25rem 0 0; font-size:.88rem; }
-
-.btn-back {
-  background:rgba(255,255,255,.15); color:#fff;
-  border:1.5px solid rgba(255,255,255,.35); border-radius:50px;
-  font-size:.82rem; font-weight:600; padding:.4rem 1rem;
-  display:inline-flex; align-items:center; gap:.4rem;
-  transition:all .18s; text-decoration:none;
-}
-.btn-back:hover { background:rgba(255,255,255,.25); color:#fff; }
-
-/* ── Status badge (large) ────────────────────────────────────────────────── */
-.status-large {
-  display:inline-flex; align-items:center; gap:.5rem;
-  padding:.4rem 1.1rem; border-radius:50px; font-size:.88rem; font-weight:700;
-}
-.s-new      { background:#e3f2fd; color:#1565c0; }
-.s-approved { background:#e8f5e9; color:#2e7d32; }
-.s-ordered  { background:#fff3e0; color:#e65100; }
-.s-received { background:#e8f5e9; color:#1b5e20; }
-.s-denied   { background:#fce4ec; color:#c62828; }
-
-/* ── Urgency badge ───────────────────────────────────────────────────────── */
-.urgency-large {
-  display:inline-flex; align-items:center; gap:.4rem;
-  padding:.35rem 1rem; border-radius:50px; font-size:.85rem; font-weight:700;
-}
-.u-low      { background:#f1f5f9; color:#64748b; }
-.u-normal   { background:#e3f2fd; color:#1565c0; }
-.u-high     { background:#fff3e0; color:#c2410c; }
-.u-critical { background:#fce4ec; color:#b91c1c; }
-
-/* ── Info cards ──────────────────────────────────────────────────────────── */
-.info-card {
-  background:#fff; border-radius:16px;
-  box-shadow:0 2px 12px rgba(0,0,0,.07); overflow:hidden; height:100%;
-}
-.info-card-header {
-  padding:.85rem 1.3rem; border-bottom:1px solid #f1f5f9;
-  display:flex; align-items:center; gap:.5rem;
-  font-size:.88rem; font-weight:700; color:#1e293b;
-}
-.info-card-header i { font-size:.85rem; }
-.info-card-body { padding:1.2rem 1.3rem; }
-
-/* ── Field rows ──────────────────────────────────────────────────────────── */
-.field-row {
-  display:flex; align-items:flex-start; gap:.75rem;
-  padding:.6rem 0; border-bottom:1px solid #f8fafc;
-}
-.field-row:last-child { border-bottom:none; }
-.field-label {
-  font-size:.75rem; font-weight:700; text-transform:uppercase;
-  letter-spacing:.5px; color:#94a3b8; min-width:130px; flex-shrink:0; padding-top:.1rem;
-}
-.field-value { font-size:.88rem; color:#1e293b; font-weight:500; }
-
-/* ── Text blocks ─────────────────────────────────────────────────────────── */
-.text-block {
-  background:#f8fafc; border-radius:10px; padding:1rem 1.2rem;
-  font-size:.88rem; color:#334155; line-height:1.7;
-  border-left:3px solid #3949ab;
-}
-.text-block.empty { color:#94a3b8; font-style:italic; }
-
-/* ── Timeline ────────────────────────────────────────────────────────────── */
-.timeline { list-style:none; padding:0; margin:0; }
-.timeline li {
-  display:flex; gap:.85rem; padding:.6rem 0;
-  border-bottom:1px solid #f8fafc; align-items:flex-start;
-}
-.timeline li:last-child { border-bottom:none; }
-.tl-dot {
-  width:28px; height:28px; border-radius:50%; flex-shrink:0;
-  display:flex; align-items:center; justify-content:center; font-size:.75rem; margin-top:.1rem;
-}
-.tl-done   { background:#e8f5e9; color:#2e7d32; }
-.tl-active { background:#e3f2fd; color:#1565c0; }
-.tl-pending{ background:#f1f5f9; color:#94a3b8; }
-.tl-denied { background:#fce4ec; color:#c62828; }
-.tl-label  { font-size:.85rem; font-weight:600; color:#1e293b; }
-.tl-sub    { font-size:.75rem; color:#94a3b8; margin-top:.1rem; }
-
-/* ── Action buttons ──────────────────────────────────────────────────────── */
-.action-bar {
-  background:#fff; border-radius:16px; padding:1.2rem 1.4rem;
-  box-shadow:0 2px 12px rgba(0,0,0,.07); margin-top:1.2rem;
-  display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; justify-content:space-between;
-}
-.action-bar .left-actions { display:flex; flex-wrap:wrap; gap:.6rem; }
-.action-bar .right-actions { display:flex; flex-wrap:wrap; gap:.6rem; }
-
-.btn-action {
-  display:inline-flex; align-items:center; gap:.4rem;
-  padding:.5rem 1.1rem; border-radius:50px; font-size:.82rem; font-weight:700;
-  border:none; cursor:pointer; transition:all .18s; text-decoration:none;
-}
-.btn-action:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,.15); }
-.btn-approve  { background:#e8f5e9; color:#2e7d32; }
-.btn-deny     { background:#fce4ec; color:#c62828; }
-.btn-edit     { background:#e8eaf6; color:#283593; }
-.btn-po       { background:#fff3e0; color:#e65100; }
-.btn-delete   { background:#fce4ec; color:#c62828; }
-.btn-status   { background:#f1f5f9; color:#334155; }
-
-/* ── Status update form ──────────────────────────────────────────────────── */
-.status-select {
-  padding:.45rem .9rem; border:1.5px solid #e2e8f0; border-radius:50px;
-  font-size:.82rem; font-weight:600; color:#334155; background:#f8fafc;
-  outline:none; cursor:pointer; transition:border-color .2s;
-}
-.status-select:focus { border-color:#3949ab; }
-</style>
-{% endblock %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ request.item_name }} — Request — LABCORE{% endblock %}
 
 {% block content %}
+{% set r = request %}
+{% set mine = current_user.id == r.requester_id %}
+{% set approver = can(P.REQUEST_APPROVE) %}
+{{ ui.breadcrumb([('Item requests', url_for('requests.view_requests')), (r.item_name, None)]) }}
 
-<!-- ── Header ───────────────────────────────────────────────────────────── -->
-<div class="det-header">
-  <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-    <div>
-      <h1><i class="fas fa-clipboard-check me-2" style="opacity:.85;"></i>{{ request.item_name }}</h1>
-      <p>{{ request.catalog_number or '' }} &mdash; submitted by {{ request.requester.name if request.requester else 'Unknown' }}</p>
-    </div>
-    <div class="d-flex align-items-center gap-2 flex-wrap">
-      <span class="status-large s-{{ request.status }}">
-        {% if request.status == 'new' %}<i class="fas fa-clock"></i>
-        {% elif request.status == 'approved' %}
-          {% if not request.purchase_order_id %}
-            <i class="fas fa-check-circle"></i>
-          {% elif request.po_status == 'draft' %}
-            <i class="fas fa-file-alt"></i>
-          {% endif %}
-        {% elif request.status == 'ordered' %}<i class="fas fa-shopping-cart"></i>
-        {% elif request.status == 'received' %}<i class="fas fa-box"></i>
-        {% elif request.status == 'denied' %}<i class="fas fa-times-circle"></i>{% endif %}
-        {{ request.display_status }}
-      </span>
-      <a href="{{ url_for('requests.view_requests') }}" class="btn-back">
-        <i class="fas fa-arrow-left"></i> Back
-      </a>
-    </div>
+<div class="page-header">
+  <div class="min-w-0">
+    <h1 class="d-flex align-items-center gap-2 flex-wrap">{{ r.item_name }} {{ ui.request_status(r) }}</h1>
+    <p class="page-subtitle">Requested by {{ r.requester.name if r.requester else 'Unknown' }}{% if mine %} (you){% endif %}
+      {% if r.date_requested %} · {{ r.date_requested.strftime('%d %b %Y, %H:%M') }} ({{ r.date_requested|timeago }}){% endif %}</p>
+  </div>
+  <div class="page-actions">
+    {% if r.status == 'new' and (mine or approver) %}
+    <a href="{{ url_for('requests.edit_request', request_id=r.id) }}" class="btn btn-outline-secondary"><i class="fas fa-pen"></i>Edit</a>
+    {% endif %}
+    {% if r.status in ['new', 'approved'] and not r.purchase_record_id and (mine or can(P.REQUEST_DELETE)) %}
+    <form method="POST" action="{{ url_for('requests.delete_request', request_id=r.id) }}" class="d-inline"
+          data-confirm-title="Delete this request?"
+          data-confirm="The request for {{ r.item_name }} will be permanently deleted. This cannot be undone."
+          {% if r.status == 'approved' %}data-confirm-details="It has already been approved; approvers will no longer see it."{% endif %}
+          data-confirm-ok="Delete request">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-danger"><i class="fas fa-trash"></i>Delete</button>
+    </form>
+    {% endif %}
+    {% if r.status == 'approved' and not r.purchase_record_id and can(P.PO_CREATE) %}
+    <a href="{{ url_for('requests.create_po_from_request', request_id=r.id) }}" class="btn btn-primary"><i class="fas fa-file-invoice"></i>Create purchase order</a>
+    {% elif r.status == 'ordered' and can(P.INVENTORY_CREATE) %}
+    <form method="POST" action="{{ url_for('requests.mark_request_received', request_id=r.id) }}" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-primary"><i class="fas fa-box-open"></i>Mark received</button>
+    </form>
+    {% elif r.status == 'received' and can(P.INVENTORY_CREATE) %}
+    <a href="{{ url_for('requests.add_to_inventory_prompt', request_id=r.id) }}" class="btn btn-primary"><i class="fas fa-boxes-stacked"></i>Add to inventory</a>
+    {% endif %}
   </div>
 </div>
 
-<!-- ── Main content grid ─────────────────────────────────────────────────── -->
-<div class="row g-3">
-
-  <!-- Left: Item details -->
-  <div class="col-12 col-lg-5">
-    <div class="info-card">
-      <div class="info-card-header">
-        <i class="fas fa-flask" style="color:#3949ab;"></i> Item Information
-      </div>
-      <div class="info-card-body">
-
-        <div class="field-row">
-          <span class="field-label">Item Name</span>
-          <span class="field-value" style="font-weight:700; color:#1a237e;">{{ request.item_name }}</span>
-        </div>
-
-        {% if request.catalog_number %}
-        <div class="field-row">
-          <span class="field-label">Catalog No.</span>
-          <span class="field-value"><i class="fas fa-barcode me-1" style="color:#94a3b8;"></i>{{ request.catalog_number }}</span>
-        </div>
-        {% endif %}
-
-        <div class="field-row">
-          <span class="field-label">Category</span>
-          <span class="field-value">
-            {% if request.category %}
-            <span style="background:#e8eaf6;color:#283593;border-radius:50px;padding:.2rem .65rem;font-size:.78rem;font-weight:600;">{{ request.category.name }}</span>
-            {% else %}<span style="color:#94a3b8;">Not specified</span>{% endif %}
-          </span>
-        </div>
-
-        <div class="field-row">
-          <span class="field-label">Vendor</span>
-          <span class="field-value">{{ request.supplier_rel.name if request.supplier_rel else '—' }}</span>
-        </div>
-
-        {% if request.company %}
-        <div class="field-row">
-          <span class="field-label">Company</span>
-          <span class="field-value">{{ request.company }}</span>
-        </div>
-        {% endif %}
-
-        {% if request.project %}
-        <div class="field-row">
-          <span class="field-label">Project</span>
-          <span class="field-value">{{ request.project.name }}</span>
-        </div>
-        {% endif %}
-
-        <div class="field-row">
-          <span class="field-label">Quantity</span>
-          <span class="field-value" style="font-size:1rem; font-weight:800; color:#1a237e;">{{ request.quantity }}</span>
-        </div>
-
-        {% if request.unit_price %}
-        <div class="field-row">
-          <span class="field-label">Unit Price</span>
-          <span class="field-value"><strong>Rs. {{ "%.2f"|format(request.unit_price) }}</strong></span>
-        </div>
-        {% endif %}
-
-        {% if request.tax %}
-        <div class="field-row">
-          <span class="field-label">Tax</span>
-          <span class="field-value">{{ request.tax }}%</span>
-        </div>
-        {% endif %}
-
-        {% if request.unit_price and request.quantity %}
-        <div class="field-row">
-          <span class="field-label">Est. Total</span>
-          <span class="field-value" style="font-weight:700; color:#2e7d32;">
-            Rs. {{ "%.2f"|format(request.unit_price * request.quantity * (1 + (request.tax or 0) / 100)) }}
-          </span>
-        </div>
-        {% endif %}
-
-        <div class="field-row">
-          <span class="field-label">Urgency</span>
-          <span class="field-value">
-            <span class="urgency-large u-{{ request.urgency }}">
-              {% if request.urgency == 'critical' %}<i class="fas fa-fire"></i>
-              {% elif request.urgency == 'high' %}<i class="fas fa-arrow-up"></i>
-              {% elif request.urgency == 'normal' %}<i class="fas fa-minus"></i>
-              {% else %}<i class="fas fa-arrow-down"></i>{% endif %}
-              {{ request.urgency | capitalize }}
-            </span>
-          </span>
-        </div>
-
-      </div>
+{% if r.status == 'new' and approver %}
+<div class="card mb-4">
+  <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div>
+      <div class="fw-semibold">This request needs a decision</div>
+      <div class="small text-muted">{{ r.requester.name if r.requester else 'The requester' }} is notified either way.
+        {% if stock_item %}{{ stock_item.quantity|qty }} already in stock.{% endif %}</div>
+    </div>
+    <div class="d-flex gap-2">
+      <form method="POST" action="{{ url_for('requests.deny_request', request_id=r.id) }}"
+            data-confirm-title="Deny this request?" data-confirm="{{ r.requester.name if r.requester else 'The requester' }} will be told the request for {{ r.item_name }} was denied." data-confirm-ok="Deny request">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline-danger"><i class="fas fa-xmark"></i>Deny</button>
+      </form>
+      <form method="POST" action="{{ url_for('requests.approve_request', request_id=r.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-success"><i class="fas fa-check"></i>Approve</button>
+      </form>
     </div>
   </div>
+</div>
+{% elif r.status == 'denied' %}
+<div class="notice danger mb-4" role="status"><i class="fas fa-ban"></i><div><strong>Denied</strong>
+  {% if r.approver_profile %}by {{ r.approver_profile.name }}{% endif %}{% if r.date_approved %} on {{ r.date_approved.strftime('%d %b %Y') }}{% endif %}.</div></div>
+{% endif %}
 
-  <!-- Right: Status timeline + reason + specs -->
-  <div class="col-12 col-lg-7 d-flex flex-column gap-3">
-
-    <!-- Timeline card -->
-    <div class="info-card">
-      <div class="info-card-header">
-        <i class="fas fa-history" style="color:#3949ab;"></i> Request Timeline
+<div class="row g-4">
+  <div class="col-lg-8 d-flex flex-column gap-4">
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-flask"></i>Item</h2></div>
+      <div class="card-body">
+        <dl class="dl-grid">
+          <div><dt>Catalog number</dt><dd>{{ r.catalog_number or '' }}{% if not r.catalog_number %}<span class="muted">Not set</span>{% endif %}</dd></div>
+          <div><dt>Category</dt><dd>{{ r.category.name if r.category else '' }}{% if not r.category %}<span class="muted">Not set</span>{% endif %}</dd></div>
+          <div><dt>Vendor</dt><dd>{% if r.supplier_rel %}{% if can(P.VENDOR_VIEW) %}<a href="{{ url_for('purchasing.view_vendor', vendor_id=r.supplier_rel.id) }}">{{ r.supplier_rel.name }}</a>{% else %}{{ r.supplier_rel.name }}{% endif %}{% else %}<span class="muted">Not set</span>{% endif %}</dd></div>
+          <div><dt>Manufacturer</dt><dd>{{ r.company or '' }}{% if not r.company %}<span class="muted">Not set</span>{% endif %}</dd></div>
+          <div><dt>Project</dt><dd>{{ r.project.name if r.project else '' }}{% if not r.project %}<span class="muted">None</span>{% endif %}</dd></div>
+          <div><dt>Urgency</dt><dd>{{ ui.urgency(r.urgency) }}</dd></div>
+          <div><dt>In stock now</dt><dd>{% if stock_item %}{% if can(P.INVENTORY_VIEW) %}<a href="{{ url_for('inventory.view_inventory', item_id=stock_item.id) }}">{{ stock_item.quantity|qty }}</a>{% else %}{{ stock_item.quantity|qty }}{% endif %}{% if stock_item.min_stock_level %} <span class="muted">· reorder at {{ stock_item.min_stock_level|qty }}</span>{% endif %}{% else %}<span class="muted">Not in inventory yet</span>{% endif %}</dd></div>
+        </dl>
       </div>
-      <div class="info-card-body">
+    </div>
+
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-calculator"></i>Quantity &amp; cost</h2></div>
+      <div class="card-body">
+        <div class="totals" style="max-width:none">
+          <div><span class="text-muted">Quantity</span><strong>{{ r.quantity|qty }}</strong></div>
+          <div><span class="text-muted">Unit price</span><span>{% if r.unit_price is not none %}{{ r.unit_price|currency }}{% else %}<span class="text-muted">Not quoted</span>{% endif %}</span></div>
+          <div><span class="text-muted">Tax</span><span>{{ (r.tax or 0)|qty }}%</span></div>
+          <div class="grand"><span>Estimated total</span><span>{% if estimated_total is not none %}{{ estimated_total|currency }}{% else %}—{% endif %}</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-comment"></i>Reason</h2></div>
+      <div class="card-body">{% if r.reason %}{{ r.reason|nl2br }}{% else %}<span class="text-muted">No reason given.</span>{% endif %}</div>
+    </div>
+
+    {% if r.specifications %}
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-list-ul"></i>Specifications</h2></div>
+      <div class="card-body">{{ r.specifications|nl2br }}</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-4 d-flex flex-column gap-4">
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-timeline"></i>Progress</h2></div>
+      <div class="card-body">
+        {% set approved = r.status in ['approved', 'ordered', 'received', 'completed'] %}
         <ul class="timeline">
-
-          <li>
-            <div class="tl-dot tl-done"><i class="fas fa-plus"></i></div>
-            <div>
-              <div class="tl-label">Submitted</div>
-              <div class="tl-sub">
-                by <strong>{{ request.requester.name if request.requester else 'Unknown' }}</strong>
-                on {{ request.date_requested.strftime('%d %b %Y, %H:%M') }}
-              </div>
-            </div>
+          <li class="done">
+            <span class="dot"></span>
+            <div class="t-title">Submitted</div>
+            <div class="t-meta">{{ r.requester.name if r.requester else 'Unknown' }}{% if r.date_requested %} · {{ r.date_requested.strftime('%d %b %Y') }}{% endif %}</div>
           </li>
-
-          <li>
-            {% if request.status in ['approved','ordered','received'] %}
-            <div class="tl-dot tl-done"><i class="fas fa-check"></i></div>
-            {% elif request.status == 'denied' %}
-            <div class="tl-dot tl-denied"><i class="fas fa-times"></i></div>
-            {% else %}
-            <div class="tl-dot tl-pending"><i class="fas fa-clock"></i></div>
+          <li class="{{ 'done' if approved }}{{ ' done danger' if r.status == 'denied' }}">
+            <span class="dot"></span>
+            <div class="t-title">{{ 'Denied' if r.status == 'denied' else ('Approved' if approved else 'Awaiting approval') }}</div>
+            {% if r.date_approved %}<div class="t-meta">{{ r.approver_profile.name if r.approver_profile else '' }} · {{ r.date_approved.strftime('%d %b %Y') }}</div>{% endif %}
+          </li>
+          {% if r.status != 'denied' %}
+          <li class="{{ 'done' if r.purchase_record_id }}">
+            <span class="dot"></span>
+            <div class="t-title">Purchase order</div>
+            {% if r.purchase_record %}
+            <div class="t-meta">{% if can(P.PO_VIEW) %}<a href="{{ url_for('purchasing.view_purchase_order', po_id=r.purchase_record.id) }}">{{ r.purchase_record.po_number }}</a>{% else %}{{ r.purchase_record.po_number }}{% endif %}{{ ' · draft' if r.po_status == 'draft' }}</div>
             {% endif %}
-            <div>
-              <div class="tl-label">
-                {% if request.status == 'denied' %}Denied{% elif request.status in ['approved','ordered','received'] %}Approved{% else %}Awaiting Review{% endif %}
-              </div>
-              {% if request.approved_by and request.date_approved %}
-              <div class="tl-sub">
-                by <strong>{{ request.approver_profile.name if request.approver_profile else 'Admin' }}</strong>
-                on {{ request.date_approved.strftime('%d %b %Y, %H:%M') }}
-              </div>
-              {% endif %}
-            </div>
           </li>
-
-          <li>
-            {% if request.status in ['ordered','received'] %}
-            <div class="tl-dot tl-done"><i class="fas fa-shopping-cart"></i></div>
-            {% else %}
-            <div class="tl-dot tl-pending"><i class="fas fa-shopping-cart"></i></div>
-            {% endif %}
-            <div>
-              <div class="tl-label">Purchase Order Created</div>
-              {% if request.purchase_order_id %}
-              <div class="tl-sub">
-                <a href="{{ url_for('purchasing.view_purchase_order', po_id=request.purchase_order_id) }}"
-                   style="color:#1565c0; font-weight:600;">
-                  <i class="fas fa-external-link-alt me-1"></i>{{ request.purchase_order.po_number }}
-                </a>
-              </div>
-              {% endif %}
-            </div>
+          <li class="{{ 'done' if r.status in ['ordered', 'received', 'completed'] }}">
+            <span class="dot"></span>
+            <div class="t-title">Ordered</div>
           </li>
-
-          <li>
-            {% if request.status == 'received' %}
-            <div class="tl-dot tl-done"><i class="fas fa-box"></i></div>
-            {% else %}
-            <div class="tl-dot tl-pending"><i class="fas fa-box"></i></div>
-            {% endif %}
-            <div>
-              <div class="tl-label">Received</div>
-              {% if request.date_received %}
-              <div class="tl-sub">on {{ request.date_received.strftime('%d %b %Y') }}</div>
-              {% endif %}
-            </div>
+          <li class="{{ 'done success' if r.status in ['received', 'completed'] }}">
+            <span class="dot"></span>
+            <div class="t-title">Received</div>
+            {% if r.date_received %}<div class="t-meta">{{ r.date_received.strftime('%d %b %Y') }}</div>{% endif %}
           </li>
-
+          {% endif %}
         </ul>
       </div>
     </div>
 
-    <!-- Reason -->
-    <div class="info-card">
-      <div class="info-card-header">
-        <i class="fas fa-comment-alt" style="color:#3949ab;"></i> Reason for Request
-      </div>
-      <div class="info-card-body">
-        {% if request.reason %}
-        <div class="text-block">{{ request.reason | nl2br }}</div>
-        {% else %}
-        <div class="text-block empty">No reason provided.</div>
-        {% endif %}
-      </div>
-    </div>
-
-    <!-- Specifications -->
-    {% if request.specifications %}
-    <div class="info-card">
-      <div class="info-card-header">
-        <i class="fas fa-list-ul" style="color:#3949ab;"></i> Specifications
-      </div>
-      <div class="info-card-body">
-        <div class="text-block">{{ request.specifications | nl2br }}</div>
+    {% if approver %}
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-sliders"></i>Override status</h2></div>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('requests.update_request_status', request_id=r.id) }}"
+              data-confirm-title="Change the status?" data-confirm="The requester is notified of the new status." data-confirm-ok="Change status" data-confirm-tone="primary">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="form-label small" for="statusSelect">Set the status by hand, e.g. after ordering outside LABCORE.</label>
+          <div class="input-group">
+            <select name="status" id="statusSelect" class="form-select">
+              {% for v, label in [('new', 'Awaiting approval'), ('approved', 'Approved'), ('ordered', 'Ordered'), ('received', 'Received'), ('denied', 'Denied')] %}
+              <option value="{{ v }}" {{ 'selected' if r.status == v }}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-outline-secondary">Update</button>
+          </div>
+        </form>
       </div>
     </div>
     {% endif %}
-
   </div>
 </div>
-
-<!-- ── Action bar ────────────────────────────────────────────────────────── -->
-<div class="action-bar">
-  <div class="left-actions">
-
-    <!-- Admin: approve / deny when status is new -->
-    {% if request.status == 'new' and current_user.role == 'admin' %}
-    <form method="POST" action="{{ url_for('requests.approve_request', request_id=request.id) }}" style="display:inline;">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit" class="btn-action btn-approve">
-        <i class="fas fa-check-circle"></i> Approve
-      </button>
-    </form>
-    <form method="POST" action="{{ url_for('requests.deny_request', request_id=request.id) }}" style="display:inline;">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit" class="btn-action btn-deny">
-        <i class="fas fa-times-circle"></i> Deny
-      </button>
-    </form>
-    {% endif %}
-
-    <!-- Create PO from approved request -->
-    {% if request.status == 'approved' and not request.purchase_order_id and current_user.role in ['admin', 'purchase_manager'] %}
-    <a href="{{ url_for('requests.create_po_from_request', request_id=request.id) }}"
-       class="btn-action btn-po">
-      <i class="fas fa-file-invoice"></i> Create Purchase Order
-    </a>
-    {% endif %}
-
-    <!-- Mark as Received when ordered -->
-    {% if request.status == 'ordered' and current_user.role in ['admin', 'purchase_manager', 'staff'] %}
-    <form method="POST" action="{{ url_for('requests.mark_request_received', request_id=request.id) }}" style="display:inline;">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit" class="btn-action" style="background:#e8f5e9; color:#1b5e20;">
-        <i class="fas fa-check-circle"></i> Mark as Received
-      </button>
-    </form>
-    {% endif %}
-
-    <!-- Add to inventory when received -->
-    {% if request.status == 'received' and current_user.role in ['admin', 'purchase_manager', 'staff'] %}
-    <a href="{{ url_for('requests.add_to_inventory_prompt', request_id=request.id) }}"
-       class="btn-action" style="background:#e8f5e9; color:#1b5e20;">
-      <i class="fas fa-boxes"></i> Add to Inventory
-    </a>
-    {% endif %}
-
-    <!-- Edit (requester or admin, only when new) -->
-    {% if request.status == 'new' and (current_user.id == request.requester_id or current_user.role == 'admin') %}
-    <a href="{{ url_for('requests.edit_request', request_id=request.id) }}"
-       class="btn-action btn-edit">
-      <i class="fas fa-pen"></i> Edit
-    </a>
-    {% endif %}
-
-    <!-- Delete -->
-    {% if request.status in ['new', 'approved'] and (current_user.id == request.requester_id or current_user.role == 'admin') %}
-    <a href="{{ url_for('requests.delete_request', request_id=request.id) }}"
-       class="btn-action btn-delete"
-       onclick="return confirm('Delete this request for {{ request.item_name }}?')">
-      <i class="fas fa-trash"></i> Delete
-    </a>
-    {% endif %}
-
-  </div>
-
-  <!-- Admin/PM: quick status update -->
-  {% if current_user.role in ['admin', 'purchase_manager'] %}
-  <div class="right-actions">
-    <form method="POST" action="{{ url_for('requests.update_request_status', request_id=request.id) }}"
-          id="statusForm" style="display:flex; align-items:center; gap:.5rem;">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label style="font-size:.78rem; font-weight:700; color:#64748b; white-space:nowrap;">Update Status:</label>
-      <select name="status" class="status-select" onchange="document.getElementById('statusForm').submit();">
-        <option value="new"      {% if request.status == 'new'      %}selected{% endif %}>New</option>
-        <option value="approved" {% if request.status == 'approved' %}selected{% endif %}>Approved</option>
-        <option value="ordered"  {% if request.status == 'ordered'  %}selected{% endif %}>Ordered</option>
-        <option value="received" {% if request.status == 'received' %}selected{% endif %}>Received</option>
-        <option value="denied"   {% if request.status == 'denied'   %}selected{% endif %}>Denied</option>
-      </select>
-    </form>
-  </div>
-  {% endif %}
-
-</div>
-
 {% endblock %}

@@ -2,7 +2,7 @@ import unittest
 from app.rbac import (
     P, PERMISSION_META, PERMISSION_LABELS, PERMISSION_GROUPS,
     ROLE_PERMISSIONS, ROLE_LABELS, ROLE_DESCRIPTIONS, ROLE_PRESETS,
-    ACTION_TYPES, ASSIGNABLE_ROLES, _all_perm_strings,
+    ACTION_TYPES, ASSIGNABLE_ROLES, canonical_role, _all_perm_strings,
 )
 
 class TestRBACStructure(unittest.TestCase):
@@ -20,11 +20,22 @@ class TestRBACStructure(unittest.TestCase):
             self.assertIn(meta["type"], ACTION_TYPES, f"Invalid action type for {perm}: {meta['type']}")
 
     def test_assignable_roles(self):
-        """Assignable roles must have labels, descriptions, and defaults."""
+        """Only the standard User role may be customized for an organization."""
+        self.assertEqual(ASSIGNABLE_ROLES, ["user"])
         for role in ASSIGNABLE_ROLES:
             self.assertIn(role, ROLE_LABELS)
             self.assertIn(role, ROLE_DESCRIPTIONS)
             self.assertIn(role, ROLE_PERMISSIONS)
+
+    def test_legacy_roles_normalize_to_user(self):
+        for role in ("lab_manager", "purchase_manager", "staff", "viewer", "member"):
+            with self.subTest(role=role):
+                self.assertEqual(canonical_role(role), "user")
+
+    def test_user_has_standard_staff_permissions_not_admin_approval(self):
+        self.assertIn(P.INVENTORY_CREATE, ROLE_PERMISSIONS["user"])
+        self.assertIn(P.REQUEST_CREATE, ROLE_PERMISSIONS["user"])
+        self.assertNotIn(P.REQUEST_APPROVE, ROLE_PERMISSIONS["user"])
 
     def test_presets(self):
         """Presets must be defined and valid."""

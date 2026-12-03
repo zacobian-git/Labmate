@@ -90,11 +90,11 @@ def register():
         except ValueError as e:
             # User-friendly error from sign_up
             flash(str(e), "danger")
-            return render_template('register.html', form=form)
+            return render_template('auth.html', initial_mode='register')
 
         if not auth_data:
             flash("Registration failed. Please check your details and try again.", "danger")
-            return render_template('register.html', form=form)
+            return render_template('auth.html', initial_mode='register')
 
         uid = uuid.UUID(auth_data['user_id'])
 
@@ -186,9 +186,9 @@ def register():
                 "If the problem persists, contact support.",
                 "danger",
             )
-            return render_template('register.html', form=form)
+            return render_template('auth.html', initial_mode='register')
 
-    return render_template('register.html', form=form)
+    return render_template('auth.html', initial_mode='register')
 
 
 def _slugify(text: str) -> str:

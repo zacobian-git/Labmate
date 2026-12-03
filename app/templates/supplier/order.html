@@ -1,0 +1,110 @@
+{% extends "supplier/base.html" %}
+{% block title %}Purchase Order {{ po.po_number }} — LABCORE{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <a class="text-decoration-none small" href="{{ url_for('supplier_portal.dashboard') }}">&larr; Supplier dashboard</a>
+        <h1 class="h3 mt-2 mb-1">Purchase order {{ po.po_number or po.id }}</h1>
+        <span class="badge text-bg-primary">{{ po.status|replace('_', ' ')|title }}</span>
+    </div>
+    <div class="text-end">
+        <div class="small text-muted">Order total</div>
+        <strong class="fs-4">{{ po.total_amount|currency }}</strong>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <section class="card portal-card mb-4">
+            <div class="card-header">Order details</div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-sm-6"><span class="text-muted small">Issued</span><div>{{ po.created_at.strftime('%d %b %Y') if po.created_at else '—' }}</div></div>
+                    <div class="col-sm-6"><span class="text-muted small">Currency</span><div>{{ po.currency or 'INR' }}</div></div>
+                </div>
+                {% if items %}
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead><tr><th>Item</th><th>Quantity</th><th>Unit price</th><th>Total</th></tr></thead>
+                        <tbody>
+                        {% for item in items %}
+                            <tr>
+                                <td>{{ item.get('item_name') or item.get('name') or 'Item' }}</td>
+                                <td>{{ item.get('quantity', '—') }}</td>
+                                <td>{{ item.get('unit_price', 0)|currency }}</td>
+                                <td>{{ item.get('total_price', item.get('total', 0))|currency }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% elif po.items %}
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead><tr><th>Item</th><th>Quantity</th><th>Unit price</th><th>Total</th></tr></thead>
+                        <tbody>
+                        {% for item in po.items %}
+                            <tr><td>{{ item.item_name or 'Item' }}</td><td>{{ item.quantity|qty }}</td><td>{{ item.unit_price|currency }}</td><td>{{ item.total_price|currency }}</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted">No line items are available for this order.</p>
+                {% endif %}
+                {% if po.notes %}<div class="border-top pt-3"><strong>Notes</strong><p class="mb-0 mt-1">{{ po.notes }}</p></div>{% endif %}
+            </div>
+        </section>
+
+        <section class="card portal-card">
+            <div class="card-header">Delivery history</div>
+            <div class="card-body">
+                {% if po.delivery_updates %}
+                    {% for update in po.delivery_updates %}
+                    <div class="border-bottom py-3">
+                        <div class="d-flex justify-content-between">
+                            <strong>{{ update.status|title }}</strong>
+                            <span class="small text-muted">{{ update.created_at.strftime('%d %b %Y, %H:%M') if update.created_at else '' }}</span>
+                        </div>
+                        {% if update.tracking_number %}<div>Tracking: {{ update.tracking_number }}</div>{% endif %}
+                        {% if update.expected_date %}<div>Expected: {{ update.expected_date.strftime('%d %b %Y') }}</div>{% endif %}
+                        {% if update.note %}<div class="text-muted mt-1">{{ update.note }}</div>{% endif %}
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted mb-0">No delivery updates have been submitted.</p>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+    <div class="col-lg-5">
+        {% if po.status not in ['cancelled', 'received'] %}
+        <section class="card portal-card">
+            <div class="card-header">Submit delivery update</div>
+            <div class="card-body">
+                <form method="post" action="{{ url_for('supplier_portal.update_delivery', po_id=po.id) }}">
+                    {{ delivery_form.hidden_tag() }}
+                    <div class="mb-3">
+                        {{ delivery_form.status.label(class="form-label") }}
+                        {{ delivery_form.status(class="form-select") }}
+                    </div>
+                    <div class="mb-3">
+                        {{ delivery_form.tracking_number.label(class="form-label") }}
+                        {{ delivery_form.tracking_number(class="form-control", maxlength="120") }}
+                    </div>
+                    <div class="mb-3">
+                        {{ delivery_form.expected_date.label(class="form-label") }}
+                        {{ delivery_form.expected_date(class="form-control") }}
+                    </div>
+                    <div class="mb-3">
+                        {{ delivery_form.note.label(class="form-label") }}
+                        {{ delivery_form.note(class="form-control", rows="3", maxlength="1000") }}
+                    </div>
+                    <button class="btn btn-primary" type="submit">Submit update</button>
+                </form>
+            </div>
+        </section>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

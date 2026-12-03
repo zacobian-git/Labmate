@@ -1,56 +1,87 @@
-{% extends 'base.html' %}
-{% block title %}{{ 'Edit Equipment' if edit_mode else 'Register Equipment' }}{% endblock %}
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ 'Edit ' ~ equipment.name if edit_mode else 'Register equipment' }} — LABCORE{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center py-4">
-    <div class="col-md-8 col-lg-6">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-primary text-white">
-                <h4 class="mb-0">{{ 'Edit Equipment Details' if edit_mode else 'Register New Equipment' }}</h4>
-            </div>
-            <div class="card-body p-4">
-                <form method="POST">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                    
-                    <div class="mb-3">
-                        <label class="form-label fw-bold">Equipment Name</label>
-                        <input type="text" name="name" class="form-control form-control-lg" required placeholder="e.g. Centrifuge 5810R" value="{{ equipment.name if equipment else '' }}">
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Serial Number</label>
-                            <input type="text" name="serial_num" class="form-control" placeholder="Optional" value="{{ equipment.serial_num if equipment else '' }}">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Lab Location</label>
-                            <input type="text" name="location" class="form-control" placeholder="e.g. Main Genomics Lab" value="{{ equipment.location_name if equipment else '' }}">
-                        </div>
-                    </div>
-                    
-                    <div class="row">
-                      <div class="col-md-6 mb-3">
-                        <label class="form-label fw-bold">Last Maintenance</label>
-                        <input type="date" name="last_maint" class="form-control" value="{{ equipment.last_maint.strftime('%Y-%m-%d') if equipment and equipment.last_maint else '' }}">
-                      </div>
-                      <div class="col-md-6 mb-3">
-                        <label class="form-label fw-bold">Next Maintenance</label>
-                        <input type="date" name="next_maint" class="form-control" value="{{ equipment.next_maint.strftime('%Y-%m-%d') if equipment and equipment.next_maint else '' }}">
-                      </div>
-                    </div>
-                    <div class="form-check form-switch mb-3">
-                        <input class="form-check-input" type="checkbox" role="switch" id="isActive" name="is_active" {% if not equipment or equipment.is_active %}checked{% endif %}>
-                        <label class="form-check-label fw-bold" for="isActive">Equipment is active</label>
-                    </div>
-                    <hr class="my-4 text-muted">
-                    
-                    <div class="d-flex justify-content-end gap-2">
-                        <a href="{{ url_for('equipment.index') }}" class="btn btn-light shadow-sm">Cancel</a>
-                        <button type="submit" class="btn btn-primary shadow-sm"><i class="fas fa-save me-2"></i>{{ 'Update Equipment' if edit_mode else 'Save Equipment' }}</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
+{% set e = errors or {} %}
+{% set f = request.form if request.method == 'POST' else {} %}
+{% if edit_mode %}
+{{ ui.breadcrumb([('Equipment', url_for('equipment.index')), (equipment.name, url_for('equipment.view', id=equipment.id)), ('Edit', None)]) }}
+{% else %}
+{{ ui.breadcrumb([('Equipment', url_for('equipment.index')), ('Register', None)]) }}
+{% endif %}
+<div class="page-header">
+  <div>
+    <h1>{{ 'Edit equipment' if edit_mode else 'Register equipment' }}</h1>
+    <p class="page-subtitle">Instruments can be booked by your team and carry a service schedule.</p>
+  </div>
 </div>
+
+<form method="POST" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-microscope"></i>Instrument</h2></div>
+        <div class="card-body"><div class="row g-3">
+          <div class="col-md-8">
+            <label class="form-label required" for="eq-name">Name</label>
+            <input type="text" class="form-control{{ ' is-invalid' if e.name }}" id="eq-name" name="name" maxlength="200" required autofocus
+                   value="{{ f.get('name', equipment.name or '') }}" placeholder="e.g. HPLC — Agilent 1260">
+            {% if e.name %}<div class="invalid-feedback">{{ e.name }}</div>{% endif %}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="eq-serial">Serial number</label>
+            <input type="text" class="form-control" id="eq-serial" name="serial_num" value="{{ f.get('serial_num', equipment.serial_num or '') }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="eq-loc">Location</label>
+            {% set sel = f.get('location_id', equipment.location_id|string if equipment.location_id else '') %}
+            {% if locations %}
+            <select class="form-select" id="eq-loc" name="location_id">
+              <option value="">Other / not listed</option>
+              {% for l in locations %}<option value="{{ l.id }}" {{ 'selected' if sel == l.id|string }}>{{ l.path or l.name }}</option>{% endfor %}
+            </select>
+            {% endif %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="eq-loctext">{{ 'Or describe the location' if locations else 'Location' }}</label>
+            <input type="text" class="form-control" id="eq-loctext" name="location" value="{{ f.get('location', equipment.location_text or '') }}" placeholder="e.g. Room 204, bench 3">
+          </div>
+          <div class="col-12">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" role="switch" id="eq-active" name="is_active"
+                     {{ 'checked' if (f.get('is_active') == 'on' if f else equipment.is_active is not false) }}>
+              <label class="form-check-label" for="eq-active">In service</label>
+              <div class="form-text">Out-of-service equipment cannot be booked.</div>
+            </div>
+          </div>
+        </div></div>
+      </section>
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-screwdriver-wrench"></i>Service &amp; calibration</h2><p>The equipment list flags instruments whose next service is within 14 days or overdue.</p></div>
+        <div class="card-body"><div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="eq-last">Last serviced</label>
+            <input type="date" class="form-control{{ ' is-invalid' if e.last_maint }}" id="eq-last" name="last_maint" value="{{ f.get('last_maint', equipment.last_maint.isoformat() if equipment.last_maint else '') }}">
+            {% if e.last_maint %}<div class="invalid-feedback">{{ e.last_maint }}</div>{% endif %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="eq-next">Next service due</label>
+            <input type="date" class="form-control{{ ' is-invalid' if e.next_maint }}" id="eq-next" name="next_maint" value="{{ f.get('next_maint', equipment.next_maint.isoformat() if equipment.next_maint else '') }}">
+            {% if e.next_maint %}<div class="invalid-feedback">{{ e.next_maint }}</div>{% endif %}
+          </div>
+        </div></div>
+      </section>
+    </div>
+    <div class="col-lg-4">
+      <div class="card form-section position-sticky" style="top:1rem">
+        <div class="card-body d-grid gap-2">
+          <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>{{ 'Save changes' if edit_mode else 'Register equipment' }}</button>
+          <a href="{{ url_for('equipment.view', id=equipment.id) if edit_mode else url_for('equipment.index') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
 {% endblock %}

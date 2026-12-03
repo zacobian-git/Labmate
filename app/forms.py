@@ -40,13 +40,6 @@ class UserForm(FlaskForm):
     email            = StringField('Email', validators=[DataRequired(), Email()])
     password         = PasswordField('Password',         validators=[DataRequired(), Length(min=8)])
     confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password')])
-    role = SelectField('Role', choices=[
-        ('admin', 'Admin'),
-        ('lab_manager', 'Lab Manager'),
-        ('purchase_manager', 'Purchase Manager'),
-        ('staff', 'Lab Staff'),
-        ('viewer', 'Viewer'),
-    ])
     submit = SubmitField('Save User')
 
 
@@ -108,9 +101,17 @@ class InventoryForm(FlaskForm):
 
 
 class StockMovementForm(FlaskForm):
-    quantity = FloatField('Quantity', validators=[DataRequired()])
-    reason   = TextAreaField('Reason', validators=[DataRequired()])
-    submit   = SubmitField('Submit')
+    """Stock in / stock out / physical count. Quantity is parsed as an exact
+    Decimal by the stock service, so it is a plain string field here."""
+    movement_type = SelectField('Movement', choices=[('in', 'Stock in'), ('out', 'Stock out'),
+                                                     ('count', 'Stock count')],
+                                default='in', validators=[DataRequired()])
+    quantity    = StringField('Quantity', validators=[DataRequired(message='Enter a quantity.'),
+                                                      Length(max=20)])
+    reason_code = StringField('Reason', validators=[DataRequired(message='Choose a reason.'),
+                                                    Length(max=40)])
+    note        = TextAreaField('Note', validators=[Optional(), Length(max=400)])
+    submit      = SubmitField('Record movement')
 
 
 class VendorForm(FlaskForm):
@@ -151,6 +152,13 @@ class PurchaseOrderForm(FlaskForm):
     catalog_number   = StringField('Catalog Number')
     quotation_number = StringField('Quotation Number')
     submit           = SubmitField('Save Purchase Order')
+
+
+class PurchaseOrderMetadataForm(FlaskForm):
+    project_id = SelectField('Project', coerce=str, validators=[Optional()])
+    project_name = StringField('Project / Department name', validators=[Optional(), Length(max=200)])
+    approved_by_id = SelectField('Approved By', coerce=str, validators=[Optional()])
+    submit = SubmitField('Save details')
 
 
 class NewItemRequestForm(FlaskForm):

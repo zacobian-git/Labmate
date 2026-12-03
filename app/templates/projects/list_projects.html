@@ -1,262 +1,132 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block title %}Projects — LABCORE{% endblock %}
 
 {% block content %}
-<style>
-    /* Modern UI Styling for Projects */
-    .project-card {
-        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-        border: 1px solid #e2e8f0;
-        border-radius: 16px;
-        background: #ffffff;
-        box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03);
-    }
-    .project-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 12px 24px -4px rgba(15, 23, 42, 0.08), 0 4px 8px -2px rgba(15, 23, 42, 0.04);
-        border-color: #cbd5e1;
-    }
-    .project-icon-box {
-        width: 44px;
-        height: 44px;
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(37, 99, 235, 0.08));
-        color: #2563eb;
-    }
-    .project-title {
-        font-family: 'Inter', system-ui, sans-serif;
-        font-weight: 700;
-        font-size: 1.15rem;
-        color: #0f172a;
-        letter-spacing: -0.01em;
-    }
-    .project-desc {
-        color: #64748b;
-        font-size: 0.92rem;
-        line-height: 1.55;
-    }
-    .btn-create-project {
-        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-        border: none;
-        border-radius: 10px;
-        font-weight: 600;
-        box-shadow: 0 4px 14px 0 rgba(37, 99, 235, 0.35);
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
-    .btn-create-project:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 6px 20px rgba(37, 99, 235, 0.45);
-    }
-    .taskboard-btn {
-        border-radius: 10px;
-        font-weight: 600;
-        font-size: 0.9rem;
-        padding: 0.6rem 1rem;
-        background-color: #f8fafc;
-        border: 1px solid #e2e8f0;
-        color: #334155;
-        transition: all 0.2s ease;
-    }
-    .taskboard-btn:hover {
-        background-color: #2563eb;
-        border-color: #2563eb;
-        color: #ffffff;
-    }
-
-    /* Assignee Member Pills */
-    .assignee-section-title {
-        font-size: 0.72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: #94a3b8;
-        margin-bottom: 0.5rem;
-    }
-    .assignee-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.45rem;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 20px;
-        padding: 0.25rem 0.65rem 0.25rem 0.35rem;
-        font-size: 0.82rem;
-        font-weight: 500;
-        color: #1e293b;
-        transition: background 0.15s ease, border-color 0.15s ease;
-    }
-    .assignee-chip:hover {
-        background: #f1f5f9;
-        border-color: #cbd5e1;
-    }
-    .assignee-avatar {
-        width: 22px;
-        height: 22px;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #6366f1, #3b82f6);
-        color: #ffffff;
-        font-size: 0.68rem;
-        font-weight: 700;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-transform: uppercase;
-        flex-shrink: 0;
-    }
-</style>
-
-<div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
-    <div>
-        <h2 class="h3 mb-1" style="font-weight: 800; color: #0f172a; letter-spacing: -0.02em;">Projects</h2>
-        <p class="text-muted mb-0 small">Manage your lab's project workspaces, taskboards, and team assignments</p>
-    </div>
-    <button class="btn btn-primary btn-create-project text-white px-4 py-2" data-bs-toggle="modal" data-bs-target="#createProjectModal">
-        <i class="fas fa-plus me-2"></i> New Project
-    </button>
-</div>
-
-<div class="row g-4">
-    {% for project in projects %}
-    <div class="col-md-6 col-lg-4">
-        <div class="card project-card h-100">
-            <div class="card-body p-4 d-flex flex-column">
-                <!-- Card Header -->
-                <div class="d-flex align-items-center justify-content-between mb-3">
-                    <div class="project-icon-box">
-                        <i class="fas fa-folder-open fs-5"></i>
-                    </div>
-                    <div class="d-flex gap-2 align-items-center">
-                        {% if project.sub_projects %}
-                        <span class="badge bg-slate-100 text-secondary border rounded-pill px-2.5 py-1" style="font-size: 0.75rem; background: #f1f5f9;">
-                            <i class="fas fa-sitemap me-1 text-primary"></i> {{ project.sub_projects|length }} Sub-projects
-                        </span>
-                        {% endif %}
-                        <div class="dropdown">
-                            <button class="btn btn-sm btn-light rounded-circle border-0 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                <i class="fas fa-ellipsis-v text-muted" style="font-size: 0.85rem;"></i>
-                            </button>
-                            <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3">
-                                <li>
-                                    <a class="dropdown-item py-2" href="javascript:void(0)" onclick='openEditProjectModal("{{ project.id }}", {{ project.name|tojson }}, {{ (project.description or "")|tojson }}, {{ project.assignees|map(attribute="id")|map("string")|list|tojson }})'>
-                                        <i class="fas fa-edit me-2 text-primary"></i> Edit Project
-                                    </a>
-                                </li>
-                                <li><hr class="dropdown-divider my-1"></li>
-                                <li>
-                                    <a class="dropdown-item py-2 text-danger" href="#" onclick="deleteProject('{{ project.id }}')">
-                                        <i class="fas fa-trash-alt me-2"></i> Delete Project
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Title & Description -->
-                <h5 class="card-title project-title mb-2">{{ project.name }}</h5>
-                <p class="card-text project-desc flex-grow-1 mb-4">{{ project.description or 'No description provided.' }}</p>
-                
-                <!-- Assigned Members Section -->
-                <div class="mb-4">
-                    <div class="assignee-section-title d-flex justify-content-between align-items-center">
-                        <span><i class="fas fa-users me-1"></i> Assigned Team</span>
-                        {% if project.assignees %}
-                        <span class="badge bg-light text-secondary border rounded-pill" style="font-size: 0.68rem;">{{ project.assignees|length }}</span>
-                        {% endif %}
-                    </div>
-                    
-                    {% if project.assignees %}
-                    <div class="d-flex flex-wrap gap-1.5" style="gap: 0.4rem;">
-                        {% for assignee in project.assignees %}
-                        <div class="assignee-chip" title="{{ assignee.full_name or assignee.email }}">
-                            <span class="assignee-avatar">
-                                {{ (assignee.full_name or assignee.email)[0] }}
-                            </span>
-                            <span>{{ assignee.full_name or assignee.email }}</span>
-                        </div>
-                        {% endfor %}
-                    </div>
-                    {% else %}
-                    <div class="text-muted small fst-italic py-1" style="font-size: 0.82rem;">
-                        <i class="fas fa-user-slash me-1 text-muted opacity-50"></i> No team members assigned
-                    </div>
-                    {% endif %}
-                </div>
-                
-                <!-- Action Footer -->
-                <div class="mt-auto pt-3 border-top">
-                    <a href="{{ url_for('tasks.board_view', project_id=project.id) }}" class="btn taskboard-btn w-100 d-flex align-items-center justify-content-center">
-                        <i class="fas fa-columns me-2 text-primary"></i>
-                        <span>Open Taskboard</span>
-                        <i class="fas fa-arrow-right ms-auto small text-muted"></i>
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
-    {% else %}
-    <div class="col-12 text-center py-5">
-        <div class="p-4 rounded-circle bg-light d-inline-flex mb-3 shadow-sm">
-            <i class="fas fa-project-diagram text-primary fs-1 m-2"></i>
-        </div>
-        <h4 class="text-dark fw-bold mb-2">No projects created yet</h4>
-        <p class="text-muted mb-4">Create your first lab project to assign team members and track tasks on a Kanban board.</p>
-        <button class="btn btn-primary btn-create-project px-4 py-2" data-bs-toggle="modal" data-bs-target="#createProjectModal">
-            <i class="fas fa-plus me-2"></i> Create First Project
-        </button>
-    </div>
-    {% endfor %}
-</div>
-
-<!-- Create Project Modal -->
-<div class="modal fade" id="createProjectModal" tabindex="-1" aria-labelledby="createProjectModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow-lg rounded-4">
-      <div class="modal-header border-bottom-0 pb-0">
-        <h5 class="modal-title fw-bold" id="createProjectModalLabel">Create New Project</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <form action="{{ url_for('projects.create_project') }}" method="POST">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <div class="modal-body py-4">
-            <div class="mb-3">
-                <label for="projectName" class="form-label fw-medium text-secondary">Project Name</label>
-                <input type="text" class="form-control form-control-lg bg-light border-0" id="projectName" name="name" placeholder="e.g. Q3 Lab Maintenance" required>
-            </div>
-            <div class="mb-3">
-                <label for="projectDescription" class="form-label fw-medium text-secondary">Description (Optional)</label>
-                <textarea class="form-control bg-light border-0" id="projectDescription" name="description" rows="3" placeholder="What is this project about?"></textarea>
-            </div>
-            <div class="mb-3">
-                <label for="projectAssignees" class="form-label fw-medium text-secondary">
-                    <i class="fas fa-user-plus me-1 text-primary"></i> Assign Project Members
-                </label>
-                <select class="form-select bg-light border-0" id="projectAssignees" name="assignee_ids" multiple size="4">
-                    {% for user in users %}
-                    <option value="{{ user.id }}" {% if user.id == current_user.id %}selected{% endif %}>
-                        {{ user.full_name or user.email }} — ({{ (user.role or 'Member')|replace('_', ' ')|title }})
-                    </option>
-                    {% else %}
-                    <option disabled>No existing users found in this organization</option>
-                    {% endfor %}
-                </select>
-                <div class="form-text mt-1 text-muted">
-                    <i class="fas fa-info-circle me-1"></i> Hold <kbd class="bg-secondary text-white px-1 rounded">Ctrl</kbd> (Windows) or <kbd class="bg-secondary text-white px-1 rounded">Cmd</kbd> (Mac) to select multiple team members.
-                </div>
-            </div>
-          </div>
-          <div class="modal-footer border-top-0 pt-0 pb-4 px-4">
-            <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-primary btn-create-project rounded-pill px-4">Create Project</button>
-          </div>
-      </form>
-    </div>
+{% set total_tasks = stats.values()|sum(attribute='tasks') %}
+{% set done_tasks = stats.values()|sum(attribute='done') %}
+{% set overdue = stats.values()|sum(attribute='overdue') %}
+<div class="page-header">
+  <div>
+    <h1>Projects</h1>
+    <p class="page-subtitle">{{ 'Every project in your organisation.' if is_admin else 'Projects you are a member of.' }} Each has its own task board, requests and orders.</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createProjectModal"><i class="fas fa-plus"></i>New project</button>
   </div>
 </div>
 
-{% include 'projects/_project_edit_modal.html' %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">{% set subs = projects|map(attribute='sub_projects')|map('length')|sum %}{{ ui.metric('Projects', projects|length, 'fa-folder-open', 'brand', subs ~ ' sub-project' ~ ('s' if subs != 1)) }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Open tasks', total_tasks - done_tasks, 'fa-list-check', '', done_tasks ~ ' done') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Overdue tasks', overdue, 'fa-calendar-xmark', 'danger' if overdue else '', 'past their due date') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Ordered for projects', stats.values()|sum(attribute='spend')|currency, 'fa-coins', '', 'purchase orders, excl. cancelled') }}</div>
+</div>
 
+<div data-list>
+  {% if projects %}
+  <div class="card mb-3">
+    <div class="toolbar border-0">
+      <div class="search-field"><i class="fas fa-search"></i><input type="search" class="form-control" data-list-search placeholder="Search projects, descriptions, members…" aria-label="Search projects"></div>
+      <span class="small text-muted ms-auto" data-list-count data-noun="project"></span>
+    </div>
+  </div>
+  <div class="row g-3">
+    {% for project in projects %}
+    {% set st = stats[project.id] %}
+    {% set pct = ((st.done / st.tasks * 100) if st.tasks else 0)|round|int %}
+    {% set mine = project.assignees|selectattr('id', 'equalto', current_user.id)|list %}
+    {% set editable = is_admin or mine %}
+    <div class="col-md-6 col-xl-4" data-list-item
+         data-search="{{ [project.name, project.description]|select|join(' ')|lower }} {{ project.assignees|map(attribute='name')|join(' ')|lower }}">
+      <div class="tile">
+        <div class="tile-head">
+          <span class="tile-icon"><i class="fas fa-folder-open"></i></span>
+          <div class="d-flex align-items-center gap-1">
+            {% if st.overdue %}<span class="status-pill status-danger" title="Overdue tasks">{{ st.overdue }} overdue</span>{% endif %}
+            {% if editable %}
+            <div class="dropdown">
+              <button class="btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Project actions for {{ project.name }}"><i class="fas fa-ellipsis-vertical"></i></button>
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li><button type="button" class="dropdown-item" onclick='openEditProjectModal({{ (project.id|string)|tojson }}, {{ project.name|tojson }}, {{ (project.description or "")|tojson }}, {{ project.assignees|map(attribute="id")|map("string")|list|tojson }})'><i class="fas fa-pen fa-fw me-2"></i>Edit</button></li>
+                {% if is_admin %}
+                <li><hr class="dropdown-divider"></li>
+                <li><button type="button" class="dropdown-item text-danger" onclick="deleteProject({{ (project.id|string)|tojson }})"
+                            data-confirm-title="Delete {{ project.name }}?" data-confirm="The project, its sub-projects' link and every task on its board are permanently deleted."
+                            data-confirm-match="{{ project.name }}" data-confirm-ok="Delete project"><i class="fas fa-trash fa-fw me-2"></i>Delete</button></li>
+                {% endif %}
+              </ul>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+        <h2 class="tile-title"><a href="{{ url_for('tasks.board_view', project_id=project.id) }}">{{ project.name }}</a></h2>
+        <p class="tile-sub mb-3">{{ project.description|truncate(140) if project.description else 'No description.' }}</p>
+
+        <div class="d-flex justify-content-between small mb-1"><span class="text-muted">{{ st.done }} of {{ st.tasks }} task{{ 's' if st.tasks != 1 }} done</span><span class="fw-semibold">{{ pct }}%</span></div>
+        <div class="progress-thin {{ 'success' if st.tasks and pct == 100 }}" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Task progress"><span style="width: {{ pct }}%"></span></div>
+
+        <div class="d-flex flex-wrap gap-2 mt-3 small">
+          {% if project.sub_projects %}<span class="tag"><i class="fas fa-sitemap"></i>{{ project.sub_projects|length }} sub-project{{ 's' if project.sub_projects|length != 1 }}</span>{% endif %}
+          {% if st.requests %}<span class="tag"><i class="fas fa-clipboard-list"></i>{{ st.requests }} open request{{ 's' if st.requests != 1 }}</span>{% endif %}
+          {% if st.spend %}<span class="tag"><i class="fas fa-coins"></i>{{ st.spend|currency }}</span>{% endif %}
+        </div>
+
+        <div class="tile-foot">
+          <div class="d-flex align-items-center" title="{{ project.assignees|map(attribute='name')|join(', ') }}">
+            {% for a in project.assignees[:5] %}<span class="member-avatar" style="width:26px;height:26px;font-size:.7rem;margin-left:{{ '0' if loop.first else '-6px' }}">{{ (a.name or '?')[:1]|upper }}</span>{% endfor %}
+            {% if project.assignees|length > 5 %}<span class="ms-1">+{{ project.assignees|length - 5 }}</span>{% endif %}
+            {% if not project.assignees %}<span>No members</span>{% endif %}
+          </div>
+          <a href="{{ url_for('tasks.board_view', project_id=project.id) }}" class="btn btn-sm btn-outline-secondary">Open board <i class="fas fa-arrow-right ms-1"></i></a>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="card mt-3" data-list-empty hidden>{{ ui.empty('No projects match', 'Try another search term.', 'fa-magnifying-glass') }}</div>
+  {% else %}
+  <div class="card">
+    {% call ui.empty('No projects yet' if is_admin else 'You are not on any project yet', 'Create a project to plan work on a task board and to group requests and orders.', 'fa-folder-open') %}
+      <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createProjectModal"><i class="fas fa-plus"></i>New project</button>
+    {% endcall %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="modal fade" id="createProjectModal" tabindex="-1" aria-labelledby="createProjectModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form action="{{ url_for('projects.create_project') }}" method="POST" class="modal-content">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="createProjectModalLabel">New project</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label for="projectName" class="form-label required">Name</label>
+          <input type="text" class="form-control" id="projectName" name="name" maxlength="200" placeholder="e.g. Protein stability study" required>
+        </div>
+        <div class="mb-3">
+          <label for="projectDescription" class="form-label">Description</label>
+          <textarea class="form-control" id="projectDescription" name="description" rows="3" placeholder="Goal, scope or grant reference"></textarea>
+        </div>
+        <div>
+          <label for="projectAssignees" class="form-label">Members</label>
+          <select class="form-select" id="projectAssignees" name="assignee_ids" multiple size="5">
+            {% for user in users %}
+            <option value="{{ user.id }}" {{ 'selected' if user.id == current_user.id }}>{{ user.name }}{{ ' (admin)' if user.role in ['admin', 'super_admin'] }}</option>
+            {% endfor %}
+          </select>
+          <div class="form-text">Hold Ctrl (Cmd on Mac) to choose several. Members see the project and its board.{% if not is_admin %} You are always added.{% endif %}</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>Create project</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% include 'projects/_project_edit_modal.html' %}
 {% endblock %}

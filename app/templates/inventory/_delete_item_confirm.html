@@ -1,0 +1,14 @@
+{#- Attributes for a delete-item <form>; read by the confirmation dialog in main.js.
+    Items that still have stock require typing the name, since stock is written off. -#}
+{%- set on_hand = (item.quantity or 0)|float -%}
+{%- set details = ['All stock movement history for this item is erased.',
+                   'Purchase orders that list it keep their line, but no longer link to it.'] -%}
+{%- if on_hand > 0 -%}
+  {%- set details = ['Stock still recorded on hand (' ~ (item.quantity|qty) ~ ') is written off.'] + details -%}
+{%- endif -%}
+{%- if item.msds_file_path %}{% set details = details + ['The attached safety data sheet is deleted.'] %}{% endif -%}
+data-confirm-title="Delete this item?"
+data-confirm="{{ item.name }} will be permanently removed from inventory. This cannot be undone."
+data-confirm-details="{{ details|join('|') }}"
+data-confirm-ok="Delete item"
+{%- if on_hand > 0 %} data-confirm-match="{{ item.name }}"{% endif %}

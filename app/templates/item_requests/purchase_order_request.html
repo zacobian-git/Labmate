@@ -4,72 +4,21 @@
 
 {% block extra_css %}
 <style>
-    .autocomplete-item {
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-    .autocomplete-item:hover, .autocomplete-item.active {
-        background-color: #f8f9fa;
-        transform: translateX(5px);
-    }
-    .autocomplete-results {
-        border: 1px solid #ced4da;
-        border-radius: 0 0 0.25rem 0.25rem;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        animation: fadeIn 0.2s ease-out;
-    }
-    
-    /* Form animations */
-    .form-control:focus {
-        transform: scale(1.01);
-        transition: all 0.2s ease;
-    }
-    
-    /* Button animations */
-    .btn-submit {
-        transition: all 0.2s ease;
-    }
-    .btn-submit:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 8px rgba(0,0,0,0.08);
-    }
-    
-    /* Card animations */
-    .card {
-        transition: all 0.3s ease;
-        border-radius: 10px;
-    }
-    .card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 10px 20px rgba(0,0,0,0.1);
-    }
-
-    .form-label {
-        font-weight: 500;
-    }
-
-    .input-group-text {
-        font-weight: 500;
-    }
-
-    .table th, .table td {
-        vertical-align: middle;
-    }
+/* Item-name autocomplete under the line-items table */
+.autocomplete-results { border: 1px solid var(--lc-border); border-radius: 0 0 var(--lc-radius-sm) var(--lc-radius-sm); box-shadow: var(--lc-shadow); background: var(--lc-surface); }
+.autocomplete-item { cursor: pointer; }
+.autocomplete-item:hover, .autocomplete-item.active { background: var(--lc-brand-soft); }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-12">
-        <h2>Create New Purchase Order</h2>
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('purchasing.purchase_orders') }}">Purchase Orders</a></li>
-                <li class="breadcrumb-item active">Create PO</li>
-            </ol>
-        </nav>
-    </div>
+{% import "_ui.html" as ui %}
+{{ ui.breadcrumb([('Item requests', url_for('requests.view_requests')), ('New purchase order', None)]) }}
+<div class="page-header">
+  <div>
+    <h1>Order approved requests</h1>
+    <p class="page-subtitle">The selected requests are combined into one draft purchase order.</p>
+  </div>
 </div>
 
 <form method="POST" action="{{ url_for('purchasing.create_purchase_order') }}{% if request_ids %}?request_ids={{ request_ids }}{% endif %}">
@@ -78,9 +27,9 @@
     <div class="row">
         <!-- PO Header Information -->
         <div class="col-md-12 mb-4">
-            <div class="card shadow">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="card-title mb-0">Purchase Order Information</h5>
+            <div class="card form-section">
+                <div class="card-header">
+                    <h2 class="panel-title">Purchase Order Information</h2>
                 </div>
                 <div class="card-body">
                     <div class="row mb-3">
@@ -153,10 +102,10 @@
         
         <!-- PO Items -->
         <div class="col-md-12 mb-4">
-            <div class="card shadow">
-                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-                    <h5 class="card-title mb-0">Order Items</h5>
-                    <button type="button" id="add-item-row" class="btn btn-light btn-sm">
+            <div class="card form-section">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h2 class="panel-title">Order Items</h2>
+                    <button type="button" id="add-item-row" class="btn btn-outline-secondary btn-sm">
                         <i class="fas fa-plus"></i> Add Item
                     </button>
                 </div>
@@ -179,7 +128,7 @@
                                     <input type="text" name="items[{{ loop.index0 }}][company]" class="form-control item-company" placeholder="Company" required value="{{ item.company }}">
                                 </div>
                                 <div class="col-md-1">
-                                    <input type="number" name="items[{{ loop.index0 }}][quantity]" class="form-control item-quantity" placeholder="Qty" min="1" required value="{{ item.quantity }}">
+                                    <input type="number" name="items[{{ loop.index0 }}][quantity]" class="form-control item-quantity" placeholder="Qty" min="1" required value="{{ item.quantity|qty }}">
                                 </div>
                                 <div class="col-md-1">
                                     <input type="number" name="items[{{ loop.index0 }}][unit_price]" class="form-control item-price" placeholder="Price" step="0.01" min="0" required value="{{ item.unit_price }}">
@@ -239,9 +188,9 @@
         
         <!-- PO Totals -->
         <div class="col-md-12 mb-4">
-            <div class="card shadow">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="card-title mb-0">Order Summary</h5>
+            <div class="card form-section">
+                <div class="card-header">
+                    <h2 class="panel-title">Order Summary</h2>
                 </div>
                 <div class="card-body">
                     <div class="row">
@@ -256,28 +205,28 @@
                                 <div class="d-flex justify-content-between">
                                     <label for="subtotal" class="form-label">Subtotal</label>
                                     <div class="input-group mb-2" style="max-width: 200px;">
-                                        <span class="input-group-text">₹</span>
+                                        <span class="input-group-text">{{ currency_symbol }}</span>
                                         {{ form.subtotal(class="form-control text-end", id="order-subtotal", readonly=true) }}
                                     </div>
                                 </div>
                                 <div class="d-flex justify-content-between mb-2">
                                     <label for="total_tax" class="form-label">Total Tax</label>
                                     <div class="input-group" style="max-width: 200px;">
-                                        <span class="input-group-text">₹</span>
+                                        <span class="input-group-text">{{ currency_symbol }}</span>
                                         <input type="text" id="order-total-tax" class="form-control text-end" value="0.00" readonly>
                                     </div>
                                 </div>
                                 <div class="d-flex justify-content-between mb-2">
                                     <label for="shipping" class="form-label">Shipping</label>
                                     <div class="input-group" style="max-width: 200px;">
-                                        <span class="input-group-text">₹</span>
+                                        <span class="input-group-text">{{ currency_symbol }}</span>
                                         {{ form.shipping(class="form-control text-end", id="order-shipping") }}
                                     </div>
                                 </div>
                                 <div class="d-flex justify-content-between mb-2">
                                     <label for="round_off" class="form-label">Round Off</label>
                                     <div class="input-group" style="max-width: 200px;">
-                                        <span class="input-group-text">₹</span>
+                                        <span class="input-group-text">{{ currency_symbol }}</span>
                                         <input type="number" step="0.01" name="round_off" id="order-roundoff" class="form-control text-end" value="0" placeholder="0.00">
                                     </div>
                                 </div>
@@ -285,7 +234,7 @@
                                 <div class="d-flex justify-content-between">
                                     <label for="total" class="form-label fw-bold">Grand Total</label>
                                     <div class="input-group" style="max-width: 200px;">
-                                        <span class="input-group-text">₹</span>
+                                        <span class="input-group-text">{{ currency_symbol }}</span>
                                         {{ form.total(class="form-control text-end fw-bold", id="order-total", readonly=true) }}
                                     </div>
                                 </div>

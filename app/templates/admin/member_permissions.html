@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+
+{% set display = member.full_name or member.email %}
+{% block title %}Permissions · {{ display }} — LABCORE{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-2">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('admin.users') }}">Team &amp; permissions</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ display }}</li>
+  </ol>
+</nav>
+
+<div class="page-header">
+  <div class="d-flex align-items-center gap-3 min-w-0">
+    <span class="member-avatar member-avatar-lg {{ 'is-admin' if full_access }}" aria-hidden="true">{{ display[:1]|upper }}</span>
+    <div class="min-w-0">
+      <h1 class="text-truncate">{{ display }}</h1>
+      <p class="page-subtitle mb-0">
+        {% if member.full_name %}{{ member.email }} · {% endif %}
+        {% if full_access %}<span class="status-pill status-primary">Admin</span>
+        {% else %}<span class="status-pill status-neutral">User</span>{% endif %}
+      </p>
+    </div>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('admin.edit_user', user_id=member.id) }}" class="btn btn-outline-secondary"><i class="fas fa-pen"></i>Edit profile</a>
+  </div>
+</div>
+
+{% if full_access %}
+<div class="alert alert-primary d-flex gap-3 align-items-start">
+  <i class="fas fa-shield-halved fa-lg mt-1"></i>
+  <div>
+    <div class="fw-semibold">Full access</div>
+    Admins can do everything in this organisation, including managing team members and their permissions. Admin access can't be narrowed down.
+  </div>
+</div>
+{% endif %}
+
+<form method="POST" id="permForm" data-allow-resubmit>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="save">
+
+  <div class="perm-summary card mb-3">
+    <div class="card-body d-flex flex-wrap align-items-center gap-3">
+      <div class="me-auto">
+        <div class="perm-count"><span id="permGranted">{{ granted_count }}</span><span class="text-muted"> / {{ total }}</span></div>
+        <div class="small text-muted">permissions granted
+          {% if not full_access %}·
+            {% if custom_count %}<span class="text-warning-emphasis">customised ({{ custom_count }} change{{ 's' if custom_count != 1 }} from the User role)</span>
+            {% else %}matches the User role default{% endif %}
+          {% endif %}
+        </div>
+      </div>
+      {% if not full_access %}
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <span class="small text-muted me-1">Start from:</span>
+        {% for key, p in presets.items() %}
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-preset="{{ key }}" title="{{ p.description }}">
+          <i class="fas {{ p.icon }}"></i>{{ p.label }}
+        </button>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row g-3">
+    {% for grp in groups %}
+    <div class="col-lg-6">
+      <section class="card h-100 perm-group" aria-labelledby="grp-{{ loop.index }}">
+        <div class="card-header d-flex align-items-center gap-2">
+          <span aria-hidden="true">{{ grp.icon }}</span>
+          <h2 class="h6 mb-0 me-auto" id="grp-{{ loop.index }}">{{ grp.name }}</h2>
+          {% if grp.admin_only %}
+            <span class="small text-muted"><i class="fas fa-lock me-1"></i>Admins only</span>
+          {% elif not full_access %}
+            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" data-group-toggle>All</button>
+            <span class="text-muted small">·</span>
+            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" data-group-clear>None</button>
+          {% endif %}
+        </div>
+        <ul class="list-unstyled mb-0">
+          {% for p in grp['items'] %}
+          <li class="perm-row">
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" role="switch" name="permissions" value="{{ p.key }}"
+                     id="perm-{{ p.key|replace(':', '-') }}"
+                     data-default="{{ 1 if p.default else 0 }}"
+                     data-initial="{{ 1 if p.checked else 0 }}"
+                     data-deps="{{ p.depends_on|join(' ') }}"
+                     {% if p.checked %}checked{% endif %} {% if p.locked %}disabled{% endif %}>
+            </div>
+            <label class="perm-text" for="perm-{{ p.key|replace(':', '-') }}">
+              <span class="perm-label">
+                {{ p.label }}
+                {% if p.risk in ('high', 'critical') %}<span class="perm-risk risk-{{ p.risk }}">{{ p.risk|title }} risk</span>{% endif %}
+                <span class="perm-diff" hidden></span>
+              </span>
+              <span class="perm-desc">{{ p.description }}</span>
+              {% if p.depends_on %}<span class="perm-needs">Needs: {% for d in p.depends_on %}{{ labels[d] }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}
+            </label>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if not full_access %}
+  <div class="perm-savebar">
+    <div class="small" id="permPending" aria-live="polite">No unsaved changes</div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-secondary" id="permUndo" disabled><i class="fas fa-rotate-left"></i>Undo</button>
+      <button type="submit" class="btn btn-primary" id="permSave" disabled><i class="fas fa-check"></i>Save permissions</button>
+    </div>
+  </div>
+  {% endif %}
+</form>
+
+{% if not full_access and custom_count %}
+<form method="POST" class="mt-3 text-end"
+      data-confirm-title="Reset to role default?"
+      data-confirm="{{ display }}'s {{ custom_count }} custom change{{ 's' if custom_count != 1 }} will be removed, and they'll have the standard User permissions."
+      data-confirm-ok="Reset permissions" data-confirm-tone="warning">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="reset">
+  <button type="submit" class="btn btn-link text-danger text-decoration-none"><i class="fas fa-arrow-rotate-left me-1"></i>Reset to User role default</button>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if not full_access %}
+<script>
+(function () {
+  'use strict';
+  var form = document.getElementById('permForm');
+  var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name="permissions"]'));
+  var byKey = {};
+  boxes.forEach(function (b) { byKey[b.value] = b; });
+  var presets = {{ presets|tojson }};
+  var dependents = {};
+  boxes.forEach(function (b) {
+    (b.dataset.deps || '').split(' ').filter(Boolean).forEach(function (d) {
+      (dependents[d] = dependents[d] || []).push(b.value);
+    });
+  });
+
+  // Granting needs its prerequisites; removing one removes what depends on it.
+  function setOn(key, on) {
+    var b = byKey[key];
+    if (!b || b.disabled || b.checked === on) return;
+    b.checked = on;
+    if (on) (b.dataset.deps || '').split(' ').filter(Boolean).forEach(function (d) { setOn(d, true); });
+    else (dependents[key] || []).forEach(function (d) { setOn(d, false); });
+  }
+
+  var pending = document.getElementById('permPending');
+  var save = document.getElementById('permSave');
+  var undo = document.getElementById('permUndo');
+  var count = document.getElementById('permGranted');
+  var lockedOn = form.querySelectorAll('input[name="permissions"]:disabled:checked').length;
+
+  function refresh() {
+    var on = 0, added = 0, removed = 0;
+    boxes.forEach(function (b) {
+      if (b.disabled) return;
+      var initial = b.dataset.initial === '1', def = b.dataset.default === '1';
+      if (b.checked) on++;
+      if (b.checked && !initial) added++;
+      if (!b.checked && initial) removed++;
+      var tag = b.closest('.perm-row').querySelector('.perm-diff');
+      if (b.checked !== def) {
+        tag.hidden = false;
+        tag.textContent = b.checked ? 'Extra' : 'Removed';
+        tag.className = 'perm-diff ' + (b.checked ? 'diff-extra' : 'diff-removed');
+        tag.title = b.checked ? 'Not part of the User role — granted to this person' : 'Part of the User role — taken away from this person';
+      } else { tag.hidden = true; }
+      b.closest('.perm-row').classList.toggle('is-changed', b.checked !== initial);
+    });
+    count.textContent = on + lockedOn;
+    var changes = added + removed;
+    save.disabled = undo.disabled = !changes;
+    if (!changes) { pending.textContent = 'No unsaved changes'; pending.className = 'small text-muted'; }
+    else {
+      var parts = [];
+      if (added) parts.push(added + ' to grant');
+      if (removed) parts.push(removed + ' to remove');
+      pending.textContent = 'Unsaved: ' + parts.join(', ');
+      pending.className = 'small fw-semibold text-warning-emphasis';
+    }
+  }
+
+  form.addEventListener('change', function (e) {
+    var b = e.target;
+    if (b.name !== 'permissions') return;
+    var on = b.checked;
+    b.checked = !on;     // let setOn apply the change and cascade
+    setOn(b.value, on);
+    refresh();
+  });
+
+  form.querySelectorAll('[data-group-toggle], [data-group-clear]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var on = btn.hasAttribute('data-group-toggle');
+      btn.closest('.perm-group').querySelectorAll('input[name="permissions"]').forEach(function (b) { setOn(b.value, on); });
+      refresh();
+    });
+  });
+
+  form.querySelectorAll('[data-preset]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var want = {};
+      presets[btn.dataset.preset].permissions.forEach(function (k) { want[k] = true; });
+      boxes.forEach(function (b) { if (!b.disabled) b.checked = !!want[b.value]; });
+      refresh();
+    });
+  });
+
+  undo.addEventListener('click', function () {
+    boxes.forEach(function (b) { if (!b.disabled) b.checked = b.dataset.initial === '1'; });
+    refresh();
+  });
+
+  var dirty = function () { return !save.disabled; };
+  form.addEventListener('submit', function () { window.removeEventListener('beforeunload', guard); });
+  function guard(e) { if (dirty()) { e.preventDefault(); e.returnValue = ''; } }
+  window.addEventListener('beforeunload', guard);
+
+  refresh();
+})();
+</script>
+{% endif %}
+{% endblock %}

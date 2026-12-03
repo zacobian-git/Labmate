@@ -447,7 +447,7 @@
                                 <a href="{{ url_for('purchasing.purchase_orders') }}" class="sitemap-link">
                                     <i class="fas fa-file-invoice text-muted small"></i> Purchase Orders Directory
                                 </a>
-                                <span class="badge-access badge-purchasing">Purchasing</span>
+                                <span class="badge-access badge-member">User</span>
                             </div>
                             <div class="sitemap-desc">Draft, approve, send, and track status of purchase orders across suppliers.</div>
                         </li>
@@ -456,7 +456,7 @@
                                 <a href="{{ url_for('purchasing.create_purchase_order') }}" class="sitemap-link">
                                     <i class="fas fa-file-circle-plus text-muted small"></i> Create Purchase Order
                                 </a>
-                                <span class="badge-access badge-purchasing">Purchasing</span>
+                                <span class="badge-access badge-member">User</span>
                             </div>
                             <div class="sitemap-desc">Generate formal POs with multi-line item entries, GST calculation, and PDF export.</div>
                         </li>
@@ -474,7 +474,7 @@
                                 <a href="{{ url_for('purchasing.add_vendor') }}" class="sitemap-link">
                                     <i class="fas fa-plus text-muted small"></i> Register New Vendor
                                 </a>
-                                <span class="badge-access badge-purchasing">Purchasing</span>
+                                <span class="badge-access badge-admin">Admin</span>
                             </div>
                             <div class="sitemap-desc">Add new suppliers with catalog numbers, email addresses, and address books.</div>
                         </li>
@@ -483,7 +483,7 @@
                                 <a href="{{ url_for('purchasing.bills') }}" class="sitemap-link">
                                     <i class="fas fa-receipt text-muted small"></i> Invoices &amp; Bills
                                 </a>
-                                <span class="badge-access badge-purchasing">Purchasing</span>
+                                <span class="badge-access badge-admin">Admin</span>
                             </div>
                             <div class="sitemap-desc">Manage received vendor invoices, payment reconciliations, and due dates.</div>
                         </li>
@@ -492,7 +492,7 @@
                                 <a href="{{ url_for('purchasing.add_bill') }}" class="sitemap-link">
                                     <i class="fas fa-upload text-muted small"></i> Log Vendor Bill
                                 </a>
-                                <span class="badge-access badge-purchasing">Purchasing</span>
+                                <span class="badge-access badge-admin">Admin</span>
                             </div>
                             <div class="sitemap-desc">Record vendor invoices with cloud receipt storage and project budget allocation.</div>
                         </li>
@@ -501,7 +501,7 @@
                                 <a href="{{ url_for('purchasing.financial_dashboard') }}" class="sitemap-link">
                                     <i class="fas fa-chart-pie text-muted small"></i> Spending &amp; Budget Analytics
                                 </a>
-                                <span class="badge-access badge-admin">Admin / Purchasing</span>
+                                <span class="badge-access badge-admin">Admin</span>
                             </div>
                             <div class="sitemap-desc">Visual breakdown of lab expenses, monthly burn rate, and category spend.</div>
                         </li>
@@ -519,7 +519,7 @@
                     </div>
                     <div>
                         <h5 class="fw-bold mb-0">Item Requisitions</h5>
-                        <small class="text-muted">Staff requests &amp; approval pipeline</small>
+                        <small class="text-muted">User requests &amp; Admin approval</small>
                     </div>
                 </div>
                 <div class="category-body">
@@ -547,7 +547,7 @@
                                 <a href="{{ url_for('requests.view_requests', status='new') }}" class="sitemap-link">
                                     <i class="fas fa-user-check text-muted small"></i> Pending Approval Queue
                                 </a>
-                                <span class="badge-access badge-admin">Admin / Purchasing</span>
+                                <span class="badge-access badge-admin">Admin</span>
                             </div>
                             <div class="sitemap-desc">Review, approve, deny, or auto-convert approved requisitions into Purchase Orders.</div>
                         </li>
@@ -584,7 +584,7 @@
                                 <a href="{{ url_for('equipment.add') }}" class="sitemap-link">
                                     <i class="fas fa-plus text-muted small"></i> Register Equipment
                                 </a>
-                                <span class="badge-access badge-member">Lab Manager</span>
+                                <span class="badge-access badge-member">User</span>
                             </div>
                             <div class="sitemap-desc">Register equipment with serial numbers, location rooms, and calibration schedules.</div>
                         </li>
@@ -660,7 +660,7 @@
                                 </a>
                                 <span class="badge-access badge-admin">Admin</span>
                             </div>
-                            <div class="sitemap-desc">View roster of researchers, assign lab roles, and manage active memberships.</div>
+                            <div class="sitemap-desc">View the team and set exactly what each member can see and do.</div>
                         </li>
                         <li class="sitemap-item">
                             <div class="d-flex justify-content-between align-items-start">
@@ -669,17 +669,19 @@
                                 </a>
                                 <span class="badge-access badge-admin">Admin</span>
                             </div>
-                            <div class="sitemap-desc">Send onboarding email invitations to researchers, lab assistants, and staff.</div>
+                            <div class="sitemap-desc">Invite researchers and other team members as Users.</div>
                         </li>
+                        {% if current_user.is_super_admin %}
                         <li class="sitemap-item">
                             <div class="d-flex justify-content-between align-items-start">
                                 <a href="{{ url_for('perm_mgmt.permission_matrix') }}" class="sitemap-link">
-                                    <i class="fas fa-table-cells text-muted small"></i> Granular RBAC Matrix
+                                    <i class="fas fa-table-cells text-muted small"></i> Role defaults (all organisations)
                                 </a>
-                                <span class="badge-access badge-admin">Admin</span>
+                                <span class="badge-access badge-admin">Super admin</span>
                             </div>
-                            <div class="sitemap-desc">Atomic permission matrix with role presets, cloning, and custom privilege overrides.</div>
+                            <div class="sitemap-desc">Platform-wide default permissions for the User role.</div>
                         </li>
+                        {% endif %}
                         <li class="sitemap-item">
                             <div class="d-flex justify-content-between align-items-start">
                                 <a href="{{ url_for('admin.system_settings') }}" class="sitemap-link">

@@ -1,59 +1,43 @@
 {% extends "base.html" %}
-
-{% block title %}Add Category - Lab Inventory System{% endblock %}
+{% set editing = category is defined and category %}
+{% block title %}{{ 'Edit ' ~ category.name if editing else 'Add category' }} — LABCORE{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-12">
-        <h2>Add New Category</h2>
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('inventory.categories') }}">Categories</a></li>
-                <li class="breadcrumb-item active">Add Category</li>
-            </ol>
-        </nav>
-    </div>
-</div>
-
+<nav aria-label="breadcrumb" class="mb-2">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('inventory.categories') }}">Categories</a></li>
+    {% if editing %}<li class="breadcrumb-item"><a href="{{ url_for('inventory.view_category', category_id=category.id) }}">{{ category.name }}</a></li>{% endif %}
+    <li class="breadcrumb-item active" aria-current="page">{{ 'Edit' if editing else 'Add category' }}</li>
+  </ol>
+</nav>
 <div class="row justify-content-center">
-    <div class="col-md-8">
-        <div class="card shadow">
-            <div class="card-header bg-primary text-white">
-                <h5 class="card-title mb-0">Category Information</h5>
-            </div>
-            <div class="card-body">
-                <form method="POST" action="{{ url_for('inventory.add_category') }}">
-                    {{ form.hidden_tag() }}
-                    <div class="mb-3">
-                        <label for="name" class="form-label">Category Name</label>
-                        {{ form.name(class="form-control", placeholder="Enter category name") }}
-                        {% if form.name.errors %}
-                            <div class="text-danger">
-                                {% for error in form.name.errors %}
-                                    {{ error }}
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-                    <div class="mb-3">
-                        <label for="description" class="form-label">Description</label>
-                        {{ form.description(class="form-control", rows=3, placeholder="Enter category description") }}
-                        {% if form.description.errors %}
-                            <div class="text-danger">
-                                {% for error in form.description.errors %}
-                                    {{ error }}
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <a href="{{ url_for('inventory.categories') }}" class="btn btn-outline-secondary">Cancel</a>
-                        {{ form.submit(class="btn btn-primary") }}
-                    </div>
-                </form>
-            </div>
-        </div>
+  <div class="col-lg-7 col-xl-6">
+    <div class="page-header">
+      <div>
+        <h1>{{ 'Edit category' if editing else 'Add category' }}</h1>
+        <p class="page-subtitle">{{ 'Renaming updates every item in it.' if editing else 'Items are assigned to a category when they are added or edited.' }}</p>
+      </div>
     </div>
+    <form method="POST" novalidate class="card form-section"
+          action="{{ url_for('inventory.edit_category', category_id=category.id) if editing else url_for('inventory.add_category') }}">
+      {{ form.hidden_tag() }}
+      <div class="card-body">
+        <div class="mb-3">
+          <label for="{{ form.name.id }}" class="form-label required">Name</label>
+          {{ form.name(class='form-control' ~ (' is-invalid' if form.name.errors else ''), placeholder='e.g. Solvents', maxlength=100, autofocus=True) }}
+          {% for e in form.name.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="mb-1">
+          <label for="{{ form.description.id }}" class="form-label">Description</label>
+          {{ form.description(class='form-control', rows=3, placeholder='What belongs here? Helps colleagues choose the right category.') }}
+        </div>
+      </div>
+      <div class="card-footer form-actions">
+        <a href="{{ url_for('inventory.view_category', category_id=category.id) if editing else url_for('inventory.categories') }}" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>{{ 'Save changes' if editing else 'Add category' }}</button>
+      </div>
+    </form>
+  </div>
 </div>
 {% endblock %}

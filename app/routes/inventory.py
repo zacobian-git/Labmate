@@ -2,7 +2,8 @@
 import os
 import uuid
 import mimetypes
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 from io import BytesIO
 
 import pandas as pd
@@ -14,12 +15,15 @@ from werkzeug.utils import secure_filename
 
 from app.decorators import permission_required
 from app.extensions import db
+from sqlalchemy import case, func
+from sqlalchemy.orm import selectinload
 from app.forms import CategoryForm, InventoryForm, StockMovementForm
 from app.models import (Category, InventoryItem, NewItemRequest,
                          Project, StockTransaction, Location, Supplier)
 from app.rbac import P
-from app.services.mailer import notify_low_stock
-from app.services.notifications import push_low_stock
+from app.services import stock as stock_svc
+from app.services.org_settings import default_reorder_level, expiry_days
+from app.services.stock import StockError
 from app.billing.access import user_can_add_inventory_item
 
 inventory_bp = Blueprint('inventory', __name__, url_prefix='/inventory')
@@ -36,17 +40,30 @@ def _oid():
 @permission_required(P.INVENTORY_VIEW)
 def inventory():
     org_id = _oid()
-    items      = InventoryItem.for_org(org_id).all()
-    categories = Category.for_org(org_id).all()
-    today      = date.today()
+    items = (InventoryItem.for_org(org_id)
+             .options(selectinload(InventoryItem.category), selectinload(InventoryItem.supplier),
+                      selectinload(InventoryItem.location))
+             .order_by(InventoryItem.name).all())
+    categories = Category.for_org(org_id).order_by(Category.name).all()
+    today = date.today()
+    window = expiry_days()
+    summary = {'total': len(items), 'low': 0, 'out': 0, 'expiring': 0, 'expired': 0, 'value': Decimal('0')}
     for item in items:
-        item.is_low_stock = 0 < item.quantity <= item.min_stock_level
-        item.is_out_stock = item.quantity == 0
-        item.is_expiring  = bool(
-            item.expiry_date and item.expiry_date > today
-            and (item.expiry_date - today).days <= 30)
-    return render_template('inventory/inventory.html',
-                           inventory_items=items, categories=categories, today=today)
+        qty = Decimal(item.quantity or 0)
+        reorder = Decimal(item.min_stock_level or 0)
+        item.is_out_stock = qty <= 0
+        item.is_low_stock = 0 < qty <= reorder
+        item.is_expired = bool(item.expiry_date and item.expiry_date <= today)
+        item.is_expiring = bool(item.expiry_date and not item.is_expired
+                                and (item.expiry_date - today).days <= window)
+        summary['out'] += item.is_out_stock
+        summary['low'] += item.is_low_stock
+        summary['expiring'] += item.is_expiring
+        summary['expired'] += item.is_expired
+        if item.unit_price and qty > 0:
+            summary['value'] += qty * Decimal(item.unit_price)
+    return render_template('inventory/inventory.html', inventory_items=items, categories=categories,
+                           today=today, summary=summary, window=window)
 
 
 @inventory_bp.route('/add', methods=['GET', 'POST'])
@@ -54,6 +71,9 @@ def inventory():
 @permission_required(P.INVENTORY_CREATE)
 def add_inventory():
     form = _inventory_form()
+    if request.method == 'GET':
+        level = default_reorder_level()
+        form.min_stock_level.data = int(level) if level == level.to_integral_value() else float(level)
     if form.validate_on_submit():
         if not user_can_add_inventory_item(_oid()):
             flash('Your organization has reached the inventory limit for your current plan. Please upgrade your subscription to add more items.', 'warning')
@@ -71,12 +91,13 @@ def add_inventory():
                 flash('Failed to upload MSDS document. Please try again.', 'warning')
 
         new_item = InventoryItem(
+            id=uuid.uuid4(),
             organization_id=_oid(),
             name=form.item_name.data, 
             catalog_number=form.catalog_number.data,
             category_id=uuid.UUID(form.category_id.data), 
             supplier_id=uuid.UUID(form.supplier_id.data),
-            quantity=float(form.quantity.data), 
+            quantity=0,
             pack_size=form.pack_size.data,
             location_id=uuid.UUID(form.location_id.data) if form.location_id.data else None, 
             unit_price=form.unit_price.data,
@@ -87,12 +108,18 @@ def add_inventory():
             is_chemical=form.is_chemical.data, 
             hazard_flags=form.hazard_flags.data,
             storage_reqs=form.storage_reqs.data, 
-            msds_file_path=msds_path
+            msds_file_path=msds_path,
+            notes=(form.notes.data or '').strip() or None,
         )
         db.session.add(new_item)
+        opening = form.quantity.data or 0
+        if opening and opening > 0:
+            # Opening stock goes through the ledger so history starts complete.
+            stock_svc.record_movement(new_item, 'in', opening, user_id=current_user.id,
+                                      reason='Opening balance', lock=False)
         db.session.commit()
         flash('Item added successfully.', 'success')
-        return redirect(url_for('inventory.inventory'))
+        return redirect(url_for('inventory.view_inventory', item_id=new_item.id))
     return render_template('inventory/add_inventory.html', form=form)
 
 
@@ -120,13 +147,23 @@ def edit_inventory(item_id):
         form.is_chemical.data = bool(item.is_chemical)
         form.hazard_flags.data = item.hazard_flags or ''
         form.storage_reqs.data = item.storage_reqs or ''
+        form.notes.data = item.notes or ''
 
     if form.validate_on_submit():
+        # Apply any quantity change first, through the ledger: the row lock
+        # re-reads the item, which would discard field edits made before it.
+        try:
+            result = stock_svc.record_movement(
+                item, 'count', form.quantity.data if form.quantity.data is not None else 0,
+                user_id=current_user.id, reason='Quantity changed on the edit item form',
+                allow_noop=True)
+        except StockError as e:
+            form.quantity.errors.append(str(e))
+            return render_template('inventory/edit_inventory.html', form=form, item=item)
         item.name = form.name.data
         item.catalog_number = form.catalog_number.data
         item.category_id = uuid.UUID(form.category_id.data) if form.category_id.data else None
         item.supplier_id = uuid.UUID(form.supplier_id.data) if form.supplier_id.data else None
-        item.quantity = float(form.quantity.data) if form.quantity.data is not None else 0
         item.pack_size = form.pack_size.data
         item.location_id = uuid.UUID(form.location_id.data) if form.location_id.data else None
         item.unit_price = form.unit_price.data
@@ -137,6 +174,7 @@ def edit_inventory(item_id):
         item.is_chemical = bool(form.is_chemical.data)
         item.hazard_flags = form.hazard_flags.data if form.is_chemical.data else None
         item.storage_reqs = form.storage_reqs.data
+        item.notes = (form.notes.data or '').strip() or None
 
         if 'msds_file' in request.files and request.files['msds_file'].filename:
             from app.services.storage import StorageService
@@ -155,8 +193,9 @@ def edit_inventory(item_id):
                 flash('Failed to update MSDS document. Please try again.', 'warning')
 
         db.session.commit()
+        stock_svc.notify_if_low(result, item)
         flash('Item updated successfully.', 'success')
-        return redirect(url_for('inventory.inventory'))
+        return redirect(url_for('inventory.view_inventory', item_id=item.id))
     return render_template('inventory/edit_inventory.html', form=form, item=item)
 
 
@@ -165,17 +204,27 @@ def edit_inventory(item_id):
 @permission_required(P.INVENTORY_VIEW)
 def view_inventory(item_id):
     org_id = _oid()
-    item      = InventoryItem.for_org(org_id).filter_by(id=item_id).first_or_404()
-    movements = StockTransaction.for_org(org_id).filter_by(
-        inventory_item_id=item_id).order_by(StockTransaction.created_at.desc()).all()
+    item = InventoryItem.for_org(org_id).filter_by(id=item_id).first_or_404()
+    base = StockTransaction.for_org(org_id).filter_by(inventory_item_id=item_id)
+    history_limit = 100
+    movements = base.order_by(StockTransaction.created_at.desc(),
+                              StockTransaction.id.desc()).limit(history_limit).all()
+    # One query for everyone named in the history, instead of one per row.
+    people = {m.performed_by for m in movements if m.performed_by}
+    if people:
+        from app.models import Profile
+        Profile.query.filter(Profile.id.in_(people)).all()
 
-    # Use a local preview route so private MSDS files render reliably.
-    msds_preview_url = None
-    if item.msds_file_path:
-        msds_preview_url = url_for('inventory.msds_preview', item_id=item.id)
+    stats = stock_svc.usage_stats(item)
+    msds_preview_url = (url_for('inventory.msds_preview', item_id=item.id)
+                        if item.msds_file_path else None)
 
     return render_template('inventory/view_inventory.html',
-                           item=item, movements=movements,
+                           item=item,
+                           history=stock_svc.with_running_balance(item, movements),
+                           history_total=stats['movement_count'],
+                           history_limit=history_limit,
+                           stats=stats,
                            msds_preview_url=msds_preview_url,
                            today=date.today())
 
@@ -284,9 +333,32 @@ def inventory_qr(item_id):
 @login_required
 @permission_required(P.INVENTORY_DELETE)
 def delete_inventory(item_id):
+    from app.models import PurchaseOrderItem
     item = InventoryItem.for_org(_oid()).filter_by(id=item_id).first_or_404()
-    db.session.delete(item); db.session.commit()
-    flash('Item deleted.', 'success')
+    name, msds_path = item.name, item.msds_file_path
+    try:
+        # Purchase-order lines reference the item; keep them (with the name
+        # copied onto the line) instead of failing on the foreign key.
+        for line in PurchaseOrderItem.query.filter_by(inventory_item_id=item.id):
+            line.item_name = line.item_name or name
+            line.inventory_item_id = None
+        StockTransaction.for_org(_oid()).filter_by(
+            inventory_item_id=item.id
+        ).delete(synchronize_session=False)
+        db.session.delete(item)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('Failed to delete inventory item %s', item_id)
+        flash(f'{name} could not be deleted because other records still use it.', 'danger')
+        return redirect(url_for('inventory.view_inventory', item_id=item_id))
+    if msds_path and '/' in msds_path:
+        from app.services.storage import StorageService
+        try:
+            StorageService.delete_file('msds', msds_path)
+        except Exception:
+            current_app.logger.warning('Could not remove MSDS file for deleted item %s', item_id)
+    flash('Item and its stock transaction history permanently deleted.', 'success')
     return redirect(url_for('inventory.inventory'))
 
 
@@ -296,50 +368,85 @@ def delete_inventory(item_id):
 def stock_movement(item_id):
     org_id = _oid()
     item = InventoryItem.for_org(org_id).filter_by(id=item_id).first_or_404()
-    form = StockMovementForm()
+    can_count = current_user.can(P.STOCK_APPROVE)
+    form = StockMovementForm(formdata=_movement_formdata() if request.method == 'POST' else None)
+    if request.method == 'GET':
+        requested = request.args.get('type')
+        if requested in ('in', 'out') or (requested == 'count' and can_count):
+            form.movement_type.data = requested
+            # Links such as "write off expired stock" pre-select the reason and amount.
+            reason = request.args.get('reason')
+            if reason and stock_svc.reason_label(requested, reason):
+                form.reason_code.data = reason
+            try:
+                amount = stock_svc.to_decimal(request.args.get('qty'))
+                if amount > 0:
+                    form.quantity.data = stock_svc._fmt(amount)
+            except StockError:
+                pass
+
     if form.validate_on_submit():
-        mv_type = request.form.get('movement_type')
-        db_type = 'inbound' if mv_type == 'add' else 'outbound'
-        
-        if mv_type not in ('add', 'remove'):
-            flash('Invalid movement type.', 'danger')
-            return redirect(url_for('inventory.stock_movement', item_id=item_id))
-        
-        current_quantity = float(item.quantity or 0)
-        form_quantity = float(form.quantity.data)
-        
-        if mv_type == 'remove' and form_quantity > current_quantity:
-            flash(f'Cannot remove more than available stock ({current_quantity}).', 'danger')
-            return redirect(url_for('inventory.stock_movement', item_id=item_id))
-        
-        mv = StockTransaction(
-            organization_id=org_id, 
-            inventory_item_id=item.id, 
-            type=db_type,
-            quantity=form_quantity, 
-            performed_by=current_user.id, 
-            reason=form.reason.data
-        )
-        
-        if current_user.can(P.STOCK_APPROVE):
-            mv.approved = True
-            mv.approved_by = current_user.id
-            old_qty = current_quantity
-            item.quantity = current_quantity + form_quantity if mv_type == 'add' else current_quantity - form_quantity
-            
-            # Trigger low stock alert if it just dropped below min level
-            if mv_type == 'remove' and float(item.quantity) <= float(item.min_stock_level or 0) < old_qty:
-                notify_low_stock(item)
-                push_low_stock(item)
-                
-            flash('Stock movement recorded and inventory updated.', 'success')
-        else:
-            flash('Stock movement request submitted for approval.', 'success')
-        
-        db.session.add(mv)
-        db.session.commit()
+        kind = form.movement_type.data
+        error = None
+        if kind == 'count' and not can_count:
+            error = 'Only users who can approve stock changes may record a stock count.'
+        label = stock_svc.reason_label(kind, form.reason_code.data)
+        note = (form.note.data or '').strip()
+        if not error and not label:
+            error = 'Choose a reason for this movement.'
+        elif not error and form.reason_code.data == 'other' and not note:
+            error = 'Add a note describing the reason.'
+        if not error:
+            reason = label if not note else (note if form.reason_code.data == 'other'
+                                             else f'{label} — {note}')
+            try:
+                result = stock_svc.record_movement(item, kind, form.quantity.data,
+                                                   user_id=current_user.id, reason=reason)
+                db.session.commit()
+            except StockError as e:
+                db.session.rollback()
+                error = str(e)
+            except Exception:
+                db.session.rollback()
+                current_app.logger.exception('Stock movement failed for item %s', item.id)
+                error = 'The movement could not be saved. Please try again.'
+        if error:
+            flash(error, 'danger')
+            return render_template('inventory/stock_movement.html', **_movement_context(item, form, can_count)), 400
+
+        stock_svc.notify_if_low(result, item)
+        verb = {'in': 'Added', 'out': 'Removed'}.get(kind)
+        moved = stock_svc._fmt(abs(result.delta))
+        msg = (f'{verb} {moved} — stock is now {stock_svc._fmt(result.after)}.' if verb else
+               f'Stock count recorded ({"+" if result.delta > 0 else "−"}{moved}) — stock is now {stock_svc._fmt(result.after)}.')
+        flash(msg, 'success')
+        if request.form.get('next') == 'again':
+            return redirect(url_for('inventory.stock_movement', item_id=item_id, type=kind))
         return redirect(url_for('inventory.view_inventory', item_id=item_id))
-    return render_template('inventory/stock_movement.html', form=form, item=item)
+
+    return render_template('inventory/stock_movement.html', **_movement_context(item, form, can_count))
+
+
+def _movement_formdata():
+    """Accept the legacy field names (movement_type add/remove, free-text
+    `reason`) alongside the current ones, so older forms and scripts keep working."""
+    from werkzeug.datastructures import MultiDict
+    data = MultiDict(request.form)
+    data['movement_type'] = {'add': 'in', 'remove': 'out'}.get(
+        data.get('movement_type'), data.get('movement_type'))
+    if not data.get('reason_code') and data.get('reason'):
+        data['reason_code'] = 'other'
+        data['note'] = data.get('note') or data.get('reason')
+    return data
+
+
+def _movement_context(item, form, can_count):
+    recent = StockTransaction.for_org(item.organization_id).filter_by(
+        inventory_item_id=item.id).order_by(StockTransaction.created_at.desc(),
+                                            StockTransaction.id.desc()).limit(8).all()
+    return {'item': item, 'form': form, 'can_count': can_count,
+            'reasons': stock_svc.REASONS,
+            'recent': stock_svc.with_running_balance(item, recent)}
 
 
 # ── Categories ────────────────────────────────────────────────────────────────
@@ -348,8 +455,30 @@ def stock_movement(item_id):
 @login_required
 @permission_required(P.CATEGORY_VIEW)
 def categories():
-    return render_template('inventory/categories.html',
-                           categories=Category.for_org(_oid()).all())
+    org_id = _oid()
+    qty = func.coalesce(InventoryItem.quantity, 0)
+    rows = dict(
+        (cid, (n, value, low))
+        for cid, n, value, low in db.session.query(
+            InventoryItem.category_id,
+            func.count(InventoryItem.id),
+            func.coalesce(func.sum(qty * func.coalesce(InventoryItem.unit_price, 0)), 0),
+            func.sum(case((qty <= func.coalesce(InventoryItem.min_stock_level, 0), 1), else_=0)),
+        ).filter(InventoryItem.organization_id == org_id).group_by(InventoryItem.category_id))
+    cats = []
+    for c in Category.for_org(org_id).order_by(Category.name).all():
+        n, value, low = rows.get(c.id, (0, 0, 0))
+        cats.append({'category': c, 'items': n, 'value': Decimal(value or 0), 'low': int(low or 0)})
+    uncategorised = rows.get(None, (0, 0, 0))[0]
+    return render_template('inventory/categories.html', categories=cats, uncategorised=uncategorised,
+                           total_items=sum(r['items'] for r in cats) + uncategorised)
+
+
+def _unique_category_name(org_id, name, exclude_id=None):
+    q = Category.for_org(org_id).filter(func.lower(Category.name) == name.lower())
+    if exclude_id:
+        q = q.filter(Category.id != exclude_id)
+    return not db.session.query(q.exists()).scalar()
 
 
 @inventory_bp.route('/categories/add', methods=['GET', 'POST'])
@@ -358,11 +487,15 @@ def categories():
 def add_category():
     form = CategoryForm()
     if form.validate_on_submit():
-        db.session.add(Category(organization_id=_oid(),
-                                 name=form.name.data, description=form.description.data))
-        db.session.commit()
-        flash('Category added.', 'success')
-        return redirect(url_for('inventory.categories'))
+        name = form.name.data.strip()
+        if not _unique_category_name(_oid(), name):
+            form.name.errors.append('A category with this name already exists.')
+        else:
+            db.session.add(Category(organization_id=_oid(), name=name,
+                                    description=(form.description.data or '').strip() or None))
+            db.session.commit()
+            flash(f'Category "{name}" added.', 'success')
+            return redirect(url_for('inventory.categories'))
     return render_template('inventory/add_category.html', form=form)
 
 
@@ -372,9 +505,13 @@ def add_category():
 def view_category(category_id):
     org_id = _oid()
     category = Category.for_org(org_id).filter_by(id=category_id).first_or_404()
-    return render_template('inventory/view_category.html', category=category,
-                           items=InventoryItem.for_org(org_id).filter_by(
-                               category_id=category_id).all())
+    items = (InventoryItem.for_org(org_id).filter_by(category_id=category_id)
+             .options(selectinload(InventoryItem.supplier), selectinload(InventoryItem.location))
+             .order_by(InventoryItem.name).all())
+    value = sum((Decimal(i.quantity or 0) * Decimal(i.unit_price or 0) for i in items), Decimal('0'))
+    low = sum(1 for i in items if Decimal(i.quantity or 0) <= Decimal(i.min_stock_level or 0))
+    return render_template('inventory/view_category.html', category=category, items=items,
+                           value=value, low=low)
 
 
 @inventory_bp.route('/categories/edit/<uuid:category_id>', methods=['GET', 'POST'])
@@ -385,9 +522,15 @@ def edit_category(category_id):
     category = Category.for_org(org_id).filter_by(id=category_id).first_or_404()
     form = CategoryForm(obj=category)
     if form.validate_on_submit():
-        category.name = form.name.data; category.description = form.description.data
-        db.session.commit(); flash('Category updated.', 'success')
-        return redirect(url_for('inventory.categories'))
+        name = form.name.data.strip()
+        if not _unique_category_name(org_id, name, exclude_id=category.id):
+            form.name.errors.append('A category with this name already exists.')
+        else:
+            category.name = name
+            category.description = (form.description.data or '').strip() or None
+            db.session.commit()
+            flash('Category updated.', 'success')
+            return redirect(url_for('inventory.view_category', category_id=category.id))
     return render_template('inventory/add_category.html', form=form, category=category)
 
 
@@ -410,22 +553,74 @@ def delete_category(category_id):
 @login_required
 @permission_required(P.REPORT_INVENTORY)
 def inventory_report():
+    """Stock valuation: what is on hand, what it is worth, grouped by category."""
     org_id = _oid()
-    items = InventoryItem.for_org(org_id).all(); today = date.today()
-    return render_template('inventory/report.html', inventory_items=items,
-        total_items=len(items),
-        low_stock_count=sum(1 for i in items if i.quantity <= i.min_stock_level),
-        expired_count=sum(1 for i in items if i.expiry_date and i.expiry_date < today),
-        today=today)
+    items = (InventoryItem.for_org(org_id)
+             .options(selectinload(InventoryItem.category), selectinload(InventoryItem.location))
+             .order_by(InventoryItem.name).all())
+    today = date.today()
+    groups: dict = {}
+    totals = {'items': 0, 'value': Decimal('0'), 'low': 0, 'expired': 0, 'unpriced': 0}
+    for i in items:
+        qty = Decimal(i.quantity or 0)
+        value = qty * Decimal(i.unit_price) if i.unit_price else None
+        row = {'item': i, 'qty': qty, 'value': value,
+               'low': qty <= Decimal(i.min_stock_level or 0),
+               'expired': bool(i.expiry_date and i.expiry_date <= today)}
+        key = i.category.name if i.category else 'Uncategorised'
+        g_ = groups.setdefault(key, {'name': key, 'rows': [], 'value': Decimal('0')})
+        g_['rows'].append(row)
+        if value:
+            g_['value'] += value
+            totals['value'] += value
+        totals['items'] += 1
+        totals['low'] += row['low']
+        totals['expired'] += row['expired']
+        totals['unpriced'] += value is None
+    ordered = sorted(groups.values(), key=lambda g_: (-g_['value'], g_['name']))
+    return render_template('inventory/report.html', groups=ordered, totals=totals, today=today)
+
+
+USAGE_PERIODS = (30, 90, 365)
 
 
 @inventory_bp.route('/usage-report')
 @login_required
 @permission_required(P.REPORT_USAGE)
 def usage_report():
-    return render_template('inventory/usage_report.html',
-        usage_data=StockTransaction.for_org(_oid()).order_by(
-            StockTransaction.created_at.desc()).all())
+    """What was used, by item, over a chosen period (stock out movements only)."""
+    from app.models import Profile
+    org_id = _oid()
+    days = request.args.get('days', type=int)
+    days = days if days in USAGE_PERIODS else 30
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+
+    out = (StockTransaction.query
+           .join(InventoryItem, InventoryItem.id == StockTransaction.inventory_item_id)
+           .filter(InventoryItem.organization_id == org_id, StockTransaction.type == 'outbound',
+                   StockTransaction.created_at >= since))
+    top = (out.with_entities(InventoryItem.id, InventoryItem.name, InventoryItem.unit_price,
+                             InventoryItem.quantity,
+                             func.sum(StockTransaction.quantity), func.count(StockTransaction.id),
+                             func.max(StockTransaction.created_at))
+           .group_by(InventoryItem.id, InventoryItem.name, InventoryItem.unit_price, InventoryItem.quantity)
+           .order_by(func.sum(StockTransaction.quantity).desc()).limit(50).all())
+    items = []
+    for iid, name, price, on_hand, used, n, last in top:
+        used = Decimal(used or 0)
+        per_day = used / days
+        items.append({'id': iid, 'name': name, 'used': used, 'count': n, 'last': last,
+                      'value': used * Decimal(price) if price else None,
+                      'on_hand': Decimal(on_hand or 0),
+                      'cover': (Decimal(on_hand or 0) / per_day) if per_day > 0 else None})
+    recent = (out.options(selectinload(StockTransaction.item))
+              .order_by(StockTransaction.created_at.desc()).limit(100).all())
+    people = {p.id: p for p in Profile.query.filter(
+        Profile.id.in_({m.performed_by for m in recent if m.performed_by})).all()} if recent else {}
+    return render_template('inventory/usage_report.html', days=days, periods=USAGE_PERIODS,
+                           items=items, recent=recent, people=people,
+                           total_moves=out.count(),
+                           total_value=sum((r['value'] for r in items if r['value']), Decimal('0')))
 
 
 @inventory_bp.route('/expiry-report')
@@ -433,13 +628,21 @@ def usage_report():
 @permission_required(P.REPORT_EXPIRY)
 def expiry_report():
     today = date.today()
-    upcoming = InventoryItem.for_org(_oid()).filter(
-        InventoryItem.expiry_date.isnot(None), InventoryItem.expiry_date > today,
-        InventoryItem.expiry_date <= today + timedelta(days=30),
-    ).order_by(InventoryItem.expiry_date).all()
-    return render_template('inventory/expiry_report.html',
-        items=[{'item': i, 'days_remaining': (i.expiry_date - today).days}
-               for i in upcoming])
+    window = expiry_days()
+    items = (InventoryItem.for_org(_oid())
+             .filter(InventoryItem.expiry_date.isnot(None),
+                     InventoryItem.expiry_date <= today + timedelta(days=window))
+             .options(selectinload(InventoryItem.category), selectinload(InventoryItem.location))
+             .order_by(InventoryItem.expiry_date, InventoryItem.name).all())
+    rows = []
+    for i in items:
+        qty = Decimal(i.quantity or 0)
+        days = (i.expiry_date - today).days
+        if days <= 0 and qty <= 0:
+            continue            # expired and already used up or disposed: nothing to act on
+        rows.append({'item': i, 'days': days, 'qty': qty, 'expired': days <= 0,
+                     'value': qty * Decimal(i.unit_price) if i.unit_price else None})
+    return render_template('inventory/expiry_report.html', window=window, rows=rows, today=today)
 
 
 @inventory_bp.route('/low-stock')
@@ -447,47 +650,88 @@ def expiry_report():
 @permission_required(P.INVENTORY_VIEW)
 def low_stock():
     org_id = _oid()
-    return render_template('inventory/low_stock.html',
-        inventory_items=InventoryItem.for_org(org_id).filter(
-            InventoryItem.quantity <= InventoryItem.min_stock_level).all(),
-        projects=Project.for_org(org_id).all())
+    items = (InventoryItem.for_org(org_id)
+             .filter(func.coalesce(InventoryItem.quantity, 0) <= func.coalesce(InventoryItem.min_stock_level, 0))
+             .options(selectinload(InventoryItem.supplier), selectinload(InventoryItem.category))
+             .order_by(InventoryItem.quantity, InventoryItem.name).all())
+    # Requests already raised for these items and not yet received, so nobody orders twice.
+    open_requests = {}
+    if items:
+        for r in (NewItemRequest.for_org(org_id)
+                  .filter(NewItemRequest.status.in_(('new', 'approved')))
+                  .with_entities(NewItemRequest.item_name, NewItemRequest.catalog_number,
+                                 NewItemRequest.status, NewItemRequest.quantity)):
+            open_requests.setdefault(('n', (r.item_name or '').strip().lower()), r)
+            if r.catalog_number:
+                open_requests.setdefault(('c', r.catalog_number.strip().lower()), r)
+    rows = []
+    for item in items:
+        qty = Decimal(item.quantity or 0)
+        reorder = Decimal(item.min_stock_level or 0)
+        # Bring stock back to twice the reorder level (at least one unit).
+        suggested = max(reorder * 2 - qty, Decimal('1'))
+        pending = (open_requests.get(('c', (item.catalog_number or '').strip().lower()))
+                   if item.catalog_number else None) or open_requests.get(('n', item.name.strip().lower()))
+        rows.append({'item': item, 'qty': qty, 'reorder': reorder, 'out': qty <= 0,
+                     'shortfall': max(reorder - qty, Decimal('0')),
+                     'suggested': suggested.to_integral_value(rounding='ROUND_CEILING'),
+                     'cost': (suggested * Decimal(item.unit_price)) if item.unit_price else None,
+                     'pending': pending})
+    return render_template('inventory/low_stock.html', rows=rows,
+                           projects=Project.for_org(org_id).order_by(Project.name).all())
 
 
 @inventory_bp.route('/request-low-stock/<uuid:item_id>', methods=['POST'])
 @login_required
 @permission_required(P.REQUEST_CREATE)
 def request_low_stock_item(item_id):
+    from app.services.mailer import notify_new_request
+    from app.services.notifications import push_new_request
+    from app.services.org_settings import approval_required
+
     org_id = _oid()
     item = InventoryItem.for_org(org_id).filter_by(id=item_id).first_or_404()
-    item_name = request.form.get('item_name')
-    quantity  = request.form.get('quantity')
-    reason    = request.form.get('reason')
-    if not all([item_name, quantity, reason]):
-        flash('Please fill in all required fields.', 'danger')
+    item_name = (request.form.get('item_name') or '').strip()
+    reason = (request.form.get('reason') or '').strip()
+    try:
+        quantity = Decimal(request.form.get('quantity') or '0')
+        if not quantity.is_finite() or quantity <= 0:
+            raise ValueError
+    except (ArithmeticError, ValueError):
+        quantity = None
+    if not item_name or not reason or quantity is None:
+        flash('Enter the item name, a quantity above zero and a reason.', 'danger')
         return redirect(url_for('inventory.low_stock'))
     try:
+        project_id = uuid.UUID(request.form['project_id']) if request.form.get('project_id') else None
+        if project_id and not Project.for_org(org_id).filter_by(id=project_id).first():
+            project_id = None
         req = NewItemRequest(
-            organization_id=org_id,
-            item_name=item_name, 
-            catalog_number=request.form.get('catalog_number'),
-            category_id=item.category_id, 
-            supplier_id=item.supplier_id,
-            quantity=float(quantity),
-            unit_price=float(request.form.get('unit_price') or 0) or None,
+            organization_id=org_id, item_name=item_name,
+            catalog_number=request.form.get('catalog_number') or item.catalog_number,
+            category_id=item.category_id, supplier_id=item.supplier_id,
+            quantity=quantity,
+            unit_price=Decimal(request.form.get('unit_price')) if request.form.get('unit_price') else None,
             tax=0, urgency=request.form.get('urgency', 'normal'), reason=reason,
             specifications=request.form.get('specifications', ''),
-            project_id=uuid.UUID(request.form.get('project_id')) if request.form.get('project_id') else None,
-            company=request.form.get('company'),
-            requester_id=current_user.id, 
-            status='new'
-        )
+            project_id=project_id, company=request.form.get('company') or item.company,
+            requester_id=current_user.id, status='new')
+        auto = not approval_required()
+        if auto:
+            req.status, req.approved_by, req.date_approved = 'approved', current_user.id, datetime.utcnow()
         db.session.add(req)
         db.session.commit()
-        flash('Item request submitted successfully.', 'success')
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        current_app.logger.error(f'Low-stock request error: {e}')
-        flash('Error creating request.', 'danger')
+        current_app.logger.exception('Low-stock request error')
+        flash('Could not create the request. Please try again.', 'danger')
+        return redirect(url_for('inventory.low_stock'))
+    for send in (notify_new_request, push_new_request):
+        try:
+            send(req)
+        except Exception:
+            current_app.logger.exception('Request notification failed')
+    flash(f'Request for {item_name} submitted' + (' and approved automatically.' if auto else '.'), 'success')
     return redirect(url_for('inventory.low_stock'))
 
 
@@ -642,8 +886,8 @@ def import_inventory():
             name_val = get_val(row, 'item_name', 'name', default='')
             name = str(name_val).strip()
             if not name:
-                details.append({'row': idx+2, 'action': 'Skipped',
-                                 'reason': 'Missing item_name/name'})
+                details.append({'row': idx+2, 'name': '', 'action': 'Skipped',
+                                 'reason': 'No item name'})
                 skipped += 1; continue
             quantity = parse_float_cell(get_val(row, 'quantity_in_stock', 'quantity', default=0), 0)
             unit_price = parse_float_cell(get_val(row, 'unit_price', 'price', default=0), 0)
@@ -670,7 +914,11 @@ def import_inventory():
                     existing.category_id       = category.id if category else existing.category_id
                     existing.supplier_id       = supplier.id if supplier else existing.supplier_id
                     existing.location_id       = location.id if location else existing.location_id
-                    existing.quantity          = quantity
+                    imported_qty = Decimal(str(quantity or 0))
+                    if imported_qty >= 0 and imported_qty != Decimal(str(existing.quantity or 0)):
+                        stock_svc.record_movement(existing, 'count', imported_qty,
+                                                  user_id=current_user.id, lock=False,
+                                                  reason='Quantity set by spreadsheet import')
                     existing.unit_price        = unit_price
                     existing.pack_size         = get_val(row, 'pack_size', default=existing.pack_size)
                     existing.expiry_date       = expiry_date
@@ -680,22 +928,24 @@ def import_inventory():
                     existing.is_chemical       = parse_bool_cell(get_val(row, 'is_chemical', 'chemical', default=existing.is_chemical), existing.is_chemical)
                     existing.hazard_flags      = get_val(row, 'hazard_flags', 'hazard', default=existing.hazard_flags)
                     existing.storage_reqs      = get_val(row, 'storage_reqs', 'storage_requirements', default=existing.storage_reqs)
+                    existing.notes             = clean_text(get_val(row, 'notes', 'note', default=None)) or existing.notes
                     overwritten += 1
-                    details.append({'row': idx+2, 'action': 'Overwritten', 'reason': ''})
+                    details.append({'row': idx+2, 'name': name, 'action': 'Overwritten', 'reason': ''})
                 else:
                     skipped += 1
-                    details.append({'row': idx+2, 'action': 'Skipped',
-                                    'reason': 'Duplicate'})
+                    details.append({'row': idx+2, 'name': name, 'action': 'Skipped',
+                                    'reason': 'Already in inventory (tick "overwrite" to update it)'})
                 continue
             
-            db.session.add(InventoryItem(
+            new_item = InventoryItem(
+                id=uuid.uuid4(),
                 organization_id=org_id, 
                 name=name,
                 catalog_number=get_val(row, 'catalog_number', default=None),
                 category_id=category.id if category else None,
                 supplier_id=supplier.id if supplier else None,
                 location_id=location.id if location else None,
-                quantity=quantity,
+                quantity=0,
                 unit_price=unit_price,
                 pack_size=get_val(row, 'pack_size', default=None),
                 expiry_date=expiry_date,
@@ -704,14 +954,42 @@ def import_inventory():
                 barcode=get_val(row, 'barcode', 'qr', 'qr_code', default=None),
                 is_chemical=parse_bool_cell(get_val(row, 'is_chemical', 'chemical', default=False), False),
                 hazard_flags=get_val(row, 'hazard_flags', 'hazard', default=None),
-                storage_reqs=get_val(row, 'storage_reqs', 'storage_requirements', default=None)))
+                storage_reqs=get_val(row, 'storage_reqs', 'storage_requirements', default=None),
+                notes=clean_text(get_val(row, 'notes', 'note', default=None)))
+            db.session.add(new_item)
+            if quantity and quantity > 0:
+                stock_svc.record_movement(new_item, 'in', quantity, user_id=current_user.id,
+                                          lock=False, reason='Opening balance (spreadsheet import)')
             added += 1
-            details.append({'row': idx+2, 'action': 'Added', 'reason': ''})
+            details.append({'row': idx+2, 'name': name, 'action': 'Added', 'reason': ''})
         db.session.commit()
         return render_template('inventory/import_result.html',
                                added=added, skipped=skipped,
                                overwritten=overwritten, details=details)
     return render_template('inventory/import_inventory.html')
+
+
+IMPORT_TEMPLATE_COLUMNS = [
+    ('item_name', 'Sodium chloride, ACS grade'), ('catalog_number', 'S7653'), ('category', 'Salts'),
+    ('supplier', 'Sigma-Aldrich'), ('company', 'Merck'), ('quantity', 3), ('pack_size', '500 g'),
+    ('unit_price', 1450), ('min_stock_level', 1), ('location', 'Store room / Shelf B2'),
+    ('expiry_date', '2027-06-30'), ('barcode', ''), ('is_chemical', 'no'), ('hazard_flags', ''),
+    ('storage_reqs', ''), ('notes', 'Keep tightly closed'),
+]
+
+
+@inventory_bp.route('/import/template')
+@login_required
+@permission_required(P.INVENTORY_IMPORT)
+def import_template():
+    """An Excel file with the expected columns and one example row."""
+    df = pd.DataFrame([{k: v for k, v in IMPORT_TEMPLATE_COLUMNS}])
+    buf = BytesIO()
+    with pd.ExcelWriter(buf, engine='xlsxwriter') as writer:
+        df.to_excel(writer, index=False, sheet_name='Inventory')
+    buf.seek(0)
+    return send_file(buf, as_attachment=True, download_name='labcore_inventory_template.xlsx',
+                     mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
 
 @inventory_bp.route('/export')
@@ -736,7 +1014,7 @@ def export_inventory():
 
 @inventory_bp.route('/api/categories/add', methods=['POST'])
 @login_required
-@permission_required(P.INVENTORY_CREATE)
+@permission_required(P.CATEGORY_CREATE)
 def api_add_category():
     data = request.get_json()
     name = (data.get('name') or '').strip()
@@ -759,7 +1037,7 @@ def api_add_category():
 
 @inventory_bp.route('/api/locations/add', methods=['POST'])
 @login_required
-@permission_required(P.INVENTORY_CREATE)
+@permission_required(P.CATEGORY_CREATE)
 def api_add_location():
     data = request.get_json() or {}
     name = (data.get('name') or '').strip()

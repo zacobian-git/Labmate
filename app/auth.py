@@ -203,8 +203,11 @@ def store_session(auth_data: dict, profile=None, membership=None) -> None:
     if profile:
         session['user_name'] = profile.full_name or profile.email
     if membership:
+        from app.rbac import canonical_role
         session['organization_id'] = str(membership.organization_id)
-        session['role'] = membership.role
+        session['role'] = canonical_role(membership.role)
+    elif profile and profile.role == 'supplier':
+        session['role'] = 'supplier'
 
 
 def get_current_user():
@@ -229,7 +232,7 @@ class _CurrentUserProxy:
             if name == 'email':
                 return None
             if name == 'role':
-                return 'viewer'
+                return 'user'
             if name == 'name':
                 return 'Anonymous'
             if name == 'full_name':
@@ -261,7 +264,7 @@ class _CurrentUserProxy:
             if name == 'is_verified':
                 return False
             if name == 'role_label':
-                return 'Viewer'
+                return 'User'
             if name in ('can', 'has_permission', 'has_any_permission', 'has_all_permissions'):
                 return lambda *args, **kwargs: False
             if name == 'permissions':
@@ -295,21 +298,46 @@ def login_required(f: Callable) -> Callable:
     @wraps(f)
     def wrapped(*args, **kwargs):
         if not session.get('user_id'):
-            flash('Please log in to access this page.', 'info')
+            if session.pop('_idle_logout', False):
+                flash('You were signed out after a period of inactivity. Please log in again.', 'warning')
+            else:
+                flash('Please log in to access this page.', 'info')
             return redirect(url_for('auth.login', next=request.url))
         if g.get('current_user') is None:
             flash('Your session has expired. Please log in again.', 'warning')
             session.clear()
             return redirect(url_for('auth.login', next=request.url))
+        if current_user.role == 'supplier' and request.blueprint != 'supplier_portal':
+            return redirect(url_for('supplier_portal.dashboard'))
         return f(*args, **kwargs)
 
     return wrapped
 
 
+def _idle_timed_out(settings) -> bool:
+    """Apply the organisation's idle timeout; refreshes the last-activity stamp."""
+    import time
+    from app.services.org_settings import session_timeout
+    limit = session_timeout(settings) * 60
+    now = int(time.time())
+    last = session.get('_seen')
+    if limit and isinstance(last, int) and now - last > limit:
+        return True
+    if not isinstance(last, int) or now - last >= 30:   # avoid rewriting the cookie on every request
+        session['_seen'] = now
+    return False
+
+
 def load_user_from_session() -> None:
-    """Load the Profile and role from the session into g."""
+    """Load the Profile, organisation and role for this request into g.
+
+    Runs on every request, so it issues as few queries as possible: the
+    profile by primary key, a supplier check, and a single joined query for
+    the membership + organisation (plus the org's settings row).
+    """
     from app.extensions import db
-    from app.models import Membership, Organization, Profile, SystemSettings
+    from app.models import Membership, Organization, Profile, Supplier, SystemSettings
+    from app.rbac import FULL_ACCESS_ROLES, canonical_role, load_member_overrides
 
     g.current_user = None
     g.org = None
@@ -320,45 +348,76 @@ def load_user_from_session() -> None:
         return
 
     try:
-        uid = uuid.UUID(user_id)
+        uid = uuid.UUID(str(user_id))
+    except (ValueError, TypeError):
+        session.clear()
+        return
+
+    try:
         profile = db.session.get(Profile, uid)
         if not profile:
-            logger.info(f'Profile not found for user_id={user_id}, clearing session')
+            logger.info('Profile not found for user_id=%s, clearing session', user_id)
             session.clear()
             return
-
-        cached_role = session.get('role')
-        if cached_role:
-            profile._role = cached_role
-
         g.current_user = profile
 
+        # Supplier portal accounts never carry an organisation context.
+        is_supplier = db.session.query(
+            Supplier.query.filter_by(portal_user_id=uid).exists()
+        ).scalar()
+        if is_supplier:
+            profile._role = 'supplier'
+            profile._organization_id = None
+            session.pop('organization_id', None)
+            session['role'] = 'supplier'
+            return
+
+        membership_q = (
+            db.session.query(Membership, Organization)
+            .join(Organization, Organization.id == Membership.organization_id)
+            .filter(Membership.user_id == uid)
+        )
+        row = None
         org_id_str = session.get('organization_id')
         if org_id_str:
             try:
-                org_id = uuid.UUID(org_id_str)
-                g.org = db.session.get(Organization, org_id)
-                if g.org:
-                    g.settings = SystemSettings.query.filter_by(organization_id=g.org.id).first()
-                    profile._organization_id = org_id
-                else:
-                    logger.info(f'Organization {org_id_str} not found, clearing from session')
-                    session.pop('organization_id', None)
-                    session.pop('role', None)
-            except (ValueError, TypeError) as e:
-                logger.warning(f'Invalid organization_id in session: {org_id_str}: {e}')
+                row = membership_q.filter(
+                    Membership.organization_id == uuid.UUID(str(org_id_str))
+                ).first()
+            except (ValueError, TypeError):
+                logger.warning('Invalid organization_id in session: %s', org_id_str)
+            if row is None:
+                logger.info('Membership unavailable for user=%s, organization=%s; '
+                            'falling back to first membership', user_id, org_id_str)
                 session.pop('organization_id', None)
+                session.pop('role', None)
+        if row is None:
+            row = membership_q.order_by(Membership.joined_at).first()
+        if row is None:
+            return
+
+        membership, organization = row
+        role = canonical_role(membership.role)
+        g.org = organization
+        g.settings = SystemSettings.query.filter_by(organization_id=organization.id).first()
+        if _idle_timed_out(g.settings):
+            logger.info('Idle session timeout for user=%s', user_id)
+            session.clear()
+            session['_idle_logout'] = True
+            g.current_user = g.org = g.settings = None
+            return
+        profile._organization_id = organization.id
+        profile._role = role
+        if role in FULL_ACCESS_ROLES:
+            profile._perm_grants = profile._perm_revokes = frozenset()
         else:
-            membership = Membership.query.filter_by(user_id=uid).first()
-            if membership:
-                g.org = db.session.get(Organization, membership.organization_id)
-                if g.org:
-                    session['organization_id'] = str(membership.organization_id)
-                    session['role'] = membership.role
-                    profile._role = membership.role
-                    profile._organization_id = membership.organization_id
-                    g.settings = SystemSettings.query.filter_by(organization_id=g.org.id).first()
+            profile._perm_grants, profile._perm_revokes = load_member_overrides(organization.id, uid)
+        session['organization_id'] = str(organization.id)
+        session['role'] = role
 
     except Exception as e:
-        logger.warning(f'load_user_from_session error: {e}')
+        logger.warning('load_user_from_session error: %s', e)
+        db.session.rollback()
         g.current_user = None
+        g.org = None
+        g.settings = None

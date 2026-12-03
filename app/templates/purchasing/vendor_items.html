@@ -1,104 +1,57 @@
 {% extends "base.html" %}
-
-{% block title %}Vendor Items - LABCORE{% endblock %}
+{% import "_ui.html" as ui %}
+{% block title %}Items from {{ vendor.name }} — LABCORE{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-12">
-        <h2>Items from {{ vendor.name }}</h2>
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('purchasing.vendors') }}">Vendors</a></li>
-                <li class="breadcrumb-item active">{{ vendor.name }} Items</li>
-            </ol>
-        </nav>
-    </div>
+{{ ui.breadcrumb([('Vendors', url_for('purchasing.vendors')), (vendor.name, url_for('purchasing.view_vendor', vendor_id=vendor.id)), ('Items', None)]) }}
+<div class="page-header">
+  <div>
+    <h1>Items from {{ vendor.name }}</h1>
+    <p class="page-subtitle">{{ items|length }} inventory item{{ 's' if items|length != 1 }} list this vendor as their supplier.</p>
+  </div>
+  <div class="page-actions">
+    {% if can(P.PO_CREATE) %}<a href="{{ url_for('purchasing.create_purchase_order', vendor_id=vendor.id) }}" class="btn btn-primary"><i class="fas fa-file-invoice"></i>New purchase order</a>{% endif %}
+  </div>
 </div>
 
-<!-- Vendor Details Card -->
-<div class="card shadow mb-4">
-    <div class="card-header bg-primary text-white">
-        <h5 class="card-title mb-0">Vendor Information</h5>
-    </div>
-    <div class="card-body">
-        <div class="row">
-            <div class="col-md-6">
-                <p><strong>Name:</strong> {{ vendor.name }}</p>
-                <p><strong>Contact Person:</strong> {{ vendor.contact_person or 'Not specified' }}</p>
-                <p><strong>Email:</strong> {{ vendor.email or 'Not specified' }}</p>
-                <p><strong>Phone:</strong> {{ vendor.phone or 'Not specified' }}</p>
+<div class="card" data-list>
+  {% if items %}
+  <div class="filter-tabs" role="tablist" aria-label="Filter items">
+    <button type="button" class="filter-tab active" data-filter="all" role="tab">All <span class="count">{{ items|length }}</span></button>
+    <button type="button" class="filter-tab tone-warning" data-filter="low" role="tab">Needs reordering</button>
+  </div>
+  <div class="toolbar">
+    <div class="search-field"><i class="fas fa-search"></i><input type="search" class="form-control" data-list-search placeholder="Search item, catalog no., category…" aria-label="Search items"></div>
+    <span class="small text-muted ms-auto" data-list-count data-noun="item"></span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Item</th><th class="d-none d-md-table-cell">Category</th><th class="num">In stock</th><th class="num d-none d-sm-table-cell">Reorder at</th><th class="num d-none d-md-table-cell">Unit price</th><th class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {% for it in items|sort(attribute='name') %}
+        {% set q = it.quantity or 0 %}
+        {% set is_low = it.min_stock_level is not none and q <= it.min_stock_level %}
+        <tr class="{{ 'is-flagged-danger' if q <= 0 else ('is-flagged-warning' if is_low) }}" data-status="{{ 'low' if is_low or q <= 0 }}"
+            data-search="{{ [it.name, it.catalog_number, it.category.name if it.category]|select|join(' ')|lower }}">
+          <td class="min-w-0"><div class="item-cell"><a class="item-name" href="{{ url_for('inventory.view_inventory', item_id=it.id) }}">{{ it.name }}</a><span class="item-sub">{{ [('Cat. ' ~ it.catalog_number) if it.catalog_number, it.pack_size]|select|join(' · ') }}</span></div></td>
+          <td class="d-none d-md-table-cell small">{{ it.category.name if it.category else '—' }}</td>
+          <td class="num fw-semibold {{ 'text-danger' if q <= 0 else ('text-warning-emphasis' if is_low) }}">{{ q|qty }}</td>
+          <td class="num d-none d-sm-table-cell">{{ it.min_stock_level|qty if it.min_stock_level is not none else '—' }}</td>
+          <td class="num d-none d-md-table-cell">{% if it.unit_price is not none %}{{ it.unit_price|currency }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td class="text-end">
+            <div class="row-actions">
+              {% if can(P.STOCK_MOVE) %}<a href="{{ url_for('inventory.stock_movement', item_id=it.id) }}" class="btn-icon" title="Record stock movement" aria-label="Record stock movement for {{ it.name }}"><i class="fas fa-right-left"></i></a>{% endif %}
+              {% if can(P.INVENTORY_EDIT) %}<a href="{{ url_for('inventory.edit_inventory', item_id=it.id) }}" class="btn-icon" title="Edit" aria-label="Edit {{ it.name }}"><i class="fas fa-pen"></i></a>{% endif %}
             </div>
-            <div class="col-md-6">
-                <p><strong>Address:</strong> {{ vendor.address or 'Not specified' }}</p>
-                <p><strong>Total Items:</strong> {{ items|length }}</p>
-                <p><strong>Added on:</strong> {{ vendor.created_at.strftime('%Y-%m-%d') }}</p>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Items from this Vendor -->
-<div class="card shadow">
-    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-        <h5 class="card-title mb-0">Items from this Vendor</h5>
-        <a href="{{ url_for('create_purchase_order', vendor_id=vendor.id) }}" class="btn btn-light btn-sm">
-            <i class="fas fa-shopping-cart"></i> Create Purchase Order
-        </a>
-    </div>
-    <div class="card-body">
-        {% if items %}
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>Item Name</th>
-                        <th>Category</th>
-                        <th>Catalog #</th>
-                        <th>Quantity</th>
-                        <th>Unit Price</th>
-                        <th>Last Ordered</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in items %}
-                    <tr>
-                        <td>{{ item.item_name }}</td>
-                        <td>{{ item.category.name }}</td>
-                        <td>{{ item.catalog_number }}</td>
-                        <td>
-                            {% if item.quantity_in_stock <= item.min_stock_alert %}
-                            <span class="text-danger fw-bold">{{ item.quantity_in_stock }}</span>
-                            {% else %}
-                            {{ item.quantity_in_stock }}
-                            {% endif %}
-                            {{ item.pack_size }}
-                        </td>
-                        <td>${{ "%.2f"|format(item.unit_price) }}</td>
-                        <td>N/A</td>
-                        <td>
-                            <a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}" class="btn btn-sm btn-primary">
-                                <i class="fas fa-eye"></i>
-                            </a>
-                            <a href="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" class="btn btn-sm btn-warning">
-                                <i class="fas fa-edit"></i>
-                            </a>
-
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <div class="alert alert-info">
-            <i class="fas fa-info-circle"></i> No items from this vendor yet.
-        </div>
-        <a href="{{ url_for('inventory.add_inventory') }}" class="btn btn-primary">
-            <i class="fas fa-plus"></i> Add Item from this Vendor
-        </a>
-        {% endif %}
-    </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div data-list-empty hidden>{{ ui.empty('No items match', '', 'fa-magnifying-glass') }}</div>
+  {% else %}
+  {{ ui.empty('No items from this vendor', 'Choose this vendor on an inventory item to see it here.', 'fa-boxes-stacked') }}
+  {% endif %}
 </div>
 {% endblock %}

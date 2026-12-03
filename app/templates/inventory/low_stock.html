@@ -1,215 +1,176 @@
 {% extends "base.html" %}
-{% block title %}Low Stock Alert — LABCORE{% endblock %}
-
-{% block extra_css %}
-<style>
-@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
-.anim{animation:fadeUp .45s cubic-bezier(.22,1,.36,1) both}
-.anim-d1{animation-delay:.06s}.anim-d2{animation-delay:.12s}
-
-.pg-hero{background:linear-gradient(135deg,#7c2d12,#9a3412);border-radius:1rem;padding:1.75rem 2rem;color:#fff;position:relative;overflow:hidden}
-.pg-hero::before{content:'';position:absolute;top:-50%;right:-10%;width:280px;height:280px;background:radial-gradient(circle,rgba(251,146,60,.2) 0%,transparent 70%);pointer-events:none}
-.pg-hero h1{font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin:.3rem 0 0}
-.pg-hero .sub{color:#fed7aa;font-size:.85rem}
-.pg-hero .pulse-dot{width:10px;height:10px;border-radius:50%;background:#f97316;display:inline-block;animation:pulse 1.5s infinite;margin-right:.4rem}
-
-/* Summary stat cards */
-.stat-card{background:#fff;border:1px solid #e2e8f0;border-radius:1rem;padding:1.25rem;text-align:center;transition:all .25s}
-.stat-card:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.06)}
-.stat-card .sv{font-size:1.8rem;font-weight:800;line-height:1}
-.stat-card .sl{font-size:.68rem;color:#64748b;text-transform:uppercase;font-weight:600;letter-spacing:.5px;margin-top:.25rem}
-
-/* Item cards */
-.ls-card{background:#fff;border:1px solid #e2e8f0;border-radius:1rem;padding:0;overflow:hidden;transition:all .25s;animation:fadeUp .4s ease both}
-.ls-card:hover{box-shadow:0 8px 30px rgba(0,0,0,.07);transform:translateY(-2px)}
-.ls-top{padding:1.25rem 1.25rem .75rem;display:flex;gap:1rem;align-items:flex-start}
-.ls-top .severity{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0}
-.ls-top .info h4{font-size:.95rem;font-weight:700;color:#0f172a;margin:0 0 .2rem}
-.ls-top .info .meta{font-size:.78rem;color:#64748b}
-.ls-bar-wrap{padding:0 1.25rem;margin:.5rem 0}
-.ls-bar{height:6px;border-radius:3px;background:#f1f5f9;overflow:hidden}
-.ls-bar-fill{height:100%;border-radius:3px;transition:width .8s cubic-bezier(.22,1,.36,1)}
-.ls-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;border-top:1px solid #f1f5f9}
-.ls-stats .ss{padding:.7rem;text-align:center;border-right:1px solid #f1f5f9}
-.ls-stats .ss:last-child{border-right:none}
-.ls-stats .ss .v{font-size:.95rem;font-weight:800;color:#0f172a}
-.ls-stats .ss .l{font-size:.62rem;color:#94a3b8;text-transform:uppercase;font-weight:600;letter-spacing:.4px}
-.ls-foot{padding:.75rem 1.25rem;border-top:1px solid #f1f5f9;display:flex;justify-content:flex-end}
-.ls-foot .btn{border-radius:8px;font-size:.78rem;font-weight:600;padding:.35rem .85rem}
-
-/* Badge */
-.sev-badge{display:inline-flex;align-items:center;gap:4px;padding:.2rem .6rem;border-radius:50px;font-size:.68rem;font-weight:700}
-.sev-critical{background:#fef2f2;color:#dc2626}.sev-low{background:#fff7ed;color:#ea580c}
-.sev-out{background:#fef2f2;color:#991b1b}
-
-/* Modal */
-.modal-content{border-radius:1rem;border:none;box-shadow:0 20px 60px rgba(0,0,0,.15)}
-.form-label{font-size:.78rem;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.4px}
-.form-control,.form-select{border-radius:10px;border:1.5px solid #e2e8f0;font-size:.88rem}
-.form-control:focus,.form-select:focus{border-color:#f97316;box-shadow:0 0 0 3px rgba(249,115,22,.12)}
-
-.empty-state{text-align:center;padding:3rem 1rem}
-.empty-state i{font-size:3rem;color:#86efac;margin-bottom:1rem;display:block}
-</style>
-{% endblock %}
+{% block title %}Low stock — LABCORE{% endblock %}
 
 {% block content %}
-<!-- Hero -->
-<div class="pg-hero mb-4 anim">
-  <p class="sub mb-0"><a href="{{ url_for('main.index') }}" class="text-white text-decoration-none opacity-75">Dashboard</a>
-    <span class="mx-1 opacity-50">/</span><span class="opacity-50">Low Stock</span></p>
-  <h1><span class="pulse-dot"></span>Low Stock Alert</h1>
-  <p class="sub mt-1 mb-0">Items below their minimum stock level requiring attention</p>
+<nav aria-label="breadcrumb" class="mb-2">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Low stock</li>
+  </ol>
+</nav>
+<div class="page-header">
+  <div>
+    <h1>Low stock</h1>
+    <p class="page-subtitle">Items at or below their reorder level. Request more before work stops.</p>
+  </div>
+  <div class="page-actions">
+    {% if rows and can(P.PO_CREATE) %}<a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-outline-secondary"><i class="fas fa-file-invoice"></i>New purchase order</a>{% endif %}
+  </div>
 </div>
 
-{% if inventory_items %}
-<!-- Stats -->
+{% if rows %}
+{% set out_n = rows|selectattr('out')|list|length %}
+{% set pending_n = rows|selectattr('pending')|list|length %}
+{% set costed = rows|rejectattr('cost', 'none')|list %}
 <div class="row g-3 mb-4">
-  {% set out_count = inventory_items|selectattr('quantity','eq', 0)|list|length %}
-  {% set critical_count = inventory_items|length - out_count %}
-  <div class="col-6 col-md-3">
-    <div class="stat-card anim anim-d1">
-      <div class="sv" style="color:#f97316">{{ inventory_items|length }}</div>
-      <div class="sl">Total Low Stock</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="stat-card anim anim-d1">
-      <div class="sv" style="color:#dc2626">{{ out_count }}</div>
-      <div class="sl">Out of Stock</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="stat-card anim anim-d1">
-      <div class="sv" style="color:#ea580c">{{ critical_count }}</div>
-      <div class="sl">Low Stock</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="stat-card anim anim-d1">
-      <div class="sv" style="color:#2563eb">{{ inventory_items|length }}</div>
-      <div class="sl">Need Reorder</div>
-    </div>
-  </div>
+  <div class="col-6 col-xl-3"><div class="metric tone-danger"><div class="metric-label"><i class="fas fa-circle-xmark"></i>Out of stock</div><div class="metric-value">{{ out_n }}</div></div></div>
+  <div class="col-6 col-xl-3"><div class="metric tone-warning"><div class="metric-label"><i class="fas fa-triangle-exclamation"></i>Low</div><div class="metric-value">{{ rows|length - out_n }}</div></div></div>
+  <div class="col-6 col-xl-3"><div class="metric"><div class="metric-label"><i class="fas fa-clipboard-check"></i>Already requested</div><div class="metric-value">{{ pending_n }}</div><div class="metric-foot">{{ rows|length - pending_n }} still need a request</div></div></div>
+  <div class="col-6 col-xl-3"><div class="metric tone-brand"><div class="metric-label"><i class="fas fa-coins"></i>Estimated restock cost</div><div class="metric-value">{{ costed|sum(attribute='cost')|currency }}</div><div class="metric-foot">at suggested quantities{% if costed|length < rows|length %} · {{ rows|length - costed|length }} unpriced{% endif %}</div></div></div>
 </div>
 
-<!-- Item cards -->
-<div class="row g-3">
-  {% for item in inventory_items %}
-  {% set qty = item.quantity_in_stock|float %}
-  {% set minlvl = item.min_stock_alert|float %}
-  {% set pct = ((qty / minlvl) * 100)|round if minlvl > 0 else 0 %}
-  {% if pct > 100 %}{% set pct = 100 %}{% endif %}
-  <div class="col-md-6 col-lg-4">
-    <div class="ls-card" style="animation-delay:{{ loop.index0 * 0.04 }}s">
-      <div class="ls-top">
-        <div class="severity" style="background:{% if qty <= 0 %}#fef2f2;color:#dc2626{% else %}#fff7ed;color:#ea580c{% endif %}">
-          <i class="fas {% if qty <= 0 %}fa-times-circle{% else %}fa-exclamation-triangle{% endif %}"></i>
-        </div>
-        <div class="info" style="flex:1;min-width:0">
-          <h4 class="text-truncate">{{ item.name }}</h4>
-          <div class="meta">
-            {{ item.category.name if item.category else '—' }} · {{ item.supplier.name if item.supplier else '—' }}
-          </div>
-        </div>
-        <span class="sev-badge {% if qty <= 0 %}sev-out{% else %}sev-low{% endif %}">
-          {% if qty <= 0 %}OUT{% else %}LOW{% endif %}
-        </span>
-      </div>
-      <div class="ls-bar-wrap">
-        <div class="ls-bar">
-          <div class="ls-bar-fill" style="width:{{ pct }}%;background:{% if qty <= 0 %}#dc2626{% else %}#f97316{% endif %}"></div>
-        </div>
-      </div>
-      <div class="ls-stats">
-        <div class="ss"><div class="v" style="color:{% if qty <= 0 %}#dc2626{% else %}#f97316{% endif %}">{{ qty|int }}</div><div class="l">Current</div></div>
-        <div class="ss"><div class="v">{{ minlvl|int }}</div><div class="l">Min Level</div></div>
-        <div class="ss"><div class="v">{{ (minlvl - qty)|int if minlvl > qty else 0 }}</div><div class="l">Deficit</div></div>
-      </div>
-      <div class="ls-foot">
-        <a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}" class="btn btn-sm btn-outline-secondary me-1"><i class="fas fa-eye me-1"></i>View</a>
-        <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#reqModal{{ item.id }}"><i class="fas fa-cart-plus me-1"></i>Request</button>
-      </div>
-    </div>
+<div class="card">
+  <div class="filter-tabs" role="tablist" aria-label="Filter">
+    <button type="button" class="filter-tab active" data-filter="all">All <span class="count">{{ rows|length }}</span></button>
+    <button type="button" class="filter-tab tone-warning" data-filter="todo">Not requested <span class="count">{{ rows|length - pending_n }}</span></button>
+    <button type="button" class="filter-tab tone-danger" data-filter="out">Out of stock <span class="count">{{ out_n }}</span></button>
   </div>
-
-  <!-- Request Modal -->
-  <div class="modal fade" id="reqModal{{ item.id }}" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-      <div class="modal-content">
-        <form method="post" action="{{ url_for('inventory.request_low_stock_item', item_id=item.id) }}">
-          <div class="modal-header" style="background:linear-gradient(135deg,#f97316,#ea580c);border-radius:1rem 1rem 0 0">
-            <h5 class="modal-title text-white fw-bold"><i class="fas fa-cart-plus me-2"></i>Request: {{ item.name }}</h5>
-            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-          </div>
-          <div class="modal-body" style="padding:1.5rem">
-            <div class="row g-3">
-              <div class="col-md-6">
-                <label class="form-label">Item Name</label>
-                <input type="text" class="form-control" name="item_name" value="{{ item.name }}" required>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label">Catalog #</label>
-                <input type="text" class="form-control" name="catalog_number" value="{{ item.catalog_number }}">
-              </div>
-              <div class="col-md-4">
-                <label class="form-label">Quantity <span class="text-danger">*</span></label>
-                <input type="number" class="form-control" name="quantity" min="1" value="1" required>
-              </div>
-              <div class="col-md-4">
-                <label class="form-label">Unit Price</label>
-                <input type="number" class="form-control" name="unit_price" step="0.01" min="0" value="{{ item.unit_price or '' }}">
-              </div>
-              <div class="col-md-4">
-                <label class="form-label">Urgency</label>
-                <select class="form-select" name="urgency">
-                  <option value="low">Low</option>
-                  <option value="normal" selected>Normal</option>
-                  <option value="high">High</option>
-                  <option value="critical">Critical</option>
-                </select>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label">Project</label>
-                <select class="form-select" name="project_id">
-                  <option value="">— None —</option>
-                  {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
-                </select>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label">Company</label>
-                <input type="text" class="form-control" name="company" value="{{ item.company or '' }}">
-              </div>
-              <div class="col-12">
-                <label class="form-label">Reason <span class="text-danger">*</span></label>
-                <textarea class="form-control" name="reason" rows="2" required>Low stock — current level: {{ item.quantity }}</textarea>
-              </div>
-              <div class="col-12">
-                <label class="form-label">Specifications</label>
-                <textarea class="form-control" name="specifications" rows="2"></textarea>
-              </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0" id="lowTable">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th class="d-none d-lg-table-cell">Vendor</th>
+          <th class="num">In stock</th>
+          <th class="num">Reorder at</th>
+          <th class="d-none d-md-table-cell" style="width:16%">Level</th>
+          <th class="num">Suggested order</th>
+          <th>Status</th>
+          <th class="text-end"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        {% set item = r['item'] %}
+        {% set pct = ((r.qty / r.reorder * 100) if r.reorder > 0 else 0)|float %}
+        <tr class="{{ 'is-flagged-danger' if r.out else 'is-flagged-warning' }}"
+            data-tags="{{ 'out' if r.out }} {{ 'todo' if not r.pending }}">
+          <td class="min-w-0">
+            <div class="item-cell">
+              <a class="item-name" href="{{ url_for('inventory.view_inventory', item_id=item.id) }}">{{ item.name }}</a>
+              <span class="item-sub">{{ [item.category.name if item.category, 'Cat. ' ~ item.catalog_number if item.catalog_number]|select|join(' · ') }}</span>
             </div>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" style="border-radius:8px">Cancel</button>
-            <button type="submit" class="btn btn-warning fw-bold" style="border-radius:8px"><i class="fas fa-paper-plane me-1"></i>Submit Request</button>
-          </div>
-        </form>
-      </div>
-    </div>
+          </td>
+          <td class="d-none d-lg-table-cell">{{ item.supplier.name if item.supplier else '—' }}</td>
+          <td class="num fw-semibold {{ 'text-danger' if r.out else 'text-warning-emphasis' }}">{{ r.qty|qty }}</td>
+          <td class="num">{{ r.reorder|qty }}</td>
+          <td class="d-none d-md-table-cell">
+            <div class="level m-0" title="{{ pct|round|int }}% of reorder level"><span style="width: {{ [pct, 100]|min }}%; background: {{ 'var(--lc-danger)' if r.out else '#f59e0b' }}"></span></div>
+          </td>
+          <td class="num">
+            <span class="fw-semibold">{{ r.suggested|qty }}</span>
+            {% if r.cost is not none %}<div class="small text-muted">≈ {{ r.cost|currency }}</div>{% endif %}
+          </td>
+          <td>
+            {% if r.pending %}<span class="status-pill status-info" title="{{ r.pending.quantity|qty }} requested">{{ 'Requested' if r.pending.status == 'new' else 'Approved' }}</span>
+            {% elif r.out %}<span class="status-pill status-danger">Out of stock</span>
+            {% else %}<span class="status-pill status-warning">Low</span>{% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            {% if can(P.REQUEST_CREATE) %}
+            <button type="button" class="btn btn-sm {{ 'btn-outline-secondary' if r.pending else 'btn-primary' }}"
+                    data-bs-toggle="modal" data-bs-target="#requestModal"
+                    data-action="{{ url_for('inventory.request_low_stock_item', item_id=item.id) }}"
+                    data-name="{{ item.name }}" data-catalog="{{ item.catalog_number or '' }}"
+                    data-company="{{ item.company or '' }}" data-price="{{ item.unit_price|qty if item.unit_price else '' }}"
+                    data-qty="{{ r.suggested|qty }}" data-stock="{{ r.qty|qty }}" data-reorder="{{ r.reorder|qty }}"
+                    data-urgency="{{ 'high' if r.out else 'normal' }}">
+              <i class="fas fa-cart-plus"></i>{{ 'Request again' if r.pending else 'Request' }}
+            </button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
-  {% endfor %}
+  <div id="lowEmpty" class="empty-state" hidden>
+    <div class="empty-icon"><i class="fas fa-check"></i></div>
+    <div class="empty-title">Nothing in this view</div>
+  </div>
 </div>
+
+{% if can(P.REQUEST_CREATE) %}
+<div class="modal fade" id="requestModal" tabindex="-1" aria-labelledby="requestModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form method="POST" class="modal-content" id="requestForm" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="requestModalTitle"><i class="fas fa-cart-plus text-primary me-2"></i>Request <span data-field="title"></span></h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted mb-3" data-field="context"></p>
+        <div class="row g-3">
+          <div class="col-md-8">
+            <label class="form-label required" for="rq-name">Item</label>
+            <input type="text" class="form-control" id="rq-name" name="item_name" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="rq-cat">Catalog no.</label>
+            <input type="text" class="form-control" id="rq-cat" name="catalog_number">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label required" for="rq-qty">Quantity</label>
+            <input type="number" class="form-control" id="rq-qty" name="quantity" min="0" step="any" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="rq-price">Unit price</label>
+            <div class="input-group"><span class="input-group-text">{{ currency_symbol }}</span><input type="number" class="form-control" id="rq-price" name="unit_price" step="0.01" min="0"></div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="rq-urgency">Urgency</label>
+            <select class="form-select" id="rq-urgency" name="urgency">
+              <option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="critical">Critical</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="rq-project">Project</label>
+            <select class="form-select" id="rq-project" name="project_id">
+              <option value="">None</option>
+              {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="rq-company">Manufacturer</label>
+            <input type="text" class="form-control" id="rq-company" name="company">
+          </div>
+          <div class="col-12">
+            <label class="form-label required" for="rq-reason">Reason</label>
+            <textarea class="form-control" id="rq-reason" name="reason" rows="2" required></textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="rq-spec">Specifications</label>
+            <textarea class="form-control" id="rq-spec" name="specifications" rows="2" placeholder="Grade, purity, pack size…"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i>Submit request</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
 
 {% else %}
-<!-- Empty state -->
-<div class="anim" style="background:#fff;border:1px solid #e2e8f0;border-radius:1rem;padding:0">
+<div class="card">
   <div class="empty-state">
-    <i class="fas fa-check-circle"></i>
-    <h4 style="font-weight:700;color:#16a34a">All stocked up!</h4>
-    <p style="color:#64748b">No items are currently below their minimum stock level.</p>
-    <a href="{{ url_for('inventory.inventory') }}" class="btn btn-outline-primary" style="border-radius:10px;font-weight:600"><i class="fas fa-arrow-left me-1"></i>Back to Inventory</a>
+    <div class="empty-icon" style="background:var(--lc-success-soft);color:var(--lc-success)"><i class="fas fa-check"></i></div>
+    <div class="empty-title">Everything is stocked</div>
+    <p class="mb-3">No item is at or below its reorder level.</p>
+    <a href="{{ url_for('inventory.inventory') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i>Back to inventory</a>
   </div>
 </div>
 {% endif %}
@@ -217,8 +178,40 @@
 
 {% block extra_js %}
 <script>
-document.querySelectorAll('.modal').forEach(m => {
-  m.addEventListener('hidden.bs.modal', () => { const f = m.querySelector('form'); if(f) f.reset(); });
-});
+(function () {
+  'use strict';
+  var rows = document.querySelectorAll('#lowTable tbody tr');
+  document.querySelectorAll('.filter-tab').forEach(function (tab, _, all) {
+    tab.addEventListener('click', function () {
+      var f = tab.dataset.filter, shown = 0;
+      all.forEach(function (t) { t.classList.toggle('active', t === tab); });
+      rows.forEach(function (r) {
+        var ok = f === 'all' || (' ' + r.dataset.tags + ' ').indexOf(' ' + f + ' ') !== -1;
+        r.hidden = !ok; if (ok) shown++;
+      });
+      document.getElementById('lowEmpty').hidden = shown !== 0;
+    });
+  });
+
+  var modal = document.getElementById('requestModal');
+  if (!modal) return;
+  var form = document.getElementById('requestForm');
+  modal.addEventListener('show.bs.modal', function (e) {
+    var d = e.relatedTarget.dataset;
+    form.reset();
+    form.action = d.action;
+    modal.querySelector('[data-field="title"]').textContent = d.name;
+    modal.querySelector('[data-field="context"]').textContent =
+      'In stock: ' + d.stock + ' · reorder level: ' + d.reorder + '. The suggested quantity brings stock back to twice the reorder level.';
+    form.item_name.value = d.name;
+    form.catalog_number.value = d.catalog;
+    form.company.value = d.company;
+    form.unit_price.value = d.price;
+    form.quantity.value = d.qty;
+    form.urgency.value = d.urgency;
+    form.reason.value = 'Restock: ' + d.stock + ' left, reorder level ' + d.reorder + '.';
+  });
+  modal.addEventListener('shown.bs.modal', function () { form.quantity.focus(); form.quantity.select(); });
+})();
 </script>
 {% endblock %}

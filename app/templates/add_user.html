@@ -74,20 +74,14 @@
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label for="role" class="form-label">User Role</label>
-                        {{ form.role(class="form-select") }}
-                        {% if form.role.errors %}
-                            <div class="text-danger">
-                                {% for error in form.role.errors %}
-                                    {{ error }}
-                                {% endfor %}
-                            </div>
-                        {% endif %}
+                        <label class="form-label">Access Level</label>
                         <div class="form-text">
-                            <strong>Admin:</strong> Full access to all features<br>
-                            <strong>Lab Staff:</strong> Can manage inventory and approve usage<br>
-                            <strong>Purchase Manager:</strong> Can create purchase orders and manage vendors<br>
-                            <strong>Viewer:</strong> Read-only access to inventory and reports
+                            {% if edit_mode %}
+                            Current access: <strong>{{ member_role|title }}</strong>{% if member_role == 'admin' %} (full access){% endif %}.
+                            <a href="{{ url_for('admin.member_permissions', user_id=user.id) }}">{{ 'View access' if member_role == 'admin' else 'Choose what they can do' }} <i class="fas fa-arrow-right small"></i></a>
+                            {% else %}
+                            New members are added as <strong>User</strong> with the standard permissions. After adding them you can grant or remove individual permissions from <em>Team &amp; permissions</em>. Each organization has one <strong>Admin</strong>, who always has full access.
+                            {% endif %}
                         </div>
                     </div>
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">

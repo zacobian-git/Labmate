@@ -23,6 +23,27 @@
     font-family: 'Inter', sans-serif;
   }
 
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation: none; }
+  ::view-transition-old(auth-card) {
+    animation: authCardExit 160ms ease-in both;
+  }
+  ::view-transition-new(auth-card) {
+    animation: authCardEnter 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  @keyframes authCardExit {
+    to { opacity: 0; transform: translateY(-6px) scale(0.99); }
+  }
+  @keyframes authCardEnter {
+    from { opacity: 0; transform: translateY(8px) scale(0.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(auth-card),
+    ::view-transition-new(auth-card) { animation-duration: 1ms; }
+  }
+
   .auth-wrapper {
     min-height: 100vh;
     display: flex;
@@ -40,6 +61,7 @@
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
     border: 1px solid var(--border-color);
     padding: 2.5rem;
+    view-transition-name: auth-card;
     animation: authFadeIn 0.5s ease-out;
   }
 

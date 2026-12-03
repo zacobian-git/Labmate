@@ -1,20 +1,122 @@
 {% extends "base.html" %}
-{% block title %}Task List — {{ project.name }} — LABCORE{% endblock %}
+{% import "_ui.html" as ui %}
+{% block title %}Tasks — {{ project.name }} — LABCORE{% endblock %}
+
+{% macro priority(p) -%}
+{%- set p = p or 'normal' -%}
+{%- if p == 'urgent' -%}<span class="tag hazard"><i class="fas fa-fire"></i>Urgent</span>
+{%- elif p == 'high' -%}<span class="tag warn"><i class="fas fa-arrow-up"></i>High</span>
+{%- elif p == 'low' -%}<span class="tag muted"><i class="fas fa-arrow-down"></i>Low</span>
+{%- else -%}<span class="tag">Normal</span>{%- endif -%}
+{%- endmacro %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="h3 mb-0">{{ project.name }} <span class="text-muted fs-5 fw-normal ms-2">Task List</span></h2>
-    <div class="btn-group">
-        <a href="{{ url_for('tasks.board_view', project_id=project.id) }}" class="btn btn-outline-primary"><i class="fas fa-columns me-1"></i> Board</a>
-        <a href="#" class="btn btn-primary active"><i class="fas fa-list me-1"></i> List</a>
+{{ ui.breadcrumb([('Projects', url_for('projects.list_projects')), (project.name, url_for('tasks.board_view', project_id=project.id)), ('Task list', None)]) }}
+<div class="page-header">
+  <div class="min-w-0">
+    <h1>{{ project.name }}</h1>
+    <p class="page-subtitle">{{ project.description or 'All tasks on this project.' }}</p>
+  </div>
+  <div class="page-actions">
+    <div class="btn-group" role="group" aria-label="View">
+      <a href="{{ url_for('tasks.board_view', project_id=project.id) }}" class="btn btn-outline-secondary"><i class="fas fa-table-columns"></i>Board</a>
+      <a href="{{ url_for('tasks.list_view', project_id=project.id) }}" class="btn btn-outline-secondary active" aria-current="page"><i class="fas fa-list"></i>List</a>
     </div>
+    {% if can(P.REQUEST_CREATE) %}<a href="{{ url_for('requests.create_request') }}" class="btn btn-primary"><i class="fas fa-plus"></i>Request items</a>{% endif %}
+  </div>
 </div>
 
-<div class="card shadow-sm border-0">
-    <div class="card-body text-center py-5">
-        <i class="fas fa-list-ul text-muted fs-1 mb-3"></i>
-        <h5 class="text-muted">List View is under construction</h5>
-        <p class="text-muted">Switch back to the <a href="{{ url_for('tasks.board_view', project_id=project.id) }}">Taskboard</a> for now.</p>
+{% set pct = ((summary.done / summary.total * 100) if summary.total else 0)|round|int %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">{{ ui.metric('Progress', pct ~ '%', 'fa-chart-simple', 'brand', summary.done ~ ' of ' ~ summary.total ~ ' tasks done') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Open tasks', summary.total - summary.done, 'fa-list-check', '', summary.mine ~ ' assigned to you') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Overdue', summary.overdue, 'fa-calendar-xmark', 'danger' if summary.overdue else '', 'past their due date') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Members', project.assignees|length, 'fa-users', '', project.assignees|map(attribute='name')|join(', ')|truncate(40) or 'none') }}</div>
+</div>
+
+<div class="card mb-4" data-list>
+  {% if tasks %}
+  <div class="filter-tabs" role="tablist" aria-label="Filter tasks">
+    <button type="button" class="filter-tab active" data-filter="all" role="tab">All <span class="count">{{ summary.total }}</span></button>
+    <button type="button" class="filter-tab" data-filter="open" role="tab">Open <span class="count">{{ summary.total - summary.done }}</span></button>
+    <button type="button" class="filter-tab" data-filter="mine" role="tab">Mine <span class="count">{{ summary.mine }}</span></button>
+    <button type="button" class="filter-tab tone-danger" data-filter="overdue" role="tab">Overdue <span class="count">{{ summary.overdue }}</span></button>
+    <button type="button" class="filter-tab" data-filter="done" role="tab">Done <span class="count">{{ summary.done }}</span></button>
+  </div>
+  <div class="toolbar">
+    <div class="search-field"><i class="fas fa-search"></i><input type="search" class="form-control" data-list-search placeholder="Search tasks, descriptions, people…" aria-label="Search tasks"></div>
+    <select class="form-select" data-list-field="column" aria-label="Column">
+      <option value="">All columns</option>
+      {% for c in columns %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+    </select>
+    <span class="small text-muted ms-auto" data-list-count data-noun="task"></span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Task</th><th>Column</th><th class="d-none d-md-table-cell">Priority</th><th class="d-none d-lg-table-cell">Assigned</th><th>Due</th></tr></thead>
+      <tbody>
+        {% for t in tasks %}
+        {% set mine = t.assignees|selectattr('id', 'equalto', current_user.id)|list %}
+        <tr class="{{ 'is-flagged-danger' if t.is_overdue }}"
+            data-status="{{ 'done' if t.is_done else 'open' }}{{ ' overdue' if t.is_overdue }}{{ ' mine' if mine }}" data-column="{{ t.column_id }}"
+            data-search="{{ [t.title, t.description]|select|join(' ')|lower }} {{ t.assignees|map(attribute='name')|join(' ')|lower }}">
+          <td class="min-w-0">
+            <div class="item-cell">
+              <span class="item-name {{ 'text-decoration-line-through text-muted' if t.is_done }}">{{ t.title }}</span>
+              <span class="item-sub">{{ [t.description|truncate(80) if t.description, (t.subtasks|length ~ ' subtask' ~ ('s' if t.subtasks|length != 1)) if t.subtasks]|select|join(' · ') }}</span>
+            </div>
+          </td>
+          <td><span class="status-pill status-{{ 'success' if t.is_done else 'neutral' }}">{{ t.column.name if t.column else '—' }}</span></td>
+          <td class="d-none d-md-table-cell">{{ priority(t.priority) }}</td>
+          <td class="d-none d-lg-table-cell small">{{ t.assignees|map(attribute='name')|join(', ') or '—' }}</td>
+          <td class="small text-nowrap {{ 'text-danger fw-semibold' if t.is_overdue }}">{{ t.due_date.strftime('%d %b %Y') if t.due_date else '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div data-list-empty hidden>{{ ui.empty('No tasks match', 'Try another tab, column or search term.', 'fa-magnifying-glass') }}</div>
+  {% else %}
+  {% call ui.empty('No tasks yet', 'Add tasks on the board to plan the work.', 'fa-list-check') %}
+    <a href="{{ url_for('tasks.board_view', project_id=project.id) }}" class="btn btn-primary"><i class="fas fa-table-columns"></i>Open board</a>
+  {% endcall %}
+  {% endif %}
+</div>
+
+<div class="row g-4">
+  {% if can(P.REQUEST_VIEW) %}
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-clipboard-list"></i>Item requests</h2></div>
+      {% if requests %}
+      <ul class="list-group list-group-flush">
+        {% for r in requests %}
+        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+          <span class="min-w-0"><a class="item-name" href="{{ url_for('requests.view_request', request_id=r.id) }}">{{ r.item_name }}</a> <span class="small text-muted">× {{ r.quantity|qty }}</span></span>
+          {{ ui.request_status(r) }}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<div class="card-body small text-muted">No requests are linked to this project.</div>{% endif %}
     </div>
+  </div>
+  {% endif %}
+  {% if can(P.PO_VIEW) %}
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-file-invoice"></i>Purchase orders</h2></div>
+      {% if orders %}
+      <ul class="list-group list-group-flush">
+        {% for po in orders %}
+        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+          <span><a class="item-name" href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}">{{ po.po_number }}</a> <span class="small text-muted">{{ po.supplier.name if po.supplier }} · {{ po.grand_total|currency }}</span></span>
+          {{ ui.po_status(po.status) }}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<div class="card-body small text-muted">No purchase orders are linked to this project.</div>{% endif %}
+    </div>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

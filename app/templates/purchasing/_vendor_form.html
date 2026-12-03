@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{# Shared by add_vendor.html and edit_vendor.html; `vendor` is set when editing. #}
+{% block title %}{{ 'Edit ' ~ vendor.name if vendor is defined and vendor else 'Add vendor' }} — LABCORE{% endblock %}
+
+{% macro field(f, col='col-md-6', required=False, help=None) -%}
+<div class="{{ col }}">
+  {{ f.label(class='form-label' ~ (' required' if required)) }}
+  {{ f(class='form-control' ~ (' is-invalid' if f.errors), **kwargs) }}
+  {% for e in f.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+  {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% block content %}
+{% set editing = vendor is defined and vendor %}
+{% if editing %}
+{{ ui.breadcrumb([('Vendors', url_for('purchasing.vendors')), (vendor.name, url_for('purchasing.view_vendor', vendor_id=vendor.id)), ('Edit', None)]) }}
+{% else %}
+{{ ui.breadcrumb([('Vendors', url_for('purchasing.vendors')), ('Add vendor', None)]) }}
+{% endif %}
+<div class="page-header">
+  <div>
+    <h1>{{ 'Edit vendor' if editing else 'Add vendor' }}</h1>
+    <p class="page-subtitle">{{ 'Changes apply everywhere this vendor is used.' if editing else 'Vendors are used on items, requests, purchase orders and bills.' }}</p>
+  </div>
+</div>
+
+<form method="POST" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-building"></i>Company</h2></div>
+        <div class="card-body"><div class="row g-3">
+          {{ field(form.name, 'col-md-8', True, placeholder='e.g. Acme Chemicals Pvt Ltd', autofocus=True, maxlength=200) }}
+          {{ field(form.gst_no, 'col-md-4', placeholder='e.g. 27AAAAA0000A1Z5') }}
+          {{ field(form.address, 'col-12', rows=3, placeholder='Billing or office address, shown on purchase orders') }}
+        </div></div>
+      </section>
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-address-card"></i>Contact</h2><p>The email is also used for supplier portal invitations.</p></div>
+        <div class="card-body"><div class="row g-3">
+          {{ field(form.contact_person, 'col-md-6', placeholder='Account manager') }}
+          {{ field(form.phone, 'col-md-6', type='tel', placeholder='+91 98765 43210') }}
+          {{ field(form.email, 'col-12', type='email', placeholder='orders@vendor.com') }}
+        </div></div>
+      </section>
+    </div>
+    <div class="col-lg-4">
+      <div class="card form-section position-sticky" style="top:1rem">
+        <div class="card-body d-grid gap-2">
+          <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>{{ 'Save changes' if editing else 'Add vendor' }}</button>
+          <a href="{{ url_for('purchasing.view_vendor', vendor_id=vendor.id) if editing else url_for('purchasing.vendors') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

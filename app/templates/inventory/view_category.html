@@ -1,105 +1,91 @@
 {% extends "base.html" %}
-
-{% block title %}Category Details - LABCORE{% endblock %}
+{% block title %}{{ category.name }} — LABCORE{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-12">
-        <h2>Category: {{ category.name }}</h2>
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('inventory.categories') }}">Categories</a></li>
-                <li class="breadcrumb-item active">{{ category.name }}</li>
-            </ol>
-        </nav>
-    </div>
+<nav aria-label="breadcrumb" class="mb-2">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('inventory.categories') }}">Categories</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ category.name }}</li>
+  </ol>
+</nav>
+<div class="page-header">
+  <div class="min-w-0">
+    <h1 class="text-truncate">{{ category.name }}</h1>
+    <p class="page-subtitle">{{ category.description or 'No description.' }}</p>
+  </div>
+  <div class="page-actions">
+    {% if can(P.CATEGORY_EDIT) %}<a href="{{ url_for('inventory.edit_category', category_id=category.id) }}" class="btn btn-outline-secondary"><i class="fas fa-pen"></i>Edit</a>{% endif %}
+    {% if can(P.CATEGORY_DELETE) and not items %}
+    <form method="POST" action="{{ url_for('inventory.delete_category', category_id=category.id) }}" class="d-inline"
+          data-confirm-title="Delete category?"
+          data-confirm="{{ category.name }} will be removed. It has no items, so no stock is affected."
+          data-confirm-ok="Delete category">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-danger"><i class="fas fa-trash"></i>Delete</button>
+    </form>
+    {% endif %}
+    {% if can(P.INVENTORY_CREATE) %}<a href="{{ url_for('inventory.add_inventory') }}" class="btn btn-primary"><i class="fas fa-plus"></i>Add item</a>{% endif %}
+  </div>
 </div>
 
-<!-- Category Details Card -->
-<div class="card shadow mb-4">
-    <div class="card-header bg-primary text-white">
-        <h5 class="card-title mb-0">Category Details</h5>
-    </div>
-    <div class="card-body">
-        <div class="row">
-            <div class="col-md-6">
-                <p><strong>Name:</strong> {{ category.name }}</p>
-                <p><strong>Description:</strong> {{ category.description or 'No description provided' }}</p>
-                <p><strong>Total Items:</strong> {{ items|length }}</p>
-            </div>
-            <div class="col-md-6 text-md-end">
-                <a href="{{ url_for('inventory.edit_category', category_id=category.id) }}" class="btn btn-primary">
-                    <i class="fas fa-edit"></i> Edit Category
-                </a>
-                {% if not items %}
-                <a href="{{ url_for('inventory.delete_category', category_id=category.id) }}" class="btn btn-danger delete-confirm">
-                    <i class="fas fa-trash"></i> Delete Category
-                </a>
-                {% endif %}
-            </div>
-        </div>
-    </div>
+<div class="row g-3 mb-4">
+  <div class="col-sm-4"><div class="metric"><div class="metric-label"><i class="fas fa-boxes-stacked"></i>Items</div><div class="metric-value">{{ items|length }}</div></div></div>
+  <div class="col-sm-4"><div class="metric tone-brand"><div class="metric-label"><i class="fas fa-coins"></i>Stock value</div><div class="metric-value">{{ value|currency }}</div></div></div>
+  <div class="col-sm-4"><div class="metric {{ 'tone-warning' if low }}"><div class="metric-label"><i class="fas fa-triangle-exclamation"></i>Low or out of stock</div><div class="metric-value">{{ low }}</div></div></div>
 </div>
 
-<!-- Items in Category -->
-<div class="card shadow">
-    <div class="card-header bg-primary text-white">
-        <h5 class="card-title mb-0">Items in this Category</h5>
-    </div>
-    <div class="card-body">
-        {% if items %}
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>Item Name</th>
-                        <th>Catalog #</th>
-                        <th>Vendor</th>
-                        <th>Quantity</th>
-                        <th>Location</th>
-                        <th>Unit Price</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in items %}
-                    <tr>
-                        <td>{{ item.name }}</td>
-                        <td>{{ item.catalog_number }}</td>
-                        <td>{{ item.supplier.name }}</td>
-                        <td>
-                            {% if item.quantity <= item.min_stock_alert %}
-                            <span class="text-danger fw-bold">{{ item.quantity }}</span>
-                            {% else %}
-                            {{ item.quantity }}
-                            {% endif %}
-                            {{ item.pack_size }}
-                        </td>
-                        <td>{{ item.location.path or item.location.name if item.location else '—' }}</td>
-                        <td>${{ "%.2f"|format(item.unit_price) }}</td>
-                        <td>
-                            <a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}" class="btn btn-sm btn-primary">
-                                <i class="fas fa-eye"></i>
-                            </a>
-                            <a href="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" class="btn btn-sm btn-warning">
-                                <i class="fas fa-edit"></i>
-                            </a>
-
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <div class="alert alert-info">
-            <i class="fas fa-info-circle"></i> No items in this category yet.
-        </div>
-        <a href="{{ url_for('inventory.add_inventory') }}" class="btn btn-primary">
-            <i class="fas fa-plus"></i> Add Item to this Category
-        </a>
-        {% endif %}
-    </div>
+<div class="card">
+  <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-list"></i>Items in this category</h2></div>
+  {% if items %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th class="d-none d-md-table-cell">Vendor</th>
+          <th class="d-none d-md-table-cell">Location</th>
+          <th class="num">In stock</th>
+          <th class="num">Unit price</th>
+          <th class="text-end"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        {% set out = (item.quantity or 0) <= 0 %}
+        {% set low = not out and (item.quantity or 0) <= (item.min_stock_level or 0) %}
+        <tr class="{{ 'is-flagged-danger' if out else ('is-flagged-warning' if low) }}">
+          <td class="min-w-0">
+            <div class="item-cell">
+              <a class="item-name" href="{{ url_for('inventory.view_inventory', item_id=item.id) }}">{{ item.name }}</a>
+              <span class="item-sub">{{ ['Cat. ' ~ item.catalog_number if item.catalog_number, item.pack_size]|select|join(' · ') }}</span>
+            </div>
+          </td>
+          <td class="d-none d-md-table-cell">{{ item.supplier.name if item.supplier else '—' }}</td>
+          <td class="d-none d-md-table-cell small">{{ (item.location.path or item.location.name) if item.location else 'Unassigned' }}</td>
+          <td class="num">
+            {% if out %}<span class="status-pill status-danger">Out of stock</span>
+            {% elif low %}<span class="status-pill status-warning">{{ item.quantity|qty }} · low</span>
+            {% else %}<span class="fw-semibold">{{ item.quantity|qty }}</span>{% endif %}
+          </td>
+          <td class="num">{% if item.unit_price %}{{ item.unit_price|currency }}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="text-end">
+            <div class="row-actions">
+              {% if can(P.STOCK_MOVE) %}<a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn-icon" title="Record stock movement" aria-label="Record stock movement for {{ item.name }}"><i class="fas fa-right-left"></i></a>{% endif %}
+              {% if can(P.INVENTORY_EDIT) %}<a href="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" class="btn-icon" title="Edit" aria-label="Edit {{ item.name }}"><i class="fas fa-pen"></i></a>{% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon"><i class="fas fa-box-open"></i></div>
+    <div class="empty-title">No items in {{ category.name }} yet</div>
+    <p class="mb-0">Choose this category when adding or editing an item.</p>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

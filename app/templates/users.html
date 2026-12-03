@@ -1,78 +1,93 @@
 {% extends "base.html" %}
 
-{% block title %}User Management - LABCORE{% endblock %}
+{% block title %}Team &amp; permissions — LABCORE{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h2 class="h3 mb-0 fw-bold">User Management</h2>
-        <a href="{{ url_for('admin.add_user') }}" class="btn btn-primary">
-            <i class="fas fa-plus me-1"></i> Add New User
-        </a>
-    </div>
+<div class="page-header">
+  <div>
+    <h1>Team &amp; permissions</h1>
+    <p class="page-subtitle">Decide what each person can see and do. Admins always have full access; everyone else starts from the User role and can be given more or less.</p>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('admin.add_user') }}" class="btn btn-primary"><i class="fas fa-user-plus"></i>Add member</a>
+  </div>
 </div>
 
-<div class="card shadow">
-    <div class="card-body">
-        {% if users %}
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Role</th>
-                        <th>Created</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for user in users %}
-                    <tr>
-                        <td>{{ loop.index }}</td>
-                        <td>{{ user.name }}</td>
-                        <td>{{ user.email }}</td>
-                        <td>
-                            {% if user.role == 'admin' %}
-                            <span class="badge bg-danger">Admin</span>
-                            {% elif user.role == 'lab_manager' %}
-                            <span class="badge bg-info text-dark">Lab Manager</span>
-                            {% elif user.role == 'staff' %}
-                            <span class="badge bg-primary">Lab Staff</span>
-                            {% elif user.role == 'purchase_manager' %}
-                            <span class="badge bg-success">Purchase Manager</span>
-                            {% else %}
-                            <span class="badge bg-secondary">Viewer</span>
-                            {% endif %}
-                        </td>
-                        <td>{{ user.created_at.strftime('%Y-%m-%d') }}</td>
-                        <td>
-                            <div class="btn-group btn-group-sm">
-                                <a href="{{ url_for('admin.edit_user', user_id=user.id) }}" class="btn btn-outline-primary">
-                                    <i class="fas fa-edit"></i>
-                                </a>
-                                {% if user.id != current_user.id %}
-                                <form method="POST"
-                                      action="{{ url_for('admin.delete_user', user_id=user.id) }}"
-                                      style="display:inline;"
-                                      onsubmit="return confirm('Delete user {{ user.name }}? This cannot be undone.')">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
-                                </form>
-                                {% endif %}
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <p class="text-muted">No users found.</p>
-        {% endif %}
-    </div>
+<div class="card">
+  {% if members %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Member</th>
+          <th>Role</th>
+          <th>Access</th>
+          <th class="d-none d-md-table-cell">Joined</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in members %}
+        {% set u = m.profile %}
+        {% set display = u.full_name or u.email %}
+        <tr>
+          <td class="min-w-0">
+            <div class="d-flex align-items-center gap-2">
+              <span class="member-avatar {{ 'is-admin' if m.full_access }}" aria-hidden="true">{{ (display or '?')[:1]|upper }}</span>
+              <div class="min-w-0">
+                <div class="fw-semibold text-truncate">{{ display }}{% if u.id == current_user.id %} <span class="text-muted fw-normal">(you)</span>{% endif %}</div>
+                {% if u.full_name %}<div class="small text-muted text-truncate">{{ u.email }}</div>{% endif %}
+              </div>
+            </div>
+          </td>
+          <td>
+            {% if m.full_access %}<span class="status-pill status-primary">Admin</span>
+            {% else %}<span class="status-pill status-neutral">User</span>{% endif %}
+          </td>
+          <td>
+            {% if m.full_access %}
+              <span class="small fw-semibold"><i class="fas fa-shield-halved text-primary me-1"></i>Full access</span>
+            {% else %}
+              <div class="small"><span class="fw-semibold">{{ m.granted }}</span><span class="text-muted"> of {{ total_perms }} permissions</span></div>
+              <div class="small">
+                {% if m.custom %}<span class="text-warning-emphasis"><i class="fas fa-sliders me-1"></i>Customised ({{ m.custom }} change{{ 's' if m.custom != 1 }})</span>
+                {% else %}<span class="text-muted">Role default</span>{% endif %}
+              </div>
+            {% endif %}
+          </td>
+          <td class="d-none d-md-table-cell small text-muted">{{ m.joined_at.strftime('%d %b %Y') if m.joined_at else '—' }}</td>
+          <td class="text-end text-nowrap">
+            <a href="{{ url_for('admin.member_permissions', user_id=u.id) }}" class="btn btn-sm btn-outline-primary">
+              <i class="fas fa-user-shield"></i>{{ 'View access' if m.full_access else 'Permissions' }}
+            </a>
+            <a href="{{ url_for('admin.edit_user', user_id=u.id) }}" class="btn btn-sm btn-outline-secondary" title="Edit profile" aria-label="Edit {{ display }}">
+              <i class="fas fa-pen"></i>
+            </a>
+            {% if u.id != current_user.id %}
+            <form method="POST" action="{{ url_for('admin.delete_user', user_id=u.id) }}" class="d-inline"
+                  data-confirm-title="Remove from organisation?"
+                  data-confirm="{{ display }} will lose access to {{ g_org.name if g_org else 'this organisation' }}."
+                  data-confirm-details="Their custom permissions are cleared.|Records they created stay in place.|You can add them again later."
+                  data-confirm-ok="Remove member">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove member" aria-label="Remove {{ display }}">
+                <i class="fas fa-user-minus"></i>
+              </button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon"><i class="fas fa-users"></i></div>
+    <div class="empty-title">No team members yet</div>
+    <p class="mb-3">Add colleagues so they can work in this organisation.</p>
+    <a href="{{ url_for('admin.add_user') }}" class="btn btn-primary"><i class="fas fa-user-plus"></i>Add member</a>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

@@ -9,6 +9,7 @@ from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 from sqlalchemy.pool import StaticPool
+from sqlalchemy.exc import IntegrityError
 
 os.environ['DATABASE_URL'] = 'sqlite:///:memory:'
 os.environ['AUTO_INIT_DB'] = 'false'
@@ -119,11 +120,29 @@ class TestBillingSystem(unittest.TestCase):
 
         # Add 1 more user -> reached limit (2 / 2)
         user2 = Profile(id=uuid.uuid4(), full_name='Assistant 1', email='asst1@biotech.com', org_id=self.org.id)
-        mem2 = Membership(user_id=user2.id, organization_id=self.org.id, role='member')
+        mem2 = Membership(user_id=user2.id, organization_id=self.org.id, role='user')
         db.session.add_all([user2, mem2])
         db.session.commit()
 
         self.assertFalse(user_can_add_member(self.org.id))
+
+    def test_organization_allows_only_one_admin(self):
+        second_user = Profile(
+            id=uuid.uuid4(),
+            full_name='Second Admin',
+            email='second-admin@biotech.com',
+            org_id=self.org.id,
+        )
+        second_admin = Membership(
+            user_id=second_user.id,
+            organization_id=self.org.id,
+            role='admin',
+        )
+        db.session.add_all([second_user, second_admin])
+
+        with self.assertRaises(IntegrityError):
+            db.session.commit()
+        db.session.rollback()
 
     def test_inventory_item_limit_enforcement(self):
         """Test inventory quota check on Starter plan (limit: 25 items)."""

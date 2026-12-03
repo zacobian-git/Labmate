@@ -1,63 +1,74 @@
-{% extends 'base.html' %}
-{% block title %}Edit Item Request{% endblock %}
-{% block content %}
-<div class="container mt-4">
-    <h2>Edit Item Request</h2>
-    <form method="POST">
-        {{ form.hidden_tag() }}
-        <div class="mb-3">
-            {{ form.name.label(class="form-label") }}
-            {{ form.name(class="form-control") }}
-        </div>
-        <div class="mb-3">
-            {{ form.catalog_number.label(class="form-label") }}
-            {{ form.catalog_number(class="form-control") }}
-        </div>
-        <div class="mb-3">
-            {{ form.category_id.label(class="form-label") }}
-            {{ form.category_id(class="form-select") }}
-        </div>
-        <div class="mb-3">
-            {{ form.supplier_id.label(class="form-label") }}
-            {{ form.supplier_id(class="form-select") }}
-        </div>
-        <div class="mb-3">
-            {{ form.quantity.label(class="form-label") }}
-            {{ form.quantity(class="form-control") }}
-        </div>
-        <div class="mb-3">
-            {{ form.unit_price.label(class="form-label") }}
-            {{ form.unit_price(class="form-control") }}
-        </div>
-        <div class="mb-3">
-            {{ form.tax.label(class="form-label") }}
-            {{ form.tax(class="form-control") }}
-        </div>
-        <div class="mb-3">
-            {{ form.urgency.label(class="form-label") }}
-            {{ form.urgency(class="form-select") }}
-        </div>
-        <div class="mb-3">
-            {{ form.company.label(class="form-label") }}
-            {{ form.company(class="form-control") }}
-            {% if form.company.errors %}
-                <div class="text-danger">
-                    {% for error in form.company.errors %}
-                        {{ error }}
-                    {% endfor %}
-                </div>
-            {% endif %}
-        </div>
-        <div class="mb-3">
-            {{ form.reason.label(class="form-label") }}
-            {{ form.reason(class="form-control", rows=2) }}
-        </div>
-        <div class="mb-3">
-            {{ form.specifications.label(class="form-label") }}
-            {{ form.specifications(class="form-control", rows=2) }}
-        </div>
-        <button type="submit" class="btn btn-primary">Update Request</button>
-        <a href="{{ url_for('requests.view_request', request_id=item_request.id) }}" class="btn btn-secondary">Cancel</a>
-    </form>
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Edit request — LABCORE{% endblock %}
+
+{% macro field(f, col='col-md-6', required=False, prefix=None, suffix=None) -%}
+<div class="{{ col }}">
+  {{ f.label(class='form-label' ~ (' required' if required)) }}
+  {% set cls = ('form-select' if f.type == 'SelectField' else 'form-control') ~ (' is-invalid' if f.errors) %}
+  {% if prefix or suffix %}
+  <div class="input-group has-validation">
+    {% if prefix %}<span class="input-group-text">{{ prefix }}</span>{% endif %}
+    {{ f(class=cls, **kwargs) }}
+    {% if suffix %}<span class="input-group-text">{{ suffix }}</span>{% endif %}
+    {% for e in f.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+  </div>
+  {% else %}
+  {{ f(class=cls, **kwargs) }}
+  {% for e in f.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+  {% endif %}
 </div>
+{%- endmacro %}
+
+{% block content %}
+{{ ui.breadcrumb([('Item requests', url_for('requests.view_requests')), (item_request.item_name, url_for('requests.view_request', request_id=item_request.id)), ('Edit', None)]) }}
+<div class="page-header">
+  <div>
+    <h1>Edit request</h1>
+    <p class="page-subtitle">You can change a request until it is approved.</p>
+  </div>
+</div>
+
+<form method="POST" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-flask"></i>Item</h2></div>
+        <div class="card-body"><div class="row g-3">
+          {{ field(form.name, 'col-md-8', True, maxlength=255) }}
+          {{ field(form.catalog_number, 'col-md-4') }}
+          {{ field(form.category_id, 'col-md-6', True) }}
+          {{ field(form.supplier_id, 'col-md-6', True) }}
+          {{ field(form.project_id, 'col-md-6') }}
+          {{ field(form.company, 'col-md-6', placeholder='e.g. Sigma-Aldrich') }}
+        </div></div>
+      </section>
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-calculator"></i>Quantity, price &amp; urgency</h2></div>
+        <div class="card-body"><div class="row g-3">
+          {{ field(form.quantity, 'col-6 col-md-3', True, step='any', min='0') }}
+          {{ field(form.unit_price, 'col-6 col-md-3', prefix=currency_symbol, step='0.01', min='0') }}
+          {{ field(form.tax, 'col-6 col-md-3', suffix='%', step='0.01', min='0', max='100') }}
+          {{ field(form.urgency, 'col-6 col-md-3') }}
+        </div></div>
+      </section>
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-comment"></i>Details</h2></div>
+        <div class="card-body"><div class="row g-3">
+          {{ field(form.reason, 'col-12', True, rows=3) }}
+          {{ field(form.specifications, 'col-12', rows=3, placeholder='Grade, purity, pack size…') }}
+        </div></div>
+      </section>
+    </div>
+    <div class="col-lg-4">
+      <div class="card form-section position-sticky" style="top:1rem">
+        <div class="card-body d-grid gap-2">
+          <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>Save changes</button>
+          <a href="{{ url_for('requests.view_request', request_id=item_request.id) }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
 {% endblock %}

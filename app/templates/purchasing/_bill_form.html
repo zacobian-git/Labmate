@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{# Shared by add_bill.html and edit_bill.html; `bill` is set when editing. #}
+{% block title %}{{ 'Edit bill' if bill is defined and bill else 'Add bill' }} — LABCORE{% endblock %}
+
+{% macro field(f, col='col-md-6', required=False, help=None, prefix=None) -%}
+<div class="{{ col }}"{% if kwargs.get('wrap_id') %} id="{{ kwargs.pop('wrap_id') }}"{% endif %}>
+  {{ f.label(class='form-label' ~ (' required' if required)) }}
+  {% set cls = ('form-select' if f.type == 'SelectField' else 'form-control') ~ (' is-invalid' if f.errors) %}
+  {% if prefix %}<div class="input-group has-validation"><span class="input-group-text">{{ prefix }}</span>{% endif %}
+  {{ f(class=cls, **kwargs) }}
+  {% for e in f.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+  {% if prefix %}</div>{% endif %}
+  {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% block content %}
+{% set editing = bill is defined and bill %}
+{% if editing %}
+{{ ui.breadcrumb([('Bills', url_for('purchasing.bills')), (bill.bill_number or 'Bill', url_for('purchasing.view_bill', bill_id=bill.id)), ('Edit', None)]) }}
+{% else %}
+{{ ui.breadcrumb([('Bills', url_for('purchasing.bills')), ('Add bill', None)]) }}
+{% endif %}
+<div class="page-header">
+  <div>
+    <h1>{{ 'Edit bill' if editing else 'Add bill' }}</h1>
+    <p class="page-subtitle">Record a vendor invoice. Link it to its purchase order to fill in the amounts.</p>
+  </div>
+</div>
+
+<form method="POST" enctype="multipart/form-data" novalidate id="billForm">
+  {{ form.hidden_tag() }}
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-receipt"></i>Invoice</h2></div>
+        <div class="card-body"><div class="row g-3">
+          {{ field(form.supplier_id, 'col-md-6', True) }}
+          {{ field(form.purchase_record_id, 'col-md-6', help='Choosing an order fills in its amounts.') }}
+          {{ field(form.bill_number, 'col-md-6', placeholder="Vendor's invoice number") }}
+          {{ field(form.date, 'col-md-6', True, type='date') }}
+        </div></div>
+      </section>
+
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-calculator"></i>Amount</h2><p>Enter the subtotal, tax and shipping, or just the total.</p></div>
+        <div class="card-body"><div class="row g-3">
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="subtotal">Subtotal</label>
+            <div class="input-group"><span class="input-group-text">{{ currency_symbol }}</span>
+              <input type="number" step="0.01" min="0" class="form-control" id="subtotal" name="subtotal" placeholder="0.00"
+                     value="{{ request.form.get('subtotal', '') if request.method == 'POST' else (('%.2f'|format(bill.total_amount - (bill.tax or 0) - (bill.shipping or 0))) if editing else '') }}"></div>
+          </div>
+          {{ field(form.tax, 'col-6 col-md-3', prefix=currency_symbol, step='0.01', min='0', id='tax') }}
+          {{ field(form.shipping, 'col-6 col-md-3', prefix=currency_symbol, step='0.01', min='0', id='shipping') }}
+          {{ field(form.total_amount, 'col-6 col-md-3', True, prefix=currency_symbol, step='0.01', min='0', id='total_amount') }}
+        </div>
+        <div class="notice info mt-3" id="poHint" hidden><i class="fas fa-circle-info"></i><div><strong data-po-title></strong><span data-po-text></span></div></div>
+        </div>
+      </section>
+
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-credit-card"></i>Payment</h2></div>
+        <div class="card-body"><div class="row g-3">
+          {{ field(form.payment_status, 'col-md-6', id='payment_status') }}
+          {{ field(form.amount_paid, 'col-md-6', prefix=currency_symbol, step='0.01', min='0', id='amount_paid', wrap_id='paidGroup') }}
+          {{ field(form.payment_method, 'col-md-6', placeholder='Bank transfer, card, cheque…', wrap_id='methodGroup') }}
+          {{ field(form.payment_date, 'col-md-6', type='date', wrap_id='dateGroup', help='Defaults to today.') }}
+        </div></div>
+      </section>
+
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-paperclip"></i>Invoice file &amp; notes</h2></div>
+        <div class="card-body"><div class="row g-3">
+          {{ field(form.bill_file, 'col-12', help=('A file is attached; upload another to replace it.' if editing and bill.file_path else 'PDF, JPG or PNG.')) }}
+          {{ field(form.notes, 'col-12', rows=3, placeholder='Anything the next person should know') }}
+        </div></div>
+      </section>
+    </div>
+    <div class="col-lg-4">
+      <div class="card form-section position-sticky" style="top:1rem">
+        <div class="card-body">
+          <div class="totals mb-3" style="max-width:none">
+            <div><span class="text-muted">Bill total</span><strong id="sumTotal">—</strong></div>
+            <div><span class="text-muted">Paid</span><span id="sumPaid">—</span></div>
+            <div class="grand"><span>Due</span><span id="sumDue">—</span></div>
+          </div>
+          <div class="d-grid gap-2">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>{{ 'Save changes' if editing else 'Add bill' }}</button>
+            <a href="{{ url_for('purchasing.view_bill', bill_id=bill.id) if editing else url_for('purchasing.bills') }}" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var symbol = {{ currency_symbol|tojson }};
+  var orders = {
+    {% for po in purchase_orders %}{{ (po.id|string)|tojson }}: {number: {{ (po.po_number or '')|tojson }}, supplier: {{ (po.supplier_id|string)|tojson }},
+      subtotal: {{ (po.subtotal or 0)|float }}, tax: {{ (po.tax or 0)|float }}, shipping: {{ (po.shipping or 0)|float }},
+      total: {{ (po.total or po.total_amount or 0)|float }}, billed: {{ po.bills|sum(attribute='total_amount')|float if po.bills else 0 }}}{{ ',' if not loop.last }}
+    {% endfor %}
+  };
+  var thisBill = {{ (bill.total_amount|float) if bill is defined and bill else 0 }};
+  var thisPo = {{ ((bill.purchase_record_id|string) if bill is defined and bill and bill.purchase_record_id else '')|tojson }};
+  var num = function (id) { return parseFloat($(id).value) || 0; };
+  var money = function (v) { return symbol + v.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
+  var supplier = $('{{ form.supplier_id.id }}'), po = $('{{ form.purchase_record_id.id }}');
+
+  // Only offer this vendor's orders once a vendor is chosen.
+  var allOptions = [].slice.call(po.options);
+  function filterOrders() {
+    var v = supplier.value, keep = po.value;
+    po.textContent = '';
+    allOptions.forEach(function (o) {
+      var d = orders[o.value];
+      if (o.value === '0' || !v || (d && d.supplier === v) || o.value === keep) po.appendChild(o);
+    });
+    po.value = keep;
+  }
+
+  function fromParts() {
+    var parts = num('subtotal') + num('tax') + num('shipping');
+    if (parts > 0) $('total_amount').value = parts.toFixed(2);
+    summary();
+  }
+  function fromTotal() {
+    var t = num('total_amount');
+    if (t > 0) $('subtotal').value = Math.max(0, t - num('tax') - num('shipping')).toFixed(2);
+    summary();
+  }
+  function payment() {
+    var st = $('payment_status').value;
+    $('paidGroup').hidden = st !== 'partial';
+    $('methodGroup').hidden = $('dateGroup').hidden = st === 'pending';
+    summary();
+  }
+  function summary() {
+    var t = num('total_amount'), st = $('payment_status').value;
+    var paid = st === 'paid' ? t : (st === 'partial' ? Math.min(num('amount_paid'), t) : 0);
+    $('sumTotal').textContent = t ? money(t) : '—';
+    $('sumPaid').textContent = money(paid);
+    $('sumDue').textContent = money(Math.max(t - paid, 0));
+    var d = orders[po.value], hint = $('poHint');
+    hint.hidden = !d;
+    if (d) {
+      var other = d.billed - (po.value === thisPo ? thisBill : 0), left = d.total - other - t;
+      hint.querySelector('[data-po-title]').textContent = d.number + ': order total ' + money(d.total) + '. ';
+      hint.querySelector('[data-po-text]').textContent = (other ? money(other) + ' already billed. ' : '') +
+        (left < -0.005 ? 'This bill takes it ' + money(-left) + ' over the order.' : (left > 0.005 ? money(left) + ' left to bill after this one.' : 'This bill completes the order.'));
+      hint.className = 'notice mt-3 ' + (left < -0.005 ? 'warning' : 'info');
+    }
+  }
+
+  supplier.addEventListener('change', filterOrders);
+  po.addEventListener('change', function () {
+    var d = orders[po.value];
+    if (!d) return summary();
+    if (d.supplier && supplier.value !== d.supplier) { supplier.value = d.supplier; filterOrders(); }
+    var remaining = Math.max(d.total - d.billed + (po.value === thisPo ? thisBill : 0), 0);
+    $('subtotal').value = d.subtotal ? d.subtotal.toFixed(2) : '';
+    $('tax').value = d.tax.toFixed(2);
+    $('shipping').value = d.shipping.toFixed(2);
+    $('total_amount').value = (d.billed && po.value !== thisPo ? remaining : d.total).toFixed(2);
+    summary();
+  });
+  ['subtotal', 'tax', 'shipping'].forEach(function (id) { $(id).addEventListener('input', fromParts); });
+  $('total_amount').addEventListener('input', fromTotal);
+  $('amount_paid').addEventListener('input', summary);
+  $('payment_status').addEventListener('change', payment);
+
+  filterOrders();
+  payment();
+  {% if not (bill is defined and bill) and request.method == 'GET' %}if (po.value && po.value !== '0') po.dispatchEvent(new Event('change'));{% endif %}
+})();
+</script>
+{% endblock %}

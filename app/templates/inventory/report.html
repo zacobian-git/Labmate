@@ -1,8 +1,81 @@
 {% extends "base.html" %}
-
-{% block title %}Inventory Report - LABCORE{% endblock %}
+{% block title %}Stock report — LABCORE{% endblock %}
 
 {% block content %}
-<h1>Inventory Report</h1>
-<!-- ...existing content... -->
+<nav aria-label="breadcrumb" class="mb-2">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Stock report</li>
+  </ol>
+</nav>
+<div class="page-header">
+  <div>
+    <h1>Stock report</h1>
+    <p class="page-subtitle">Stock on hand and its value, by category, as of {{ today.strftime('%d %b %Y') }}.</p>
+  </div>
+  <div class="page-actions d-print-none">
+    {% if can(P.INVENTORY_EXPORT) %}<a href="{{ url_for('inventory.export_inventory') }}" class="btn btn-outline-secondary" data-no-loader><i class="fas fa-file-excel"></i>Export to Excel</a>{% endif %}
+    <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="fas fa-print"></i>Print</button>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="metric"><div class="metric-label"><i class="fas fa-boxes-stacked"></i>Items</div><div class="metric-value">{{ totals['items'] }}</div><div class="metric-foot">in {{ groups|length }} categor{{ 'y' if groups|length == 1 else 'ies' }}</div></div></div>
+  <div class="col-6 col-xl-3"><div class="metric tone-brand"><div class="metric-label"><i class="fas fa-coins"></i>Stock value</div><div class="metric-value">{{ totals.value|currency }}</div><div class="metric-foot">{% if totals.unpriced %}{{ totals.unpriced }} item{{ 's' if totals.unpriced != 1 }} without a price{% else %}all items priced{% endif %}</div></div></div>
+  <div class="col-6 col-xl-3"><div class="metric {{ 'tone-warning' if totals.low }}"><div class="metric-label"><i class="fas fa-triangle-exclamation"></i>At or below reorder</div><div class="metric-value">{{ totals.low }}</div></div></div>
+  <div class="col-6 col-xl-3"><div class="metric {{ 'tone-danger' if totals.expired }}"><div class="metric-label"><i class="fas fa-ban"></i>Expired</div><div class="metric-value">{{ totals.expired }}</div></div></div>
+</div>
+
+{% if groups %}
+<div class="card mb-4">
+  <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-chart-bar"></i>Value by category</h2></div>
+  <div class="card-body">
+    {% set top = (groups|map(attribute='value')|max) or 1 %}
+    {% for grp in groups %}
+    <div class="d-flex align-items-center gap-3 py-1">
+      <div class="small fw-semibold text-truncate" style="width:30%">{{ grp.name }}</div>
+      <div class="flex-grow-1"><div class="level m-0"><span style="width: {{ (100 * grp.value / top)|float|round(1) }}%; background: var(--lc-brand)"></span></div></div>
+      <div class="small text-end tabular" style="width:22%">{{ grp.value|currency }} <span class="text-muted">· {{ grp.rows|length }}</span></div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+{% for grp in groups %}
+<div class="card mb-3">
+  <div class="card-header panel-head">
+    <h2 class="panel-title"><i class="fas fa-tag"></i>{{ grp.name }} <span class="text-muted fw-normal">· {{ grp.rows|length }} item{{ 's' if grp.rows|length != 1 }}</span></h2>
+    <span class="fw-semibold tabular">{{ grp.value|currency }}</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover table-fixed align-middle mb-0">
+      <colgroup><col style="width:34%"><col style="width:20%"><col style="width:10%"><col style="width:12%"><col style="width:13%"><col style="width:11%"></colgroup>
+      <thead>
+        <tr><th>Item</th><th>Location</th><th class="num">In stock</th><th class="num">Unit price</th><th class="num">Value</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for r in grp.rows %}
+        {% set it = r['item'] %}
+        <tr>
+          <td><a class="item-name" href="{{ url_for('inventory.view_inventory', item_id=it.id) }}">{{ it.name }}</a>{% if it.catalog_number %}<span class="small text-muted"> · {{ it.catalog_number }}</span>{% endif %}</td>
+          <td class="small">{{ (it.location.path or it.location.name) if it.location else '—' }}</td>
+          <td class="num">{{ r.qty|qty }}</td>
+          <td class="num">{{ it.unit_price|currency if it.unit_price else '—' }}</td>
+          <td class="num fw-semibold">{{ r.value|currency if r.value is not none else '—' }}</td>
+          <td>
+            {% if r.expired %}<span class="status-pill status-danger">Expired</span>
+            {% elif r.qty <= 0 %}<span class="status-pill status-danger">Out</span>
+            {% elif r.low %}<span class="status-pill status-warning">Low</span>
+            {% else %}<span class="status-pill status-success">OK</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endfor %}
+{% else %}
+<div class="card"><div class="empty-state"><div class="empty-icon"><i class="fas fa-box-open"></i></div><div class="empty-title">No inventory to report on</div></div></div>
+{% endif %}
 {% endblock %}

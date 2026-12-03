@@ -1,150 +1,208 @@
-{% extends 'base.html' %}
-{% block title %}{{ equipment.name }} - Details{% endblock %}
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ equipment.name }} — Equipment — LABCORE{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4">
-    <div class="row">
-        <!-- Left Column: Details -->
-        <div class="col-lg-4 mb-4">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-header bg-white border-bottom-0 pt-4 pb-0">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h4 class="mb-0 text-dark fw-bold">{{ equipment.name }}</h4>
-                        <div class="d-flex align-items-center gap-2">
-                            {% if equipment.is_active %}
-                                <span class="badge bg-success">Active Status</span>
-                            {% else %}
-                                <span class="badge bg-danger">Out of Order</span>
-                            {% endif %}
-                            {% if can_manage_equipment %}
-                                <a href="{{ url_for('equipment.edit', id=equipment.id) }}" class="btn btn-sm btn-outline-success" title="Edit equipment">
-                                    <i class="fas fa-pen"></i>
-                                </a>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <ul class="list-group list-group-flush mb-4">
-                        <li class="list-group-item px-0 d-flex justify-content-between">
-                            <span class="text-muted">Serial Number</span>
-                            <strong>{{ equipment.serial_num or 'N/A' }}</strong>
-                        </li>
-                        <li class="list-group-item px-0 d-flex justify-content-between">
-                            <span class="text-muted">Location</span>
-                            <strong>{{ equipment.location_name or 'N/A' }}</strong>
-                        </li>
-                    </ul>
-                    
-                    <h6 class="fw-bold mb-3">Maintenance Status</h6>
-                    <div class="alert alert-info border-0 shadow-sm rounded-3">
-                        <p class="mb-1"><small>Last Calibrated / Serviced:</small><br>
-                        <strong>{{ equipment.last_maint.strftime('%B %d, %Y') if equipment.last_maint else 'No Record' }}</strong></p>
-                        <hr class="my-2 border-primary opacity-25">
-                        <p class="mb-0 text-danger"><small>Due for Calibration:</small><br>
-                        <strong>{{ equipment.next_maint.strftime('%B %d, %Y') if equipment.next_maint else 'Not Set' }}</strong></p>
-                    </div>
-                    
-                    <button class="btn btn-warning w-100 mt-2"><i class="fas fa-tools me-2"></i>Log Maintenance</button>
-                    {% if can_manage_equipment %}
-                    <form method="POST" action="{{ url_for('equipment.delete', id=equipment.id) }}" class="mt-2" onsubmit="return confirm({{ ('Delete ' ~ equipment.name ~ '? This cannot be undone.')|tojson }})">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="btn btn-outline-danger w-100">
-                            <i class="fas fa-trash me-2"></i>Delete Equipment
-                        </button>
-                    </form>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-        
-        <!-- Right Column: Booking System -->
-        <div class="col-lg-8 mb-4">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-header bg-white pt-4 pb-2 border-bottom">
-                    <h5 class="mb-0 fw-bold"><i class="far fa-calendar-check text-primary me-2"></i>Machine Booking Schedule</h5>
-                </div>
-                <div class="card-body">
-                    <div class="alert alert-secondary bg-light text-muted border-0 d-flex align-items-center mb-4">
-                        <i class="fas fa-info-circle fa-2x me-3"></i>
-                        <div>
-                            <strong>Book this equipment</strong> to prevent overlapping experiments. You can reserve time blocks for specific days.
-                        </div>
-                    </div>
-                    
-                    {% if bookings %}
-                    <div class="list-group mb-4">
-                        {% for booking in bookings %}
-                        <div class="list-group-item border rounded-3 mb-2 shadow-sm">
-                            <div class="d-flex justify-content-between align-items-start gap-3">
-                                <div>
-                                    <div class="fw-bold text-dark">
-                                        <i class="far fa-calendar text-primary me-2"></i>{{ booking.start_time.strftime('%B %d, %Y') }}
-                                    </div>
-                                    <div class="text-muted small mt-1">
-                                        <i class="far fa-clock me-1"></i>{{ booking.start_time.strftime('%I:%M %p') }} - {{ booking.end_time.strftime('%I:%M %p') }}
-                                    </div>
-                                    {% if booking.purpose %}
-                                    <div class="small mt-2">{{ booking.purpose }}</div>
-                                    {% endif %}
-                                </div>
-                                <div class="text-end small text-muted">
-                                    <span class="badge bg-success mb-1">Booked</span><br>
-                                    {{ booking.user.name if booking.user else 'Unknown user' }}
-                                </div>
-                            </div>
-                        </div>
-                        {% endfor %}
-                    </div>
-                    {% else %}
-                    <div class="bg-light rounded text-center p-5 mb-4 border border-dashed">
-                        <i class="far fa-calendar-alt fa-4x text-muted mb-3 opacity-25"></i>
-                        <h5 class="text-muted">No bookings yet.</h5>
-                    </div>
-                    {% endif %}
-                    
-                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#bookingModal"><i class="fas fa-clock me-2"></i>Reserve Slot</button>
-                </div>
-            </div>
-        </div>
-    </div>
+{% set eq = equipment %}
+{{ ui.breadcrumb([('Equipment', url_for('equipment.index')), (eq.name, None)]) }}
+
+<div class="page-header">
+  <div class="min-w-0">
+    <h1 class="d-flex align-items-center gap-2 flex-wrap">{{ eq.name }}
+      {% if eq.is_active %}<span class="status-pill status-success">In service</span>{% else %}<span class="status-pill status-neutral">Out of service</span>{% endif %}
+    </h1>
+    <p class="page-subtitle">{{ [('S/N ' ~ eq.serial_num) if eq.serial_num, eq.location_name or 'No location']|select|join(' · ') }}</p>
+  </div>
+  <div class="page-actions">
+    {% if can_manage_equipment %}
+    <form method="POST" action="{{ url_for('equipment.delete', id=eq.id) }}" class="d-inline"
+          data-confirm-title="Delete {{ eq.name }}?" data-confirm="The instrument, its bookings and its maintenance log are permanently deleted."
+          data-confirm-match="{{ eq.name }}" data-confirm-ok="Delete equipment">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-danger"><i class="fas fa-trash"></i>Delete</button>
+    </form>
+    <a href="{{ url_for('equipment.edit', id=eq.id) }}" class="btn btn-outline-secondary"><i class="fas fa-pen"></i>Edit</a>
+    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#maintModal"><i class="fas fa-screwdriver-wrench"></i>Log maintenance</button>
+    {% endif %}
+    {% if can_book and eq.is_active %}<a href="#book" class="btn btn-primary"><i class="fas fa-calendar-plus"></i>Book</a>{% endif %}
+  </div>
 </div>
 
-<!-- Booking Modal -->
-<div class="modal fade" id="bookingModal" tabindex="-1">
-  <div class="modal-dialog">
-    <div class="modal-content border-0 shadow-lg">
-      <div class="modal-header bg-primary text-white">
-        <h5 class="modal-title">Book {{ equipment.name }}</h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-      </div>
-      <div class="modal-body">
-        <form action="{{ url_for('equipment.book', id=equipment.id) }}" method="POST">
-             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-             <div class="mb-3">
-                 <label class="form-label fw-bold">Date</label>
-                 <input type="date" class="form-control" name="date" required>
-             </div>
-             <div class="row">
-                 <div class="col-6 mb-3">
-                     <label class="form-label fw-bold">Start Time</label>
-                     <input type="time" class="form-control" name="start_time" required>
-                 </div>
-                 <div class="col-6 mb-3">
-                     <label class="form-label fw-bold">End Time</label>
-                     <input type="time" class="form-control" name="end_time" required>
-                 </div>
-             </div>
-             <div class="mb-3">
-                 <label class="form-label fw-bold">Purpose / Experiment</label>
-                 <textarea class="form-control" name="purpose" rows="2" required></textarea>
-             </div>
-             <div class="d-grid mt-4">
-                 <button type="submit" class="btn btn-primary btn-lg">Confirm Booking</button>
-             </div>
+{% if state == 'overdue' %}
+<div class="notice danger mb-4"><i class="fas fa-screwdriver-wrench"></i><div><strong>Service overdue</strong>It was due on {{ eq.next_maint.strftime('%d %b %Y') }} ({{ (today - eq.next_maint).days }} days ago). Results may not be reliable until it is serviced.</div></div>
+{% elif state == 'due' %}
+<div class="notice warning mb-4"><i class="fas fa-calendar-day"></i><div><strong>Service due soon</strong>Next service on {{ eq.next_maint.strftime('%d %b %Y') }}.</div></div>
+{% endif %}
+{% if not eq.is_active %}
+<div class="notice warning mb-4"><i class="fas fa-ban"></i><div><strong>Out of service</strong>It cannot be booked until it is put back in service.</div></div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-8 d-flex flex-column gap-4">
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-calendar-days"></i>Upcoming bookings <span class="text-muted fw-normal">· {{ bookings|length }}</span></h2></div>
+      {% if bookings %}
+      <ul class="list-group list-group-flush">
+        {% for b in bookings %}
+        {% set who = users.get(b.user_id) %}
+        {% set live = b.start_time.replace(tzinfo=None) <= now <= b.end_time.replace(tzinfo=None) %}
+        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div class="d-flex align-items-center gap-3 min-w-0">
+            <div class="text-center" style="min-width:3rem">
+              <div class="small text-muted text-uppercase">{{ b.start_time.strftime('%a') }}</div>
+              <div class="fw-bold fs-5 lh-1">{{ b.start_time.strftime('%d') }}</div>
+              <div class="small text-muted">{{ b.start_time.strftime('%b') }}</div>
+            </div>
+            <div class="min-w-0">
+              <div class="fw-semibold">{{ b.start_time.strftime('%H:%M') }}–{{ b.end_time.strftime('%H:%M' if b.end_time.date() == b.start_time.date() else '%d %b %H:%M') }}
+                {% if live %}<span class="status-pill status-info ms-1">In use now</span>{% endif %}</div>
+              <div class="small text-muted">{{ who.name if who else 'Unknown user' }}{% if b.user_id == current_user.id %} (you){% endif %}{% if b.purpose %} · {{ b.purpose }}{% endif %}</div>
+            </div>
+          </div>
+          {% if b.user_id == current_user.id or can_manage_equipment %}
+          <form method="POST" action="{{ url_for('equipment.cancel_booking', booking_id=b.id) }}"
+                data-confirm-title="Cancel this booking?" data-confirm="{{ 'The slot becomes free for others.' if b.user_id == current_user.id else (who.name if who else 'The user') ~ ' loses this slot.' }}" data-confirm-ok="Cancel booking">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Cancel</button>
+          </form>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      {{ ui.empty('Nothing booked', 'The instrument is free.' if eq.is_active else '', 'fa-calendar') }}
+      {% endif %}
+    </div>
+
+    {% if can_book and eq.is_active %}
+    <div class="card" id="book">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-calendar-plus"></i>Book a slot</h2><span class="small text-muted">Overlapping bookings are refused</span></div>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('equipment.book', id=eq.id) }}" class="row g-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="col-sm-4">
+            <label class="form-label required" for="bk-date">Date</label>
+            <input type="date" class="form-control" id="bk-date" name="date" min="{{ today.isoformat() }}" value="{{ today.isoformat() }}" required>
+          </div>
+          <div class="col-6 col-sm-4">
+            <label class="form-label required" for="bk-start">From</label>
+            <input type="time" class="form-control" id="bk-start" name="start_time" step="900" required>
+          </div>
+          <div class="col-6 col-sm-4">
+            <label class="form-label required" for="bk-end">To</label>
+            <input type="time" class="form-control" id="bk-end" name="end_time" step="900" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="bk-purpose">Purpose</label>
+            <input type="text" class="form-control" id="bk-purpose" name="purpose" maxlength="500" placeholder="Experiment, sample batch or project">
+          </div>
+          <div class="col-12 form-actions justify-content-start">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>Book</button>
+          </div>
         </form>
       </div>
     </div>
+    {% endif %}
+
+    <div class="card" id="maintenance">
+      <div class="card-header panel-head">
+        <h2 class="panel-title"><i class="fas fa-screwdriver-wrench"></i>Maintenance log <span class="text-muted fw-normal">· {{ maintenance|length }}</span></h2>
+        {% if maintenance %}<span class="small text-muted">{{ maint_cost|currency }} spent</span>{% endif %}
+      </div>
+      {% if maintenance %}
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>Date</th><th>By</th><th class="d-none d-md-table-cell">Notes</th><th class="num">Cost</th></tr></thead>
+          <tbody>
+            {% for m in maintenance %}
+            <tr>
+              <td class="text-nowrap">{{ m.date_performed.strftime('%d %b %Y') }}</td>
+              <td class="small">{{ m.performed_by or '—' }}</td>
+              <td class="d-none d-md-table-cell small">{{ m.notes or '' }}</td>
+              <td class="num">{% if m.cost %}{{ m.cost|currency }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      {% call ui.empty('No maintenance logged', 'Record services and calibrations to keep the schedule up to date.', 'fa-screwdriver-wrench') %}
+        {% if can_manage_equipment %}<button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#maintModal">Log maintenance</button>{% endif %}
+      {% endcall %}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4 d-flex flex-column gap-4">
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-circle-info"></i>Details</h2></div>
+      <div class="card-body">
+        <dl class="dl-grid" style="grid-template-columns:1fr">
+          <div><dt>Serial number</dt><dd>{{ eq.serial_num or '' }}{% if not eq.serial_num %}<span class="muted">Not set</span>{% endif %}</dd></div>
+          <div><dt>Location</dt><dd>{{ eq.location_name or '' }}{% if not eq.location_name %}<span class="muted">Not set</span>{% endif %}</dd></div>
+          <div><dt>Last serviced</dt><dd>{{ eq.last_maint.strftime('%d %b %Y') if eq.last_maint else '' }}{% if not eq.last_maint %}<span class="muted">No record</span>{% endif %}</dd></div>
+          <div><dt>Next service due</dt><dd class="{{ 'text-danger' if state == 'overdue' else ('text-warning-emphasis' if state == 'due') }}">{{ eq.next_maint.strftime('%d %b %Y') if eq.next_maint else '' }}{% if not eq.next_maint %}<span class="muted">Not scheduled</span>{% endif %}</dd></div>
+          <div><dt>Registered</dt><dd>{{ eq.created_at.strftime('%d %b %Y') if eq.created_at else '—' }}</dd></div>
+        </dl>
+      </div>
+    </div>
+
+    {% if past_bookings %}
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-clock-rotate-left"></i>Recent use</h2></div>
+      <ul class="list-group list-group-flush small">
+        {% for b in past_bookings %}
+        {% set who = users.get(b.user_id) %}
+        <li class="list-group-item"><span class="fw-semibold">{{ b.start_time.strftime('%d %b, %H:%M') }}–{{ b.end_time.strftime('%H:%M') }}</span><br><span class="text-muted">{{ who.name if who else 'Unknown' }}{% if b.purpose %} · {{ b.purpose }}{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
   </div>
 </div>
+
+{% if can_manage_equipment %}
+<div class="modal fade" id="maintModal" tabindex="-1" aria-labelledby="maintTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="POST" action="{{ url_for('equipment.log_maintenance', id=eq.id) }}" class="modal-content">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="maintTitle">Log maintenance</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-6">
+            <label class="form-label required" for="mt-date">Date performed</label>
+            <input type="date" class="form-control" id="mt-date" name="date_performed" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="mt-next">Next service due</label>
+            <input type="date" class="form-control" id="mt-next" name="next_maint" min="{{ today.isoformat() }}">
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="mt-by">Performed by</label>
+            <input type="text" class="form-control" id="mt-by" name="performed_by" placeholder="{{ current_user.name }}">
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="mt-cost">Cost</label>
+            <div class="input-group"><span class="input-group-text">{{ currency_symbol }}</span><input type="number" class="form-control" id="mt-cost" name="cost" min="0" step="0.01" placeholder="0.00"></div>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="mt-notes">What was done</label>
+            <textarea class="form-control" id="mt-notes" name="notes" rows="3" placeholder="Calibration, parts replaced, results…"></textarea>
+          </div>
+          {% if not eq.is_active %}
+          <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="mt-react" name="reactivate" checked><label class="form-check-label" for="mt-react">Put back in service</label></div></div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

@@ -1,4 +1,6 @@
 import os
+from datetime import timedelta
+
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -62,13 +64,14 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     PREFERRED_URL_SCHEME = "https"
-    
-    from datetime import timedelta
     PERMANENT_SESSION_LIFETIME = timedelta(hours=12)
+    # Templates rarely change in production; skip the per-render mtime check.
+    TEMPLATES_AUTO_RELOAD = os.getenv("FLASK_ENV") != "production"
 
     # Set UPLOAD_FOLDER to a mounted disk or object-storage adapter path in
     # production. The repository path remains convenient for local use.
     UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", os.path.join("app", "static", "uploads"))
+    PRIVATE_UPLOAD_FOLDER = os.getenv("PRIVATE_UPLOAD_FOLDER")
     MAX_CONTENT_LENGTH = _positive_int_env("MAX_CONTENT_LENGTH", 16 * 1024 * 1024)
 
     MAIL_SERVER = os.getenv("MAIL_SERVER")
@@ -78,6 +81,8 @@ class Config:
     MAIL_USERNAME = os.getenv("MAIL_USERNAME")
     MAIL_PASSWORD = os.getenv("MAIL_PASSWORD")
     MAIL_DEFAULT_SENDER = os.getenv("MAIL_DEFAULT_SENDER")
+    # Where in-app feedback is emailed; falls back to MAIL_DEFAULT_SENDER.
+    FEEDBACK_EMAIL = os.getenv("FEEDBACK_EMAIL")
 
     # Server-only Razorpay credentials.  Only RAZORPAY_KEY_ID is ever sent to
     # Checkout; the secret and webhook secret must remain on the server.

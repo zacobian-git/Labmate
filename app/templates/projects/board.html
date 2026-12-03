@@ -8,14 +8,14 @@
     display: flex;
     height: calc(100vh - 120px);
     margin: -1.5rem;
-    background-color: #f8fafc;
+    background-color: var(--lc-subtle);
 }
 
 /* Sidebar for Sub-Projects */
 .taskboard-sidebar {
     width: 280px;
-    background: #ffffff;
-    border-right: 1px solid #e2e8f0;
+    background: var(--lc-surface);
+    border-right: 1px solid var(--lc-border);
     display: flex;
     flex-direction: column;
     z-index: 10;
@@ -23,7 +23,7 @@
 
 .sidebar-header {
     padding: 1.25rem 1.5rem;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--lc-hairline);
 }
 
 .sidebar-content {
@@ -35,7 +35,7 @@
 .subproject-item {
     padding: 0.6rem 1rem;
     border-radius: 8px;
-    color: #475569;
+    color: var(--lc-body);
     font-weight: 500;
     text-decoration: none;
     display: flex;
@@ -44,12 +44,12 @@
     margin-bottom: 0.25rem;
 }
 .subproject-item:hover {
-    background-color: #f1f5f9;
-    color: #0f172a;
+    background-color: var(--lc-hairline);
+    color: var(--lc-ink);
 }
 .subproject-item.active {
-    background-color: #eff6ff;
-    color: #2563eb;
+    background-color: var(--lc-brand-soft);
+    color: var(--lc-brand);
     font-weight: 600;
 }
 .subproject-icon {
@@ -67,9 +67,9 @@
 }
 
 .taskboard-header {
-    background: #ffffff;
+    background: var(--lc-surface);
     padding: 1.25rem 2rem;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--lc-border);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -87,7 +87,7 @@
 
 /* Kanban Columns */
 .kanban-column {
-    background-color: #f1f5f9;
+    background-color: var(--lc-hairline);
     border-radius: 12px;
     min-width: 320px;
     max-width: 320px;
@@ -99,15 +99,15 @@
 .kanban-column-header {
     padding: 1.25rem;
     font-weight: 600;
-    color: #0f172a;
+    color: var(--lc-ink);
     display: flex;
     justify-content: space-between;
     align-items: center;
 }
 
 .col-badge {
-    background: #e2e8f0;
-    color: #475569;
+    background: var(--lc-border);
+    color: var(--lc-body);
     font-size: 0.8rem;
     padding: 0.2rem 0.6rem;
     border-radius: 12px;
@@ -123,13 +123,13 @@
     width: 6px;
 }
 .kanban-column-body::-webkit-scrollbar-thumb {
-    background-color: #cbd5e1;
+    background-color: var(--lc-border);
     border-radius: 10px;
 }
 
 /* Task Cards */
 .kanban-card {
-    background: #ffffff;
+    background: var(--lc-surface);
     border-radius: 10px;
     padding: 1.25rem;
     margin-bottom: 1rem;
@@ -145,19 +145,19 @@
 }
 .kanban-card:hover {
     box-shadow: 0 10px 15px -3px rgba(0,0,0,0.08), 0 4px 6px -2px rgba(0,0,0,0.04);
-    transform: translateY(-2px);
+    
 }
 
-.kanban-card.priority-low { border-top-color: #cbd5e1; }
-.kanban-card.priority-normal { border-top-color: #3b82f6; }
+.kanban-card.priority-low { border-top-color: var(--lc-border); }
+.kanban-card.priority-normal { border-top-color: var(--lc-brand); }
 .kanban-card.priority-high { border-top-color: #f59e0b; }
-.kanban-card.priority-urgent { border-top-color: #ef4444; }
+.kanban-card.priority-urgent { border-top-color: var(--lc-danger); }
 
 .kanban-card-title {
     font-weight: 600;
     font-size: 0.95rem;
     margin-bottom: 0.75rem;
-    color: #1e293b;
+    color: var(--lc-text);
     line-height: 1.4;
 }
 
@@ -166,10 +166,10 @@
     justify-content: space-between;
     align-items: center;
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--lc-muted);
     margin-top: 1rem;
     padding-top: 0.75rem;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid var(--lc-hairline);
 }
 
 .priority-badge {
@@ -179,15 +179,15 @@
     text-transform: uppercase;
     font-size: 0.7rem;
 }
-.bg-priority-low { background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; }
-.bg-priority-normal { background: #eff6ff; color: #3b82f6; border: 1px solid #bfdbfe; }
-.bg-priority-high { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; }
-.bg-priority-urgent { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+.bg-priority-low { background: var(--lc-subtle); color: var(--lc-muted); border: 1px solid var(--lc-border); }
+.bg-priority-normal { background: var(--lc-brand-soft); color: var(--lc-brand); border: 1px solid #c7d7fe; }
+.bg-priority-high { background: var(--lc-warning-soft); color: var(--lc-warning); border: 1px solid #fde68a; }
+.bg-priority-urgent { background: var(--lc-danger-soft); color: var(--lc-danger); border: 1px solid #fecaca; }
 
 /* Buttons */
 .add-card-btn {
     padding: 1rem 1.25rem;
-    color: #64748b;
+    color: var(--lc-muted);
     cursor: pointer;
     font-weight: 500;
     font-size: 0.9rem;
@@ -196,41 +196,37 @@
     border-bottom-right-radius: 12px;
 }
 .add-card-btn:hover {
-    background-color: #e2e8f0;
-    color: #0f172a;
+    background-color: var(--lc-border);
+    color: var(--lc-ink);
 }
 
 .add-column-btn {
     min-width: 320px;
     background-color: rgba(241, 245, 249, 0.5);
-    border: 2px dashed #cbd5e1;
+    border: 2px dashed var(--lc-border);
     border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
     height: 60px;
-    color: #64748b;
+    color: var(--lc-muted);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s;
 }
 .add-column-btn:hover {
-    background-color: #f1f5f9;
-    border-color: #94a3b8;
-    color: #0f172a;
+    background-color: var(--lc-hairline);
+    border-color: var(--lc-faint);
+    color: var(--lc-ink);
 }
 
 .ghost-card {
     opacity: 0.3;
-    background-color: #e2e8f0;
-    border: 2px dashed #94a3b8;
+    background-color: var(--lc-border);
+    border: 2px dashed var(--lc-faint);
 }
 
-.brand-gradient {
-    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-}
+.brand-gradient { color: var(--lc-ink); }
 
 /* ── Mobile Taskboard Responsive Optimization ────────────────────────────── */
 @media (max-width: 991.98px) {
@@ -243,7 +239,7 @@
     .taskboard-sidebar {
         width: 100%;
         border-right: none;
-        border-bottom: 1px solid #e2e8f0;
+        border-bottom: 1px solid var(--lc-border);
     }
     .sidebar-header {
         padding: 0.85rem 1.25rem;
@@ -322,7 +318,7 @@
             <div class="subprojects-list">
                 {% set visible_subs = [] %}
                 {% for sub in project.sub_projects %}
-                    {% if current_user.role in ['admin', 'super_admin', 'lab_manager'] or current_user.id in sub.assignees|map(attribute='id')|list %}
+                    {% if current_user.role in ['admin', 'super_admin'] or current_user.id in sub.assignees|map(attribute='id')|list %}
                         {% if visible_subs.append(sub) %}{% endif %}
                         <a href="{{ url_for('tasks.board_view', project_id=sub.id) }}" class="subproject-item">
                             <i class="fas fa-folder subproject-icon"></i>
@@ -340,17 +336,20 @@
     <!-- Main Board -->
     <div class="taskboard-main">
         <div class="taskboard-header">
-            <div>
-                <h3 class="fw-bold mb-1 brand-gradient">{{ project.name }}</h3>
-                <p class="text-muted mb-0 small"><i class="fas fa-columns me-1"></i> Taskboard</p>
+            <div class="min-w-0">
+                <nav aria-label="breadcrumb"><ol class="breadcrumb small mb-1"><li class="breadcrumb-item"><a href="{{ url_for('projects.list_projects') }}">Projects</a></li>{% if project.parent %}<li class="breadcrumb-item"><a href="{{ url_for('tasks.board_view', project_id=project.parent.id) }}">{{ project.parent.name }}</a></li>{% endif %}<li class="breadcrumb-item active" aria-current="page">{{ project.name }}</li></ol></nav>
+                <h1 class="h4 mb-0">{{ project.name }}</h1>
             </div>
-            <div>
-                <button class="btn btn-primary rounded-pill px-3 shadow-sm border me-2" onclick='openEditProjectModal("{{ project.id }}", {{ project.name|tojson }}, {{ (project.description or "")|tojson }}, {{ project.assignees|map(attribute="id")|map("string")|list|tojson }})'>
-                    <i class="fas fa-edit me-1"></i> Edit Project
+            <div class="d-flex flex-wrap gap-2">
+                <div class="btn-group" role="group" aria-label="View">
+                    <a href="{{ url_for('tasks.board_view', project_id=project.id) }}" class="btn btn-sm btn-outline-secondary active" aria-current="page"><i class="fas fa-table-columns"></i>Board</a>
+                    <a href="{{ url_for('tasks.list_view', project_id=project.id) }}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-list"></i>List</a>
+                </div>
+                {% if current_user.role in ['admin', 'super_admin'] or project.assignees|selectattr('id', 'equalto', current_user.id)|list %}
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick='openEditProjectModal({{ (project.id|string)|tojson }}, {{ project.name|tojson }}, {{ (project.description or "")|tojson }}, {{ project.assignees|map(attribute="id")|map("string")|list|tojson }})'>
+                    <i class="fas fa-pen"></i>Edit project
                 </button>
-                <a href="{{ url_for('projects.list_projects') }}" class="btn btn-light rounded-pill px-3 shadow-sm border">
-                    <i class="fas fa-arrow-left me-1"></i> All Projects
-                </a>
+                {% endif %}
             </div>
         </div>
 
@@ -369,7 +368,7 @@
 <!-- New Column Modal -->
 <div class="modal fade" id="newColumnModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-sm modal-dialog-centered">
-    <div class="modal-content border-0 shadow-lg rounded-4">
+    <div class="modal-content">
       <div class="modal-header border-bottom-0">
         <h5 class="modal-title fw-bold">New Column</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -387,7 +386,7 @@
 <!-- New Task Modal -->
 <div class="modal fade" id="newTaskModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow-lg rounded-4">
+    <div class="modal-content">
       <div class="modal-header border-bottom-0 pb-0">
         <h5 class="modal-title fw-bold">New Task</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -419,7 +418,7 @@
 <!-- Create Sub-Project Modal -->
 <div class="modal fade" id="createSubProjectModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow-lg rounded-4">
+    <div class="modal-content">
       <div class="modal-header border-bottom-0 pb-0">
         <h5 class="modal-title fw-bold">Create Sub-Project</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -715,7 +714,7 @@ async function createColumn() {
 }
 
 async function deleteColumn(colId) {
-    if(!confirm("Are you sure you want to delete this column and all its tasks?")) return;
+    if (!await window.confirmAction({ title: 'Delete this column?', message: 'The column and every task in it are permanently deleted.', ok: 'Delete column' })) return;
     
     try {
         const res = await fetch(`/projects/${projectId}/tasks/api/columns/${colId}`, {
@@ -723,7 +722,11 @@ async function deleteColumn(colId) {
             headers: { 'X-CSRFToken': getCookie('csrftoken') }
         });
         
-        if (!res.ok) throw new Error('Delete failed');
+        if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            window.showAppNotice(data.error || data.message || 'Failed to delete column', 'Access denied');
+            return;
+        }
         loadBoard();
     } catch(err) {
         console.error(err);
@@ -783,7 +786,7 @@ document.getElementById('editTaskForm')?.addEventListener('submit', async functi
 
 async function deleteTask() {
     const taskId = document.getElementById('editTaskId').value;
-    if(!confirm('Are you sure you want to delete this task?')) return;
+    if (!await window.confirmAction({ title: 'Delete this task?', message: 'The task and its subtasks are permanently deleted.', ok: 'Delete task' })) return;
     
     try {
         const res = await fetch(`/projects/${projectId}/tasks/api/tasks/${taskId}`, {
@@ -792,7 +795,10 @@ async function deleteTask() {
         if(res.ok) {
             bootstrap.Modal.getInstance(document.getElementById('taskDetailModal')).hide();
             loadBoard();
-        } else alert('Failed to delete task');
+        } else {
+            const data = await res.json().catch(() => ({}));
+            window.showAppNotice(data.error || data.message || 'Failed to delete task', 'Access denied');
+        }
     } catch(err) { console.error(err); }
 }
 

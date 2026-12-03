@@ -1,13 +1,14 @@
 """Blueprint for Projects management."""
 from flask import Blueprint, render_template, request, jsonify, g, redirect, url_for
 from app.auth import login_required, current_user
+from app.decorators import ACCESS_DENIED_MESSAGE
 from app.extensions import db
 from app.models import Project, Profile
 
 projects_bp = Blueprint('projects', __name__, url_prefix='/projects')
 
-# Roles that bypass the assignee filter and can see ALL projects
-_ADMIN_ROLES = {'super_admin', 'admin', 'lab_manager'}
+# Admins bypass the assignee filter and can see ALL projects.
+_ADMIN_ROLES = {'super_admin', 'admin'}
 
 @projects_bp.before_request
 @login_required
@@ -15,23 +16,74 @@ def require_org():
     if not g.get('org'):
         return redirect(url_for('main.index'))
 
+def _is_admin():
+    return current_user.role in _ADMIN_ROLES
+
+
+def _can_edit(project):
+    """Admins edit any project; members edit projects they are assigned to."""
+    return _is_admin() or any(a.id == current_user.id for a in project.assignees)
+
+
+def _wants_json():
+    return request.is_json or request.headers.get('X-Requested-With') == 'XMLHttpRequest' \
+        or 'application/json' in (request.headers.get('Accept') or '')
+
+
+def _org_members(ids):
+    """Profiles among `ids` that belong to this organisation."""
+    import uuid
+    from app.models import Membership
+    wanted = set()
+    for uid in ids or []:
+        try:
+            wanted.add(uuid.UUID(str(uid)))
+        except (ValueError, TypeError):
+            continue
+    if not wanted:
+        return []
+    return (Profile.query.join(Membership, Membership.user_id == Profile.id)
+            .filter(Membership.organization_id == g.org.id, Profile.id.in_(wanted)).all())
+
+
 @projects_bp.route('/')
 def list_projects():
-    """List all projects for the organization.
+    """Top-level projects. Admins see every project; members see the ones they are assigned to."""
+    from decimal import Decimal
+    from sqlalchemy import func
+    from app.models import Membership, NewItemRequest, PurchaseRecord, Task, TaskColumn
 
-    Admins / lab_managers see every project.
-    Everyone else only sees projects they are assigned to.
-    """
-    base_query = Project.for_org(g.org.id).filter(Project.parent_id == None)
-
-    if current_user.role not in _ADMIN_ROLES:
-        # Filter to only projects the current user is assigned to
-        base_query = base_query.filter(
-            Project.assignees.any(Profile.id == current_user.id)
-        )
-
+    base_query = Project.for_org(g.org.id).filter(Project.parent_id == None)  # noqa: E711
+    if not _is_admin():
+        base_query = base_query.filter(Project.assignees.any(Profile.id == current_user.id))
     projects = base_query.order_by(Project.name).all()
-    from app.models import Membership
+
+    ids = [p.id for p in projects]
+    stats = {pid: {'tasks': 0, 'done': 0, 'overdue': 0, 'requests': 0, 'spend': Decimal('0')} for pid in ids}
+    if ids:
+        from datetime import datetime
+        now = datetime.utcnow()
+        rows = (db.session.query(Task.project_id, TaskColumn.name, Task.due_date)
+                .join(TaskColumn, TaskColumn.id == Task.column_id)
+                .filter(Task.project_id.in_(ids), Task.parent_task_id == None).all())  # noqa: E711
+        for pid, col, due in rows:
+            st = stats[pid]
+            st['tasks'] += 1
+            done = (col or '').strip().lower() in ('done', 'complete', 'completed')
+            st['done'] += done
+            if due and not done and due.replace(tzinfo=None) < now:
+                st['overdue'] += 1
+        for pid, n in (db.session.query(NewItemRequest.project_id, func.count(NewItemRequest.id))
+                       .filter(NewItemRequest.project_id.in_(ids),
+                               NewItemRequest.status.in_(('new', 'approved', 'ordered')))
+                       .group_by(NewItemRequest.project_id)):
+            stats[pid]['requests'] = n
+        total_col = func.coalesce(PurchaseRecord.total, PurchaseRecord.total_amount, 0)
+        for pid, total in (db.session.query(PurchaseRecord.project_id, func.sum(total_col))
+                           .filter(PurchaseRecord.project_id.in_(ids), PurchaseRecord.status != 'cancelled')
+                           .group_by(PurchaseRecord.project_id)):
+            stats[pid]['spend'] = Decimal(str(total or 0))
+
     memberships = Membership.query.filter_by(organization_id=g.org.id).all()
     users = []
     for m in memberships:
@@ -39,7 +91,9 @@ def list_projects():
             m.profile.role = m.role
             users.append(m.profile)
     users.sort(key=lambda u: (u.full_name or u.email or '').lower())
-    return render_template('projects/list_projects.html', projects=projects, users=users)
+    return render_template('projects/list_projects.html', projects=projects, users=users,
+                           stats=stats, is_admin=_is_admin())
+
 
 @projects_bp.route('/create', methods=['POST'])
 def create_project():
@@ -66,7 +120,18 @@ def create_project():
             return redirect(url_for('tasks.board_view', project_id=parent_id))
         return redirect(url_for('projects.list_projects'))
 
-    name = name.strip()
+    name = name.strip()[:200]
+    parent = None
+    if parent_id:
+        try:
+            parent = Project.for_org(g.org.id).filter_by(id=parent_id).first()
+        except Exception:
+            parent = None
+        if parent is None or not _can_edit(parent):
+            if _wants_json():
+                return jsonify({'error': ACCESS_DENIED_MESSAGE}), 403
+            return redirect(url_for('projects.list_projects'))
+        parent_id = parent.id
     new_project = Project(
         organization_id=g.org.id,
         name=name,
@@ -87,26 +152,14 @@ def create_project():
             position=i
         ))
 
-    # Assign members to the project
-    if assignee_ids:
-        for uid in assignee_ids:
-            try:
-                import uuid
-                u_uuid = uuid.UUID(str(uid)) if not isinstance(uid, uuid.UUID) else uid
-            except (ValueError, TypeError):
-                continue
-            profile = db.session.get(Profile, u_uuid)
-            if profile:
-                mem = Membership.query.filter_by(user_id=profile.id, organization_id=g.org.id).first()
-                if mem or profile.org_id == g.org.id:
-                    new_project.assignees.append(profile)
-    elif parent_id:
-        # If sub-project and no specific assignees provided, inherit parent's assignees
-        parent = db.session.get(Project, parent_id)
-        if parent and parent.assignees:
-            for member in parent.assignees:
-                new_project.assignees.append(member)
-        
+    # Assign members (only people in this organisation).
+    members = _org_members(assignee_ids)
+    if not members and parent is not None:
+        members = list(parent.assignees)            # sub-projects inherit the team
+    if not _is_admin() and all(m.id != current_user.id for m in members):
+        members.append(db.session.get(Profile, current_user.id))   # or the creator would lose sight of it
+    new_project.assignees = members
+
     db.session.commit()
     
     # Check if request is AJAX
@@ -123,44 +176,33 @@ def create_project():
 @projects_bp.route('/<uuid:project_id>', methods=['PUT', 'POST', 'PATCH'])
 def update_project(project_id):
     from app.models import Membership
-    project = Project.query.get_or_404(project_id)
-    if project.organization_id != g.org.id:
-        from flask import abort
-        abort(403)
-        
+    project = Project.for_org(g.org.id).filter_by(id=project_id).first_or_404()
+    if not _can_edit(project):
+        return jsonify({'error': ACCESS_DENIED_MESSAGE}), 403
+
     data = request.get_json(silent=True) or request.form or {}
-    if 'name' in data and data['name']:
-        project.name = data['name'].strip()
+    if 'name' in data:
+        name = (data['name'] or '').strip()
+        if not name:
+            return jsonify({'error': 'Name is required'}), 400
+        project.name = name[:200]
     if 'description' in data:
         project.description = data['description'].strip() if data['description'] else None
         
     if 'assignee_ids' in data:
-        project.assignees = []
-        assignee_ids = data['assignee_ids']
-        if isinstance(assignee_ids, str):
-            assignee_ids = [assignee_ids]
-        for uid in assignee_ids:
-            try:
-                import uuid
-                u_uuid = uuid.UUID(str(uid)) if not isinstance(uid, uuid.UUID) else uid
-            except (ValueError, TypeError):
-                continue
-            profile = db.session.get(Profile, u_uuid)
-            if profile:
-                mem = Membership.query.filter_by(user_id=profile.id, organization_id=g.org.id).first()
-                if mem or profile.org_id == g.org.id:
-                    project.assignees.append(profile)
-                
+        ids = data.getlist('assignee_ids') if hasattr(data, 'getlist') else data['assignee_ids']
+        if isinstance(ids, str):
+            ids = [ids]
+        project.assignees = _org_members(ids)
+
     db.session.commit()
     return jsonify({'success': True, 'message': 'Project updated successfully'})
 
 @projects_bp.route('/<uuid:project_id>', methods=['DELETE'])
 def delete_project(project_id):
-    project = Project.query.get_or_404(project_id)
-    if project.organization_id != g.org.id:
-        from flask import abort
-        abort(403)
-        
+    project = Project.for_org(g.org.id).filter_by(id=project_id).first_or_404()
+    if not _is_admin():
+        return jsonify({'error': 'Only administrators can delete projects.'}), 403
     db.session.delete(project)
     db.session.commit()
     return jsonify({'success': True, 'message': 'Project deleted'})

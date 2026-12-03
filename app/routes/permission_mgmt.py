@@ -22,7 +22,7 @@ from __future__ import annotations
 from flask import (Blueprint, current_app, g, jsonify, render_template,
                    request)
 from app.auth import current_user, login_required
-from app.decorators import admin_required
+from app.decorators import roles_required
 from app.extensions import db
 from app.rbac import (
     ACTION_TYPES, ASSIGNABLE_ROLES, PERMISSION_GROUPS, PERMISSION_LABELS,
@@ -39,11 +39,9 @@ perm_mgmt_bp = Blueprint('perm_mgmt', __name__, url_prefix='/admin')
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
 def _ensure_db_seeded() -> None:
-    """Seed DB from static config if the table is empty."""
-    from app.models import RolePermission
-    if RolePermission.query.count() == 0:
-        seed_permissions_to_db(granted_by_id=current_user.id
-                               if current_user.is_authenticated else None)
+    """Seed any missing built-in role defaults from static config."""
+    seed_permissions_to_db(granted_by_id=current_user.id
+                           if current_user.is_authenticated else None)
 
 
 def _load_all_role_permissions() -> dict[str, set[str]]:
@@ -63,7 +61,7 @@ def _load_all_role_permissions() -> dict[str, set[str]]:
 
 @perm_mgmt_bp.route('/permissions')
 @login_required
-@admin_required
+@roles_required("super_admin")
 def permission_matrix():
     """Render the enhanced interactive permission management matrix page."""
     _ensure_db_seeded()
@@ -105,7 +103,7 @@ def permission_matrix():
 
 @perm_mgmt_bp.route('/api/permissions', methods=['GET'])
 @login_required
-@admin_required
+@roles_required("super_admin")
 def get_permissions_api():
     """Return all role permissions, metadata, and presets as structured JSON."""
     _ensure_db_seeded()
@@ -138,7 +136,7 @@ def get_permissions_api():
 
 @perm_mgmt_bp.route('/api/permissions/bulk-update', methods=['POST'])
 @login_required
-@admin_required
+@roles_required("super_admin")
 def bulk_update_permissions():
     """
     Atomically update multiple roles in a single batch request.
@@ -146,8 +144,7 @@ def bulk_update_permissions():
     Request JSON format:
         {
           "changes": {
-            "staff": ["inventory:view", "inventory:create", ...],
-            "purchase_manager": ["purchase_order:view", ...]
+            "user": ["inventory:view", "inventory:create", ...]
           }
         }
     """
@@ -185,7 +182,7 @@ def bulk_update_permissions():
 
 @perm_mgmt_bp.route('/api/permissions/role/<string:role>', methods=['POST'])
 @login_required
-@admin_required
+@roles_required("super_admin")
 def update_role_permissions(role: str):
     """
     Replace the complete permission set for a single role.
@@ -227,7 +224,7 @@ def update_role_permissions(role: str):
 
 @perm_mgmt_bp.route('/api/permissions/preset/<string:role>/<string:preset>', methods=['POST'])
 @login_required
-@admin_required
+@roles_required("super_admin")
 def apply_preset(role: str, preset: str):
     """Apply a pre-configured template preset directly to a role."""
     try:
@@ -259,7 +256,7 @@ def apply_preset(role: str, preset: str):
 
 @perm_mgmt_bp.route('/api/permissions/copy', methods=['POST'])
 @login_required
-@admin_required
+@roles_required("super_admin")
 def copy_permissions():
     """Copy all permissions from source role to target role."""
     body = request.get_json(silent=True) or {}
@@ -298,7 +295,7 @@ def copy_permissions():
 
 @perm_mgmt_bp.route('/api/permissions/reset/<string:role>', methods=['POST'])
 @login_required
-@admin_required
+@roles_required("super_admin")
 def reset_role_permissions(role: str):
     """Reset a single role's permissions to compiled factory defaults."""
     try:
@@ -329,7 +326,7 @@ def reset_role_permissions(role: str):
 
 @perm_mgmt_bp.route('/api/permissions/reset-all', methods=['POST'])
 @login_required
-@admin_required
+@roles_required("super_admin")
 def reset_all_permissions():
     """Reset all assignable roles to compiled factory defaults in one atomic operation."""
     try:
@@ -356,7 +353,7 @@ def reset_all_permissions():
 
 @perm_mgmt_bp.route('/api/permissions/stats', methods=['GET'])
 @login_required
-@admin_required
+@roles_required("super_admin")
 def permission_stats():
     """High-speed aggregated JSON stats used to refresh metrics."""
     stats = get_role_permission_stats()

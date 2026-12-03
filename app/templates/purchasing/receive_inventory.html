@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Add Received Items to Inventory — LABCORE{% endblock %}
+
+{% block content %}
+{% import "_ui.html" as ui %}
+{{ ui.breadcrumb([('Purchase orders', url_for('purchasing.purchase_orders')), (po.po_number, url_for('purchasing.view_purchase_order', po_id=po.id)), ('Add to inventory', None)]) }}
+<div class="page-header">
+  <div>
+    <h1>Add received items to inventory</h1>
+    <p class="page-subtitle">Check each item against the delivery. Received quantities are added to stock and recorded in the item history.</p>
+  </div>
+</div>
+<div>
+  <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for entry in entries %}
+    {% set form = entry.form %}
+    <section class="card form-section">
+      <div class="card-header">
+        <h2 class="panel-title"><span class="tag brand">{{ loop.index }}</span>{{ form.name.data or 'New inventory item' }}</h2>
+        {% if entry.inventory_item %}
+        <p><span class="tag ok">In inventory</span> {{ entry.current_quantity|qty }} in stock now; the received quantity is added.</p>
+        {% else %}
+        <p><span class="tag">New item</span> A new inventory item is created.</p>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        {{ form.hidden_tag() }}
+        <div class="row g-3">
+          <div class="col-md-6">
+            {{ form.name.label(class="form-label") }}
+            {{ form.name(class="form-control", required=true) }}
+            {% for error in form.name.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.catalog_number.label(class="form-label") }}
+            {{ form.catalog_number(class="form-control") }}
+          </div>
+          <div class="col-md-6">
+            {{ form.category_id.label(class="form-label") }}
+            {{ form.category_id(class="form-select", required=true) }}
+            {% for error in form.category_id.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            {{ form.supplier_id.label(class="form-label") }}
+            {{ form.supplier_id(class="form-select", required=true) }}
+            {% for error in form.supplier_id.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="{{ form.quantity.id }}">Received quantity to add</label>
+            {{ form.quantity(class="form-control", min="0.001", step="any", required=true) }}
+            {% for error in form.quantity.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-md-4">
+            {{ form.unit_price.label(class="form-label") }}
+            {{ form.unit_price(class="form-control", min="0", step="0.01") }}
+            {% for error in form.unit_price.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-md-4">
+            {{ form.min_stock_level.label(class="form-label") }}
+            {{ form.min_stock_level(class="form-control", min="0", step="any") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.pack_size.label(class="form-label") }}
+            {{ form.pack_size(class="form-control") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.location_id.label(class="form-label") }}
+            {{ form.location_id(class="form-select") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.expiry_date.label(class="form-label") }}
+            {{ form.expiry_date(class="form-control", type="date") }}
+          </div>
+          <div class="col-md-6">
+            {{ form.company.label(class="form-label") }}
+            {{ form.company(class="form-control") }}
+          </div>
+          <div class="col-md-6">
+            {{ form.barcode.label(class="form-label") }}
+            {{ form.barcode(class="form-control") }}
+          </div>
+          <div class="col-md-4">
+            <div class="form-check mt-4">
+              {{ form.is_chemical(class="form-check-input") }}
+              {{ form.is_chemical.label(class="form-check-label") }}
+            </div>
+          </div>
+          <div class="col-md-4">
+            {{ form.hazard_flags.label(class="form-label") }}
+            {{ form.hazard_flags(class="form-select") }}
+          </div>
+          <div class="col-md-4">
+            {{ form.storage_reqs.label(class="form-label") }}
+            {{ form.storage_reqs(class="form-select") }}
+          </div>
+        </div>
+      </div>
+    </section>
+    {% endfor %}
+
+    <div class="sticky-actions form-actions">
+      <a href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}"
+         class="btn btn-outline-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary">
+        <i class="fas fa-boxes-stacked"></i>Add items and mark received
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

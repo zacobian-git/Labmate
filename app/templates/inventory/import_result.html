@@ -1,38 +1,69 @@
 {% extends "base.html" %}
-{% block title %}Import Result - LABCORE{% endblock %}
+{% block title %}Import result — LABCORE{% endblock %}
+
 {% block content %}
-<div class="container mt-4">
-    <h2>Import Inventory Result</h2>
-    {% if error %}
-        <div class="alert alert-danger">{{ error }}</div>
-        <a href="{{ url_for('inventory.import_inventory') }}" class="btn btn-secondary mt-2">Back to Import</a>
-    {% else %}
-        <div class="alert alert-success">
-            <strong>Import Summary:</strong><br>
-            Added: <strong>{{ added }}</strong><br>
-            Skipped: <strong>{{ skipped }}</strong><br>
-            Overwritten: <strong>{{ overwritten }}</strong>
-        </div>
-        <h5 class="mt-4">Details</h5>
-        <table class="table table-bordered table-sm">
-            <thead>
-                <tr>
-                    <th>Row</th>
-                    <th>Action</th>
-                    <th>Reason</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for d in details %}
-                <tr>
-                    <td>{{ d.row }}</td>
-                    <td>{{ d.action }}</td>
-                    <td>{{ d.reason if d.reason else '' }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        <a href="{{ url_for('inventory.inventory') }}" class="btn btn-primary mt-2">Back to Inventory</a>
-    {% endif %}
+<nav aria-label="breadcrumb" class="mb-2">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('inventory.import_inventory') }}">Import</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Result</li>
+  </ol>
+</nav>
+<div class="page-header">
+  <div>
+    <h1>Import {{ 'failed' if error else 'complete' }}</h1>
+    {% if not error %}<p class="page-subtitle">{{ added + overwritten + skipped }} row{{ 's' if (added + overwritten + skipped) != 1 }} processed.</p>{% endif %}
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('inventory.import_inventory') }}" class="btn btn-outline-secondary"><i class="fas fa-file-import"></i>Import another file</a>
+    <a href="{{ url_for('inventory.inventory') }}" class="btn btn-primary"><i class="fas fa-boxes-stacked"></i>Go to inventory</a>
+  </div>
 </div>
+
+{% if error %}
+<div class="notice danger"><i class="fas fa-circle-exclamation"></i><div><strong>The file could not be imported.</strong>{{ error }}</div></div>
+{% else %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-4"><div class="metric tone-success"><div class="metric-label"><i class="fas fa-plus"></i>Added</div><div class="metric-value">{{ added }}</div></div></div>
+  <div class="col-sm-4"><div class="metric tone-info"><div class="metric-label"><i class="fas fa-rotate"></i>Updated</div><div class="metric-value">{{ overwritten }}</div></div></div>
+  <div class="col-sm-4"><div class="metric {{ 'tone-warning' if skipped }}"><div class="metric-label"><i class="fas fa-forward"></i>Skipped</div><div class="metric-value">{{ skipped }}</div></div></div>
+</div>
+
+{% if details %}
+{% set skipped_rows = details|selectattr('action', 'equalto', 'Skipped')|list %}
+<div class="card">
+  <div class="card-header panel-head">
+    <h2 class="panel-title"><i class="fas fa-list-check"></i>Row by row</h2>
+    {% if skipped_rows %}<div class="form-check form-switch m-0 small"><input class="form-check-input" type="checkbox" role="switch" id="onlySkipped"><label class="form-check-label" for="onlySkipped">Show skipped rows only</label></div>{% endif %}
+  </div>
+  <div class="table-responsive" style="max-height:60vh">
+    <table class="table table-sm table-hover align-middle mb-0" id="resultTable">
+      <thead class="sticky-top"><tr><th class="num" style="width:80px">Row</th><th>Item</th><th>Result</th><th>Note</th></tr></thead>
+      <tbody>
+        {% for d in details %}
+        <tr data-action="{{ d.action }}">
+          <td class="num text-muted">{{ d.row }}</td>
+          <td>{{ d.name or '—' }}</td>
+          <td><span class="status-pill {{ {'Added': 'status-success', 'Overwritten': 'status-info'}.get(d.action, 'status-warning') }}">{{ 'Updated' if d.action == 'Overwritten' else d.action }}</span></td>
+          <td class="small text-muted">{{ d.reason or '' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var t = document.getElementById('onlySkipped');
+  if (!t) return;
+  t.addEventListener('change', function () {
+    document.querySelectorAll('#resultTable tbody tr').forEach(function (r) { r.hidden = t.checked && r.dataset.action !== 'Skipped'; });
+  });
+})();
+</script>
 {% endblock %}

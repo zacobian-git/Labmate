@@ -7,6 +7,7 @@ Fixes applied:
   3. Restructured tabular data and signature lines for standard commercial PO format.
 """
 import json
+import contextvars
 import os
 import re
 from datetime import datetime
@@ -53,9 +54,12 @@ def _logo_candidates(logo_path):
     ]
 
 
+_CURRENCY = contextvars.ContextVar('pdf_currency', default='Rs. ')
+
+
 def _fmt(amount):
-    """Format a number as Indian currency string — no Unicode rupee symbol."""
-    return f'Rs. {amount:,.2f}'
+    """Format a number in the organisation's currency (Latin-1 text, the PDF fonts lack ₹/€)."""
+    return f'{_CURRENCY.get()}{amount:,.2f}'
 
 
 # ── Canvas header / footer drawn on every page ────────────────────────────────
@@ -107,8 +111,10 @@ def _draw_page(canvas, doc, po, settings, logo_path):
             canvas.drawString(text_x, y_pos, part[:70])
             y_pos -= 4 * mm
 
-    if phone:
-        canvas.drawString(text_x, y_pos, f"Phone: {phone[:30]}")
+    email = _g(settings, 'contact_email', '')
+    contact = ' · '.join(x for x in (f"Phone: {phone[:30]}" if phone else '', email[:50]) if x)
+    if contact:
+        canvas.drawString(text_x, y_pos, contact)
         y_pos -= 4 * mm
     if gst:
         canvas.drawString(text_x, y_pos, f"GSTIN: {gst[:30]}")
@@ -209,6 +215,8 @@ def _addr_block(title, name, address, gst, phone, email, st, col_w):
 
 # ── Main entry point ──────────────────────────────────────────────────────────
 def generate_enhanced_po_pdf(po, settings, return_data=False):
+    from app.services.org_settings import pdf_currency
+    _CURRENCY.set(pdf_currency(settings) if settings is not None else 'Rs. ')
     buffer   = BytesIO()
     margin   = 15 * mm
     usable_w = W - 2 * margin          # 180 mm on A4

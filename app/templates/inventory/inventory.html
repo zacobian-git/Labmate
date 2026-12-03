@@ -1,396 +1,149 @@
 {% extends "base.html" %}
 {% block title %}Inventory — LABCORE{% endblock %}
 
-{% block extra_css %}
-<style>
-/* ── Page background ─────────────────────────────────────────────────────── */
-/* body background set globally in style.css */
-
-/* ── Page header band ────────────────────────────────────────────────────── */
-.inv-header {
-  background: linear-gradient(120deg, #0d47a1 0%, #1976d2 55%, #0288d1 100%);
-  border-radius: 18px;
-  padding: 1.6rem 2rem;
-  margin-bottom: 1.6rem;
-  position: relative;
-  overflow: hidden;
-}
-.inv-header::after {
-  content:''; position:absolute;
-  width:280px; height:280px; border-radius:50%;
-  background:rgba(255,255,255,.06);
-  right:-60px; top:-80px; pointer-events:none;
-}
-.inv-header h1 { font-size:1.55rem; font-weight:800; color:#fff; margin:0; letter-spacing:-.3px; }
-.inv-header p  { color:rgba(255,255,255,.7); margin:.25rem 0 0; font-size:.88rem; }
-
-/* ── Action buttons ──────────────────────────────────────────────────────── */
-.btn-inv-primary {
-  background:#fff; color:#1565c0; border:none;
-  border-radius:50px; font-size:.82rem; font-weight:700;
-  padding:.45rem 1.1rem; display:inline-flex; align-items:center; gap:.4rem;
-  transition:all .18s; box-shadow:0 2px 8px rgba(0,0,0,.12);
-}
-.btn-inv-primary:hover { background:#e3f2fd; color:#0d47a1; transform:translateY(-1px); }
-.btn-inv-ghost {
-  background:rgba(255,255,255,.15); color:#fff;
-  border:1.5px solid rgba(255,255,255,.35);
-  border-radius:50px; font-size:.82rem; font-weight:600;
-  padding:.4rem 1rem; display:inline-flex; align-items:center; gap:.4rem;
-  transition:all .18s; backdrop-filter:blur(4px);
-}
-.btn-inv-ghost:hover { background:rgba(255,255,255,.25); color:#fff; }
-
-/* ── Stat pills ──────────────────────────────────────────────────────────── */
-.stat-pills { display:flex; flex-wrap:wrap; gap:.6rem; margin-bottom:1.4rem; }
-.stat-pill {
-  display:inline-flex; align-items:center; gap:.5rem;
-  padding:.5rem 1.1rem; border-radius:50px;
-  font-size:.8rem; font-weight:700; cursor:pointer;
-  transition:all .18s; border:2px solid transparent;
-  user-select:none;
-}
-.stat-pill:hover { transform:translateY(-2px); box-shadow:0 4px 14px rgba(0,0,0,.12); }
-.stat-pill.active { box-shadow:0 4px 14px rgba(0,0,0,.18); }
-.sp-all    { background:#e8f0fe; color:#1565c0; border-color:#bbdefb; }
-.sp-all.active    { background:#1565c0; color:#fff; border-color:#1565c0; }
-.sp-low    { background:#fff3e0; color:#e65100; border-color:#ffcc80; }
-.sp-low.active    { background:#e65100; color:#fff; border-color:#e65100; }
-.sp-out    { background:#fce4ec; color:#c62828; border-color:#f48fb1; }
-.sp-out.active    { background:#c62828; color:#fff; border-color:#c62828; }
-.sp-expiry { background:#f3e5f5; color:#6a1b9a; border-color:#ce93d8; }
-.sp-expiry.active { background:#6a1b9a; color:#fff; border-color:#6a1b9a; }
-.sp-count {
-  background:rgba(0,0,0,.1); border-radius:50px;
-  padding:.05rem .45rem; font-size:.72rem;
-}
-
-/* ── Filter bar ──────────────────────────────────────────────────────────── */
-.filter-bar {
-  background:#fff; border-radius:14px;
-  padding:1rem 1.2rem; margin-bottom:1.2rem;
-  box-shadow:0 2px 10px rgba(0,0,0,.06);
-  display:flex; flex-wrap:wrap; gap:.75rem; align-items:center;
-}
-.filter-bar .search-wrap {
-  flex:1; min-width:200px; position:relative;
-}
-.filter-bar .search-wrap i {
-  position:absolute; left:12px; top:50%; transform:translateY(-50%);
-  color:#94a3b8; font-size:.85rem; pointer-events:none;
-}
-.filter-bar .search-wrap input {
-  width:100%; padding:.55rem .75rem .55rem 2.2rem;
-  border:1.5px solid #e2e8f0; border-radius:10px;
-  font-size:.88rem; color:#1e293b; background:#f8fafc;
-  outline:none; transition:border-color .2s, box-shadow .2s;
-}
-.filter-bar .search-wrap input:focus {
-  border-color:#1976d2; background:#fff;
-  box-shadow:0 0 0 3px rgba(25,118,210,.1);
-}
-.filter-bar select {
-  padding:.55rem .9rem; border:1.5px solid #e2e8f0;
-  border-radius:10px; font-size:.85rem; color:#334155;
-  background:#f8fafc; outline:none; cursor:pointer;
-  transition:border-color .2s;
-}
-.filter-bar select:focus { border-color:#1976d2; }
-
-/* ── Table card ──────────────────────────────────────────────────────────── */
-.inv-card {
-  background:#fff; border-radius:16px;
-  box-shadow:0 2px 12px rgba(0,0,0,.07);
-  overflow:hidden;
-}
-.inv-card-header {
-  padding:.9rem 1.4rem;
-  border-bottom:1px solid #f1f5f9;
-  display:flex; align-items:center; justify-content:space-between;
-  background:#fff;
-}
-.inv-card-header .title {
-  font-size:.9rem; font-weight:700; color:#1e293b;
-  display:flex; align-items:center; gap:.5rem;
-}
-.inv-card-header .title i { color:#1976d2; }
-.item-count-badge {
-  background:#e8f0fe; color:#1565c0;
-  border-radius:50px; padding:.2rem .7rem;
-  font-size:.75rem; font-weight:700;
-}
-
-/* ── Table ───────────────────────────────────────────────────────────────── */
-.inv-table { width:100%; border-collapse:collapse; font-size:.83rem; }
-.inv-table thead th {
-  background:#f8fafc; color:#64748b;
-  font-weight:700; font-size:.72rem;
-  text-transform:uppercase; letter-spacing:.5px;
-  padding:.7rem 1rem; border-bottom:2px solid #e2e8f0;
-  white-space:nowrap;
-}
-.inv-table tbody tr {
-  border-bottom:1px solid #f1f5f9;
-  transition:background .15s;
-}
-.inv-table tbody tr:hover { background:#f8fafc; }
-.inv-table tbody td {
-  padding:.75rem 1rem; color:#334155;
-  vertical-align:middle;
-}
-
-/* ── Row status highlights ───────────────────────────────────────────────── */
-.inv-table tbody tr.row-low    { border-left:3px solid #fb8c00; }
-.inv-table tbody tr.row-out    { border-left:3px solid #e53935; }
-.inv-table tbody tr.row-expiry { border-left:3px solid #8e24aa; }
-
-/* ── Item name cell ──────────────────────────────────────────────────────── */
-.item-name-cell .name { font-weight:700; color:#1e293b; }
-.item-name-cell .cat  { font-size:.72rem; color:#94a3b8; margin-top:.1rem; }
-
-/* ── Quantity badge ──────────────────────────────────────────────────────── */
-.qty-badge {
-  display:inline-flex; align-items:center; gap:.3rem;
-  padding:.25rem .65rem; border-radius:50px;
-  font-size:.78rem; font-weight:700;
-}
-.qty-ok     { background:#dcfce7; color:#15803d; }
-.qty-low    { background:#fff3e0; color:#c2410c; }
-.qty-out    { background:#fee2e2; color:#b91c1c; }
-
-/* ── Expiry badge ────────────────────────────────────────────────────────── */
-.expiry-badge {
-  display:inline-flex; align-items:center; gap:.3rem;
-  padding:.22rem .6rem; border-radius:50px;
-  font-size:.75rem; font-weight:600;
-}
-.expiry-ok     { background:#f0fdf4; color:#15803d; }
-.expiry-soon   { background:#fdf4ff; color:#7e22ce; }
-.expiry-none   { color:#94a3b8; font-size:.78rem; }
-
-/* ── Action buttons ──────────────────────────────────────────────────────── */
-.act-btn {
-  width:30px; height:30px; border-radius:8px;
-  display:inline-flex; align-items:center; justify-content:center;
-  font-size:.78rem; border:none; cursor:pointer;
-  transition:all .15s; text-decoration:none;
-}
-.act-view  { background:#e8f0fe; color:#1565c0; }
-.act-edit  { background:#e8f5e9; color:#2e7d32; }
-.act-stock { background:#fff3e0; color:#e65100; }
-.act-del   { background:#fce4ec; color:#c62828; }
-.act-btn:hover { transform:scale(1.12); box-shadow:0 2px 8px rgba(0,0,0,.15); }
-
-/* ── Empty state ─────────────────────────────────────────────────────────── */
-.empty-state {
-  text-align:center; padding:4rem 2rem;
-}
-.empty-state .empty-icon {
-  width:80px; height:80px; border-radius:50%;
-  background:#e8f0fe; display:flex; align-items:center;
-  justify-content:center; margin:0 auto 1.2rem;
-  font-size:2rem; color:#1976d2;
-}
-.empty-state h5 { color:#1e293b; font-weight:700; margin-bottom:.4rem; }
-.empty-state p  { color:#64748b; font-size:.88rem; }
-</style>
-{% endblock %}
-
 {% block content %}
-
-<!-- ── Page header ──────────────────────────────────────────────────────── -->
-<div class="inv-header">
-  <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-    <div>
-      <h1><i class="fas fa-boxes me-2" style="opacity:.85;"></i>Inventory Management</h1>
-      <p>Track, manage and monitor all laboratory stock items</p>
+<div class="page-header">
+  <div>
+    <h1>Inventory</h1>
+    <p class="page-subtitle">Every chemical, reagent and consumable your lab holds, with stock levels, locations and expiry.</p>
+  </div>
+  <div class="page-actions">
+    {% if can(P.CATEGORY_VIEW) %}<a href="{{ url_for('inventory.categories') }}" class="btn btn-outline-secondary"><i class="fas fa-tags"></i>Categories</a>{% endif %}
+    {% if can(P.INVENTORY_IMPORT) or can(P.INVENTORY_EXPORT) %}
+    <div class="btn-group">
+      <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="fas fa-arrow-right-arrow-left"></i>Import / export</button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        {% if can(P.INVENTORY_IMPORT) %}<li><a class="dropdown-item" href="{{ url_for('inventory.import_inventory') }}"><i class="fas fa-file-import fa-fw"></i>Import from Excel</a></li>{% endif %}
+        {% if can(P.INVENTORY_EXPORT) %}<li><a class="dropdown-item" href="{{ url_for('inventory.export_inventory') }}" data-no-loader><i class="fas fa-file-export fa-fw"></i>Export to Excel</a></li>{% endif %}
+      </ul>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-      <a href="{{ url_for('inventory.add_inventory') }}" class="btn-inv-primary">
-        <i class="fas fa-plus-circle"></i> Add Item
-      </a>
-      <a href="{{ url_for('inventory.categories') }}" class="btn-inv-ghost">
-        <i class="fas fa-tags"></i> Categories
-      </a>
-      <a href="{{ url_for('inventory.import_inventory') }}" class="btn-inv-ghost">
-        <i class="fas fa-file-import"></i> Import
-      </a>
-      <a href="{{ url_for('inventory.export_inventory') }}" class="btn-inv-ghost">
-        <i class="fas fa-file-export"></i> Export
-      </a>
-    </div>
+    {% endif %}
+    {% if can(P.INVENTORY_CREATE) %}<a href="{{ url_for('inventory.add_inventory') }}" class="btn btn-primary"><i class="fas fa-plus"></i>Add item</a>{% endif %}
   </div>
 </div>
 
-<!-- ── Stat pills / quick filters ───────────────────────────────────────── -->
-{% set total_count  = inventory_items | length %}
-{% set low_count    = inventory_items | selectattr('is_low_stock') | list | length %}
-{% set out_count    = inventory_items | selectattr('is_out_stock')  | list | length %}
-{% set expiry_count = inventory_items | selectattr('is_expiring')   | list | length %}
-
-<div class="stat-pills">
-  <div class="stat-pill sp-all active" data-filter="all">
-    <i class="fas fa-layer-group"></i> All Items
-    <span class="sp-count">{{ total_count }}</span>
-  </div>
-  <div class="stat-pill sp-low" data-filter="low">
-    <i class="fas fa-exclamation-triangle"></i> Low Stock
-    <span class="sp-count">{{ low_count }}</span>
-  </div>
-  <div class="stat-pill sp-out" data-filter="out">
-    <i class="fas fa-times-circle"></i> Out of Stock
-    <span class="sp-count">{{ out_count }}</span>
-  </div>
-  <div class="stat-pill sp-expiry" data-filter="expiry">
-    <i class="fas fa-calendar-times"></i> Expiring Soon
-    <span class="sp-count">{{ expiry_count }}</span>
-  </div>
-</div>
-
-<!-- ── Filter bar ────────────────────────────────────────────────────────── -->
-<div class="filter-bar">
-  <div class="search-wrap">
-    <i class="fas fa-search"></i>
-    <input type="text" id="searchInput" placeholder="Search by name, catalog, vendor, location…">
-  </div>
-  <select id="categoryFilter">
-    <option value="">All Categories</option>
-    {% for cat in categories %}
-    <option value="{{ cat.id }}">{{ cat.name }}</option>
-    {% endfor %}
-  </select>
-  <select id="sortSelect">
-    <option value="name">Sort: Name A–Z</option>
-    <option value="qty_asc">Sort: Qty Low–High</option>
-    <option value="qty_desc">Sort: Qty High–Low</option>
-    <option value="expiry">Sort: Expiry Date</option>
-  </select>
-</div>
-
-<!-- ── Inventory table card ──────────────────────────────────────────────── -->
-<div class="inv-card">
-  <div class="inv-card-header">
-    <div class="title">
-      <i class="fas fa-table"></i> Inventory Items
+{% if inventory_items %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="metric">
+      <div class="metric-label"><i class="fas fa-boxes-stacked"></i>Items</div>
+      <div class="metric-value">{{ summary.total }}</div>
+      <div class="metric-foot">in {{ categories|length }} categor{{ 'y' if categories|length == 1 else 'ies' }}</div>
     </div>
-    <span class="item-count-badge" id="visibleCount">{{ total_count }} items</span>
   </div>
+  <div class="col-6 col-xl-3">
+    <div class="metric tone-brand">
+      <div class="metric-label"><i class="fas fa-coins"></i>Stock value</div>
+      <div class="metric-value">{{ summary.value|currency }}</div>
+      <div class="metric-foot">quantity × unit price</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <a class="metric {{ 'tone-warning' if summary.low or summary.out }}" href="#" data-jump="attention">
+      <div class="metric-label"><i class="fas fa-triangle-exclamation"></i>Needs reordering</div>
+      <div class="metric-value">{{ summary.low + summary.out }}</div>
+      <div class="metric-foot">{{ summary.out }} out of stock · {{ summary.low }} low</div>
+    </a>
+  </div>
+  <div class="col-6 col-xl-3">
+    <a class="metric {{ 'tone-danger' if summary.expired else ('tone-warning' if summary.expiring) }}" href="#" data-jump="expiring">
+      <div class="metric-label"><i class="fas fa-hourglass-half"></i>Expiry</div>
+      <div class="metric-value">{{ summary.expiring }}</div>
+      <div class="metric-foot">expiring within {{ window }} days{% if summary.expired %} · <span class="text-danger fw-semibold">{{ summary.expired }} expired</span>{% endif %}</div>
+    </a>
+  </div>
+</div>
+{% endif %}
 
+<div class="card">
   {% if inventory_items %}
+  <div class="filter-tabs" role="tablist" aria-label="Filter by status">
+    <button type="button" class="filter-tab active" data-filter="all" role="tab" aria-selected="true">All <span class="count">{{ summary.total }}</span></button>
+    <button type="button" class="filter-tab tone-warning" data-filter="attention" role="tab" aria-selected="false">Needs reordering <span class="count">{{ summary.low + summary.out }}</span></button>
+    <button type="button" class="filter-tab tone-danger" data-filter="out" role="tab" aria-selected="false">Out of stock <span class="count">{{ summary.out }}</span></button>
+    <button type="button" class="filter-tab tone-warning" data-filter="expiring" role="tab" aria-selected="false">Expiring <span class="count">{{ summary.expiring + summary.expired }}</span></button>
+  </div>
+  <div class="toolbar">
+    <div class="search-field">
+      <i class="fas fa-search"></i>
+      <input type="search" class="form-control" id="searchInput" placeholder="Search name, catalog no., vendor, location…" aria-label="Search inventory">
+    </div>
+    <select id="categoryFilter" class="form-select" aria-label="Category">
+      <option value="">All categories</option>
+      {% for cat in categories %}<option value="{{ cat.id }}">{{ cat.name }}</option>{% endfor %}
+    </select>
+    <select id="sortSelect" class="form-select" aria-label="Sort">
+      <option value="name">Name A–Z</option>
+      <option value="qty_asc">Lowest stock first</option>
+      <option value="qty_desc">Highest stock first</option>
+      <option value="expiry">Soonest expiry</option>
+      <option value="value">Highest value</option>
+    </select>
+    <span class="small text-muted ms-auto" id="visibleCount" aria-live="polite">{{ summary.total }} items</span>
+  </div>
+
   <div class="table-responsive">
-    <table class="inv-table" id="invTable">
+    <table class="table table-hover align-middle mb-0" id="invTable">
       <thead>
         <tr>
-          <th>#</th>
-          <th>Item / Catalog</th>
+          <th>Item</th>
           <th>Category</th>
-          <th>Vendor</th>
-          <th>Company</th>
-          <th>Storage Location</th>
-          <th>Pack Size</th>
-          <th>Quantity</th>
-          <th>Unit Price</th>
-          <th>Expiry Date</th>
-          <th style="text-align:center;">Actions</th>
+          <th class="d-none d-lg-table-cell">Vendor</th>
+          <th class="d-none d-md-table-cell">Location</th>
+          <th class="num">In stock</th>
+          <th class="num d-none d-md-table-cell">Unit price</th>
+          <th>Expiry</th>
+          <th class="text-end"><span class="visually-hidden">Actions</span></th>
         </tr>
       </thead>
       <tbody>
         {% for item in inventory_items %}
-        <tr
-          data-name="{{ item.name | lower }}"
-          data-catalog="{{ (item.catalog_number or '') | lower }}"
-          data-supplier="{{ (item.supplier.name if item.supplier else '') | lower }}"
-          data-location="{{ (item.location.path or item.location.name if item.location else '') | lower }}"
-          data-category="{{ item.category_id or '' }}"
-          data-qty="{{ item.quantity }}"
-          data-expiry="{{ item.expiry_date.strftime('%Y-%m-%d') if item.expiry_date else '9999-12-31' }}"
-          data-low="{{ 'true' if item.is_low_stock else 'false' }}"
-          data-out="{{ 'true' if item.is_out_stock else 'false' }}"
-          data-expiring="{{ 'true' if item.is_expiring else 'false' }}"
-          class="inv-row {% if item.is_out_stock %}row-out{% elif item.is_low_stock %}row-low{% elif item.is_expiring %}row-expiry{% endif %}"
-        >
-          <td class="row-index" style="color:#94a3b8; font-size:.8rem; font-weight:600;">{{ loop.index }}</td>
-
-          <!-- Item name + catalog -->
-          <td>
-            <div class="item-name-cell">
-              <div class="name">{{ item.name }}</div>
-              {% if item.catalog_number %}
-              <div class="cat"><i class="fas fa-barcode me-1"></i>{{ item.catalog_number }}</div>
-              {% endif %}
+        {% set loc = (item.location.path or item.location.name) if item.location else '' %}
+        <tr class="inv-row {{ 'is-flagged-danger' if item.is_out_stock or item.is_expired else ('is-flagged-warning' if item.is_low_stock else ('is-flagged-info' if item.is_expiring)) }}"
+            data-search="{{ [item.name, item.catalog_number, item.company, item.supplier.name if item.supplier, loc, item.barcode]|select|join(' ')|lower }}"
+            data-category="{{ item.category_id or '' }}"
+            data-name="{{ item.name|lower }}"
+            data-qty="{{ item.quantity|qty }}"
+            data-value="{{ ((item.quantity or 0) * (item.unit_price or 0))|float }}"
+            data-expiry="{{ item.expiry_date.isoformat() if item.expiry_date else '9999-12-31' }}"
+            data-status="{{ ' '.join(['out' if item.is_out_stock, 'attention' if item.is_out_stock or item.is_low_stock, 'expiring' if item.is_expiring or item.is_expired]|select) }}">
+          <td class="min-w-0">
+            <div class="item-cell">
+              <a class="item-name" href="{{ url_for('inventory.view_inventory', item_id=item.id) }}">{{ item.name }}</a>
+              <span class="item-sub">
+                {%- if item.catalog_number %}Cat. {{ item.catalog_number }}{% endif -%}
+                {%- if item.catalog_number and (item.company or item.pack_size) %} · {% endif -%}
+                {{ [item.company, item.pack_size]|select|join(' · ') }}
+                {%- if item.is_chemical and item.hazard_flags %} <i class="fas fa-triangle-exclamation text-danger ms-1" title="Hazardous: {{ item.hazard_flags }}"></i>{% endif %}
+              </span>
             </div>
           </td>
-
-          <td>
-            {% if item.category %}
-            <span style="background:#e8f0fe;color:#1565c0;border-radius:50px;padding:.2rem .65rem;font-size:.75rem;font-weight:600;">
-              {{ item.category.name }}
-            </span>
-            {% else %}<span style="color:#94a3b8;">—</span>{% endif %}
+          <td>{% if item.category %}<span class="tag">{{ item.category.name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="d-none d-lg-table-cell">{{ item.supplier.name if item.supplier else '' }}{% if not item.supplier %}<span class="muted">—</span>{% endif %}</td>
+          <td class="d-none d-md-table-cell small">{% if loc %}<i class="fas fa-location-dot text-muted me-1"></i>{{ loc }}{% else %}<span class="muted">Unassigned</span>{% endif %}</td>
+          <td class="num">
+            {% if item.is_out_stock %}<span class="status-pill status-danger">Out of stock</span>
+            {% elif item.is_low_stock %}<span class="status-pill status-warning" title="Reorder level {{ item.min_stock_level|qty }}">{{ item.quantity|qty }} · low</span>
+            {% else %}<span class="fw-semibold">{{ item.quantity|qty }}</span>{% endif %}
           </td>
-
-          <td>{{ item.supplier.name if item.supplier else '—' }}</td>
-          <td>{{ item.company or '—' }}</td>
-          <td>
-            {% if item.location %}
-            <span style="display:inline-flex;align-items:center;gap:.3rem;font-size:.8rem;">
-              <i class="fas fa-map-marker-alt" style="color:#1976d2;font-size:.7rem;"></i>{{ item.location.path or item.location.name }}
-            </span>
-            {% else %}<span style="color:#94a3b8;">Unassigned</span>{% endif %}
+          <td class="num d-none d-md-table-cell">{% if item.unit_price %}{{ item.unit_price|currency }}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="text-nowrap small">
+            {% if not item.expiry_date %}<span class="muted">—</span>
+            {% elif item.is_expired %}<span class="status-pill status-danger" title="{{ item.expiry_date.strftime('%d %b %Y') }}">Expired</span>
+            {% elif item.is_expiring %}<span class="status-pill status-warning">{{ item.expiry_date.strftime('%d %b %Y') }}</span>
+            {% else %}{{ item.expiry_date.strftime('%d %b %Y') }}{% endif %}
           </td>
-          <td>{{ item.pack_size or '—' }}</td>
-
-          <!-- Quantity with colour badge -->
-          <td>
-            {% if item.is_out_stock %}
-              <span class="qty-badge qty-out"><i class="fas fa-times-circle"></i> Out</span>
-            {% elif item.is_low_stock %}
-              <span class="qty-badge qty-low"><i class="fas fa-exclamation-triangle"></i> {{ item.quantity }}</span>
-            {% else %}
-              <span class="qty-badge qty-ok"><i class="fas fa-check-circle"></i> {{ item.quantity }}</span>
-            {% endif %}
-          </td>
-
-          <!-- Unit price -->
-          <td>
-            {% if item.unit_price %}
-              <strong>Rs. {{ "%.2f"|format(item.unit_price) }}</strong>
-            {% else %}<span style="color:#94a3b8;">—</span>{% endif %}
-          </td>
-
-          <!-- Expiry date -->
-          <td>
-            {% if item.expiry_date %}
-              {% if item.is_expiring %}
-                <span class="expiry-badge expiry-soon">
-                  <i class="fas fa-clock"></i> {{ item.expiry_date.strftime('%d %b %Y') }}
-                </span>
-              {% else %}
-                <span class="expiry-badge expiry-ok">
-                  <i class="fas fa-calendar-check"></i> {{ item.expiry_date.strftime('%d %b %Y') }}
-                </span>
-              {% endif %}
-            {% else %}
-              <span class="expiry-none">—</span>
-            {% endif %}
-          </td>
-
-          <!-- Actions -->
-          <td>
-            <div style="display:flex;gap:.35rem;justify-content:center;">
-              <a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}"
-                 class="act-btn act-view" title="View"><i class="fas fa-eye"></i></a>
-              <a href="{{ url_for('inventory.edit_inventory', item_id=item.id) }}"
-                 class="act-btn act-edit" title="Edit"><i class="fas fa-pen"></i></a>
-              <a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}"
-                 class="act-btn act-stock" title="Stock Movement"><i class="fas fa-exchange-alt"></i></a>
-              <form method="POST" action="{{ url_for('inventory.delete_inventory', item_id=item.id) }}"
-                    style="display:inline;" onsubmit="return confirm('Delete {{ item.name }}?')">
+          <td class="text-end text-nowrap">
+            <div class="row-actions">
+              {% if can(P.STOCK_MOVE) %}<a href="{{ url_for('inventory.stock_movement', item_id=item.id) }}" class="btn-icon" title="Record stock movement" aria-label="Record stock movement for {{ item.name }}"><i class="fas fa-right-left"></i></a>{% endif %}
+              {% if can(P.INVENTORY_EDIT) %}<a href="{{ url_for('inventory.edit_inventory', item_id=item.id) }}" class="btn-icon" title="Edit" aria-label="Edit {{ item.name }}"><i class="fas fa-pen"></i></a>{% endif %}
+              {% if can(P.INVENTORY_DELETE) %}
+              <form method="POST" action="{{ url_for('inventory.delete_inventory', item_id=item.id) }}" class="d-inline"
+                    {% include 'inventory/_delete_item_confirm.html' %}>
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="act-btn act-del" title="Delete">
-                  <i class="fas fa-trash"></i>
-                </button>
+                <button type="submit" class="btn-icon danger" title="Delete" aria-label="Delete {{ item.name }}"><i class="fas fa-trash"></i></button>
               </form>
+              {% endif %}
             </div>
           </td>
         </tr>
@@ -398,103 +151,99 @@
       </tbody>
     </table>
   </div>
-
-  <!-- No results row (shown by JS) -->
-  <div id="noResults" style="display:none;" class="empty-state">
-    <div class="empty-icon"><i class="fas fa-search"></i></div>
-    <h5>No items match your filters</h5>
-    <p>Try adjusting your search or filter criteria.</p>
+  <div id="noResults" class="empty-state" hidden>
+    <div class="empty-icon"><i class="fas fa-magnifying-glass"></i></div>
+    <div class="empty-title">No items match</div>
+    <p class="mb-3">Try a different search, category or status.</p>
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="clearFilters">Clear filters</button>
   </div>
 
   {% else %}
   <div class="empty-state">
     <div class="empty-icon"><i class="fas fa-box-open"></i></div>
-    <h5>No inventory items yet</h5>
-    <p>Start by adding your first laboratory item.</p>
-    <a href="{{ url_for('inventory.add_inventory') }}" class="btn-inv-primary mt-2" style="margin:0 auto;">
-      <i class="fas fa-plus-circle"></i> Add First Item
-    </a>
+    <div class="empty-title">No inventory yet</div>
+    <p class="mb-3">Add your first item, or import an existing spreadsheet.</p>
+    <div class="d-flex gap-2 justify-content-center">
+      {% if can(P.INVENTORY_CREATE) %}<a href="{{ url_for('inventory.add_inventory') }}" class="btn btn-primary"><i class="fas fa-plus"></i>Add item</a>{% endif %}
+      {% if can(P.INVENTORY_IMPORT) %}<a href="{{ url_for('inventory.import_inventory') }}" class="btn btn-outline-secondary"><i class="fas fa-file-import"></i>Import from Excel</a>{% endif %}
+    </div>
   </div>
   {% endif %}
 </div>
-
 {% endblock %}
 
 {% block extra_js %}
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-  const rows        = Array.from(document.querySelectorAll('.inv-row'));
-  const searchInput = document.getElementById('searchInput');
-  const catFilter   = document.getElementById('categoryFilter');
-  const sortSelect  = document.getElementById('sortSelect');
-  const pills       = document.querySelectorAll('.stat-pill');
-  const noResults   = document.getElementById('noResults');
-  const countBadge  = document.getElementById('visibleCount');
-  let   activeFilter = 'all';
+(function () {
+  'use strict';
+  var tbody = document.querySelector('#invTable tbody');
+  if (!tbody) return;
+  var rows = Array.prototype.slice.call(tbody.rows);
+  var search = document.getElementById('searchInput');
+  var category = document.getElementById('categoryFilter');
+  var sort = document.getElementById('sortSelect');
+  var tabs = document.querySelectorAll('.filter-tab');
+  var count = document.getElementById('visibleCount');
+  var empty = document.getElementById('noResults');
+  var status = 'all';
 
-  // ── Pill click ────────────────────────────────────────────────────────────
-  pills.forEach(pill => {
-    pill.addEventListener('click', () => {
-      pills.forEach(p => p.classList.remove('active'));
-      pill.classList.add('active');
-      activeFilter = pill.dataset.filter;
-      applyAll();
+  // Remember the view in the URL so Back returns to the same filtered list.
+  var params = new URLSearchParams(location.search);
+  if (params.get('q')) search.value = params.get('q');
+  if (params.get('category')) category.value = params.get('category');
+  if (params.get('sort')) sort.value = params.get('sort');
+  if (params.get('status')) status = params.get('status');
+
+  var sorters = {
+    name: function (a, b) { return a.dataset.name.localeCompare(b.dataset.name); },
+    qty_asc: function (a, b) { return parseFloat(a.dataset.qty) - parseFloat(b.dataset.qty); },
+    qty_desc: function (a, b) { return parseFloat(b.dataset.qty) - parseFloat(a.dataset.qty); },
+    expiry: function (a, b) { return a.dataset.expiry.localeCompare(b.dataset.expiry); },
+    value: function (a, b) { return parseFloat(b.dataset.value) - parseFloat(a.dataset.value); }
+  };
+
+  function apply() {
+    var term = search.value.trim().toLowerCase();
+    var cat = category.value;
+    var shown = 0;
+    rows.slice().sort(sorters[sort.value] || sorters.name).forEach(function (row) {
+      var ok = (status === 'all' || (' ' + row.dataset.status + ' ').indexOf(' ' + status + ' ') !== -1)
+        && (!cat || row.dataset.category === cat)
+        && (!term || row.dataset.search.indexOf(term) !== -1);
+      row.hidden = !ok;
+      if (ok) shown++;
+      tbody.appendChild(row);
     });
-  });
-
-  // ── Input events ──────────────────────────────────────────────────────────
-  searchInput && searchInput.addEventListener('input', applyAll);
-  catFilter   && catFilter.addEventListener('change', applyAll);
-  sortSelect  && sortSelect.addEventListener('change', applyAll);
-
-  // ── Core filter + sort ────────────────────────────────────────────────────
-  function applyAll() {
-    const term = (searchInput ? searchInput.value.toLowerCase() : '');
-    const cat  = catFilter ? catFilter.value : '';
-    const sort = sortSelect ? sortSelect.value : 'name';
-
-    let visible = rows.filter(row => {
-      // Status pill filter
-      if (activeFilter === 'low'    && row.dataset.low    !== 'true') return false;
-      if (activeFilter === 'out'    && row.dataset.out    !== 'true') return false;
-      if (activeFilter === 'expiry' && row.dataset.expiring !== 'true') return false;
-      // Category filter
-      if (cat && row.dataset.category !== cat) return false;
-      // Text search
-      if (term) {
-        const haystack = row.dataset.name + ' ' + row.dataset.catalog + ' '
-                       + row.dataset.vendor + ' ' + row.dataset.location;
-        if (!haystack.includes(term)) return false;
-      }
-      return true;
+    tabs.forEach(function (t) {
+      var on = t.dataset.filter === status;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-
-    // Sort
-    visible.sort((a, b) => {
-      if (sort === 'name')     return a.dataset.name.localeCompare(b.dataset.name);
-      if (sort === 'qty_asc')  return parseFloat(a.dataset.qty) - parseFloat(b.dataset.qty);
-      if (sort === 'qty_desc') return parseFloat(b.dataset.qty) - parseFloat(a.dataset.qty);
-      if (sort === 'expiry')   return a.dataset.expiry.localeCompare(b.dataset.expiry);
-      return 0;
-    });
-
-    // Hide all, then show visible in sorted order
-    const tbody = document.querySelector('#invTable tbody');
-    rows.forEach(r => r.style.display = 'none');
-    visible.forEach((r, idx) => { 
-      r.style.display = ''; 
-      tbody.appendChild(r);
-      // Update displayed row number
-      const indexCell = r.querySelector('.row-index');
-      if (indexCell) indexCell.textContent = idx + 1;
-    });
-
-    // Update count badge
-    if (countBadge) countBadge.textContent = visible.length + ' item' + (visible.length !== 1 ? 's' : '');
-    if (noResults)  noResults.style.display = visible.length === 0 ? 'block' : 'none';
+    count.textContent = shown + ' of ' + rows.length + ' item' + (rows.length === 1 ? '' : 's');
+    empty.hidden = shown !== 0;
+    var p = new URLSearchParams();
+    if (term) p.set('q', search.value.trim());
+    if (cat) p.set('category', cat);
+    if (sort.value !== 'name') p.set('sort', sort.value);
+    if (status !== 'all') p.set('status', status);
+    history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
   }
 
-  applyAll();
-});
+  var timer;
+  search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(apply, 100); });
+  category.addEventListener('change', apply);
+  sort.addEventListener('change', apply);
+  tabs.forEach(function (t) { t.addEventListener('click', function () { status = t.dataset.filter; apply(); }); });
+  document.querySelectorAll('[data-jump]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault(); status = a.dataset.jump; apply();
+      document.querySelector('.filter-tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+  document.getElementById('clearFilters').addEventListener('click', function () {
+    search.value = ''; category.value = ''; status = 'all'; apply(); search.focus();
+  });
+  apply();
+})();
 </script>
 {% endblock %}

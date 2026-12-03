@@ -1,193 +1,254 @@
 {% extends "base.html" %}
 
-{% block title %}Stock Movement - LABCORE{% endblock %}
+{% block title %}Stock movement · {{ item.name }} — LABCORE{% endblock %}
+
+{% block extra_css %}
+<style>
+.mv-types { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:.6rem; }
+.mv-types label {
+  display:flex; gap:.7rem; align-items:flex-start; padding:.8rem .9rem; cursor:pointer;
+  border:1px solid var(--lc-border); border-radius:var(--lc-radius); background:#fff;
+  transition:border-color .15s, background-color .15s, box-shadow .15s;
+}
+.mv-types label:hover { border-color:#c1cad7; }
+.mv-types .ico { width:32px; height:32px; border-radius:8px; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; }
+.mv-types strong { display:block; font-size:.9rem; color:var(--lc-ink); }
+.mv-types small { color:var(--lc-muted); font-size:.76rem; line-height:1.3; display:block; }
+.btn-check:checked + label { border-color:var(--lc-brand); background:var(--lc-brand-soft); box-shadow:0 0 0 1px var(--lc-brand); }
+.btn-check:focus-visible + label { box-shadow:var(--lc-ring); }
+
+.qty-input { font-size:1.35rem; font-weight:600; font-variant-numeric:tabular-nums; }
+.preview {
+  display:grid; grid-template-columns:1fr auto 1fr auto 1fr; align-items:center; gap:.5rem;
+  background:var(--lc-subtle); border:1px solid var(--lc-border); border-radius:var(--lc-radius);
+  padding:.85rem 1rem; text-align:center;
+}
+.preview .lbl { font-size:.72rem; font-weight:600; color:var(--lc-muted); }
+.preview .val { font-size:1.25rem; font-weight:700; color:var(--lc-ink); font-variant-numeric:tabular-nums; }
+.preview .op { color:var(--lc-faint); }
+.preview.invalid { background:#fef2f2; border-color:#fecaca; }
+.preview.invalid .after { color:#b91c1c; }
+.preview .after.low { color:#b45309; }
+
+.side-dl { margin:0; }
+.side-dl > div { display:flex; justify-content:space-between; gap:1rem; padding:.55rem 0; border-bottom:1px solid var(--lc-hairline); font-size:.86rem; }
+.side-dl > div:last-child { border-bottom:0; }
+.side-dl dt { color:var(--lc-muted); font-weight:500; }
+.side-dl dd { margin:0; font-weight:600; color:var(--lc-text); text-align:right; }
+.recent td { font-size:.82rem; padding:.5rem .75rem; }
+.delta-pos { color:#15803d; font-weight:600; }
+.delta-neg { color:#b91c1c; font-weight:600; }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-    <div class="col-md-12">
-        <h2>Stock Movement</h2>
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
-                <li class="breadcrumb-item active">Stock Movement</li>
-            </ol>
-        </nav>
-    </div>
+{%- set qty = item.quantity_in_stock|float -%}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}">{{ item.name }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Stock movement</li>
+  </ol>
+</nav>
+
+<div class="page-header">
+  <div>
+    <h1>Record stock movement</h1>
+    <p class="page-subtitle">{{ item.name }}{% if item.catalog_number %} · Cat. no. {{ item.catalog_number }}{% endif %}</p>
+  </div>
 </div>
 
-<div class="row">
-    <div class="col-md-5">
-        <div class="card shadow mb-4">
-            <div class="card-header bg-primary text-white">
-                <h5 class="card-title mb-0">Item Information</h5>
-            </div>
-            <div class="card-body">
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Item Name:</div>
-                    <div class="col-md-8">{{ item.name }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Catalog Number:</div>
-                    <div class="col-md-8">{{ item.catalog_number or 'N/A' }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Category:</div>
-                    <div class="col-md-8">{{ item.category.name }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Current Stock:</div>
-                    <div class="col-md-8">
-                        <span class="fs-4 {% if item.quantity <= item.min_stock_alert %}text-danger{% endif %}">
-                            {{ item.quantity }}
-                        </span>
-                        {{ item.pack_size }}
-                    </div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4 fw-bold">Location:</div>
-                    <div class="col-md-8">{{ item.location.path or item.location.name if item.location else 'N/A' }}</div>
-                </div>
-            </div>
-        </div>
-    </div>
-    
-    <div class="col-md-7">
-        <div class="card shadow">
-            <div class="card-header bg-primary text-white">
-                <h5 class="card-title mb-0">Record Stock Movement</h5>
-            </div>
-            <div class="card-body">
-                <form method="POST" action="{{ url_for('inventory.stock_movement', item_id=item.id) }}">
-                    {{ form.hidden_tag() }}
-                    
-                    <div class="mb-3">
-                        <label class="form-label">Movement Type</label>
-                        <div class="btn-group w-100" role="group">
-                            <input type="radio" class="btn-check" name="movement_type" id="add" value="add" checked>
-                            <label class="btn btn-outline-success" for="add">
-                                <i class="fas fa-plus-circle"></i> Add Stock
-                            </label>
-                            
-                            <input type="radio" class="btn-check" name="movement_type" id="remove" value="remove">
-                            <label class="btn btn-outline-danger" for="remove">
-                                <i class="fas fa-minus-circle"></i> Remove Stock
-                            </label>
-                        </div>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="quantity" class="form-label">Quantity</label>
-                        {{ form.quantity(class="form-control", placeholder="Enter quantity", min=0.01, step=0.01) }}
-                        {% if form.quantity.errors %}
-                            <div class="text-danger">
-                                {% for error in form.quantity.errors %}
-                                    {{ error }}
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                        <div class="form-text" id="stock-warning" style="display: none;">
-                            <span class="text-danger">Warning: This will exceed available stock!</span>
-                        </div>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="reason" class="form-label">Reason</label>
-                        {{ form.reason(class="form-control", rows=3, placeholder="Enter reason for stock movement") }}
-                        {% if form.reason.errors %}
-                            <div class="text-danger">
-                                {% for error in form.reason.errors %}
-                                    {{ error }}
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-                    
-                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                        <a href="{{ url_for('inventory.inventory') }}" class="btn btn-outline-secondary">Cancel</a>
-                        {{ form.submit(class="btn btn-primary") }}
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-body p-4">
+        <form method="POST" action="{{ url_for('inventory.stock_movement', item_id=item.id) }}" id="mvForm" novalidate>
+          {{ form.hidden_tag() }}
 
-<!-- Movement History -->
-<div class="row mt-4">
-    <div class="col-md-12">
-        <div class="card shadow">
-            <div class="card-header bg-primary text-white">
-                <h5 class="card-title mb-0">Movement History</h5>
+          <fieldset class="mb-4">
+            <legend class="form-label">What happened?</legend>
+            <div class="mv-types">
+              <input type="radio" class="btn-check" name="movement_type" id="mt-in" value="in" {% if form.movement_type.data in (None, '', 'in') %}checked{% endif %}>
+              <label for="mt-in"><span class="ico status-success"><i class="fas fa-arrow-down"></i></span>
+                <span><strong>Stock in</strong><small>Received, returned or transferred in</small></span></label>
+
+              <input type="radio" class="btn-check" name="movement_type" id="mt-out" value="out" {% if form.movement_type.data == 'out' %}checked{% endif %} {% if qty <= 0 %}disabled{% endif %}>
+              <label for="mt-out" {% if qty <= 0 %}style="opacity:.5;cursor:not-allowed" title="Nothing in stock"{% endif %}><span class="ico status-danger"><i class="fas fa-arrow-up"></i></span>
+                <span><strong>Stock out</strong><small>Used, issued, expired or damaged</small></span></label>
+
+              {% if can_count %}
+              <input type="radio" class="btn-check" name="movement_type" id="mt-count" value="count" {% if form.movement_type.data == 'count' %}checked{% endif %}>
+              <label for="mt-count"><span class="ico status-info"><i class="fas fa-clipboard-check"></i></span>
+                <span><strong>Stock count</strong><small>Set the balance to what you physically counted</small></span></label>
+              {% endif %}
             </div>
-            <div class="card-body">
-                {% if item.stock_transactions %}
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th>Date</th>
-                                <th>Type</th>
-                                <th>Quantity</th>
-                                <th>User</th>
-                                <th>Reason</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for movement in item.stock_transactions %}
-                            <tr>
-                                <td>{{ movement.date.strftime('%Y-%m-%d %H:%M') }}</td>
-                                <td>
-                                    {% if movement.change_type == 'add' %}
-                                    <span class="badge bg-success">Add</span>
-                                    {% else %}
-                                    <span class="badge bg-danger">Remove</span>
-                                    {% endif %}
-                                </td>
-                                <td>{{ movement.quantity }}</td>
-                                <td>{{ movement.user.name }}</td>
-                                <td>{{ movement.reason }}</td>
-                                <td>
-                                    {% if movement.approved %}
-                                    <span class="badge bg-success">Approved</span>
-                                    {% else %}
-                                    <span class="badge bg-warning">Pending</span>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <p class="text-muted">No movement history for this item.</p>
-                {% endif %}
+          </fieldset>
+
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label for="quantity" class="form-label required" id="qtyLabel">Quantity received</label>
+              <input type="text" inputmode="decimal" autocomplete="off" class="form-control qty-input {% if form.quantity.errors %}is-invalid{% endif %}"
+                     id="quantity" name="quantity" value="{{ form.quantity.data or '' }}" placeholder="0" required autofocus
+                     aria-describedby="qtyHelp">
+              <div class="form-text" id="qtyHelp">{% if item.pack_size %}Unit: {{ item.pack_size }}. {% endif %}Decimals allowed.</div>
+              {% for e in form.quantity.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
             </div>
-        </div>
+            <div class="col-md-7">
+              <label for="reason_code" class="form-label required">Reason</label>
+              <select class="form-select" id="reason_code" name="reason_code" required data-selected="{{ form.reason_code.data or '' }}"></select>
+              {% for e in form.reason_code.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            </div>
+          </div>
+
+          <div class="mt-3">
+            <label for="note" class="form-label" id="noteLabel">Note <span class="text-muted fw-normal">(optional)</span></label>
+            <textarea class="form-control" id="note" name="note" rows="2" maxlength="400"
+                      placeholder="Experiment, batch or lot number, who it was issued to…">{{ form.note.data or '' }}</textarea>
+          </div>
+
+          <div class="preview mt-4" id="preview" aria-live="polite">
+            <div><div class="lbl">Current stock</div><div class="val">{{ item.quantity|qty }}</div></div>
+            <div class="op" id="pvOp"><i class="fas fa-plus"></i></div>
+            <div><div class="lbl" id="pvMidLbl">Change</div><div class="val" id="pvDelta">0</div></div>
+            <div class="op"><i class="fas fa-equals"></i></div>
+            <div><div class="lbl">After this movement</div><div class="val after" id="pvAfter">{{ item.quantity|qty }}</div></div>
+          </div>
+          <div class="small mt-2" id="pvMsg"></div>
+
+          <input type="hidden" name="next" id="nextField" value="">
+          <div class="d-flex flex-wrap justify-content-end gap-2 mt-4">
+            <a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}" class="btn btn-light">Cancel</a>
+            <button type="submit" class="btn btn-outline-primary" id="saveAgain" data-no-spinner>Save &amp; record another</button>
+            <button type="submit" class="btn btn-primary" id="saveBtn"><i class="fas fa-check"></i>Record movement</button>
+          </div>
+        </form>
+      </div>
     </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header"><h2 class="h6 mb-0">Item</h2></div>
+      <div class="card-body py-2">
+        <dl class="side-dl">
+          <div><dt>On hand</dt><dd>{{ item.quantity|qty }}{% if item.pack_size %} &times; {{ item.pack_size }}{% endif %}</dd></div>
+          <div><dt>Reorder level</dt><dd>{{ item.min_stock_level|qty }}</dd></div>
+          <div><dt>Location</dt><dd>{{ (item.location.path or item.location.name) if item.location else 'Unassigned' }}</dd></div>
+          <div><dt>Expiry</dt><dd>{{ item.expiry_date.strftime('%d %b %Y') if item.expiry_date else 'None' }}</dd></div>
+          {% if item.unit_price is not none %}<div><dt>Unit price</dt><dd>{{ item.unit_price|currency }}</dd></div>{% endif %}
+        </dl>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h2 class="h6 mb-0">Recent movements</h2>
+        <a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}#history" class="small">Full history</a>
+      </div>
+      {% if recent %}
+      <table class="table mb-0 recent">
+        <tbody>
+          {% for row in recent %}
+          <tr>
+            <td><div class="text-truncate" style="max-width:150px" title="{{ row.m.reason or '' }}">{{ row.m.reason or '—' }}</div>
+                <span class="text-muted">{{ row.m.created_at|timeago }}</span></td>
+            <td class="text-end text-nowrap"><span class="{{ 'delta-pos' if row.delta > 0 else 'delta-neg' }}">{{ '+' if row.delta > 0 else '−' }}{{ row.delta|abs|qty }}</span>
+                <div class="text-muted">= {{ row.after|qty }}</div></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="card-body text-muted small">No movements recorded yet.</div>
+      {% endif %}
+    </div>
+  </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const quantityInput = document.getElementById('quantity');
-        const removeRadio = document.getElementById('remove');
-        const stockWarning = document.getElementById('stock-warning');
-        const currentStock = {{ item.quantity }};
-        
-        function checkStockLevel() {
-            if (removeRadio.checked && parseFloat(quantityInput.value) > currentStock) {
-                stockWarning.style.display = 'block';
-            } else {
-                stockWarning.style.display = 'none';
-            }
-        }
-        
-        quantityInput.addEventListener('input', checkStockLevel);
-        removeRadio.addEventListener('change', checkStockLevel);
-        document.getElementById('add').addEventListener('change', checkStockLevel);
-    });
+(function () {
+  var REASONS = {{ reasons|tojson }};
+  var CURRENT = {{ (item.quantity or 0)|qty|tojson }} * 1;
+  var REORDER = {{ (item.min_stock_level if item.min_stock_level is not none else 5)|qty|tojson }} * 1;
+  var COPY = {
+    'in':    { label: 'Quantity received', mid: 'Adding',   op: 'fa-plus',   save: 'Record stock in' },
+    'out':   { label: 'Quantity removed',  mid: 'Removing', op: 'fa-minus',  save: 'Record stock out' },
+    'count': { label: 'Counted quantity',  mid: 'Difference', op: 'fa-right-left', save: 'Save stock count' }
+  };
+  var form = document.getElementById('mvForm');
+  var qty = document.getElementById('quantity');
+  var reason = document.getElementById('reason_code');
+  var note = document.getElementById('note');
+  var noteLabel = document.getElementById('noteLabel');
+  var saveBtn = document.getElementById('saveBtn');
+  var preview = document.getElementById('preview');
+  var msg = document.getElementById('pvMsg');
+
+  function kind() { var r = form.querySelector('input[name="movement_type"]:checked'); return r ? r.value : 'in'; }
+  function fmt(n) { return (Math.round(n * 1e6) / 1e6).toLocaleString('en-IN', { maximumFractionDigits: 6 }); }
+
+  function fillReasons() {
+    var k = kind(), keep = reason.value || reason.dataset.selected;
+    reason.replaceChildren();
+    var ph = new Option('Choose a reason…', ''); ph.disabled = true; reason.add(ph);
+    (REASONS[k] || []).forEach(function (r) { reason.add(new Option(r[1], r[0])); });
+    var match = (REASONS[k] || []).some(function (r) { return r[0] === keep; });
+    reason.value = match ? keep : (REASONS[k] && REASONS[k].length === 1 ? REASONS[k][0][0] : '');
+    if (!reason.value) ph.selected = true;
+    reason.dataset.selected = '';
+  }
+
+  function update() {
+    var k = kind(), c = COPY[k];
+    document.getElementById('qtyLabel').textContent = c.label;
+    document.getElementById('pvMidLbl').textContent = c.mid;
+    document.getElementById('pvOp').innerHTML = '<i class="fas ' + c.op + '"></i>';
+    saveBtn.lastChild.textContent = c.save;
+    var otherReq = reason.value === 'other';
+    noteLabel.innerHTML = otherReq ? 'Note <span class="text-danger">*</span>' : 'Note <span class="text-muted fw-normal">(optional)</span>';
+    note.required = otherReq;
+
+    var raw = (qty.value || '').replace(/,/g, '').trim(), v = parseFloat(raw), valid = raw !== '' && isFinite(v) && /^-?\d*\.?\d*$/.test(raw);
+    var after = CURRENT, delta = 0, problem = '';
+    if (!raw) { problem = ''; }
+    else if (!valid) { problem = 'Enter a number.'; }
+    else if (k === 'in')  { if (v <= 0) problem = 'Quantity must be greater than zero.'; delta = v; after = CURRENT + v; }
+    else if (k === 'out') { if (v <= 0) problem = 'Quantity must be greater than zero.';
+                            else if (v > CURRENT) problem = 'Only ' + fmt(CURRENT) + ' in stock.'; delta = v; after = CURRENT - v; }
+    else { if (v < 0) problem = 'A count cannot be negative.'; delta = v - CURRENT; after = v;
+           if (!problem && delta === 0) problem = 'Matches the recorded stock — nothing to adjust.'; }
+
+    document.getElementById('pvDelta').textContent = k === 'count' && delta > 0 ? '+' + fmt(delta) : fmt(k === 'count' ? delta : delta);
+    var afterEl = document.getElementById('pvAfter');
+    afterEl.textContent = fmt(after);
+    afterEl.classList.toggle('low', !problem && after <= REORDER);
+    preview.classList.toggle('invalid', !!problem);
+    msg.className = 'small mt-2 ' + (problem ? 'text-danger' : 'text-muted');
+    msg.textContent = problem || (raw && after <= REORDER ? (after <= 0 ? 'This will leave the item out of stock.' : 'This takes stock to or below the reorder level (' + fmt(REORDER) + ').') : '');
+    var block = !!problem || !raw;
+    saveBtn.disabled = block;
+    document.getElementById('saveAgain').disabled = block;
+  }
+
+  form.querySelectorAll('input[name="movement_type"]').forEach(function (r) {
+    r.addEventListener('change', function () { fillReasons(); update(); qty.focus(); });
+  });
+  qty.addEventListener('input', update);
+  reason.addEventListener('change', update);
+  document.getElementById('saveAgain').addEventListener('click', function () { document.getElementById('nextField').value = 'again'; });
+  saveBtn.addEventListener('click', function () { document.getElementById('nextField').value = ''; });
+  form.addEventListener('submit', function (e) {
+    if (!reason.value || (note.required && !note.value.trim())) {
+      e.preventDefault();
+      (reason.value ? note : reason).focus();
+      msg.className = 'small mt-2 text-danger';
+      msg.textContent = reason.value ? 'Add a note describing the reason.' : 'Choose a reason.';
+    }
+  });
+  fillReasons();
+  update();
+})();
 </script>
 {% endblock %}

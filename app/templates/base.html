@@ -4,263 +4,280 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="description" content="LABCORE – Laboratory Management System">
+    <meta name="description" content="LABCORE – Laboratory inventory, purchasing and operations management">
+    <meta name="theme-color" content="#0b1220">
     <title>{% block title %}LABCORE{% endblock %}</title>
-    <!-- Favicon -->
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
     <link rel="shortcut icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
-    <!-- Preconnect for performance -->
+
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-    <!-- Bootstrap CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <!-- Custom CSS -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@ttskch/select2-bootstrap4-theme@1.5.2/dist/select2-bootstrap4.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     {% block extra_css %}{% endblock %}
-    <!-- Global UX styles -->
-    <style>
-      /* ── Page top progress bar ──────────────────────────────────────────── */
-      #page-loader { position:fixed; top:0; left:0; right:0; height:3px; z-index:9999;
-                     background:linear-gradient(90deg,#6366f1,#10b981,#0ea5e9);
-                     background-size:200% 100%; animation:shimmer 1.5s infinite linear;
-                     transform:scaleX(0); transform-origin:left;
-                     transition:transform .25s ease, opacity .3s; opacity:0; }
-      @keyframes shimmer { 0%{background-position:0 0} 100%{background-position:200% 0} }
-      #page-loader.loading { transform:scaleX(.85); opacity:1; }
-      #page-loader.done    { transform:scaleX(1);   opacity:0; }
-
-      /* ── Flash messages ────────────────────────────────────────────────── */
-      .labcore-alert { border-radius:10px; border:none; padding:.8rem 1.1rem;
-                       font-size:.875rem; display:flex; align-items:center;
-                       gap:.6rem; box-shadow:0 2px 12px rgba(0,0,0,.08);
-                       animation:alertIn .25s ease; }
-      @keyframes alertIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:none} }
-      .labcore-alert .btn-close { margin-left:auto; }
-
-        .dropdown-menu {
-            animation: fadeIn 0.2s ease-out;
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(-10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        @media (min-width: 992px) {
-            .navbar-nav .dropdown:hover .dropdown-menu {
-                display: block;
-                margin-top: 0;
-            }
-        }
-        .navbar-nav .dropdown-menu-end {
-            right: 0;
-            left: auto;
-        }
-        .navbar-nav .dropdown-menu { margin-top: 0; }
-        .profile-avatar-btn {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            overflow: hidden;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            background: linear-gradient(135deg, #4f46e5, #0ea5e9);
-            color: white;
-            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
-            border: 2px solid rgba(255,255,255,0.85);
-        }
-        .profile-avatar-img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-        .profile-avatar-fallback {
-            font-weight: 700;
-            font-size: 1rem;
-            letter-spacing: 0.02em;
-        }
-
-        /* ── Mobile Layout Polish ────────────────────────────────────────── */
-        @media (max-width: 991.98px) {
-            .navbar-nav.ms-auto {
-                flex-direction: row;
-                justify-content: flex-start;
-                gap: 1rem;
-                padding-top: 0.75rem;
-                margin-top: 0.5rem;
-                border-top: 1px solid rgba(255,255,255,0.1);
-            }
-            .navbar-nav.ms-auto .dropdown-menu-end {
-                left: 0 !important;
-                right: auto !important;
-            }
-        }
-        @media (max-width: 576px) {
-            .modal-dialog {
-                margin: 0.5rem auto;
-                max-width: calc(100% - 1rem);
-            }
-            .modal-content {
-                border-radius: 16px !important;
-            }
-        }
-    </style>
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- Select2 CSS for searchable dropdowns -->
-    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-    <link href="https://cdn.jsdelivr.net/npm/@ttskch/select2-bootstrap4-theme@1.5.2/dist/select2-bootstrap4.min.css" rel="stylesheet" />
+</head>
+{%- set bp = request.blueprint or '' -%}
+{%- set ep = request.endpoint or '' -%}
+{%- macro active_if(cond) -%}{{ ' active' if cond else '' }}{%- endmacro -%}
 <body class="d-flex flex-column min-vh-100">
-    <!-- Page top progress bar -->
-    <div id="page-loader" role="progressbar" aria-label="Page loading"></div>
-    <!-- Navigation -->
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <div id="page-loader" aria-hidden="true"></div>
+
     {% if not hide_navbar %}
-    <nav class="navbar navbar-expand-lg shadow-sm">
-        <div class="container-fluid px-2 px-md-4">
-            <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('main.index') }}">
+    <nav class="navbar navbar-expand-lg lc-navbar" aria-label="Main navigation">
+        <div class="container-fluid px-3 px-lg-4">
+            <a class="navbar-brand d-flex align-items-center gap-2 me-3" href="{{ url_for('main.index') }}">
                 {% if g_settings and g_settings.logo_url %}
                     {% if g_settings.logo_url.startswith('http') %}
-                        <img src="{{ g_settings.logo_url }}" alt="Logo" style="max-height: 32px; margin-right: 4px;">
+                        <img src="{{ g_settings.logo_url }}" alt="">
                     {% else %}
-                        <img src="{{ url_for('static', filename='uploads/logos/' + g_settings.organization_logo) }}" alt="Logo" style="max-height: 32px; margin-right: 4px;">
+                        <img src="{{ url_for('static', filename='uploads/logos/' + g_settings.organization_logo) }}" alt="">
                     {% endif %}
                 {% else %}
-                    <img src="{{ url_for('static', filename='img/logo.png') }}" alt="LABCORE Logo" style="height: 28px; width: auto; object-fit: contain;">
+                    <img src="{{ url_for('static', filename='img/logo.png') }}" alt="">
                 {% endif %}
                 <span>LABCORE</span>
             </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                    aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
+
             <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto"> <!-- Move menu to left -->
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="inventoryDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            Inventory
-                        </a>
-                        <ul class="dropdown-menu" aria-labelledby="inventoryDropdown">
-                            <li><a class="dropdown-item" href="{{ url_for('inventory.inventory') }}">View Inventory</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('inventory.add_inventory') }}">Add Inventory</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('inventory.categories') }}">Categories</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('inventory.low_stock') }}">Low Stock</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('inventory.expiry_report') }}">Expiry Report</a></li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="purchasingDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            Purchasing
-                        </a>
-                        <ul class="dropdown-menu" aria-labelledby="purchasingDropdown">
-                            <li><a class="dropdown-item" href="{{ url_for('purchasing.purchase_orders') }}">Purchase Orders</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('purchasing.bills') }}">Bills</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('purchasing.vendors') }}">Vendors</a></li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="requestsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            Requests
-                        </a>
-                        <ul class="dropdown-menu" aria-labelledby="requestsDropdown">
-                            <li><a class="dropdown-item" href="{{ url_for('requests.view_requests') }}">New Item Requests</a></li>
-                        </ul>
-                    </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="equipmentDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            Equipment
-                        </a>
-                        <ul class="dropdown-menu" aria-labelledby="equipmentDropdown">
-                            <li><a class="dropdown-item" href="{{ url_for('equipment.index') }}">Machine Roster</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('equipment.add') }}">Register Equipment</a></li>
-                        </ul>
-                    </li>
+                {% if current_user.is_authenticated and g_org %}
+                <ul class="navbar-nav me-auto">
                     <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('projects.list_projects') }}">Projects</a>
-                    </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="reportsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            Reports
+                        <a class="nav-link{{ active_if(ep == 'main.index') }}" href="{{ url_for('main.index') }}"
+                           {% if ep == 'main.index' %}aria-current="page"{% endif %}>
+                            <i class="fas fa-gauge-high fa-fw"></i>Dashboard
                         </a>
-                        <ul class="dropdown-menu" aria-labelledby="reportsDropdown">
-                            <li><a class="dropdown-item" href="{{ url_for('purchasing.financial_dashboard') }}">Financial Reports</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('inventory.usage_report') }}">Usage Report</a></li>
-                            {% if current_user.is_authenticated and current_user.role == 'admin' %}
-                            <li><a class="dropdown-item" href="{{ url_for('admin.audit_logs') }}">Audit Logs (GxP)</a></li>
+                    </li>
+
+                    {% if can(P.INVENTORY_VIEW) or can(P.CATEGORY_VIEW) %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle{{ active_if(bp == 'inventory' and ep not in ('inventory.inventory_report', 'inventory.usage_report')) }}"
+                           href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-boxes-stacked fa-fw"></i>Inventory
+                        </a>
+                        <ul class="dropdown-menu">
+                            {% if can(P.INVENTORY_VIEW) %}
+                            <li><h6 class="dropdown-header">Stock</h6></li>
+                            <li><a class="dropdown-item{{ active_if(ep == 'inventory.inventory') }}" href="{{ url_for('inventory.inventory') }}"><i class="fas fa-list fa-fw"></i>All items</a></li>
+                            {% if can(P.INVENTORY_CREATE) %}
+                            <li><a class="dropdown-item{{ active_if(ep == 'inventory.add_inventory') }}" href="{{ url_for('inventory.add_inventory') }}"><i class="fas fa-plus fa-fw"></i>Add item</a></li>
+                            {% endif %}
+                            <li><a class="dropdown-item{{ active_if(ep == 'inventory.low_stock') }}" href="{{ url_for('inventory.low_stock') }}"><i class="fas fa-arrow-trend-down fa-fw"></i>Low stock</a></li>
+                            {% if can(P.REPORT_EXPIRY) %}
+                            <li><a class="dropdown-item{{ active_if(ep == 'inventory.expiry_report') }}" href="{{ url_for('inventory.expiry_report') }}"><i class="fas fa-hourglass-half fa-fw"></i>Expiry tracking</a></li>
+                            {% endif %}
+                            {% endif %}
+                            {% if can(P.CATEGORY_VIEW) or can(P.INVENTORY_IMPORT) or can(P.INVENTORY_EXPORT) %}
+                            <li><hr class="dropdown-divider"></li>
+                            <li><h6 class="dropdown-header">Organise</h6></li>
+                            {% if can(P.CATEGORY_VIEW) %}
+                            <li><a class="dropdown-item{{ active_if(ep.startswith('inventory.') and 'categor' in ep) }}" href="{{ url_for('inventory.categories') }}"><i class="fas fa-tags fa-fw"></i>Categories</a></li>
+                            {% endif %}
+                            {% if can(P.INVENTORY_IMPORT) %}
+                            <li><a class="dropdown-item{{ active_if(ep == 'inventory.import_inventory') }}" href="{{ url_for('inventory.import_inventory') }}"><i class="fas fa-file-import fa-fw"></i>Import from Excel / CSV</a></li>
+                            {% endif %}
+                            {% if can(P.INVENTORY_EXPORT) %}
+                            <li><a class="dropdown-item" href="{{ url_for('inventory.export_inventory') }}" data-no-loader><i class="fas fa-file-export fa-fw"></i>Export to Excel</a></li>
+                            {% endif %}
                             {% endif %}
                         </ul>
                     </li>
-                </ul>
-                <ul class="navbar-nav ms-auto align-items-center">
+                    {% endif %}
+
+                    {% if can(P.REQUEST_VIEW) %}
                     <li class="nav-item dropdown">
-                        <a class="nav-link position-relative" href="#" id="notificationDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="fas fa-bell"></i>
-                            <span id="notification-badge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:0.7em; display:none;">0</span>
+                        <a class="nav-link dropdown-toggle{{ active_if(bp == 'requests') }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-clipboard-list fa-fw"></i>Requests
                         </a>
-                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="notificationDropdown" style="min-width:320px; max-height:420px; overflow-y:auto;">
-                            <li style="position:sticky;top:0;background:#fff;z-index:10;border-bottom:1px solid #f1f5f9;">
-                              <div style="display:flex;align-items:center;justify-content:space-between;padding:.6rem 1rem;">
-                                <span style="font-size:.8rem;font-weight:700;color:#1e293b;text-transform:uppercase;letter-spacing:.5px;">
-                                  <i class="fas fa-bell me-1" style="color:#1565c0;"></i> Notifications
-                                </span>
-                                <button id="clear-notifications-btn"
-                                  style="background:#fee2e2;color:#c62828;border:none;border-radius:50px;
-                                         font-size:.7rem;font-weight:700;padding:.2rem .6rem;cursor:pointer;
-                                         display:none;transition:all .15s;"
-                                  onmouseover="this.style.background='#fca5a5'"
-                                  onmouseout="this.style.background='#fee2e2'">
-                                  <i class="fas fa-times me-1"></i>Clear all
-                                </button>
-                              </div>
-                            </li>
-                            <li id="notification-list">
-                              <span class="dropdown-item text-muted" style="font-size:.85rem;">No new notifications</span>
-                            </li>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item{{ active_if(ep == 'requests.view_requests') }}" href="{{ url_for('requests.view_requests') }}"><i class="fas fa-inbox fa-fw"></i>All item requests</a></li>
+                            {% if can(P.REQUEST_CREATE) %}
+                            <li><a class="dropdown-item{{ active_if(ep == 'requests.create_request') }}" href="{{ url_for('requests.create_request') }}"><i class="fas fa-plus fa-fw"></i>New request</a></li>
+                            {% endif %}
                         </ul>
                     </li>
+                    {% endif %}
+
+                    {% if can(P.PO_VIEW) or can(P.VENDOR_VIEW) or can(P.BILL_VIEW) %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle{{ active_if(bp == 'purchasing' and ep != 'purchasing.financial_dashboard') }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-cart-shopping fa-fw"></i>Purchasing
+                        </a>
+                        <ul class="dropdown-menu">
+                            {% if can(P.PO_VIEW) %}
+                            <li><h6 class="dropdown-header">Orders</h6></li>
+                            <li><a class="dropdown-item{{ active_if(ep == 'purchasing.purchase_orders') }}" href="{{ url_for('purchasing.purchase_orders') }}"><i class="fas fa-file-invoice fa-fw"></i>Purchase orders</a></li>
+                            {% if can(P.PO_CREATE) %}
+                            <li><a class="dropdown-item{{ active_if(ep == 'purchasing.create_purchase_order') }}" href="{{ url_for('purchasing.create_purchase_order') }}"><i class="fas fa-plus fa-fw"></i>New purchase order</a></li>
+                            {% endif %}
+                            {% endif %}
+                            {% if can(P.VENDOR_VIEW) %}
+                            <li><hr class="dropdown-divider"></li>
+                            <li><h6 class="dropdown-header">Vendors</h6></li>
+                            <li><a class="dropdown-item{{ active_if(ep == 'purchasing.vendors') }}" href="{{ url_for('purchasing.vendors') }}"><i class="fas fa-truck fa-fw"></i>Vendor directory</a></li>
+                            {% if can(P.VENDOR_CREATE) %}
+                            <li><a class="dropdown-item{{ active_if(ep == 'purchasing.add_vendor') }}" href="{{ url_for('purchasing.add_vendor') }}"><i class="fas fa-plus fa-fw"></i>Add vendor</a></li>
+                            {% endif %}
+                            {% endif %}
+                            {% if can(P.BILL_VIEW) %}
+                            <li><hr class="dropdown-divider"></li>
+                            <li><h6 class="dropdown-header">Finance</h6></li>
+                            <li><a class="dropdown-item{{ active_if(ep == 'purchasing.bills') }}" href="{{ url_for('purchasing.bills') }}"><i class="fas fa-receipt fa-fw"></i>Bills &amp; payments</a></li>
+                            {% if can(P.BILL_CREATE) %}
+                            <li><a class="dropdown-item{{ active_if(ep == 'purchasing.add_bill') }}" href="{{ url_for('purchasing.add_bill') }}"><i class="fas fa-plus fa-fw"></i>Record a bill</a></li>
+                            {% endif %}
+                            {% endif %}
+                        </ul>
+                    </li>
+                    {% endif %}
+
+                    <li class="nav-item">
+                        <a class="nav-link{{ active_if(bp in ('projects', 'tasks')) }}" href="{{ url_for('projects.list_projects') }}">
+                            <i class="fas fa-diagram-project fa-fw"></i>Projects
+                        </a>
+                    </li>
+
+                    {% if can(P.EQUIPMENT_VIEW) %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle{{ active_if(bp == 'equipment') }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-microscope fa-fw"></i>Equipment
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item{{ active_if(ep == 'equipment.index') }}" href="{{ url_for('equipment.index') }}"><i class="fas fa-list fa-fw"></i>Equipment &amp; bookings</a></li>
+                            {% if can(P.EQUIPMENT_MANAGE) %}
+                            <li><a class="dropdown-item{{ active_if(ep == 'equipment.add') }}" href="{{ url_for('equipment.add') }}"><i class="fas fa-plus fa-fw"></i>Register equipment</a></li>
+                            {% endif %}
+                        </ul>
+                    </li>
+                    {% endif %}
+
+                    {% if can(P.REPORT_FINANCIAL) or can(P.REPORT_INVENTORY) or can(P.REPORT_USAGE) or can(P.AUDIT_LOG_VIEW) %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle{{ active_if(ep in ('purchasing.financial_dashboard', 'inventory.inventory_report', 'inventory.usage_report', 'admin.audit_logs')) }}"
+                           href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-chart-line fa-fw"></i>Reports
+                        </a>
+                        <ul class="dropdown-menu">
+                            {% if can(P.REPORT_FINANCIAL) %}
+                            <li><a class="dropdown-item{{ active_if(ep == 'purchasing.financial_dashboard') }}" href="{{ url_for('purchasing.financial_dashboard') }}"><i class="fas fa-indian-rupee-sign fa-fw"></i>Financial overview</a></li>
+                            {% endif %}
+                            {% if can(P.REPORT_INVENTORY) %}
+                            <li><a class="dropdown-item{{ active_if(ep == 'inventory.inventory_report') }}" href="{{ url_for('inventory.inventory_report') }}"><i class="fas fa-warehouse fa-fw"></i>Inventory valuation</a></li>
+                            {% endif %}
+                            {% if can(P.REPORT_USAGE) %}
+                            <li><a class="dropdown-item{{ active_if(ep == 'inventory.usage_report') }}" href="{{ url_for('inventory.usage_report') }}"><i class="fas fa-chart-column fa-fw"></i>Usage &amp; consumption</a></li>
+                            {% endif %}
+                            {% if can(P.AUDIT_LOG_VIEW) %}
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item{{ active_if(ep == 'admin.audit_logs') }}" href="{{ url_for('admin.audit_logs') }}"><i class="fas fa-shield-halved fa-fw"></i>Audit trail (GxP)</a></li>
+                            {% endif %}
+                        </ul>
+                    </li>
+                    {% endif %}
+                </ul>
+                {% else %}
+                <ul class="navbar-nav me-auto"></ul>
+                {% endif %}
+
+                <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
                     {% if current_user.is_authenticated %}
-                    <li class="nav-item dropdown ms-2">
-                        <a class="nav-link p-0" href="#" id="profileDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="User profile options">
-                            <span class="profile-avatar-btn">
+                    {% if g_org %}
+                    <li class="nav-item d-flex align-items-center me-lg-1">
+                        <span class="org-chip" title="Organisation: {{ g_org.name }}">
+                            <i class="fas fa-building" aria-hidden="true"></i>
+                            <span class="org-chip-name">{{ g_org.name }}</span>
+                        </span>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link nav-icon-btn" href="#" id="notificationDropdown" role="button"
+                           data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Notifications">
+                            <i class="fas fa-bell"></i>
+                            <span id="notification-badge" class="badge rounded-pill bg-danger d-none">0</span>
+                        </a>
+                        <div class="dropdown-menu dropdown-menu-end notif-menu" aria-labelledby="notificationDropdown">
+                            <div class="notif-head">
+                                <span>Notifications</span>
+                                <button type="button" id="clear-notifications-btn" class="btn btn-link btn-sm p-0 d-none">Mark all read</button>
+                            </div>
+                            <ul class="notif-list" id="notification-list">
+                                <li class="notif-empty">Loading…</li>
+                            </ul>
+                        </div>
+                    </li>
+                    {% endif %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link d-flex align-items-center gap-2 py-1" href="#" id="profileDropdown" role="button"
+                           data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">
+                            <span class="avatar">
                                 {% if current_user.profile_picture %}
                                     {% if current_user.profile_picture.startswith('http') or current_user.profile_picture.startswith('/') %}
-                                        <img src="{{ current_user.profile_picture }}" alt="Profile" class="profile-avatar-img">
+                                    <img src="{{ current_user.profile_picture }}" alt="">
                                     {% else %}
-                                        <img src="{{ url_for('static', filename='uploads/' + current_user.profile_picture) }}" alt="Profile" class="profile-avatar-img">
+                                    <img src="{{ url_for('static', filename='uploads/' + current_user.profile_picture) }}" alt="">
                                     {% endif %}
                                 {% else %}
-                                    <span class="profile-avatar-fallback">{{ (current_user.name or current_user.email or 'U')[:1]|upper }}</span>
+                                    {{ (current_user.name or current_user.email or 'U')[:1]|upper }}
                                 {% endif %}
                             </span>
+                            <span class="d-lg-none">{{ current_user.name }}</span>
                         </a>
-                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="profileDropdown">
-                            <li><a class="dropdown-item" href="{{ url_for('main.profile') }}"><i class="fas fa-user-cog me-2"></i>Profile Settings</a></li>
-                            {% if current_user.is_authenticated and current_user.role == 'admin' %}
-                            <li><a class="dropdown-item" href="{{ url_for('billing.dashboard') }}"><i class="fas fa-credit-card me-2"></i>Billing &amp; Subscription</a></li>
-                            {% endif %}
-                            <li><a class="dropdown-item" href="{{ url_for('admin.system_settings') }}"><i class="fas fa-cog me-2"></i>System Settings</a></li>
-                            {% if current_user.is_authenticated and current_user.role == 'admin' %}
-                            <li><a class="dropdown-item" href="{{ url_for('admin.users') }}"><i class="fas fa-users-cog me-2"></i>User Management</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('perm_mgmt.permission_matrix') }}"><i class="fas fa-shield-alt me-2"></i>Permission Matrix</a></li>
-                            {% endif %}
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="profileDropdown" style="min-width: 250px;">
+                            <li class="user-menu-head">
+                                <div class="name">{{ current_user.name }}</div>
+                                <div class="meta text-truncate">{{ current_user.email }}</div>
+                                <div class="meta mt-1">
+                                    <span class="status-pill status-primary">{{ current_user.role_label }}</span>
+                                    {% if g_org %}<span class="ms-1">{{ g_org.name }}</span>{% endif %}
+                                </div>
+                            </li>
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{{ url_for('main.help_support') }}"><i class="fas fa-question-circle me-2 text-info"></i>Help & Support</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('main.feedback') }}"><i class="fas fa-comment-dots me-2 text-warning"></i>Provide Feedback</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('main.about') }}"><i class="fas fa-info-circle me-2 text-success"></i>About LABCORE</a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('main.sitemap') }}"><i class="fas fa-sitemap me-2 text-primary"></i>Site Map</a></li>
+                            <li><a class="dropdown-item{{ active_if(ep == 'main.profile') }}" href="{{ url_for('main.profile') }}"><i class="fas fa-user fa-fw"></i>My profile</a></li>
+
+                            {% set show_admin = g_org and (current_user.is_admin or can(P.SYSTEM_SETTINGS)) %}
+                            {% if show_admin or current_user.is_super_admin %}
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item text-danger" href="{{ url_for('auth.logout') }}"><i class="fas fa-sign-out-alt me-2"></i>Logout</a></li>
+                            <li><h6 class="dropdown-header">Administration</h6></li>
+                            {% if g_org and current_user.is_admin %}
+                            <li><a class="dropdown-item{{ active_if(ep.startswith('admin.') and ('user' in ep or 'permission' in ep)) }}" href="{{ url_for('admin.users') }}"><i class="fas fa-user-shield fa-fw"></i>Team &amp; permissions</a></li>
+                            {% endif %}
+                            {% if current_user.is_super_admin %}
+                            <li><a class="dropdown-item{{ active_if(bp == 'perm_mgmt') }}" href="{{ url_for('perm_mgmt.permission_matrix') }}"><i class="fas fa-table-cells fa-fw"></i>Role defaults (all orgs)</a></li>
+                            {% endif %}
+                            {% if g_org and can(P.SYSTEM_SETTINGS) %}
+                            <li><a class="dropdown-item{{ active_if(ep == 'admin.system_settings') }}" href="{{ url_for('admin.system_settings') }}"><i class="fas fa-sliders fa-fw"></i>Organisation settings</a></li>
+                            {% endif %}
+                            {% if g_org and current_user.is_admin %}
+                            <li><a class="dropdown-item{{ active_if(bp == 'billing') }}" href="{{ url_for('billing.dashboard') }}"><i class="fas fa-credit-card fa-fw"></i>Billing &amp; subscription</a></li>
+                            {% endif %}
+                            {% if current_user.is_super_admin %}
+                            <li><a class="dropdown-item{{ active_if(bp == 'superadmin') }}" href="{{ url_for('superadmin.dashboard') }}"><i class="fas fa-crown fa-fw"></i>Platform console</a></li>
+                            {% endif %}
+                            {% endif %}
+
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{{ url_for('main.help_support') }}"><i class="fas fa-circle-question fa-fw"></i>Help &amp; support</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('main.feedback', **{'from': request.path}) }}"><i class="fas fa-comment-dots fa-fw"></i>Send feedback</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('main.about') }}"><i class="fas fa-circle-info fa-fw"></i>About LABCORE</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="{{ url_for('auth.logout') }}"><i class="fas fa-arrow-right-from-bracket fa-fw text-danger"></i>Sign out</a></li>
                         </ul>
                     </li>
                     {% else %}
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('billing.pricing') }}">Pricing</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('main.sitemap') }}">Site Map</a>
-                    </li>
-                    <li class="nav-item ms-2">
-                        <a class="btn btn-sm btn-primary" href="{{ url_for('auth.login') }}">Sign In</a>
-                    </li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('billing.pricing') }}">Pricing</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('main.sitemap') }}">Site map</a></li>
+                    <li class="nav-item ms-lg-2"><a class="nav-link" href="{{ url_for('auth.login') }}">Sign in</a></li>
+                    <li class="nav-item ms-lg-1"><a class="btn btn-sm btn-primary" href="{{ url_for('register.register') }}">Get started</a></li>
                     {% endif %}
                 </ul>
             </div>
@@ -268,298 +285,231 @@
     </nav>
     {% endif %}
 
-    <script>
-    // Also trigger dropdown on mouseenter for accessibility
-    document.addEventListener('DOMContentLoaded', function() {
-        var dropdowns = document.querySelectorAll('.navbar-nav .dropdown');
-        dropdowns.forEach(function(dropdown) {
-            dropdown.addEventListener('mouseenter', function() {
-                var menu = this.querySelector('.dropdown-menu');
-                if (menu) {
-                    menu.classList.add('show');
-                }
-            });
-            dropdown.addEventListener('mouseleave', function() {
-                var menu = this.querySelector('.dropdown-menu');
-                if (menu) {
-                    menu.classList.remove('show');
-                }
-            });
-        });
-
-        // --- Real-Time Push Notification Engine (SSE + Web Push) ---
-        var notifIcons = {
-            'request':   { icon: 'fa-clipboard-list', color: '#1565c0' },
-            'approved':  { icon: 'fa-check-circle',   color: '#2e7d32' },
-            'denied':    { icon: 'fa-times-circle',   color: '#c62828' },
-            'received':  { icon: 'fa-box',            color: '#00695c' },
-            'low_stock': { icon: 'fa-exclamation-triangle', color: '#e65100' },
-            'expiry':    { icon: 'fa-calendar-times', color: '#6a1b9a' },
-        };
-
-        var STORAGE_KEY = 'labcore_cleared_notifs';
-        function getCleared() {
-            try { return new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')); }
-            catch(e) { return new Set(); }
-        }
-        function saveCleared(set) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify([...set]));
-        }
-        function fingerprint(n) { return (n.message || '') + '|' + (n.time || ''); }
-
-        // Request browser push notification permission
-        function requestPushPermission() {
-            if ('Notification' in window && Notification.permission === 'default') {
-                Notification.requestPermission();
-            }
-        }
-
-        function showBrowserNotification(n) {
-            if ('Notification' in window && Notification.permission === 'granted') {
-                var cleanMsg = (n.message || '').replace(/<[^>]*>?/gm, '');
-                var notif = new Notification('LABCORE Alert', {
-                    body: cleanMsg,
-                    icon: '/static/img/logo.png',
-                    tag: n.type || 'alert'
-                });
-                notif.onclick = function() {
-                    window.focus();
-                    if (n.url) window.location.href = n.url;
-                    notif.close();
-                };
-            }
-        }
-
-        function renderNotifications(notifications) {
-            var badge   = document.getElementById('notification-badge');
-            var list    = document.getElementById('notification-list');
-            var clearBtn = document.getElementById('clear-notifications-btn');
-            var cleared = getCleared();
-            var visible = (notifications || []).filter(n => !cleared.has(fingerprint(n)));
-
-            if (visible.length > 0) {
-                badge.textContent = visible.length;
-                badge.style.display = 'inline-block';
-                clearBtn.style.display = 'inline-block';
-                list.innerHTML = '';
-                visible.forEach(function(n) {
-                    var meta = notifIcons[n.type] || { icon: 'fa-bell', color: '#64748b' };
-                    var li   = document.createElement('li');
-                    var a    = document.createElement('a');
-                    a.className = 'dropdown-item d-flex align-items-start gap-2 py-2';
-                    a.href = n.url || '#';
-                    a.style.borderBottom = '1px solid #f1f5f9';
-                    a.innerHTML =
-                        '<span style="width:28px;height:28px;border-radius:50%;background:' + meta.color + '22;' +
-                        'display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;">' +
-                        '<i class="fas ' + meta.icon + '" style="font-size:.7rem;color:' + meta.color + ';"></i></span>' +
-                        '<span><span style="font-size:.82rem;color:#1e293b;">' + n.message + '</span>' +
-                        '<br><small style="color:#94a3b8;font-size:.72rem;">' + (n.time || '') + '</small></span>';
-                    li.appendChild(a);
-                    list.appendChild(li);
-                });
-            } else {
-                badge.style.display = 'none';
-                clearBtn.style.display = 'none';
-                list.innerHTML = '<li><span class="dropdown-item text-muted" style="font-size:.85rem;padding:1rem;">No new notifications</span></li>';
-            }
-        }
-
-        function fetchNotifications() {
-            fetch("{{ url_for('main.notifications') }}")
-                .then(r => r.json())
-                .then(data => {
-                    renderNotifications(data.notifications || []);
-                })
-                .catch(function() {});
-        }
-
-        // Connect real-time Server-Sent Events (SSE) Push Stream
-        var sseSource = null;
-        function connectNotificationStream() {
-            if (!('EventSource' in window)) return;
-            try {
-                if (sseSource) sseSource.close();
-                sseSource = new EventSource("{{ url_for('main.notification_stream') }}");
-
-                sseSource.onmessage = function(event) {
-                    if (!event.data) return;
-                    try {
-                        var notif = JSON.parse(event.data);
-                        // Trigger desktop browser push alert
-                        showBrowserNotification(notif);
-                        
-                        // Shake bell icon for visual feedback
-                        var bell = document.querySelector('#notificationDropdown i.fa-bell');
-                        if (bell) {
-                            bell.classList.add('animate__animated', 'animate__headShake');
-                            setTimeout(function() { bell.classList.remove('animate__animated', 'animate__headShake'); }, 1000);
-                        }
-
-                        // Refresh notifications list instantly
-                        fetchNotifications();
-                    } catch(err) {
-                        console.debug("SSE Parse notice:", err);
-                    }
-                };
-
-                sseSource.onerror = function() {
-                    sseSource.close();
-                    // Reconnect with backoff after 10s if connection dropped
-                    setTimeout(connectNotificationStream, 10000);
-                };
-            } catch(e) {
-                console.debug("SSE connect error:", e);
-            }
-        }
-
-        // Clear all notifications
-        var clearBtn = document.getElementById('clear-notifications-btn');
-        if (clearBtn) {
-            clearBtn.addEventListener('click', function(e) {
-                e.stopPropagation();
-                fetch("{{ url_for('main.notifications') }}")
-                    .then(r => r.json())
-                    .then(data => {
-                        var cleared = getCleared();
-                        (data.notifications || []).forEach(n => cleared.add(fingerprint(n)));
-                        saveCleared(cleared);
-                        var badge = document.getElementById('notification-badge');
-                        var list  = document.getElementById('notification-list');
-                        badge.style.display = 'none';
-                        clearBtn.style.display = 'none';
-                        list.innerHTML = '<li><span class="dropdown-item text-muted" style="font-size:.85rem;padding:1rem;">No new notifications</span></li>';
-                    });
-            });
-        }
-
-        var notifDropdown = document.getElementById('notificationDropdown');
-        notifDropdown && notifDropdown.addEventListener('show.bs.dropdown', function() {
-            requestPushPermission();
-            fetchNotifications();
-        });
-
-        // Initialize push stream and initial state
-        fetchNotifications();
-        {% if not config.get('VERCEL') %}
-        connectNotificationStream();
-        {% endif %}
-    });
-    </script>
-
-    <!-- Main Content -->
-    <main class="flex-grow-1 animate__animated animate__fadeIn" style="animation-duration: 0.3s;">
-        <div class="container-fluid mt-4 mb-5 px-2 px-md-4">
+    <main id="main-content" class="flex-grow-1" tabindex="-1">
+        <div class="container-fluid mt-4 mb-5 px-3 px-lg-4">
             {% if current_user.is_authenticated and not current_user.is_verified and request.endpoint != 'auth.verify_email' %}
-            <div class="alert alert-warning d-flex align-items-center justify-content-between py-2 px-3 mb-3" style="border-radius:10px; font-size:0.88rem; background:#fffbeb; border:1px solid #fde68a; color:#92400e;">
-                <div class="d-flex align-items-center">
-                    <i class="fas fa-shield-halved me-2" style="color:#d97706; font-size:1.1rem;"></i>
-                    <span>Your email address is not verified yet. Please verify your email for full security.</span>
-                </div>
-                <a href="{{ url_for('auth.resend_verification') }}" class="btn btn-sm btn-outline-warning text-dark ms-3 font-weight-bold" style="white-space:nowrap; border-radius:6px; font-size:0.78rem;">Resend Link</a>
+            <div class="alert alert-warning d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3 mb-3" role="status">
+                <span><i class="fas fa-envelope-circle-check me-2"></i>Please verify your email address to secure your account.</span>
+                <a href="{{ url_for('auth.resend_verification') }}" class="btn btn-sm btn-outline-warning">Resend verification link</a>
             </div>
             {% endif %}
 
+            {% set flash_state = namespace(access_denied=None) %}
             {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                <div id="flash-container">
-                    {% for category, message in messages %}
-                    {% set icons = {'success':'fa-circle-check','danger':'fa-circle-xmark','warning':'fa-triangle-exclamation','info':'fa-circle-info'} %}
-                    {% set colors = {'success':'#10b981','danger':'#ef4444','warning':'#f59e0b','info':'#0ea5e9'} %}
-                    <div class="alert labcore-alert alert-{{ category }} alert-dismissible fade show mb-2" role="alert">
-                        <i class="fas {{ icons.get(category, 'fa-bell') }}" style="color:{{ colors.get(category,'#64748b') }}; font-size:1.1rem; flex-shrink:0;"></i>
-                        <span>{{ message }}</span>
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                    {% endfor %}
+            {% if messages %}
+            <div class="flash-stack" id="flash-container" aria-live="polite">
+                {% set icons = {'success': 'fa-circle-check', 'danger': 'fa-circle-xmark', 'error': 'fa-circle-xmark',
+                                'warning': 'fa-triangle-exclamation', 'info': 'fa-circle-info', 'message': 'fa-circle-info'} %}
+                {% for category, message in messages %}
+                {% if category == 'access_denied' %}
+                {% set flash_state.access_denied = message %}
+                {% else %}
+                {% set level = 'danger' if category == 'error' else ('info' if category == 'message' else category) %}
+                <div class="alert alert-{{ level }} alert-dismissible fade show" role="{{ 'alert' if level in ('danger', 'warning') else 'status' }}"
+                     {% if level in ('success', 'info') %}data-autodismiss{% endif %}>
+                    <i class="fas {{ icons.get(category, 'fa-bell') }}" aria-hidden="true"></i>
+                    <span>{{ message }}</span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
                 {% endif %}
+                {% endfor %}
+            </div>
+            {% endif %}
             {% endwith %}
+
+            <div class="modal fade" id="appNoticeModal" tabindex="-1" aria-labelledby="appNoticeTitle" aria-describedby="appNoticeMessage" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-sm">
+                    <div class="modal-content">
+                        <div class="modal-body text-center px-4 py-4">
+                            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:52px;height:52px;background:#fef2f2;color:#dc2626;">
+                                <i class="fas fa-lock" aria-hidden="true"></i>
+                            </div>
+                            <h2 class="h5 fw-bold mb-2" id="appNoticeTitle">Access denied</h2>
+                            <p class="text-muted mb-4" id="appNoticeMessage"></p>
+                            <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">OK</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Shared confirmation dialog: any form/button/link with data-confirm opens it (see main.js) -->
+            <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmTitle" aria-describedby="confirmMessage" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-body p-4">
+                            <div class="d-flex gap-3">
+                                <div class="confirm-icon" aria-hidden="true"><i class="fas fa-triangle-exclamation"></i></div>
+                                <div class="flex-grow-1 min-w-0">
+                                    <h2 class="h5 fw-bold mb-1" id="confirmTitle">Are you sure?</h2>
+                                    <p class="text-muted mb-0" id="confirmMessage"></p>
+                                    <ul class="confirm-details mt-3 mb-0" id="confirmDetails" hidden></ul>
+                                    <div class="mt-3" id="confirmMatchWrap" hidden>
+                                        <label for="confirmMatch" class="form-label mb-1">Type <strong id="confirmMatchText"></strong> to confirm</label>
+                                        <input type="text" class="form-control" id="confirmMatch" autocomplete="off" spellcheck="false">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal" id="confirmCancel">Cancel</button>
+                            <button type="button" class="btn btn-danger" id="confirmOk"><i class="fas fa-trash"></i><span>Delete</span></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             {% block content %}{% endblock %}
         </div>
     </main>
 
-    <!-- Footer -->
     {% if not hide_navbar %}
-    <footer class="footer mt-auto py-3 bg-white border-top">
-        <div class="container-fluid d-flex flex-wrap justify-content-between align-items-center px-3 px-md-4">
-            <span class="text-muted small">LABCORE &copy; {{ now.year }} — Laboratory Management System</span>
-            <div class="d-flex align-items-center gap-3">
-                <a href="{{ url_for('main.sitemap') }}" class="text-muted text-decoration-none small"><i class="fas fa-sitemap me-1"></i>Site Map</a>
-                <a href="{{ url_for('main.help_support') }}" class="text-muted text-decoration-none small"><i class="fas fa-question-circle me-1"></i>Help</a>
-                <a href="{{ url_for('main.about') }}" class="text-muted text-decoration-none small"><i class="fas fa-info-circle me-1"></i>About</a>
-            </div>
+    <footer class="footer mt-auto no-print">
+        <div class="container-fluid d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 px-lg-4">
+            <span>&copy; {{ now.year }} LABCORE &middot; Laboratory Management System</span>
+            <nav class="d-flex align-items-center gap-3" aria-label="Footer">
+                {% if current_user.is_authenticated %}
+                <a href="{{ url_for('main.help_support') }}">Help</a>
+                <a href="{{ url_for('main.feedback', **{'from': request.path}) }}">Feedback</a>
+                <a href="{{ url_for('main.about') }}">About</a>
+                {% endif %}
+                <a href="{{ url_for('billing.pricing') }}">Pricing</a>
+                <a href="{{ url_for('main.sitemap') }}">Site map</a>
+            </nav>
         </div>
     </footer>
     {% endif %}
 
-    <!-- Bootstrap JS Bundle with Popper -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <!-- Select2 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-    <!-- Custom JS -->
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
-
     <script>
-    // ── Global AJAX CSRF injection ──────────────────────────────────────────
-    (function() {
-      const token = document.querySelector('meta[name="csrf-token"]')?.content;
-      if (!token) return;
-      // Patch fetch
-      const _fetch = window.fetch;
-      window.fetch = function(url, opts = {}) {
-        if (!opts.headers) opts.headers = {};
-        if (opts.headers instanceof Headers) {
-          opts.headers.set('X-CSRFToken', token);
-        } else {
-          opts.headers['X-CSRFToken'] = token;
-        }
-        return _fetch(url, opts);
-      };
-      // Patch jQuery AJAX
-      if (window.$) {
-        $.ajaxSetup({ headers: { 'X-CSRFToken': token } });
-      }
-    })();
+    window.showAppNotice = function (message, title) {
+        document.getElementById('appNoticeTitle').textContent = title || 'Notice';
+        document.getElementById('appNoticeMessage').textContent = message;
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('appNoticeModal')).show();
+    };
+    {% if flash_state.access_denied %}
+    window.showAppNotice({{ flash_state.access_denied|tojson }}, 'Access denied');
+    {% endif %}
 
-    // ── Page-load progress bar ──────────────────────────────────────────────
+    {% if current_user.is_authenticated and g_org and not hide_navbar %}
+    // ── Notifications ─────────────────────────────────────────────────────────
     (function () {
-      const bar = document.getElementById('page-loader');
-      if (!bar) return;
-      bar.classList.add('loading');
-      window.addEventListener('load', () => {
-        bar.classList.replace('loading', 'done');
-        setTimeout(() => bar.style.display = 'none', 350);
-      });
-      // Show bar on every navigation
-      document.querySelectorAll('a[href]').forEach(a => {
-        if (!a.href.startsWith('#') && a.target !== '_blank') {
-          a.addEventListener('click', () => {
-            bar.style.display = 'block';
-            bar.classList.remove('done');
-            bar.classList.add('loading');
-          });
+        var ENDPOINT = {{ url_for('main.notifications')|tojson }};
+        var STREAM   = {{ url_for('main.notification_stream')|tojson }};
+        var KEY      = 'labcore_read_notifs_{{ current_user.id }}';
+        var META = {
+            request:   { icon: 'fa-clipboard-list',       bg: '#e0e7ff', fg: '#3730a3' },
+            approved:  { icon: 'fa-circle-check',         bg: '#dcfce7', fg: '#166534' },
+            denied:    { icon: 'fa-circle-xmark',         bg: '#fee2e2', fg: '#991b1b' },
+            received:  { icon: 'fa-box',                  bg: '#ccfbf1', fg: '#115e59' },
+            low_stock: { icon: 'fa-triangle-exclamation', bg: '#fef3c7', fg: '#92400e' },
+            expiry:    { icon: 'fa-hourglass-half',       bg: '#f3e8ff', fg: '#6b21a8' }
+        };
+        var badge = document.getElementById('notification-badge');
+        var list  = document.getElementById('notification-list');
+        var clear = document.getElementById('clear-notifications-btn');
+        var latest = [];
+
+        function readSet() {
+            try { return new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (e) { return new Set(); }
         }
-      });
+        function fp(n) { return n.type + '|' + n.url + '|' + n.message; }
+
+        function render(items) {
+            latest = items || [];
+            var read = readSet();
+            var unread = latest.filter(function (n) { return !read.has(fp(n)); });
+            badge.textContent = unread.length > 9 ? '9+' : String(unread.length);
+            badge.classList.toggle('d-none', unread.length === 0);
+            clear.classList.toggle('d-none', unread.length === 0);
+            list.replaceChildren();
+            if (!unread.length) {
+                var empty = document.createElement('li');
+                empty.className = 'notif-empty';
+                empty.innerHTML = '<i class="fas fa-check-double d-block mb-2 fs-5"></i>You’re all caught up';
+                list.appendChild(empty);
+                return;
+            }
+            unread.forEach(function (n) {
+                var m = META[n.type] || { icon: 'fa-bell', bg: '#f1f5f9', fg: '#475569' };
+                var li = document.createElement('li');
+                var a = document.createElement('a');
+                a.className = 'notif-item';
+                a.href = n.url || '#';
+                var icon = document.createElement('span');
+                icon.className = 'notif-icon';
+                icon.style.background = m.bg;
+                icon.style.color = m.fg;
+                icon.innerHTML = '<i class="fas ' + m.icon + '"></i>';
+                var body = document.createElement('span');
+                // Messages are HTML-escaped on the server; only <strong> is markup.
+                body.innerHTML = n.message;
+                if (n.time) {
+                    var t = document.createElement('time');
+                    t.textContent = n.time;
+                    body.appendChild(t);
+                }
+                a.append(icon, body);
+                li.appendChild(a);
+                list.appendChild(li);
+            });
+        }
+
+        function load() {
+            return fetch(ENDPOINT, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                .then(function (r) { return r.ok ? r.json() : { notifications: [] }; })
+                .then(function (d) { render(d.notifications || []); })
+                .catch(function () {});
+        }
+
+        clear.addEventListener('click', function (e) {
+            e.preventDefault();
+            var read = readSet();
+            latest.forEach(function (n) { read.add(fp(n)); });
+            // Keep storage bounded.
+            localStorage.setItem(KEY, JSON.stringify(Array.from(read).slice(-300)));
+            render(latest);
+        });
+
+        document.getElementById('notificationDropdown').addEventListener('show.bs.dropdown', function () {
+            if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+            load();
+        });
+
+        // Defer the first fetch so it never competes with page rendering.
+        (window.requestIdleCallback || function (fn) { setTimeout(fn, 800); })(load);
+
+        {% if not config.get('VERCEL') %}
+        if ('EventSource' in window) {
+            var retry = 5000;
+            (function connect() {
+                var es = new EventSource(STREAM);
+                es.onopen = function () { retry = 5000; };
+                es.onmessage = function (ev) {
+                    if (!ev.data) return;
+                    try {
+                        var n = JSON.parse(ev.data);
+                        if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+                            var tmp = document.createElement('div');
+                            tmp.innerHTML = n.message || '';
+                            var dn = new Notification('LABCORE', { body: tmp.textContent, icon: {{ url_for('static', filename='img/logo.png')|tojson }}, tag: n.type || 'alert' });
+                            dn.onclick = function () { window.focus(); if (n.url) window.location.href = n.url; dn.close(); };
+                        }
+                    } catch (e) { /* heartbeat or malformed payload */ }
+                    load();
+                };
+                es.onerror = function () {
+                    es.close();
+                    setTimeout(connect, retry);
+                    retry = Math.min(retry * 2, 120000);
+                };
+            })();
+        }
+        {% endif %}
     })();
-
-    // ── Auto-dismiss flash alerts after 5 s ────────────────────────────────
-    document.querySelectorAll('.labcore-alert').forEach(el => {
-      setTimeout(() => {
-        const bsAlert = bootstrap.Alert.getOrCreateInstance(el);
-        if (bsAlert) bsAlert.close();
-      }, 5000);
-    });
-
-    // ── Confirm-before-submit for destructive actions ──────────────────────
-    document.querySelectorAll('[data-confirm]').forEach(el => {
-      el.addEventListener('click', e => {
-        const msg = el.dataset.confirm || 'Are you sure?';
-        if (!window.confirm(msg)) e.preventDefault();
-      });
-    });
+    {% endif %}
     </script>
 
     {% block extra_js %}{% endblock %}

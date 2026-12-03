@@ -7,8 +7,10 @@ import os
 import time
 from logging.handlers import RotatingFileHandler
 
-from flask import Flask, g, jsonify, render_template, request
-from markupsafe import Markup
+from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
+                   request, url_for)
+from markupsafe import Markup, escape
+from werkzeug.exceptions import HTTPException
 from sqlalchemy import inspect, text
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -67,13 +69,17 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
         init_audit_hooks()
 
     # ── Request lifecycle hooks ───────────────────────────────────────────────
-    from app.auth import load_user_from_session
+    from app.auth import current_user, load_user_from_session
 
     @app.before_request
     def before_request_hooks():
         """Attach user, organisation, and start-timer to Flask g."""
         g._req_start = time.monotonic()
         load_user_from_session()
+        if (current_user.is_authenticated and current_user.role == 'supplier'
+                and request.blueprint not in {'supplier_portal', 'auth'}
+                and request.endpoint != 'static'):
+            abort(403)
 
     @app.after_request
     def after_request_hooks(response):
@@ -104,16 +110,21 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
             csp = csp.replace("frame-ancestors 'none';", "frame-ancestors 'self';")
         else:
             h['X-Frame-Options']          = 'DENY'
-        h['X-XSS-Protection']             = '1; mode=block'
+        h['X-XSS-Protection']             = '0'
         h['Referrer-Policy']              = 'strict-origin-when-cross-origin'
         h['Permissions-Policy']           = 'geolocation=(), microphone=(), camera=()'
         h['Content-Security-Policy']      = csp
-        h['Strict-Transport-Security']    = 'max-age=31536000; includeSubDomains'
+        if request.is_secure:
+            h['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+        # Never let shared caches store pages rendered for a signed-in user.
+        if g.get('current_user') is not None and request.endpoint != 'static':
+            h.setdefault('Cache-Control', 'private, no-store')
         # Inject CSRF token as cookie so AJAX can read it
-        if not request.cookies.get('csrftoken'):
+        if request.endpoint != 'static' and not request.cookies.get('csrftoken'):
             from flask_wtf.csrf import generate_csrf
             response.set_cookie('csrftoken', generate_csrf(),
-                                 samesite='Lax', httponly=False)
+                                samesite='Lax', httponly=False,
+                                secure=app.config.get('SESSION_COOKIE_SECURE', False))
 
         # 3. Slow-request logging (warn if > 2 s)
         start = g.get('_req_start')
@@ -125,14 +136,6 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
                     f'took {elapsed:.2f}s'
                 )
         return response
-
-    # ── 429 error handler ──────────────────────────────────────────────────────
-    @app.errorhandler(429)
-    def rate_limit_hit(e):
-        if (request.accept_mimetypes.accept_json
-                and not request.accept_mimetypes.accept_html):
-            return jsonify(error='Too many requests. Please slow down.'), 429
-        return render_template('errors/429.html'), 429
 
     # ── Blueprints ────────────────────────────────────────────────────────────
     from app.routes.auth            import auth_bp
@@ -149,6 +152,7 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     from app.billing.routes         import billing_bp
     from app.routes.tasks           import tasks_bp
     from app.routes.projects        import projects_bp
+    from app.routes.supplier_portal import supplier_portal_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
@@ -164,17 +168,22 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     app.register_blueprint(billing_bp)
     app.register_blueprint(tasks_bp)
     app.register_blueprint(projects_bp)
+    app.register_blueprint(supplier_portal_bp)
 
     # ── Template filters ──────────────────────────────────────────────────────
     @app.template_filter('nl2br')
     def nl2br_filter(s):
         if s is None:
             return ''
-        return Markup(str(s).replace('\n', '<br>'))
+        # Escape first: the input is user-entered text, only <br> is trusted.
+        return Markup('<br>\n').join(escape(str(s)).splitlines())
 
     @app.template_filter('currency')
-    def currency_filter(value, symbol='₹'):
-        """Format a number as currency: {{ 1234.5 | currency }} → ₹1,234.50"""
+    def currency_filter(value, symbol=None):
+        """Format a number in the organisation's currency: {{ 1234.5 | currency }} → ₹1,234.50"""
+        if symbol is None:
+            from app.services.org_settings import currency_symbol
+            symbol = currency_symbol()
         try:
             return f'{symbol}{float(value):,.2f}'
         except (TypeError, ValueError):
@@ -185,15 +194,64 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
         """{{ item.created_at | timeago }} → '2 hours ago'"""
         if dt is None:
             return ''
-        import datetime
-        now   = datetime.datetime.utcnow()
-        delta = now - dt
-        s     = int(delta.total_seconds())
+        from datetime import datetime as _dt, timezone as _tz
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=_tz.utc)
+        s = int((_dt.now(_tz.utc) - dt).total_seconds())
+        if s < 0:
+            return dt.strftime('%d %b %Y')
         if s < 60:       return 'just now'
         if s < 3600:     return f'{s // 60}m ago'
         if s < 86400:    return f'{s // 3600}h ago'
         if s < 2592000:  return f'{s // 86400}d ago'
         return dt.strftime('%d %b %Y')
+
+    @app.template_filter('qty')
+    def qty_filter(value):
+        """{{ Decimal('12.5000000000') | qty }} → '12.5' (Numeric columns keep
+        trailing zeros; quantities should read like numbers people typed)."""
+        if value is None or value == '':
+            return '0'
+        from decimal import Decimal, InvalidOperation
+        try:
+            d = Decimal(str(value))
+        except (InvalidOperation, ValueError):
+            return str(value)
+        text_ = f'{d.normalize():f}'
+        return '0' if text_ in ('-0', '') else text_
+
+    @app.template_filter('compact_number')
+    def compact_number_filter(value):
+        """{{ 1534200 | compact_number }} → '15.3L' (Indian units)."""
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            return '0'
+        for limit, suffix in ((1e7, 'Cr'), (1e5, 'L'), (1e3, 'K')):
+            if abs(v) >= limit:
+                return f'{v / limit:.1f}'.rstrip('0').rstrip('.') + suffix
+        return f'{v:,.0f}'
+
+    # Static assets: long browser cache + cache-busting by file mtime, so a
+    # deploy is picked up immediately while repeat page loads cost nothing.
+    if not app.debug:
+        app.config.setdefault('SEND_FILE_MAX_AGE_DEFAULT', 60 * 60 * 24 * 30)
+    _static_versions: dict[str, str] = {}
+
+    @app.url_defaults
+    def _static_cache_buster(endpoint, values):
+        if endpoint != 'static' or 'v' in values or 'filename' not in values:
+            return
+        filename = values['filename']
+        version = _static_versions.get(filename)
+        if version is None:
+            try:
+                version = str(int(os.stat(os.path.join(app.static_folder, filename)).st_mtime))
+            except OSError:
+                version = ''
+            _static_versions[filename] = version
+        if version:
+            values['v'] = version
 
     # ── Context processors ────────────────────────────────────────────────────
     from datetime import datetime, timezone
@@ -202,12 +260,17 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     @app.context_processor
     def inject_globals():
         from app.auth import current_user as _cu
+        from app.services.org_settings import currency_symbol as _currency_symbol, expiry_days as _expiry_days
         from flask_wtf.csrf import generate_csrf
+
+        perms = frozenset()
+        if _cu.is_authenticated:
+            perms = frozenset(_cu.permissions) if not _cu.is_super_admin else None
 
         def _can(perm):
             if not _cu.is_authenticated:
                 return False
-            return _cu.can(perm)
+            return True if perms is None else perm in perms
 
         return {
             'now':        datetime.now(timezone.utc),
@@ -217,6 +280,8 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
             'P':          _P,
             'can':        _can,
             'csrf_token': generate_csrf,   # callable: {{ csrf_token() }}
+            'currency_symbol': _currency_symbol(),
+            'expiry_window_days': _expiry_days(),
         }
 
     # ── Error handlers ────────────────────────────────────────────────────────
@@ -247,15 +312,16 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     @app.errorhandler(413)
     def too_large(e):
         if _is_api():
-            return jsonify(error='File too large. Maximum size is 16 MB.'), 413
-        from flask import flash, redirect
-        flash('File too large. Maximum size is 16 MB.', 'danger')
+            limit_mb = app.config.get('MAX_CONTENT_LENGTH', 16 * 1024 * 1024) // (1024 * 1024)
+            return jsonify(error=f'File too large. Maximum size is {limit_mb} MB.'), 413
+        limit_mb = app.config.get('MAX_CONTENT_LENGTH', 16 * 1024 * 1024) // (1024 * 1024)
+        flash(f'File too large. Maximum size is {limit_mb} MB.', 'danger')
         return redirect(request.referrer or url_for('main.index'))
 
     @app.errorhandler(429)
     def too_many_requests(e):
         if _is_api():
-            return jsonify(error='Too many requests'), 429
+            return jsonify(error='Too many requests. Please slow down.'), 429
         return render_template('errors/429.html', error=e), 429
 
     @app.errorhandler(500)
@@ -269,10 +335,12 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     @app.errorhandler(Exception)
     def unhandled(e):
         """Catch-all for any unhandled exception."""
-        import traceback
-        app.logger.error(
-            f'Unhandled exception: {e}\n{traceback.format_exc()}'
-        )
+        if isinstance(e, HTTPException):
+            # HTTP errors without a dedicated handler keep their own status.
+            if _is_api():
+                return jsonify(error=e.description or e.name), e.code
+            return e
+        app.logger.exception('Unhandled exception: %s', e)
         db.session.rollback()
         if _is_api():
             return jsonify(error='Unexpected error'), 500
@@ -417,6 +485,18 @@ def _init_db(app: Flask) -> None:
         app.logger.warning(f'Plan seed skipped: {e}')
 
 
+_PERFORMANCE_INDEXES = (
+    'CREATE INDEX IF NOT EXISTS ix_memberships_user_id ON memberships (user_id)',
+    'CREATE INDEX IF NOT EXISTS ix_inventory_items_org_expiry '
+    'ON inventory_items (organization_id, expiry_date)',
+    'CREATE INDEX IF NOT EXISTS ix_new_item_requests_org_requester_status '
+    'ON new_item_requests (organization_id, requester_id, status)',
+    'CREATE INDEX IF NOT EXISTS ix_bills_org_date ON bills (organization_id, date)',
+    'CREATE INDEX IF NOT EXISTS ix_stock_transactions_org_created '
+    'ON stock_transactions (organization_id, created_at)',
+)
+
+
 def _ensure_schema_compat_columns(app: Flask) -> None:
     """
     Backfill known columns for older databases.
@@ -451,6 +531,7 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
                 'postgresql': "TEXT",
                 'default': "TEXT",
             },
+            'notes': {'postgresql': 'TEXT', 'default': 'TEXT'},
         },
         'stock_transactions': {
             'approved': {
@@ -487,6 +568,25 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
                 'postgresql': "TEXT",
                 'default': "TEXT",
             },
+        },
+        'suppliers': {
+            'portal_user_id': {
+                'postgresql': "UUID REFERENCES profiles(id) ON DELETE SET NULL",
+                'default': "TEXT REFERENCES profiles(id) ON DELETE SET NULL",
+            },
+        },
+        'system_settings': {
+            'contact_email':           {'postgresql': 'TEXT', 'default': 'TEXT'},
+            'contact_phone':           {'postgresql': 'TEXT', 'default': 'TEXT'},
+            'website':                 {'postgresql': 'TEXT', 'default': 'TEXT'},
+            'currency_code':           {'postgresql': 'TEXT', 'default': 'TEXT'},
+            'expiry_warning_days':     {'postgresql': 'INTEGER', 'default': 'INTEGER'},
+            'default_reorder_level':   {'postgresql': 'NUMERIC', 'default': 'NUMERIC'},
+            'low_stock_alerts':        {'postgresql': 'BOOLEAN DEFAULT TRUE', 'default': 'BOOLEAN DEFAULT 1'},
+            'po_prefix':               {'postgresql': 'TEXT', 'default': 'TEXT'},
+            'session_timeout_minutes': {'postgresql': 'INTEGER', 'default': 'INTEGER'},
+            'allowed_email_domains':   {'postgresql': 'TEXT', 'default': 'TEXT'},
+            'updated_by':              {'postgresql': 'UUID', 'default': 'TEXT'},
         },
         'audit_logs': {
             'ip_address': {
@@ -541,6 +641,20 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
             ', '.join(added_columns),
         )
 
+    db.session.execute(text(
+        'CREATE UNIQUE INDEX IF NOT EXISTS uq_suppliers_portal_user '
+        'ON suppliers (portal_user_id) WHERE portal_user_id IS NOT NULL'
+    ))
+    db.session.commit()
+
+    # Hot-path indexes (see migrations/20261203_performance_indexes.sql).
+    # create_all() never adds indexes to tables that already exist.
+    for ddl in _PERFORMANCE_INDEXES:
+        table = ddl.split(' ON ', 1)[1].split(' ', 1)[0]
+        if table in existing_tables:
+            db.session.execute(text(ddl))
+    db.session.commit()
+
     # These indexes & tables ensure complete DB schema compatibility.
     if dialect == 'postgresql':
         db.session.execute(text(
@@ -569,6 +683,3 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
     except Exception as seed_err:
         app.logger.warning(f"Could not seed plans during startup: {seed_err}")
 
-
-# ── Required import for 413 handler ──────────────────────────────────────────
-from flask import url_for  # noqa: E402

@@ -27,7 +27,7 @@ def upload_file():
     file = request.files['file']
     bucket_type = request.form.get('type')
     
-    if not bucket_type or bucket_type not in StorageService.BUCKETS:
+    if not bucket_type or bucket_type not in {'avatars', 'logos', 'msds', 'bills'}:
         return jsonify({'error': 'Invalid bucket type'}), 400
 
     # Determine entity_id based on type
@@ -80,6 +80,8 @@ def get_file_url():
     
     if not bucket_type or not path:
         return jsonify({'error': 'Missing bucket or path'}), 400
+    if bucket_type not in {'avatars', 'logos', 'msds', 'bills'}:
+        return jsonify({'error': 'Invalid bucket type'}), 400
         
     # Check permissions (basic check: if private, must be in same org)
     # This is a simplified check; in production, you'd check if the path matches the org_id
@@ -107,6 +109,8 @@ def delete_file():
     
     if not bucket_type or not path:
         return jsonify({'error': 'Missing bucket or path'}), 400
+    if bucket_type not in {'avatars', 'logos', 'msds', 'bills'}:
+        return jsonify({'error': 'Invalid bucket type'}), 400
         
     # Permission check
     if bucket_type == 'avatars':

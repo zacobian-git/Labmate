@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+from html import escape
 from urllib import error as urllib_error, request as urllib_request
 
 from flask import current_app
@@ -344,6 +345,39 @@ def notify_user_invited(email: str, inviter_name: str, org_name: str, temp_passw
     )
 
 
+def notify_supplier_invited(supplier, invitation_url: str, inviter_name: str) -> bool:
+    """Send an expiring supplier-portal account invitation."""
+    email = (supplier.email or '').strip()
+    if not email:
+        return False
+
+    org_name = supplier.organization.name if supplier.organization else 'your laboratory'
+    body = f"""
+    <p>Hello {escape(supplier.contact_person or supplier.name)},</p>
+    <p><strong>{escape(inviter_name)}</strong> has invited <strong>{escape(supplier.name)}</strong>
+    to use the supplier portal for <strong>{escape(org_name)}</strong>.</p>
+    <p>Use the secure link below to set a password. This invitation expires in 72 hours.</p>
+    <div class="btn-wrapper">
+      <a href="{escape(invitation_url, quote=True)}" class="btn" style="color:#ffffff !important;">
+        Set up supplier account
+      </a>
+    </div>
+    """
+    html = _render(
+        title="Supplier portal invitation",
+        subtitle=f"{org_name} invited {supplier.name}",
+        body=body,
+        hdr_from="#0f766e",
+        hdr_to="#14b8a6",
+        btn_color="#0f766e",
+    )
+    return _send(
+        subject=f"Supplier portal invitation from {org_name}",
+        recipients=[email],
+        html=html,
+    )
+
+
 # ── Business Notification Emails ──────────────────────────────────────────────
 
 def notify_new_request(item_request) -> bool:
@@ -515,6 +549,8 @@ def notify_po_sent(po) -> bool:
 
     settings = SystemSettings.query.filter_by(organization_id=org_id).first()
     org_name = settings.organization_name if (settings and settings.organization_name) else 'LABCORE'
+    from app.services.org_settings import currency_symbol
+    cur = currency_symbol(settings) if settings is not None else '₹'
 
     items_html = ""
     if po.items_json:
@@ -523,7 +559,7 @@ def notify_po_sent(po) -> bool:
             for item in items_data:
                 items_html += _field(
                     item.get('item_name') or 'Item',
-                    f"Qty: {item.get('quantity', 1)} | ₹{float(item.get('total', 0)):.2f}"
+                    f"Qty: {item.get('quantity', 1)} | {cur}{float(item.get('total', 0)):.2f}"
                 )
         except Exception:
             pass
@@ -539,7 +575,7 @@ def notify_po_sent(po) -> bool:
       {_field('Vendor', vendor_name)}
       {_field('Date', po.created_at.strftime('%d %b %Y') if po.created_at else '—')}
       {_field('Created By', creator_name)}
-      {_field('Grand Total', f'₹{float(po.total_amount or 0):,.2f}')}
+      {_field('Grand Total', f'{cur}{float(po.total_amount or 0):,.2f}')}
     </div>
     """
 

@@ -23,6 +23,8 @@ def _safe_next(next_url: str | None) -> str:
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
     if current_user.is_authenticated:
+        if current_user.role == 'supplier':
+            return redirect(url_for('supplier_portal.dashboard'))
         return redirect(url_for('main.index'))
 
     form = LoginForm()
@@ -32,11 +34,11 @@ def login():
 
         if not email:
             flash('Please enter your email address.', 'danger')
-            return render_template('login.html', form=form)
+            return render_template('auth.html', initial_mode='login')
 
         if not password:
             flash('Please enter your password.', 'danger')
-            return render_template('login.html', form=form)
+            return render_template('auth.html', initial_mode='login')
 
         try:
             # Authenticate against the local PostgreSQL-backed profile table
@@ -44,7 +46,7 @@ def login():
 
             if auth_data:
                 # Load profile and membership from DB
-                from app.models import Membership, Profile
+                from app.models import Membership, Profile, Supplier
                 from app.extensions import db
                 import uuid
                 uid = uuid.UUID(auth_data['user_id'])
@@ -65,19 +67,21 @@ def login():
                         from flask import current_app
                         current_app.logger.error(f'Failed to create auto-profile: {e}')
                         flash('Account setup error. Please contact your administrator.', 'danger')
-                        return render_template('login.html', form=form)
+                        return render_template('auth.html', initial_mode='login')
 
-                # Get membership for role and org
-                membership = Membership.query.filter_by(user_id=uid).first()
+                supplier_account = Supplier.query.filter_by(portal_user_id=uid).first()
+                # Supplier accounts are not organization members and must not
+                # inherit the standard user's internal workspace permissions.
+                membership = None if supplier_account else Membership.query.filter_by(user_id=uid).first()
 
-                if not membership:
+                if not membership and not supplier_account:
                     # User has a profile but no membership — check if they have org_id on profile
                     if profile.org_id:
-                        # Auto-create membership with default 'viewer' role
+                        # Auto-create membership with the standard user role.
                         membership = Membership(
                             user_id=uid,
                             organization_id=profile.org_id,
-                            role='viewer',
+                            role='user',
                         )
                         db.session.add(membership)
                         try:
@@ -87,10 +91,18 @@ def login():
 
                 # Store session data
                 session.clear()
+                if supplier_account:
+                    profile._role = 'supplier'
                 store_session(auth_data, profile=profile, membership=membership)
 
                 from flask import current_app
-                role = membership.role if membership else 'viewer'
+                from app.rbac import canonical_role
+                if supplier_account:
+                    role = 'supplier'
+                elif membership:
+                    role = canonical_role(membership.role)
+                else:
+                    role = 'user'
                 current_app.logger.info(
                     f'Login: user={email} role={role} '
                     f'ip={request.remote_addr}'
@@ -98,6 +110,9 @@ def login():
 
                 display_name = profile.full_name or email.split('@')[0].title()
                 flash(f'Welcome back, {display_name}!', 'success')
+
+                if supplier_account:
+                    return redirect(url_for('supplier_portal.dashboard'))
 
                 # Determine redirect
                 next_url = request.args.get('next') or request.form.get('next')
@@ -111,7 +126,7 @@ def login():
             current_app.logger.error(f'Login error: {e}', exc_info=True)
             flash('An unexpected error occurred. Please try again.', 'danger')
 
-    return render_template('login.html', form=form)
+    return render_template('auth.html', initial_mode='login')
 
 
 @auth_bp.route('/logout')

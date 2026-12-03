@@ -18,7 +18,7 @@ Usage examples
     def quick_po(): ...
 
     # Legacy: restrict to named roles (backward-compatible)
-    @roles_required('admin', 'lab_manager')
+    @roles_required('admin')
     def admin_only_view(): ...
 
     # Convenience shorthand
@@ -33,22 +33,28 @@ from __future__ import annotations
 from functools import wraps
 from typing import Callable
 
-from flask import abort, flash, redirect, request, url_for
+from urllib.parse import urlsplit
+
+from flask import abort, flash, jsonify, redirect, request, url_for
 from app.auth import current_user
 
 
+ACCESS_DENIED_MESSAGE = 'Access denied. Please contact your administrator.'
 
 # ── Internal helper ────────────────────────────────────────────────────────────
 
-def _access_denied(message: str = "Access denied. You don't have permission to view this page."):
+def _access_denied():
     """
-    Flash an error and redirect to the dashboard, or return 403 for AJAX/API
-    requests so the caller can handle it gracefully.
+    Show a standard access-denied popup for browser requests, or return JSON
+    for API requests.
     """
     if request.accept_mimetypes.accept_json and not request.accept_mimetypes.accept_html:
-        abort(403)
-    flash(message, "danger")
-    return redirect(url_for("main.index"))
+        return jsonify({'error': ACCESS_DENIED_MESSAGE}), 403
+    flash(ACCESS_DENIED_MESSAGE, 'access_denied')
+    referrer = request.referrer
+    if referrer and urlsplit(referrer).netloc in ('', request.host):
+        return redirect(referrer)
+    return redirect(url_for('main.index'))
 
 
 def _login_redirect():
@@ -69,9 +75,7 @@ def permission_required(*permissions: str) -> Callable:
             if not current_user.is_authenticated:
                 return _login_redirect()
             if not current_user.has_all_permissions(*permissions):
-                return _access_denied(
-                    f"Access denied. Missing required permissions: {permissions}"
-                )
+                return _access_denied()
             return f(*args, **kwargs)
         return wrapped
     return decorator
@@ -88,9 +92,7 @@ def any_permission_required(*permissions: str) -> Callable:
             if not current_user.is_authenticated:
                 return _login_redirect()
             if not current_user.has_any_permission(*permissions):
-                return _access_denied(
-                    "Access denied. Insufficient privileges."
-                )
+                return _access_denied()
             return f(*args, **kwargs)
         return wrapped
     return decorator
@@ -113,9 +115,7 @@ def roles_required(*roles: str) -> Callable:
             if not current_user.is_authenticated:
                 return _login_redirect()
             if current_user.role not in roles and not current_user.is_super_admin:
-                return _access_denied(
-                    "Access denied. Your role does not permit this action."
-                )
+                return _access_denied()
             return f(*args, **kwargs)
         return wrapped
     return decorator
@@ -130,42 +130,38 @@ def admin_required(f: Callable) -> Callable:
         if not current_user.is_authenticated:
             return _login_redirect()
         if not current_user.is_admin:
-            return _access_denied("Access denied. Admin privileges required.")
+            return _access_denied()
         return f(*args, **kwargs)
     return wrapped
 
 
 def lab_manager_required(f: Callable) -> Callable:
-    """Allow admin OR lab_manager (and super_admin)."""
+    """Legacy alias for Admin-only routes (and super_admin)."""
     @wraps(f)
     def wrapped(*args, **kwargs):
         if not current_user.is_authenticated:
             return _login_redirect()
         if not current_user.is_lab_manager:
-            return _access_denied(
-                "Access denied. Lab Manager or Admin privileges required."
-            )
+            return _access_denied()
         return f(*args, **kwargs)
     return wrapped
 
 
 def staff_required(f: Callable) -> Callable:
-    """Allow any role with operational access (excludes viewer)."""
+    """Allow standard Users, Admins, and super_admins."""
     @wraps(f)
     def wrapped(*args, **kwargs):
         if not current_user.is_authenticated:
             return _login_redirect()
         if not current_user.is_staff_or_above:
-            return _access_denied(
-                "Access denied. This action requires at least Staff role."
-            )
+            return _access_denied()
         return f(*args, **kwargs)
     return wrapped
 
 
 def viewer_allowed(f: Callable) -> Callable:
     """
-    Marker decorator – all authenticated users (including viewer) can access.
+    Marker decorator – all authenticated users can access.
     """
     @wraps(f)
     def wrapped(*args, **kwargs):
@@ -195,10 +191,7 @@ def owner_or_permission_required(permission: str) -> Callable:
             has_perm = current_user.has_permission(permission)
             
             if not (is_owner or has_perm):
-                return _access_denied(
-                    "Access denied. You don't own this resource or lack "
-                    f"the required permission ({permission})."
-                )
+                return _access_denied()
             return f(*args, **kwargs)
         return wrapped
     return decorator

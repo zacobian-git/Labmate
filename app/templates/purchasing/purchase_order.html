@@ -1,315 +1,112 @@
 {% extends "base.html" %}
-{% block title %}Purchase Orders — LABCORE{% endblock %}
-
-{% block extra_css %}
-<style>
-/* body background set globally in style.css */
-
-/* ── Header band ─────────────────────────────────────────────────────────── */
-.po-header {
-  background: linear-gradient(120deg, #0d47a1 0%, #1565c0 55%, #0288d1 100%);
-  border-radius: 18px; padding: 1.6rem 2rem; margin-bottom: 1.6rem;
-  position: relative; overflow: hidden;
-}
-.po-header::after {
-  content:''; position:absolute; width:260px; height:260px; border-radius:50%;
-  background:rgba(255,255,255,.06); right:-50px; top:-70px; pointer-events:none;
-}
-.po-header h1 { font-size:1.5rem; font-weight:800; color:#fff; margin:0; }
-.po-header p  { color:rgba(255,255,255,.7); margin:.25rem 0 0; font-size:.88rem; }
-
-.btn-hdr-primary {
-  background:#fff; color:#0d47a1; border:none; border-radius:50px;
-  font-size:.82rem; font-weight:700; padding:.45rem 1.1rem;
-  display:inline-flex; align-items:center; gap:.4rem;
-  transition:all .18s; box-shadow:0 2px 8px rgba(0,0,0,.12); text-decoration:none;
-}
-.btn-hdr-primary:hover { background:#e3f2fd; color:#0d47a1; transform:translateY(-1px); }
-
-/* ── Stat pills ──────────────────────────────────────────────────────────── */
-.stat-pills { display:flex; flex-wrap:wrap; gap:.6rem; margin-bottom:1.4rem; }
-.stat-pill {
-  display:inline-flex; align-items:center; gap:.5rem;
-  padding:.5rem 1.1rem; border-radius:50px;
-  font-size:.8rem; font-weight:700; cursor:pointer;
-  transition:all .18s; border:2px solid transparent; user-select:none;
-}
-.stat-pill:hover { transform:translateY(-2px); box-shadow:0 4px 14px rgba(0,0,0,.12); }
-.stat-pill.active { box-shadow:0 4px 14px rgba(0,0,0,.18); }
-.sp-all      { background:#e8f0fe; color:#1565c0; border-color:#bbdefb; }
-.sp-all.active      { background:#1565c0; color:#fff; border-color:#1565c0; }
-.sp-draft    { background:#f1f5f9; color:#475569; border-color:#cbd5e1; }
-.sp-draft.active    { background:#475569; color:#fff; border-color:#475569; }
-.sp-sent     { background:#dbeafe; color:#1d4ed8; border-color:#93c5fd; }
-.sp-sent.active     { background:#1d4ed8; color:#fff; border-color:#1d4ed8; }
-.sp-received { background:#dcfce7; color:#15803d; border-color:#86efac; }
-.sp-received.active { background:#15803d; color:#fff; border-color:#15803d; }
-.sp-cancelled{ background:#fee2e2; color:#b91c1c; border-color:#fca5a5; }
-.sp-cancelled.active{ background:#b91c1c; color:#fff; border-color:#b91c1c; }
-.sp-count {
-  background:rgba(0,0,0,.1); border-radius:50px;
-  padding:.05rem .45rem; font-size:.72rem;
-}
-
-/* ── Filter bar ──────────────────────────────────────────────────────────── */
-.filter-bar {
-  background:#fff; border-radius:14px; padding:1rem 1.2rem; margin-bottom:1.2rem;
-  box-shadow:0 2px 10px rgba(0,0,0,.06); display:flex; flex-wrap:wrap; gap:.75rem; align-items:center;
-}
-.filter-bar .search-wrap { flex:1; min-width:200px; position:relative; }
-.filter-bar .search-wrap i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:.85rem; pointer-events:none; }
-.filter-bar .search-wrap input {
-  width:100%; padding:.55rem .75rem .55rem 2.2rem;
-  border:1.5px solid #e2e8f0; border-radius:10px; font-size:.88rem;
-  color:#1e293b; background:#f8fafc; outline:none; transition:border-color .2s;
-}
-.filter-bar .search-wrap input:focus { border-color:#1565c0; background:#fff; box-shadow:0 0 0 3px rgba(21,101,192,.1); }
-.filter-bar select {
-  padding:.55rem .9rem; border:1.5px solid #e2e8f0; border-radius:10px;
-  font-size:.85rem; color:#334155; background:#f8fafc; outline:none; cursor:pointer;
-}
-.filter-bar select:focus { border-color:#1565c0; }
-
-/* ── Table card ──────────────────────────────────────────────────────────── */
-.po-card { background:#fff; border-radius:16px; box-shadow:0 2px 12px rgba(0,0,0,.07); overflow:hidden; }
-.po-card-header {
-  padding:.9rem 1.4rem; border-bottom:1px solid #f1f5f9;
-  display:flex; align-items:center; justify-content:space-between;
-}
-.po-card-header .title { font-size:.9rem; font-weight:700; color:#1e293b; display:flex; align-items:center; gap:.5rem; }
-.po-card-header .title i { color:#1565c0; }
-.count-badge { background:#e8f0fe; color:#1565c0; border-radius:50px; padding:.2rem .7rem; font-size:.75rem; font-weight:700; }
-
-/* ── Table ───────────────────────────────────────────────────────────────── */
-.po-table { width:100%; border-collapse:collapse; font-size:.83rem; }
-.po-table thead th {
-  background:#f8fafc; color:#64748b; font-weight:700; font-size:.72rem;
-  text-transform:uppercase; letter-spacing:.5px; padding:.7rem 1rem;
-  border-bottom:2px solid #e2e8f0; white-space:nowrap;
-}
-.po-table tbody tr { border-bottom:1px solid #f1f5f9; transition:background .15s; }
-.po-table tbody tr:hover { background:#f8fafc; }
-.po-table tbody td { padding:.75rem 1rem; color:#334155; vertical-align:middle; }
-
-/* ── Status pills ────────────────────────────────────────────────────────── */
-.status-pill {
-  display:inline-flex; align-items:center; gap:.3rem;
-  padding:.25rem .7rem; border-radius:50px; font-size:.75rem; font-weight:700;
-}
-.s-draft    { background:#e2e8f0; color:#475569; }
-.s-sent     { background:#dbeafe; color:#1d4ed8; }
-.s-received { background:#dcfce7; color:#15803d; }
-.s-cancelled{ background:#fee2e2; color:#b91c1c; }
-
-/* ── Action buttons ──────────────────────────────────────────────────────── */
-.act-btn {
-  width:30px; height:30px; border-radius:8px;
-  display:inline-flex; align-items:center; justify-content:center;
-  font-size:.78rem; border:none; cursor:pointer; transition:all .15s; text-decoration:none;
-}
-.act-view { background:#e8f0fe; color:#1565c0; }
-.act-edit { background:#e8f5e9; color:#2e7d32; }
-.act-pdf  { background:#ede7f6; color:#6a1b9a; }
-.act-recv { background:#e0f2f1; color:#00695c; }
-.act-del  { background:#fce4ec; color:#c62828; }
-.act-btn:hover { transform:scale(1.12); box-shadow:0 2px 8px rgba(0,0,0,.15); }
-
-/* ── Empty state ─────────────────────────────────────────────────────────── */
-.empty-state { text-align:center; padding:4rem 2rem; }
-.empty-icon { width:80px; height:80px; border-radius:50%; background:#e8f0fe; display:flex; align-items:center; justify-content:center; margin:0 auto 1.2rem; font-size:2rem; color:#1565c0; }
-.empty-state h5 { color:#1e293b; font-weight:700; margin-bottom:.4rem; }
-.empty-state p  { color:#64748b; font-size:.88rem; }
-</style>
-{% endblock %}
+{% import "_ui.html" as ui %}
+{% block title %}Purchase orders — LABCORE{% endblock %}
 
 {% block content %}
-
-<!-- ── Header ───────────────────────────────────────────────────────────── -->
-<div class="po-header">
-  <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-    <div>
-      <h1><i class="fas fa-file-invoice me-2" style="opacity:.85;"></i>Purchase Orders</h1>
-      <p>Manage and track all laboratory purchase orders</p>
-    </div>
-    <a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn-hdr-primary">
-      <i class="fas fa-plus-circle"></i> Create New PO
-    </a>
+<div class="page-header">
+  <div>
+    <h1>Purchase orders</h1>
+    <p class="page-subtitle">Draft, send and receive orders with your vendors.</p>
+  </div>
+  <div class="page-actions">
+    {% if can(P.BILL_VIEW) %}<a href="{{ url_for('purchasing.bills') }}" class="btn btn-outline-secondary"><i class="fas fa-receipt"></i>Bills</a>{% endif %}
+    {% if can(P.PO_CREATE) %}<a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-primary"><i class="fas fa-plus"></i>New purchase order</a>{% endif %}
   </div>
 </div>
 
-<!-- ── Stat pills ────────────────────────────────────────────────────────── -->
-{% set total_count     = purchase_orders | length %}
-{% set draft_count     = purchase_orders | selectattr('status','equalto','draft')     | list | length %}
-{% set sent_count      = purchase_orders | selectattr('status','equalto','submitted')      | list | length %}
-{% set received_count  = purchase_orders | selectattr('status','equalto','received')  | list | length %}
-{% set cancelled_count = purchase_orders | selectattr('status','equalto','cancelled') | list | length %}
-
-<div class="stat-pills">
-  <div class="stat-pill sp-all active" data-filter="all">
-    <i class="fas fa-layer-group"></i> All
-    <span class="sp-count">{{ total_count }}</span>
-  </div>
-  <div class="stat-pill sp-draft" data-filter="draft">
-    <i class="fas fa-pencil-alt"></i> Draft
-    <span class="sp-count">{{ draft_count }}</span>
-  </div>
-  <div class="stat-pill sp-sent" data-filter="submitted">
-    <i class="fas fa-paper-plane"></i> Submitted
-    <span class="sp-count">{{ sent_count }}</span>
-  </div>
-  <div class="stat-pill sp-received" data-filter="received">
-    <i class="fas fa-check-circle"></i> Received
-    <span class="sp-count">{{ received_count }}</span>
-  </div>
-  <div class="stat-pill sp-cancelled" data-filter="cancelled">
-    <i class="fas fa-times-circle"></i> Cancelled
-    <span class="sp-count">{{ cancelled_count }}</span>
-  </div>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">{{ ui.metric('Open orders', summary.open, 'fa-truck', 'brand', (summary.open_value|currency) ~ ' outstanding') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Drafts', summary.draft, 'fa-pen-to-square', '', 'not sent yet') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Delayed', summary.delayed, 'fa-clock', 'danger' if summary.delayed else '', 'reported by the supplier') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Ordered this month', summary.month_value|currency, 'fa-coins', '', (summary.unbilled ~ ' received without a bill') if summary.unbilled else 'all receipts billed') }}</div>
 </div>
 
-<!-- ── Filter bar ────────────────────────────────────────────────────────── -->
-<div class="filter-bar">
-  <div class="search-wrap">
-    <i class="fas fa-search"></i>
-    <input type="text" id="searchInput" placeholder="Search PO number, vendor, project…">
-  </div>
-  <select id="vendorFilter">
-    <option value="">All Vendors</option>
-    {% for vendor in vendors %}
-    <option value="{{ vendor.id }}">{{ vendor.name }}</option>
-    {% endfor %}
-  </select>
-  <select id="sortSelect">
-    <option value="date_desc">Sort: Newest First</option>
-    <option value="date_asc">Sort: Oldest First</option>
-    <option value="total_desc">Sort: Total High–Low</option>
-    <option value="total_asc">Sort: Total Low–High</option>
-  </select>
-</div>
-
-<!-- ── Table card ────────────────────────────────────────────────────────── -->
-<div class="po-card">
-  <div class="po-card-header">
-    <div class="title"><i class="fas fa-table"></i> Purchase Orders</div>
-    <span class="count-badge" id="visibleCount">{{ total_count }} orders</span>
-  </div>
-
+<div class="card" data-list>
   {% if purchase_orders %}
+  <div class="filter-tabs" role="tablist" aria-label="Filter by status">
+    <button type="button" class="filter-tab active" data-filter="all" role="tab">All <span class="count">{{ summary.total }}</span></button>
+    <button type="button" class="filter-tab" data-filter="draft" role="tab">Draft <span class="count">{{ summary.draft }}</span></button>
+    <button type="button" class="filter-tab" data-filter="submitted" role="tab">Sent <span class="count">{{ summary.open }}</span></button>
+    {% if summary.delayed %}<button type="button" class="filter-tab tone-danger" data-filter="delayed" role="tab">Delayed <span class="count">{{ summary.delayed }}</span></button>{% endif %}
+    <button type="button" class="filter-tab" data-filter="received" role="tab">Received <span class="count">{{ summary.received }}</span></button>
+    {% if summary.unbilled and can(P.BILL_CREATE) %}<button type="button" class="filter-tab tone-warning" data-filter="unbilled" role="tab">Needs a bill <span class="count">{{ summary.unbilled }}</span></button>{% endif %}
+    <button type="button" class="filter-tab" data-filter="cancelled" role="tab">Cancelled <span class="count">{{ summary.cancelled }}</span></button>
+  </div>
+  <div class="toolbar">
+    <div class="search-field">
+      <i class="fas fa-search"></i>
+      <input type="search" class="form-control" data-list-search placeholder="Search PO number, vendor, project, quotation…" aria-label="Search purchase orders">
+    </div>
+    <select class="form-select" data-list-field="vendor" aria-label="Vendor">
+      <option value="">All vendors</option>
+      {% for v in vendors %}<option value="{{ v.id }}">{{ v.name }}</option>{% endfor %}
+    </select>
+    <span class="small text-muted ms-auto" data-list-count data-noun="order"></span>
+  </div>
   <div class="table-responsive">
-    <table class="po-table" id="poTable">
+    <table class="table table-hover align-middle mb-0">
       <thead>
         <tr>
-          <th>#</th>
-          <th>PO Number</th>
+          <th>PO number</th>
           <th>Vendor</th>
-          <th>Project</th>
-          <th>Date</th>
-          <th>Total</th>
+          <th class="d-none d-lg-table-cell">Project</th>
+          <th class="d-none d-md-table-cell">Date</th>
+          <th class="num">Total</th>
           <th>Status</th>
-          <th style="text-align:center;">Actions</th>
+          <th class="d-none d-xl-table-cell">Delivery</th>
+          <th class="text-end"><span class="visually-hidden">Actions</span></th>
         </tr>
       </thead>
       <tbody>
         {% for po in purchase_orders %}
-        <tr class="po-row"
-          data-search="{{ po.po_number | lower }} {{ (po.supplier.name if po.supplier else '') | lower }} {{ (po.project.name if po.project else '') | lower }}"
-          data-status="{{ po.status }}"
-          data-supplier="{{ po.supplier_id }}"
-          data-date="{{ po.date.strftime('%Y-%m-%d') }}"
-          data-total="{{ po.total }}">
-
-          <td class="row-index" style="color:#94a3b8; font-size:.8rem; font-weight:600;">{{ loop.index }}</td>
-
+        {% set latest = po.delivery_updates|first %}
+        {% set delayed = po.status == 'submitted' and latest and latest.status == 'delayed' %}
+        {% set project = po.project.name if po.project else po.project_name %}
+        <tr class="{{ 'is-flagged-danger' if delayed }}"
+            data-status="{{ po.status }}{{ ' delayed' if delayed }}{{ ' unbilled' if po.status == 'received' and not po.bills }}"
+            data-vendor="{{ po.supplier_id }}"
+            data-search="{{ [po.po_number, po.supplier.name if po.supplier, project, po.quotation_number, po.company, latest.tracking_number if latest]|select|join(' ')|lower }}">
           <td>
-            <a href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}"
-               style="font-weight:700; color:#1565c0; text-decoration:none;">
-              {{ po.po_number }}
-            </a>
+            <div class="item-cell">
+              <a class="item-name" href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}">{{ po.po_number or 'Draft' }}</a>
+              {% if po.quotation_number %}<span class="item-sub">Quote {{ po.quotation_number }}</span>{% endif %}
+            </div>
           </td>
-
-          <td>
-            <div style="font-weight:600; color:#1e293b;">{{ po.supplier.name if po.supplier else '—' }}</div>
+          <td>{{ po.supplier.name if po.supplier else '—' }}</td>
+          <td class="d-none d-lg-table-cell small">{{ project or '—' }}</td>
+          <td class="d-none d-md-table-cell small text-nowrap">{{ po.created_at.strftime('%d %b %Y') if po.created_at else '—' }}</td>
+          <td class="num fw-semibold">{{ po.grand_total|currency }}</td>
+          <td>{{ ui.po_status(po.status) }}</td>
+          <td class="d-none d-xl-table-cell small">
+            {% if latest %}
+              <span class="status-pill status-{{ 'danger' if latest.status == 'delayed' else ('success' if latest.status == 'delivered' else 'info') }}">{{ latest.status|replace('_', ' ')|capitalize }}</span>
+              {% if latest.tracking_number %}<div class="text-muted mt-1">Tracking {{ latest.tracking_number }}</div>{% endif %}
+              {% if latest.expected_date %}<div class="text-muted">Expected {{ latest.expected_date.strftime('%d %b') }}</div>{% endif %}
+            {% elif po.status == 'submitted' %}<span class="text-muted">Awaiting supplier</span>
+            {% else %}<span class="text-muted">—</span>{% endif %}
           </td>
-
-          <td style="color:#64748b; font-size:.82rem;">
-            {{ po.project.name if po.project else '—' }}
-          </td>
-
-          <td style="white-space:nowrap; color:#64748b; font-size:.82rem;">
-            {{ po.date.strftime('%d %b %Y') }}
-          </td>
-
-          <td>
-            <strong style="color:#1b5e20; font-size:.9rem;">
-              Rs. {{ '%.2f'|format(po.total) }}
-            </strong>
-          </td>
-
-          <td>
-            {% if po.status == 'draft' %}
-              <span class="status-pill s-draft"><i class="fas fa-pencil-alt"></i> Draft</span>
-            {% elif po.status == 'submitted' %}
-              <span class="status-pill s-sent"><i class="fas fa-paper-plane"></i> Submitted</span>
-            {% elif po.status == 'received' %}
-              <span class="status-pill s-received"><i class="fas fa-check-circle"></i> Received</span>
-            {% elif po.status == 'cancelled' %}
-              <span class="status-pill s-cancelled"><i class="fas fa-times-circle"></i> Cancelled</span>
-            {% endif %}
-          </td>
-
-          <td>
-            <div style="display:flex; gap:.35rem; justify-content:center; flex-wrap:wrap;">
-              <a href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}"
-                 class="act-btn act-view" title="View"><i class="fas fa-eye"></i></a>
-
-              {% if po.status == 'draft' %}
-              <a href="{{ url_for('purchasing.edit_purchase_order', po_id=po.id) }}"
-                 class="act-btn act-edit" title="Edit"><i class="fas fa-pen"></i></a>
-              {% endif %}
-
-              <a href="{{ url_for('purchasing.download_po_pdf', po_id=po.id) }}"
-                 class="act-btn act-pdf" title="Download PDF"><i class="fas fa-file-pdf"></i></a>
-
-              {% if po.status == 'submitted' %}
-              <form method="POST" action="{{ url_for('purchasing.mark_po_received', po_id=po.id) }}"
-                    style="display:inline;"
-                    onsubmit="return confirm('Mark PO ' + {{ po.po_number | tojson }} + ' as received?')">
+          <td class="text-end">
+            <div class="row-actions">
+              <a href="{{ url_for('purchasing.download_po_pdf', po_id=po.id) }}" class="btn-icon" title="Download PDF" aria-label="Download {{ po.po_number }} as PDF"><i class="fas fa-file-pdf"></i></a>
+              {% if po.status == 'draft' and can(P.PO_EDIT) %}
+              <a href="{{ url_for('purchasing.edit_purchase_order', po_id=po.id) }}" class="btn-icon" title="Edit" aria-label="Edit {{ po.po_number }}"><i class="fas fa-pen"></i></a>
+              <form method="POST" action="{{ url_for('purchasing.send_purchase_order', po_id=po.id) }}" class="d-inline"
+                    data-confirm-title="Send {{ po.po_number }}?" data-confirm="The order is marked as sent and its linked requests move to Ordered. You can no longer edit its items." data-confirm-ok="Send order" data-confirm-tone="warning">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="act-btn act-recv" title="Mark Received">
-                  <i class="fas fa-check"></i>
-                </button>
+                <button type="submit" class="btn-icon" title="Send" aria-label="Send {{ po.po_number }}"><i class="fas fa-paper-plane"></i></button>
               </form>
               {% endif %}
-
-              {% if po.status == 'draft' %}
-              <form method="POST" action="{{ url_for('purchasing.send_purchase_order', po_id=po.id) }}"
-                    style="display:inline;"
-                    onsubmit="return confirm('Send PO ' + {{ po.po_number | tojson }} + ' to admin?')">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="act-btn" title="Send PO"
-                        style="background:#dbeafe; color:#1d4ed8;">
-                  <i class="fas fa-paper-plane"></i>
-                </button>
-              </form>
-              <form method="POST" action="{{ url_for('purchasing.delete_purchase_order', po_id=po.id) }}"
-                    style="display:inline;"
-                    onsubmit="return confirm('Delete PO ' + {{ po.po_number | tojson }} + '?')">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="act-btn act-del" title="Delete">
-                  <i class="fas fa-trash"></i>
-                </button>
-              </form>
+              {% if po.status == 'submitted' and can(P.PO_RECEIVE) %}
+              <a href="{{ url_for('purchasing.confirm_po_received', po_id=po.id) }}" class="btn-icon" title="Receive" aria-label="Receive {{ po.po_number }}"><i class="fas fa-box-open"></i></a>
               {% endif %}
-
-              {% if po.status in ('draft', 'submitted') %}
-              <form method="POST" action="{{ url_for('purchasing.cancel_purchase_order', po_id=po.id) }}"
-                    style="display:inline;"
-                    onsubmit="return confirm('Cancel PO ' + {{ po.po_number | tojson }} + '?')">
+              {% if po.status == 'received' and not po.bills and can(P.BILL_CREATE) %}
+              <a href="{{ url_for('purchasing.add_bill', po_id=po.id) }}" class="btn-icon" title="Record bill" aria-label="Record bill for {{ po.po_number }}"><i class="fas fa-receipt"></i></a>
+              {% endif %}
+              {% if po.status == 'draft' and not po.bills and can(P.PO_DELETE) %}
+              <form method="POST" action="{{ url_for('purchasing.delete_purchase_order', po_id=po.id) }}" class="d-inline"
+                    data-confirm-title="Delete {{ po.po_number }}?" data-confirm="The draft is deleted. Linked requests go back to Approved so they can be ordered again." data-confirm-ok="Delete order">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="act-btn" title="Cancel PO"
-                        style="background:#fee2e2; color:#b91c1c;">
-                  <i class="fas fa-times-circle"></i>
-                </button>
+                <button type="submit" class="btn-icon danger" title="Delete" aria-label="Delete {{ po.po_number }}"><i class="fas fa-trash"></i></button>
               </form>
               {% endif %}
             </div>
@@ -319,86 +116,14 @@
       </tbody>
     </table>
   </div>
-
-  <div id="noResults" style="display:none;" class="empty-state">
-    <div class="empty-icon"><i class="fas fa-search"></i></div>
-    <h5>No purchase orders match your filters</h5>
-    <p>Try adjusting your search or filter criteria.</p>
-  </div>
-
+  <div data-list-empty hidden>{{ ui.empty('No orders match', 'Try another tab, vendor or search term.', 'fa-magnifying-glass') }}</div>
   {% else %}
-  <div class="empty-state">
-    <div class="empty-icon"><i class="fas fa-file-invoice"></i></div>
-    <h5>No purchase orders yet</h5>
-    <p>Start by creating your first purchase order.</p>
-    <a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn-hdr-primary mt-2" style="margin:0 auto;">
-      <i class="fas fa-plus-circle"></i> Create First PO
-    </a>
-  </div>
+  {% call ui.empty('No purchase orders yet', 'Create one from scratch, or turn approved item requests into an order.', 'fa-file-invoice') %}
+    <div class="d-flex gap-2 justify-content-center">
+      {% if can(P.REQUEST_VIEW) %}<a href="{{ url_for('requests.view_requests', status='approved') }}" class="btn btn-outline-secondary">Approved requests</a>{% endif %}
+      {% if can(P.PO_CREATE) %}<a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-primary"><i class="fas fa-plus"></i>New purchase order</a>{% endif %}
+    </div>
+  {% endcall %}
   {% endif %}
 </div>
-
-{% endblock %}
-
-{% block extra_js %}
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-  const rows        = Array.from(document.querySelectorAll('.po-row'));
-  const searchInput = document.getElementById('searchInput');
-  const vendorFilt  = document.getElementById('vendorFilter');
-  const sortSelect  = document.getElementById('sortSelect');
-  const pills       = document.querySelectorAll('.stat-pill');
-  const noResults   = document.getElementById('noResults');
-  const countBadge  = document.getElementById('visibleCount');
-  let   activeFilter = 'all';
-
-  pills.forEach(pill => {
-    pill.addEventListener('click', () => {
-      pills.forEach(p => p.classList.remove('active'));
-      pill.classList.add('active');
-      activeFilter = pill.dataset.filter;
-      applyAll();
-    });
-  });
-
-  searchInput && searchInput.addEventListener('input', applyAll);
-  vendorFilt  && vendorFilt.addEventListener('change', applyAll);
-  sortSelect  && sortSelect.addEventListener('change', applyAll);
-
-  function applyAll() {
-    const term   = searchInput ? searchInput.value.toLowerCase() : '';
-    const vendor = vendorFilt  ? vendorFilt.value : '';
-    const sort   = sortSelect  ? sortSelect.value : 'date_desc';
-
-    let visible = rows.filter(row => {
-      if (activeFilter !== 'all' && row.dataset.status !== activeFilter) return false;
-      if (vendor && row.dataset.vendor !== vendor) return false;
-      if (term   && !row.dataset.search.includes(term)) return false;
-      return true;
-    });
-
-    visible.sort((a, b) => {
-      if (sort === 'date_desc') return b.dataset.date.localeCompare(a.dataset.date);
-      if (sort === 'date_asc')  return a.dataset.date.localeCompare(b.dataset.date);
-      if (sort === 'total_desc') return parseFloat(b.dataset.total) - parseFloat(a.dataset.total);
-      if (sort === 'total_asc')  return parseFloat(a.dataset.total) - parseFloat(b.dataset.total);
-      return 0;
-    });
-
-    const tbody = document.querySelector('#poTable tbody');
-    rows.forEach(r => r.style.display = 'none');
-    visible.forEach((r, idx) => { 
-      r.style.display = ''; 
-      tbody.appendChild(r);
-      const indexCell = r.querySelector('.row-index');
-      if (indexCell) indexCell.textContent = idx + 1;
-    });
-
-    if (countBadge) countBadge.textContent = visible.length + ' order' + (visible.length !== 1 ? 's' : '');
-    if (noResults)  noResults.style.display = visible.length === 0 ? 'block' : 'none';
-  }
-
-  applyAll();
-});
-</script>
 {% endblock %}

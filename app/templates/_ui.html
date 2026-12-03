@@ -1,0 +1,68 @@
+{# Shared UI macros. Import with: {% import "_ui.html" as ui %} #}
+
+{% macro request_status(req) -%}
+{%- set s = req.status -%}
+{%- if s == 'new' -%}<span class="status-pill status-warning">Awaiting approval</span>
+{%- elif s == 'approved' and req.purchase_record_id and req.po_status == 'draft' -%}<span class="status-pill status-info">PO draft</span>
+{%- elif s == 'approved' -%}<span class="status-pill status-info">Approved</span>
+{%- elif s == 'ordered' -%}<span class="status-pill status-primary">Ordered</span>
+{%- elif s == 'received' -%}<span class="status-pill status-success">Received</span>
+{%- elif s == 'completed' -%}<span class="status-pill status-success">Completed</span>
+{%- elif s == 'denied' -%}<span class="status-pill status-danger">Denied</span>
+{%- else -%}<span class="status-pill status-neutral">{{ (s or 'unknown')|capitalize }}</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro urgency(u) -%}
+{%- set u = u or 'normal' -%}
+{%- if u == 'critical' -%}<span class="tag hazard"><i class="fas fa-fire"></i>Critical</span>
+{%- elif u == 'high' -%}<span class="tag warn"><i class="fas fa-arrow-up"></i>High</span>
+{%- elif u == 'low' -%}<span class="tag muted"><i class="fas fa-arrow-down"></i>Low</span>
+{%- else -%}<span class="tag">Normal</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro po_status(status) -%}
+{%- set s = (status or 'draft')|lower -%}
+{%- set map = {'draft': ('neutral', 'Draft'), 'submitted': ('primary', 'Sent'), 'sent': ('primary', 'Sent'),
+               'ordered': ('primary', 'Ordered'), 'partial': ('warning', 'Partly received'),
+               'received': ('success', 'Received'), 'completed': ('success', 'Completed'),
+               'cancelled': ('danger', 'Cancelled')} -%}
+{%- set tone, label = map.get(s, ('neutral', s|capitalize)) -%}
+<span class="status-pill status-{{ tone }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro bill_status(status) -%}
+{%- set s = (status or 'unpaid')|lower -%}
+{%- set map = {'paid': ('success', 'Paid'), 'partial': ('warning', 'Partly paid'), 'unpaid': ('danger', 'Unpaid'),
+               'pending': ('warning', 'Pending'), 'overdue': ('danger', 'Overdue')} -%}
+{%- set tone, label = map.get(s, ('neutral', s|capitalize)) -%}
+<span class="status-pill status-{{ tone }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro breadcrumb(items) -%}
+<nav aria-label="breadcrumb" class="mb-2">
+  <ol class="breadcrumb small mb-0">
+    {% for label, href in items %}
+    {% if loop.last or not href %}<li class="breadcrumb-item active" aria-current="page">{{ label }}</li>
+    {% else %}<li class="breadcrumb-item"><a href="{{ href }}">{{ label }}</a></li>{% endif %}
+    {% endfor %}
+  </ol>
+</nav>
+{%- endmacro %}
+
+{% macro metric(label, value, icon, tone='', foot='') -%}
+<div class="metric{{ ' tone-' ~ tone if tone }}"><div class="metric-label"><i class="fas {{ icon }}"></i>{{ label }}</div><div class="metric-value">{{ value }}</div>{% if foot %}<div class="metric-foot">{{ foot }}</div>{% endif %}</div>
+{%- endmacro %}
+
+{% macro empty(title, text='', icon='fa-inbox', tone='') -%}
+<div class="empty-state">
+  <div class="empty-icon"{% if tone %} style="background:var(--lc-{{ tone }}-soft);color:var(--lc-{{ tone }})"{% endif %}><i class="fas {{ icon }}"></i></div>
+  <div class="empty-title">{{ title }}</div>
+  {% if text %}<p class="mb-3">{{ text }}</p>{% endif %}
+  {{ caller() if caller }}
+</div>
+{%- endmacro %}
+
+{% macro avatar(profile, size='') -%}
+{%- set n = (profile.name if profile else '') or '?' -%}
+<span class="member-avatar{{ ' ' ~ size if size }}" aria-hidden="true">{{ n[:1]|upper }}</span>
+{%- endmacro %}

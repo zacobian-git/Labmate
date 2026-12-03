@@ -1,153 +1,101 @@
 {% extends "base.html" %}
-{% block title %}Expiry Report — LABCORE{% endblock %}
-
-{% block extra_css %}
-<style>
-@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
-.anim{animation:fadeUp .45s cubic-bezier(.22,1,.36,1) both}
-.anim-d1{animation-delay:.06s}.anim-d2{animation-delay:.12s}
-
-.pg-hero{background:linear-gradient(135deg,#78350f,#92400e);border-radius:1rem;padding:1.75rem 2rem;color:#fff;position:relative;overflow:hidden}
-.pg-hero::before{content:'';position:absolute;top:-50%;right:-10%;width:280px;height:280px;background:radial-gradient(circle,rgba(251,191,36,.2) 0%,transparent 70%);pointer-events:none}
-.pg-hero h1{font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin:.3rem 0 0}
-.pg-hero .sub{color:#fde68a;font-size:.85rem}
-.pg-hero .pulse-dot{width:10px;height:10px;border-radius:50%;background:#fbbf24;display:inline-block;animation:pulse 1.5s infinite;margin-right:.4rem}
-
-/* Summary */
-.stat-card{background:#fff;border:1px solid #e2e8f0;border-radius:1rem;padding:1.25rem;text-align:center;transition:all .25s}
-.stat-card:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.06)}
-.stat-card .sv{font-size:1.8rem;font-weight:800;line-height:1}
-.stat-card .sl{font-size:.68rem;color:#64748b;text-transform:uppercase;font-weight:600;letter-spacing:.5px;margin-top:.25rem}
-.stat-card .ic{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;margin:0 auto .5rem}
-
-/* Expiry cards */
-.exp-card{background:#fff;border:1px solid #e2e8f0;border-radius:1rem;overflow:hidden;transition:all .25s;animation:fadeUp .4s ease both}
-.exp-card:hover{box-shadow:0 8px 30px rgba(0,0,0,.07);transform:translateY(-2px)}
-.exp-top{padding:1.25rem;display:flex;gap:1rem;align-items:flex-start}
-.exp-top .timer{width:56px;height:56px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0}
-.exp-top .timer .tv{font-size:1.2rem;font-weight:900;line-height:1}
-.exp-top .timer .tl{font-size:.55rem;text-transform:uppercase;font-weight:700;letter-spacing:.3px;opacity:.8}
-.exp-top .info{flex:1;min-width:0}
-.exp-top .info h4{font-size:.92rem;font-weight:700;color:#0f172a;margin:0 0 .2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.exp-top .info .meta{font-size:.78rem;color:#64748b}
-
-/* Progress bar for days */
-.exp-bar-wrap{padding:0 1.25rem;margin-bottom:.75rem}
-.exp-bar{height:5px;border-radius:3px;background:#f1f5f9;overflow:hidden}
-.exp-bar-fill{height:100%;border-radius:3px;transition:width .8s cubic-bezier(.22,1,.36,1)}
-
-.exp-bottom{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:1px solid #f1f5f9}
-.exp-bottom .eb{padding:.6rem .8rem;text-align:center;border-right:1px solid #f1f5f9;font-size:.78rem}
-.exp-bottom .eb:last-child{border-right:none}
-.exp-bottom .eb .v{font-weight:800;color:#0f172a;font-size:.88rem}
-.exp-bottom .eb .l{font-size:.6rem;color:#94a3b8;text-transform:uppercase;font-weight:600;letter-spacing:.4px}
-
-.exp-action{padding:.6rem 1.25rem;border-top:1px solid #f1f5f9;text-align:right}
-.exp-action .btn{border-radius:8px;font-size:.78rem;font-weight:600}
-
-/* Severity color sets */
-.sev-red{background:#fef2f2;color:#dc2626;border-color:#fecaca}
-.sev-amber{background:#fffbeb;color:#d97706;border-color:#fde68a}
-.sev-blue{background:#eff6ff;color:#2563eb;border-color:#bfdbfe}
-
-.empty-state{text-align:center;padding:3rem 1rem;background:#fff;border:1px solid #e2e8f0;border-radius:1rem}
-.empty-state i{font-size:3rem;color:#86efac;margin-bottom:1rem;display:block}
-</style>
-{% endblock %}
+{% block title %}Expiry report — LABCORE{% endblock %}
 
 {% block content %}
-<!-- Hero -->
-<div class="pg-hero mb-4 anim">
-  <p class="sub mb-0"><a href="{{ url_for('main.index') }}" class="text-white text-decoration-none opacity-75">Dashboard</a>
-    <span class="mx-1 opacity-50">/</span>
-    <a href="{{ url_for('inventory.inventory_report') }}" class="text-white text-decoration-none opacity-75">Reports</a>
-    <span class="mx-1 opacity-50">/</span><span class="opacity-50">Expiry</span></p>
-  <h1><span class="pulse-dot"></span>Expiry Report</h1>
-  <p class="sub mt-1 mb-0">Items expiring within the next 30 days</p>
+<nav aria-label="breadcrumb" class="mb-2">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{{ url_for('inventory.inventory') }}">Inventory</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Expiry report</li>
+  </ol>
+</nav>
+<div class="page-header">
+  <div>
+    <h1>Expiry report</h1>
+    <p class="page-subtitle">Expired stock still on the shelf, and items expiring within the next {{ window }} days.
+      {% if can(P.SYSTEM_SETTINGS) %}<a href="{{ url_for('admin.system_settings', _anchor='inventory') }}">Change the window</a>{% endif %}</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="fas fa-print"></i>Print</button>
+  </div>
 </div>
 
-{% if items %}
-<!-- Stats -->
-{% set crit = items|selectattr('days_remaining','le',7)|list|length %}
-{% set warn = items|selectattr('days_remaining','le',15)|list|length - crit %}
-{% set info = items|length - crit - warn %}
+{% if rows %}
+{% set expired = rows|selectattr('expired')|list %}
+{% set week = rows|rejectattr('expired')|selectattr('days', 'le', 7)|list %}
+{% set later = rows|rejectattr('expired')|selectattr('days', 'gt', 7)|list %}
+{% set at_risk = rows|rejectattr('value', 'none')|list %}
 <div class="row g-3 mb-4">
-  <div class="col-6 col-md-3">
-    <div class="stat-card anim anim-d1">
-      <div class="ic" style="background:#fef2f2;color:#dc2626"><i class="fas fa-calendar-times"></i></div>
-      <div class="sv" style="color:#dc2626">{{ crit }}</div>
-      <div class="sl">Within 7 Days</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="stat-card anim anim-d1">
-      <div class="ic" style="background:#fffbeb;color:#d97706"><i class="fas fa-exclamation-triangle"></i></div>
-      <div class="sv" style="color:#d97706">{{ warn }}</div>
-      <div class="sl">8–15 Days</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="stat-card anim anim-d1">
-      <div class="ic" style="background:#eff6ff;color:#2563eb"><i class="fas fa-info-circle"></i></div>
-      <div class="sv" style="color:#2563eb">{{ info }}</div>
-      <div class="sl">16–30 Days</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="stat-card anim anim-d1">
-      <div class="ic" style="background:#fff7ed;color:#ea580c"><i class="fas fa-clock"></i></div>
-      <div class="sv" style="color:#ea580c">{{ items|length }}</div>
-      <div class="sl">Total Expiring</div>
-    </div>
-  </div>
+  <div class="col-6 col-xl-3"><div class="metric tone-danger"><div class="metric-label"><i class="fas fa-ban"></i>Expired, still in stock</div><div class="metric-value">{{ expired|length }}</div><div class="metric-foot">write off or dispose</div></div></div>
+  <div class="col-6 col-xl-3"><div class="metric tone-warning"><div class="metric-label"><i class="fas fa-hourglass-end"></i>Within 7 days</div><div class="metric-value">{{ week|length }}</div><div class="metric-foot">use first</div></div></div>
+  <div class="col-6 col-xl-3"><div class="metric tone-info"><div class="metric-label"><i class="fas fa-hourglass-half"></i>8–{{ window }} days</div><div class="metric-value">{{ later|length }}</div><div class="metric-foot">plan usage</div></div></div>
+  <div class="col-6 col-xl-3"><div class="metric tone-brand"><div class="metric-label"><i class="fas fa-coins"></i>Value at risk</div><div class="metric-value">{{ at_risk|sum(attribute='value')|currency }}</div><div class="metric-foot">stock on hand × unit price</div></div></div>
 </div>
 
-<!-- Cards -->
-<div class="row g-3">
-  {% for d in items %}
-  {% set days = d.days_remaining %}
-  {% set itm = d.item %}
-  {% if days <= 7 %}{% set sev = 'sev-red' %}{% set bar_color = '#dc2626' %}
-  {% elif days <= 15 %}{% set sev = 'sev-amber' %}{% set bar_color = '#d97706' %}
-  {% else %}{% set sev = 'sev-blue' %}{% set bar_color = '#2563eb' %}{% endif %}
-  <div class="col-md-6 col-lg-4">
-    <div class="exp-card" style="animation-delay:{{ loop.index0 * 0.04 }}s">
-      <div class="exp-top">
-        <div class="timer {{ sev }}">
-          <div class="tv">{{ days }}</div>
-          <div class="tl">days</div>
-        </div>
-        <div class="info">
-          <h4 title="{{ itm.name }}">{{ itm.name }}</h4>
-          <div class="meta">{{ itm.category.name if itm.category else '—' }} · {{ itm.location or '—' }}</div>
-        </div>
-      </div>
-      <div class="exp-bar-wrap">
-        <div class="exp-bar">
-          <div class="exp-bar-fill" style="width:{{ ((30 - days) / 30 * 100)|round }}%;background:{{ bar_color }}"></div>
-        </div>
-      </div>
-      <div class="exp-bottom">
-        <div class="eb"><div class="v">{{ itm.quantity }}</div><div class="l">Qty</div></div>
-        <div class="eb"><div class="v">{{ itm.pack_size or '—' }}</div><div class="l">Pack</div></div>
-        <div class="eb"><div class="v">{{ itm.expiry_date.strftime('%d %b') }}</div><div class="l">Expires</div></div>
-      </div>
-      <div class="exp-action">
-        <a href="{{ url_for('inventory.view_inventory', item_id=itm.id) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye me-1"></i>View Item</a>
-      </div>
-    </div>
+{% macro expiry_table(list, title, icon, note) %}
+<div class="card mb-4">
+  <div class="card-header panel-head">
+    <h2 class="panel-title"><i class="fas {{ icon }}"></i>{{ title }} <span class="text-muted fw-normal">· {{ list|length }}</span></h2>
+    {% if note %}<span class="small text-muted">{{ note }}</span>{% endif %}
   </div>
-  {% endfor %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th class="d-none d-md-table-cell">Location</th>
+          <th>Expiry date</th>
+          <th class="num">In stock</th>
+          <th class="num d-none d-md-table-cell">Value</th>
+          <th class="text-end d-print-none"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in list %}
+        {% set it = r['item'] %}
+        <tr class="{{ 'is-flagged-danger' if r.expired else ('is-flagged-warning' if r.days <= 7) }}">
+          <td class="min-w-0">
+            <div class="item-cell">
+              <a class="item-name" href="{{ url_for('inventory.view_inventory', item_id=it.id) }}">{{ it.name }}</a>
+              <span class="item-sub">{{ [it.category.name if it.category, 'Cat. ' ~ it.catalog_number if it.catalog_number, it.pack_size]|select|join(' · ') }}</span>
+            </div>
+          </td>
+          <td class="d-none d-md-table-cell small">{{ (it.location.path or it.location.name) if it.location else 'Unassigned' }}</td>
+          <td class="text-nowrap">
+            {{ it.expiry_date.strftime('%d %b %Y') }}
+            <div class="small {{ 'text-danger fw-semibold' if r.expired else ('text-warning-emphasis fw-semibold' if r.days <= 7 else 'text-muted') }}">
+              {% if r.days == 0 %}expires today{% elif r.expired %}{{ -r.days }} day{{ 's' if r.days != -1 }} ago{% else %}in {{ r.days }} day{{ 's' if r.days != 1 }}{% endif %}
+            </div>
+          </td>
+          <td class="num fw-semibold">{{ r.qty|qty }}</td>
+          <td class="num d-none d-md-table-cell">{% if r.value is not none %}{{ r.value|currency }}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="text-end text-nowrap d-print-none">
+            {% if can(P.STOCK_MOVE) and r.qty > 0 %}
+              {% if r.expired %}
+              <a class="btn btn-sm btn-outline-danger" href="{{ url_for('inventory.stock_movement', item_id=it.id, type='out', reason='expired', qty=r.qty|qty) }}"><i class="fas fa-trash-can"></i>Write off</a>
+              {% else %}
+              <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('inventory.stock_movement', item_id=it.id, type='out') }}"><i class="fas fa-right-left"></i>Record use</a>
+              {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
+{% endmacro %}
+
+{% if expired %}{{ expiry_table(expired, 'Expired, still in stock', 'fa-ban', 'Write off records the disposal in the item history.') }}{% endif %}
+{% if week or later %}{{ expiry_table(week + later, 'Expiring soon', 'fa-hourglass-half', 'Soonest first') }}{% endif %}
 
 {% else %}
-<!-- Empty state -->
-<div class="empty-state anim">
-  <i class="fas fa-check-circle"></i>
-  <h4 style="font-weight:700;color:#16a34a">All clear!</h4>
-  <p style="color:#64748b;font-size:.9rem">No items are expiring within the next 30 days.</p>
-  <a href="{{ url_for('inventory.inventory') }}" class="btn btn-outline-primary" style="border-radius:10px;font-weight:600"><i class="fas fa-arrow-left me-1"></i>Back to Inventory</a>
+<div class="card">
+  <div class="empty-state">
+    <div class="empty-icon" style="background:var(--lc-success-soft);color:var(--lc-success)"><i class="fas fa-check"></i></div>
+    <div class="empty-title">Nothing expiring</div>
+    <p class="mb-3">No item expires within the next {{ window }} days, and no expired stock is on hand.</p>
+    <a href="{{ url_for('inventory.inventory') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i>Back to inventory</a>
+  </div>
 </div>
 {% endif %}
 {% endblock %}

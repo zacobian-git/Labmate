@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Receive {{ po.po_number }} — LABCORE{% endblock %}
+
+{% block content %}
+{{ ui.breadcrumb([('Purchase orders', url_for('purchasing.purchase_orders')), (po.po_number, url_for('purchasing.view_purchase_order', po_id=po.id)), ('Receive', None)]) }}
+<div class="page-header">
+  <div>
+    <h1>Receive {{ po.po_number }}</h1>
+    <p class="page-subtitle">{{ po.supplier.name if po.supplier else '' }} · {{ po.grand_total|currency }}</p>
+  </div>
+</div>
+
+<div class="row g-3" style="max-width:900px">
+  {% if item_count and can_add_inventory %}
+  <div class="col-md-6">
+    <form method="POST" action="{{ url_for('purchasing.mark_po_received', po_id=po.id) }}" class="tile">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="add_to_inventory">
+      <div class="tile-head"><span class="tile-icon"><i class="fas fa-boxes-stacked"></i></span><span class="tag brand">Recommended</span></div>
+      <h2 class="tile-title">Add to inventory</h2>
+      <p class="tile-sub mb-3">Review {{ item_count }} item{{ 's' if item_count != 1 }} and put the received quantities on the shelf. Each receipt is recorded in the item history.</p>
+      <div class="tile-foot"><span></span><button type="submit" class="btn btn-primary">Review items <i class="fas fa-arrow-right ms-1"></i></button></div>
+    </form>
+  </div>
+  {% endif %}
+  <div class="col-md-6">
+    <form method="POST" action="{{ url_for('purchasing.mark_po_received', po_id=po.id) }}" class="tile">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="receive_without_inventory">
+      <div class="tile-head"><span class="tile-icon" style="background:var(--lc-subtle);color:var(--lc-muted)"><i class="fas fa-check"></i></span></div>
+      <h2 class="tile-title">Mark received only</h2>
+      <p class="tile-sub mb-3">{% if not item_count %}This order has no line items. {% endif %}Close the order without changing stock, e.g. for services or items not tracked in inventory.</p>
+      <div class="tile-foot"><span></span><button type="submit" class="btn btn-outline-secondary">Mark received</button></div>
+    </form>
+  </div>
+  {% if item_count and not can_add_inventory %}
+  <div class="col-12"><div class="notice warning"><i class="fas fa-lock"></i><div><strong>You cannot add inventory items</strong>Ask someone with inventory access to add the stock, or mark the order received only.</div></div></div>
+  {% endif %}
+</div>
+{% endblock %}

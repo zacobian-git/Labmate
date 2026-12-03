@@ -123,10 +123,16 @@ class Profile(RBACMixin, db.Model):
     def role(self):
         """Role from session-cached membership lookup."""
         if self._role:
-            return self._role
+            from app.rbac import canonical_role
+            return canonical_role(self._role)
+        if Supplier.query.filter_by(portal_user_id=self.id).first():
+            return 'supplier'
         # Fallback: query memberships table
         membership = Membership.query.filter_by(user_id=self.id).first()
-        return membership.role if membership else 'viewer'
+        if membership:
+            from app.rbac import canonical_role
+            return canonical_role(membership.role)
+        return 'user'
 
     @role.setter
     def role(self, value):
@@ -167,9 +173,9 @@ class Membership(db.Model):
     __tablename__ = 'memberships'
 
     id              = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
-    user_id         = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id'), nullable=False)
+    user_id         = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id'), nullable=False, index=True)
     organization_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('organizations.id'), nullable=False)
-    role            = db.Column(db.Text, nullable=False, default='member')
+    role            = db.Column(db.Text, nullable=False, default='user', server_default='user')
     joined_at       = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
     profile      = db.relationship('Profile', backref='memberships', foreign_keys=[user_id])
@@ -177,6 +183,17 @@ class Membership(db.Model):
 
     __table_args__ = (
         db.UniqueConstraint('user_id', 'organization_id', name='uq_membership'),
+        db.CheckConstraint(
+            "role IN ('admin', 'user', 'super_admin')",
+            name='ck_membership_supported_role',
+        ),
+        db.Index(
+            'uq_membership_single_admin_per_org',
+            'organization_id',
+            unique=True,
+            postgresql_where=db.text("role = 'admin'"),
+            sqlite_where=db.text("role = 'admin'"),
+        ),
     )
 
 
@@ -192,11 +209,19 @@ class Supplier(OrgScoped, db.Model):
     phone          = db.Column(db.Text)
     address        = db.Column(db.Text)
     gst_no         = db.Column(db.Text)
+    portal_user_id = db.Column(
+        PG_UUID(as_uuid=True),
+        db.ForeignKey('profiles.id', ondelete='SET NULL'),
+        unique=True,
+    )
     created_at     = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
     inventory_items  = db.relationship('InventoryItem',   back_populates='supplier', lazy=True)
     purchase_records = db.relationship('PurchaseRecord',  back_populates='supplier', lazy=True)
     bills            = db.relationship('Bill',            back_populates='supplier', lazy=True)
+    organization     = db.relationship('Organization')
+    portal_user      = db.relationship('Profile', foreign_keys=[portal_user_id])
+    invoices         = db.relationship('SupplierInvoice', back_populates='supplier', lazy=True)
 
     def __repr__(self):
         return f'<Supplier {self.name}>'
@@ -267,6 +292,7 @@ class InventoryItem(OrgScoped, db.Model):
     hazard_flags    = db.Column(db.Text)
     storage_reqs    = db.Column(db.Text)
     msds_file_path  = db.Column(db.Text)
+    notes           = db.Column(db.Text)
 
     @property
     def msds_url(self):
@@ -539,6 +565,10 @@ class PurchaseRecord(OrgScoped, db.Model):
     bills             = db.relationship('Bill', backref='purchase_record', lazy=True)
     items             = db.relationship('PurchaseOrderItem', backref='purchase_record', lazy=True)
     project           = db.relationship('Project', foreign_keys=[project_id])
+    delivery_updates  = db.relationship(
+        'SupplierDeliveryUpdate', back_populates='purchase_record',
+        order_by='SupplierDeliveryUpdate.created_at.desc()', lazy=True,
+    )
 
     # ── Backward-compat aliases ──
     @property
@@ -565,6 +595,10 @@ class PurchaseRecord(OrgScoped, db.Model):
     @date.setter
     def date(self, value):
         self.created_at = value
+
+    @property
+    def grand_total(self):
+        return self.total or self.total_amount or 0
 
     @property
     def approved_by_id(self):
@@ -597,6 +631,53 @@ class PurchaseRecord(OrgScoped, db.Model):
 
     def __repr__(self):
         return f'<PurchaseRecord {self.po_number}>'
+
+
+class SupplierInvitation(db.Model):
+    __tablename__ = 'supplier_invitations'
+
+    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    supplier_id = db.Column(
+        PG_UUID(as_uuid=True),
+        db.ForeignKey('suppliers.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    email       = db.Column(db.Text, nullable=False)
+    token_hash  = db.Column(db.Text, nullable=False, unique=True)
+    expires_at  = db.Column(db.DateTime(timezone=True), nullable=False)
+    accepted_at = db.Column(db.DateTime(timezone=True))
+    created_at  = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    supplier = db.relationship('Supplier')
+
+
+class SupplierDeliveryUpdate(db.Model):
+    __tablename__ = 'supplier_delivery_updates'
+
+    id                 = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    purchase_record_id = db.Column(
+        PG_UUID(as_uuid=True),
+        db.ForeignKey('purchase_records.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    supplier_id        = db.Column(
+        PG_UUID(as_uuid=True),
+        db.ForeignKey('suppliers.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    status             = db.Column(db.Text, nullable=False)
+    tracking_number    = db.Column(db.Text)
+    expected_date      = db.Column(db.Date)
+    note               = db.Column(db.Text)
+    updated_by         = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id'))
+    created_at         = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    purchase_record = db.relationship('PurchaseRecord', back_populates='delivery_updates')
+    supplier        = db.relationship('Supplier')
+    updater         = db.relationship('Profile')
 
 
 # ── PurchaseOrderItem ─────────────────────────────────────────────────────────
@@ -689,11 +770,45 @@ class Bill(OrgScoped, db.Model):
         return self.purchase_record
 
     supplier = db.relationship('Supplier', back_populates='bills')
-    
+
     @property
     def supplier_rel(self):
         """Backward-compat alias for supplier."""
         return self.supplier
+
+
+class SupplierInvoice(OrgScoped, db.Model):
+    __tablename__ = 'supplier_invoices'
+
+    id                 = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    supplier_id        = db.Column(
+        PG_UUID(as_uuid=True),
+        db.ForeignKey('suppliers.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    purchase_record_id = db.Column(
+        PG_UUID(as_uuid=True),
+        db.ForeignKey('purchase_records.id', ondelete='SET NULL'),
+    )
+    invoice_number     = db.Column(db.Text, nullable=False)
+    invoice_date       = db.Column(db.Date, nullable=False)
+    amount             = db.Column(db.Numeric, nullable=False)
+    file_path          = db.Column(db.Text, nullable=False)
+    uploaded_by        = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id'))
+    status             = db.Column(db.Text, nullable=False, default='submitted')
+    uploaded_at        = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    supplier        = db.relationship('Supplier', back_populates='invoices')
+    purchase_record = db.relationship('PurchaseRecord')
+    uploader        = db.relationship('Profile')
+
+    @property
+    def file_url(self):
+        if not self.file_path:
+            return None
+        from app.services.storage import StorageService
+        return StorageService.get_url('supplier_invoices', self.file_path)
 
 
 # ── SystemSettings (one row per org, UUID PK) ─────────────────────────────────
@@ -734,8 +849,26 @@ class SystemSettings(db.Model):
     payment_terms  = db.Column(db.Text, default='50% advance and 50% upon delivery')
     delivery_terms = db.Column(db.Text, default='The vendor is responsible for ensuring timely delivery')
     quality_terms  = db.Column(db.Text, default='Products must meet acceptable quality standards')
+
+    # Organisation contact (printed on purchase orders)
+    contact_email  = db.Column(db.Text)
+    contact_phone  = db.Column(db.Text)
+    website        = db.Column(db.Text)
+    # Regional
+    currency_code  = db.Column(db.Text)            # ISO 4217; None → INR
+    # Inventory
+    expiry_warning_days   = db.Column(db.Integer)  # None → 30
+    default_reorder_level = db.Column(db.Numeric)  # None → 5
+    low_stock_alerts      = db.Column(db.Boolean, default=True)
+    # Purchasing
+    po_prefix      = db.Column(db.Text)            # None → "PO"
+    # Security
+    session_timeout_minutes = db.Column(db.Integer)  # None / 0 → no idle timeout
+    allowed_email_domains   = db.Column(db.Text)     # comma separated; empty → any
+
     created_at     = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
     updated_at     = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    updated_by     = db.Column(PG_UUID(as_uuid=True))
 
     # ── Backward-compat aliases ──
     @property
@@ -862,6 +995,38 @@ class RolePermission(db.Model):
 
     def __repr__(self):
         return f'<RolePermission {self.role}:{self.permission}>'
+
+
+class MemberPermission(db.Model):
+    """
+    Per-member override of the role's default permissions, inside one
+    organisation. ``granted=True`` adds a permission the role lacks;
+    ``granted=False`` removes one the role has. Only differences from the
+    role default are stored, so changing a role default still reaches every
+    member who has not been customised for that permission.
+
+    Admins are never restricted: overrides are ignored for them.
+    """
+    __tablename__ = 'member_permissions'
+
+    id              = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    organization_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('organizations.id', ondelete='CASCADE'),
+                                nullable=False)
+    user_id         = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id', ondelete='CASCADE'),
+                                nullable=False)
+    permission      = db.Column(db.Text, nullable=False)
+    granted         = db.Column(db.Boolean, nullable=False)
+    updated_by      = db.Column(PG_UUID(as_uuid=True))
+    updated_at      = db.Column(db.DateTime(timezone=True), server_default=db.func.now(),
+                                onupdate=db.func.now())
+
+    __table_args__ = (
+        db.UniqueConstraint('organization_id', 'user_id', 'permission', name='uq_member_permission'),
+        db.Index('ix_member_permissions_member', 'organization_id', 'user_id'),
+    )
+
+    def __repr__(self):
+        return f'<MemberPermission {self.user_id}:{self.permission}={self.granted}>'
 
 
 # ── Audit Log (GxP Compliance) ────────────────────────────────────────────────

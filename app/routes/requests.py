@@ -2,17 +2,20 @@
 import json
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 
 from flask import (Blueprint, current_app, flash, g,
                    redirect, render_template, request, url_for)
 from app.auth import current_user, login_required
 
-from app.decorators import permission_required
+from app.services.org_settings import next_po_number
+from app.decorators import _access_denied, permission_required
 from app.extensions import db
 from app.forms import NewItemRequestForm, PurchaseOrderForm
 from app.models import (Category, InventoryItem, NewItemRequest,
                         Project, PurchaseRecord, PurchaseOrderItem, Supplier, Profile, Location, Membership)
 from app.rbac import P
+from sqlalchemy.orm import selectinload
 from app.services.mailer import notify_new_request, notify_status_change
 from app.services.notifications import push_new_request, push_status_change
 
@@ -27,122 +30,216 @@ def _oid():
 
 @requests_bp.route('/item-requests')
 @login_required
+@permission_required(P.REQUEST_VIEW)
 def view_requests():
     org_id = _oid()
-    my_requests = NewItemRequest.for_org(org_id).filter_by(
-        requester_id=current_user.id
-    ).filter(NewItemRequest.status != 'completed').order_by(
-        NewItemRequest.date_requested.desc()
-    ).all()
+    approver = current_user.has_permission(P.REQUEST_APPROVE)
+    q = (NewItemRequest.for_org(org_id)
+         .options(selectinload(NewItemRequest.requester_profile),
+                  selectinload(NewItemRequest.supplier_rel),
+                  selectinload(NewItemRequest.project))
+         .filter(NewItemRequest.status != 'completed'))
+    if not approver:
+        q = q.filter(NewItemRequest.requester_id == current_user.id)
+    all_requests = q.order_by(NewItemRequest.date_requested.desc()).all()
 
-    pending_requests = []
-    all_requests     = []
+    def _value(r):
+        if r.unit_price is None or r.quantity is None:
+            return None
+        return (Decimal(str(r.unit_price)) * Decimal(str(r.quantity))
+                * (1 + Decimal(str(r.tax or 0)) / 100))
 
-    # Roles with approval power see all requests
-    if current_user.has_permission(P.REQUEST_APPROVE):
-        pending_requests = NewItemRequest.for_org(org_id).filter_by(
-            status='new').order_by(NewItemRequest.date_requested.desc()).all()
-        all_requests = NewItemRequest.for_org(org_id).filter(
-            NewItemRequest.status != 'completed'
-        ).order_by(NewItemRequest.date_requested.desc()).all()
-    else:
-        all_requests = my_requests
-
-    requesters = (
-        Profile.query
-        .join(Membership, Membership.user_id == Profile.id)
-        .filter(Membership.organization_id == org_id)
-        .order_by(Profile.full_name)
-        .all()
-        if current_user.has_permission(P.REQUEST_APPROVE) else []
-    )
+    for r in all_requests:
+        r.est_value = _value(r)
+    counts = {s: sum(1 for r in all_requests if r.status == s)
+              for s in ('new', 'approved', 'ordered', 'received', 'denied')}
+    open_value = sum((r.est_value for r in all_requests
+                      if r.est_value is not None and r.status in ('new', 'approved', 'ordered')),
+                     Decimal('0'))
+    summary = {
+        'total': len(all_requests),
+        'mine': sum(1 for r in all_requests if r.requester_id == current_user.id),
+        'awaiting_po': sum(1 for r in all_requests if r.status == 'approved' and not r.purchase_record_id),
+        'urgent': sum(1 for r in all_requests if r.status in ('new', 'approved')
+                      and r.urgency in ('high', 'critical')),
+        'open_value': open_value,
+        **counts,
+    }
+    requesters = sorted({r.requester_profile for r in all_requests if r.requester_profile},
+                        key=lambda p: (p.name or '').lower()) if approver else []
 
     return render_template('item_requests/view_requests.html',
-        my_requests=my_requests, pending_requests=pending_requests,
-        all_requests=all_requests, requesters=requesters)
+        all_requests=all_requests, summary=summary, requesters=requesters,
+        approver=approver,
+        # kept for older templates/tests that read these names
+        my_requests=[r for r in all_requests if r.requester_id == current_user.id],
+        pending_requests=[r for r in all_requests if r.status == 'new'] if approver else [])
 
 
 @requests_bp.route('/item-requests/<uuid:request_id>')
 @login_required
+@permission_required(P.REQUEST_VIEW)
 def view_request(request_id):
-    item_request = NewItemRequest.for_org(_oid()).filter_by(
+    org_id = _oid()
+    item_request = NewItemRequest.for_org(org_id).filter_by(
         id=request_id).first_or_404()
-    # Owner OR someone with approve/view permission
+    # Same rule as the list: your own requests, or any request if you approve them.
     if (current_user.id != item_request.requester_id and
-            not current_user.has_any_permission(P.REQUEST_APPROVE, P.REQUEST_VIEW)):
-        flash('Access denied.', 'danger')
-        return redirect(url_for('requests.view_requests'))
+            not current_user.has_permission(P.REQUEST_APPROVE)):
+        return _access_denied()
+    estimated_total = None
+    if item_request.unit_price is not None and item_request.quantity:
+        tax_rate = Decimal(str(item_request.tax or 0))
+        estimated_total = (
+            Decimal(str(item_request.unit_price))
+            * Decimal(str(item_request.quantity))
+            * (Decimal('1') + tax_rate / Decimal('100'))
+        )
+    # What is already on the shelf helps the approver decide.
+    stock_item = (InventoryItem.for_org(org_id)
+                  .filter(db.func.lower(InventoryItem.name) == item_request.item_name.strip().lower())
+                  .first()) if item_request.item_name else None
     return render_template('item_requests/view_request_details.html',
-                           request=item_request)
+                           request=item_request,
+                           estimated_total=estimated_total,
+                           stock_item=stock_item)
 
 
 # ── Create request ────────────────────────────────────────────────────────────
+
+_URGENCIES = ('low', 'normal', 'high', 'critical')
+_ROW_FIELDS = ('item_name', 'catalog_number', 'category_id', 'vendor_id', 'quantity', 'unit_price',
+               'tax', 'urgency', 'reason', 'specifications', 'project_id', 'company')
+
+
+def _dec(value, *, positive=False, maximum=None):
+    """Parse a form number; returns (Decimal|None, error|None)."""
+    value = (value or '').strip()
+    if not value:
+        return None, None
+    try:
+        d = Decimal(value)
+    except Exception:
+        return None, 'Enter a number.'
+    if not d.is_finite() or d < 0 or (positive and d == 0):
+        return None, 'Must be greater than zero.' if positive else 'Cannot be negative.'
+    if maximum is not None and d > maximum:
+        return None, f'Cannot be more than {maximum}.'
+    return d, None
+
+
+def _org_uuid(model, raw, org_id):
+    """UUID of a row of `model` in this organisation, or None."""
+    try:
+        oid = uuid.UUID(str(raw))
+    except (TypeError, ValueError):
+        return None
+    return oid if model.for_org(org_id).filter_by(id=oid).first() else None
+
+
+def _parse_request_row(form, i, org_id):
+    """Read item row `i` of the batch form. Returns (row dict, values for the model, errors)."""
+    row = {f: (form.get(f'{f}_{i}') or '').strip() for f in _ROW_FIELDS}
+    row['index'] = i
+    errors = {}
+    if not row['item_name']:
+        errors['item_name'] = 'Enter the item name.'
+    category_id = _org_uuid(Category, row['category_id'], org_id)
+    if not category_id:
+        errors['category_id'] = 'Choose a category.'
+    supplier_id = _org_uuid(Supplier, row['vendor_id'], org_id)
+    if not supplier_id:
+        errors['vendor_id'] = 'Choose a vendor.'
+    qty, err = _dec(row['quantity'], positive=True)
+    if err or qty is None:
+        errors['quantity'] = err or 'Enter the quantity.'
+    price, err = _dec(row['unit_price'])
+    if err:
+        errors['unit_price'] = err
+    tax, err = _dec(row['tax'], maximum=100)
+    if err:
+        errors['tax'] = err
+    if not row['reason']:
+        errors['reason'] = 'Say why it is needed.'
+    project_id = None
+    if row['project_id'] and row['project_id'] != '0':
+        project_id = _org_uuid(Project, row['project_id'], org_id)
+    urgency = row['urgency'] if row['urgency'] in _URGENCIES else 'normal'
+    values = dict(item_name=row['item_name'][:255], catalog_number=row['catalog_number'] or None,
+                  category_id=category_id, supplier_id=supplier_id, quantity=qty,
+                  unit_price=price, tax=tax or Decimal('0'), urgency=urgency,
+                  reason=row['reason'], specifications=row['specifications'] or None,
+                  project_id=project_id, company=row['company'] or None)
+    return row, values, errors
+
 
 @requests_bp.route('/item-requests/create', methods=['GET', 'POST'])
 @login_required
 @permission_required(P.REQUEST_CREATE)
 def create_request():
     form = _request_form()
+    org_id = _oid()
     if request.method == 'POST':
-        item_indices_str = request.form.get('item_indices', '')
-        if not item_indices_str:
-            # Fallback for older form versions
+        indices = [idx.strip() for idx in request.form.get('item_indices', '').split(',') if idx.strip()]
+        if not indices:
             try:
-                item_count = int(request.form.get('item_count', 1))
-                indices = [str(i) for i in range(1, item_count + 1)]
+                indices = [str(i) for i in range(1, int(request.form.get('item_count', 1)) + 1)]
             except ValueError:
-                flash('Invalid number of items.', 'danger')
-                return redirect(url_for('requests.create_request'))
-        else:
-            indices = [idx.strip() for idx in item_indices_str.split(',') if idx.strip()]
-
-        created_requests = []
-        for i in indices:
-            item_name   = request.form.get(f'item_name_{i}')
-            category_id = request.form.get(f'category_id_{i}')
-            vendor_id   = request.form.get(f'vendor_id_{i}')
-            quantity    = request.form.get(f'quantity_{i}')
-            reason      = request.form.get(f'reason_{i}')
-            if not all([item_name, category_id, vendor_id, quantity, reason]):
+                indices = ['1']
+        rows, parsed, has_errors = [], [], False
+        for i in indices[:50]:
+            row, values, errors = _parse_request_row(request.form, i, org_id)
+            # A completely blank extra row is ignored rather than reported.
+            if len(indices) > 1 and not any(row[f] for f in ('item_name', 'quantity', 'reason', 'catalog_number')):
                 continue
-            try:
-                new_req = NewItemRequest(
-                    organization_id=_oid(),
-                    item_name=item_name,
-                    catalog_number=request.form.get(f'catalog_number_{i}'),
-                    category_id=uuid.UUID(category_id), supplier_id=uuid.UUID(vendor_id),
-                    quantity=float(quantity),
-                    unit_price=float(request.form.get(f'unit_price_{i}') or 0) or None,
-                    tax=float(request.form.get(f'tax_{i}', 0) or 0),
-                    urgency=request.form.get(f'urgency_{i}', 'normal'),
-                    reason=reason,
-                    specifications=request.form.get(f'specifications_{i}'),
-                    project_id=(uuid.UUID(request.form.get(f'project_id_{i}')))
-                                if request.form.get(f'project_id_{i}') and request.form.get(f'project_id_{i}') != "0" else None,
-                    company=request.form.get(f'company_{i}'),
-                    requester_id=current_user.id, status='new',
-                )
-                db.session.add(new_req)
-                created_requests.append(new_req)
-            except Exception as e:
-                current_app.logger.warning(f'Skipping request index {i}: {e}')
-        
+            row['errors'] = errors
+            rows.append(row)
+            parsed.append(values)
+            has_errors = has_errors or bool(errors)
+        if has_errors or not rows:
+            flash('Some items need attention. Nothing was submitted yet.' if rows
+                  else 'Add at least one item.', 'warning')
+            return render_template('item_requests/batch_request.html', form=form,
+                                   rows=rows or [{'index': '1', 'errors': {}}],
+                                   **_batch_context(org_id)), 400
+
+        from app.services.org_settings import approval_required
+        auto_approve = not approval_required()
+        created_requests = []
+        for values in parsed:
+            new_req = NewItemRequest(organization_id=org_id, requester_id=current_user.id,
+                                     status='new', **values)
+            if auto_approve:
+                new_req.status = 'approved'
+                new_req.approved_by = current_user.id
+                new_req.date_approved = datetime.utcnow()
+            db.session.add(new_req)
+            created_requests.append(new_req)
         db.session.commit()
-        created = len(created_requests)
-        
-        if created > 0:
-            flash(f'{created} item request(s) submitted.', 'success')
-            notify_new_request(created_requests)
-            for req in created_requests:
-                push_new_request(req)
-        else:
-            flash('No items were submitted successfully. Please ensure all required fields are filled.', 'warning')
-            
+        flash(f'{len(created_requests)} item request(s) submitted'
+              + (' and approved automatically (approval is turned off in organisation settings).'
+                 if auto_approve else '.'), 'success')
+        notify_new_request(created_requests)
+        for req in created_requests:
+            push_new_request(req)
         return redirect(url_for('requests.view_requests'))
-    return render_template('item_requests/batch_request.html', form=form)
+
+    # Prefill from a query string, e.g. "Request again" links.
+    prefill = {f: request.args.get(f, '') for f in _ROW_FIELDS}
+    prefill.update(index='1', errors={})
+    return render_template('item_requests/batch_request.html', form=form, rows=[prefill],
+                           **_batch_context(org_id))
 
 
-# ── Approve / Deny (admin, lab_manager, purchase_manager hold REQUEST_APPROVE) ─
+def _batch_context(org_id):
+    from app.services.org_settings import approval_required
+    names = [n for (n,) in db.session.query(InventoryItem.name)
+             .filter(InventoryItem.organization_id == org_id)
+             .order_by(InventoryItem.name).limit(1000)]
+    return {'approval_required': approval_required(), 'stock_names': names}
+
+
+# ── Approve / Deny (admin only) ───────────────────────────────────────────────
 
 @requests_bp.route('/item-requests/<uuid:request_id>/approve', methods=['POST'])
 @login_required
@@ -189,10 +286,10 @@ def edit_request(request_id):
     item_request = NewItemRequest.for_org(org_id).filter_by(
         id=request_id).first_or_404()
     is_owner = (current_user.id == item_request.requester_id)
-    can_edit = current_user.has_any_permission(P.REQUEST_APPROVE, P.REQUEST_CREATE)
+    # Owners edit their own requests; approvers may edit anyone's.
+    can_edit = current_user.has_permission(P.REQUEST_APPROVE)
     if not (is_owner or can_edit):
-        flash('Access denied.', 'danger')
-        return redirect(url_for('requests.view_requests'))
+        return _access_denied()
     if item_request.status != 'new':
         flash('Only new requests can be edited.', 'warning')
         return redirect(url_for('requests.view_request', request_id=request_id))
@@ -200,6 +297,7 @@ def edit_request(request_id):
     
     # Manual form population for select fields that were int or renamed
     if request.method == 'GET':
+        form.name.data = item_request.item_name
         form.category_id.data = str(item_request.category_id)
         form.supplier_id.data = str(item_request.supplier_id)
         form.project_id.data = str(item_request.project_id) if item_request.project_id else "0"
@@ -215,6 +313,10 @@ def edit_request(request_id):
         item_request.urgency        = form.urgency.data
         item_request.reason         = form.reason.data
         item_request.specifications = form.specifications.data
+        item_request.company        = (form.company.data or '').strip() or None
+        project = form.project_id.data
+        item_request.project_id = (_org_uuid(Project, project, org_id)
+                                   if project and project != '0' else None)
         db.session.commit(); flash('Request updated.', 'success')
         return redirect(url_for('requests.view_request', request_id=request_id))
     return render_template('item_requests/edit_request.html',
@@ -229,9 +331,8 @@ def delete_request(request_id):
     is_owner = (current_user.id == item_request.requester_id)
     can_delete = current_user.has_permission(P.REQUEST_DELETE)
     if not (is_owner or can_delete):
-        flash('Access denied.', 'danger')
-        return redirect(url_for('requests.view_requests'))
-    if item_request.status not in ('new', 'approved'):
+        return _access_denied()
+    if item_request.status not in ('new', 'approved') or item_request.purchase_record_id:
         flash('This request cannot be deleted in its current state.', 'warning')
         return redirect(url_for('requests.view_request', request_id=request_id))
     db.session.delete(item_request); db.session.commit()
@@ -250,6 +351,10 @@ def create_po_from_request(request_id):
     if req.status != 'approved':
         flash('Only approved requests can be converted to purchase orders.', 'warning')
         return redirect(url_for('requests.view_request', request_id=request_id))
+    if req.purchase_record_id:
+        # A second click (or two tabs) must not create a duplicate PO.
+        flash('This request already has a purchase order.', 'info')
+        return redirect(url_for('purchasing.view_purchase_order', po_id=req.purchase_record_id))
     try:
         unit_price = float(req.unit_price or 0)
         qty = float(req.quantity or 0)
@@ -259,14 +364,19 @@ def create_po_from_request(request_id):
         total = subtotal + tax_amount
         po = PurchaseRecord(
             organization_id=org_id,
-            po_number=(f'PO-{date.today().strftime("%Y%m")}-'
-                       f'{PurchaseRecord.for_org(org_id).count() + 1:04d}'),
+            po_number=next_po_number(org_id),
             supplier_id=req.supplier_id,
+            project_id=req.project_id,
+            project_name=req.project.name if req.project else None,
             created_at=datetime.utcnow(),
             status='draft',
+            approved_by=req.approved_by,
             subtotal=subtotal,
             tax=tax_amount,
-            total_amount=total, company=req.company,
+            total_amount=total,
+            total=total,
+            quantity=qty,
+            company=req.company,
         )
         db.session.add(po); db.session.flush()
         # Mark request with PO ID and set po_status to 'draft'
@@ -290,7 +400,8 @@ def create_po_from_request(request_id):
         po.items_json = json.dumps([{
             'item_name': req.item_name, 'catalog_number': req.catalog_number,
             'quantity': qty, 'unit_price': unit_price,
-            'tax': tax_rate, 'total': total, 'item_id': str(existing.id)}])
+            'tax': tax_rate, 'total': total, 'item_id': str(existing.id),
+            'company': req.company or ''}])
         db.session.commit()
         flash('Purchase order created as draft from request.', 'success')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po.id))
@@ -303,6 +414,7 @@ def create_po_from_request(request_id):
 
 @requests_bp.route('/item-requests/purchase-order-request')
 @login_required
+@permission_required(P.PO_CREATE)
 def purchase_order_request():
     org_id = _oid()
     ids_str = request.args.get('request_ids', '')
@@ -316,16 +428,21 @@ def purchase_order_request():
         return redirect(url_for('requests.view_requests'))
     item_requests = NewItemRequest.for_org(org_id).filter(
         NewItemRequest.id.in_(ids)).all()
+    skipped = [r for r in item_requests if r.status != 'approved' or r.purchase_record_id]
+    item_requests = [r for r in item_requests if r not in skipped]
+    if skipped:
+        flash(f'{len(skipped)} request(s) skipped: only approved requests without a purchase order '
+              'can be ordered.', 'warning')
     if not item_requests:
-        flash('No valid item requests found.', 'warning')
+        if not skipped:
+            flash('No valid item requests found.', 'warning')
         return redirect(url_for('requests.view_requests'))
     form = PurchaseOrderForm()
     form.supplier_id.choices  = [(str(v.id), v.name) for v in Supplier.for_org(org_id).all()]
     form.project_id.choices = ([("0", 'Select Project')] +
                                 [(str(p.id), p.name) for p in Project.for_org(org_id).all()])
     now = datetime.now()
-    form.po_number.data = (f'PO-{now.strftime("%Y%m")}-'
-                           f'{PurchaseRecord.for_org(org_id).count() + 1:04d}')
+    form.po_number.data = next_po_number(org_id)
     supplier_ids = {r.supplier_id for r in item_requests if r.supplier_id}
     if len(supplier_ids) == 1: form.supplier_id.data = str(next(iter(supplier_ids)))
     project_ids = {r.project_id for r in item_requests if r.project_id}
@@ -407,6 +524,8 @@ def update_requests_on_po_submit(po_id):
 @permission_required(P.INVENTORY_CREATE)
 def add_to_inventory_prompt(request_id):
     from app.forms import InventoryForm
+    from app.services import stock as stock_svc
+    from app.services.org_settings import default_reorder_level
     org_id = _oid()
 
     item_request = NewItemRequest.for_org(org_id).filter_by(
@@ -415,59 +534,85 @@ def add_to_inventory_prompt(request_id):
         flash('Only received requests can be added to inventory.', 'warning')
         return redirect(url_for('requests.view_request', request_id=request_id))
 
-    form = InventoryForm()
-    form.category_id.choices = [(str(c.id), c.name)
-                                for c in Category.for_org(org_id).all()]
-    form.supplier_id.choices   = [(str(v.id), v.name)
-                                for v in Supplier.for_org(org_id).order_by(Supplier.name).all()]
-    form.location_id.choices    = [(str(l.id), l.path or l.name)
-                                for l in Location.for_org(org_id).order_by(
-                                    Location.name).all()]
-
-    if request.method == 'GET':
-        form.item_name.data         = item_request.item_name
-        form.catalog_number.data    = item_request.catalog_number or ''
-        form.category_id.data       = str(item_request.category_id)
-        form.supplier_id.data         = str(item_request.supplier_id)
-        form.quantity.data          = item_request.quantity
-        form.unit_price.data        = item_request.unit_price
-        form.company.data           = item_request.company or ''
-        form.min_stock_level.data   = 5
-
-    if form.validate_on_submit():
-        existing = InventoryItem.for_org(org_id).filter_by(
-            name=form.item_name.data).first()
-        if existing:
-            existing.quantity += form.quantity.data
-            db.session.commit()
-            flash(f'"{existing.name}" already exists. '
-                  f'Quantity updated to {existing.quantity}.', 'success')
-        else:
-            db.session.add(InventoryItem(
-                organization_id=org_id,
-                name=form.item_name.data,
-                catalog_number=form.catalog_number.data,
-                category_id=uuid.UUID(form.category_id.data),
-                supplier_id=uuid.UUID(form.supplier_id.data),
-                quantity=form.quantity.data,
-                pack_size=form.pack_size.data,
-                location_id=uuid.UUID(form.location_id.data) if form.location_id.data else None,
-                unit_price=form.unit_price.data,
-                expiry_date=form.expiry_date.data,
-                min_stock_level=form.min_stock_level.data,
-                company=form.company.data,
-            ))
-            db.session.commit()
-            flash(f'"{form.item_name.data}" added to inventory.', 'success')
-        
-        # Mark request as completed and remove from active list
+    if request.method == 'POST' and request.form.get('action') == 'skip':
         item_request.status = 'completed'
         db.session.commit()
-        
+        flash(f'"{item_request.item_name}" closed without adding stock.', 'info')
         return redirect(url_for('requests.view_requests'))
 
+    form = InventoryForm()
+    form.category_id.choices = [(str(c.id), c.name)
+                                for c in Category.for_org(org_id).order_by(Category.name).all()]
+    form.supplier_id.choices = [(str(v.id), v.name)
+                                for v in Supplier.for_org(org_id).order_by(Supplier.name).all()]
+    form.location_id.choices = [('', 'Unassigned')] + [
+        (str(l.id), l.path or l.name)
+        for l in Location.for_org(org_id).order_by(Location.name).all()]
+
+    def _match(name):
+        name = (name or '').strip().lower()
+        return InventoryItem.for_org(org_id).filter(
+            db.func.lower(InventoryItem.name) == name).first() if name else None
+
+    if request.method == 'GET':
+        form.name.data            = item_request.item_name
+        form.catalog_number.data  = item_request.catalog_number or ''
+        form.category_id.data     = str(item_request.category_id) if item_request.category_id else ''
+        form.supplier_id.data     = str(item_request.supplier_id) if item_request.supplier_id else ''
+        form.quantity.data        = float(item_request.quantity or 0)
+        form.unit_price.data      = float(item_request.unit_price) if item_request.unit_price is not None else None
+        form.company.data         = item_request.company or ''
+        form.min_stock_level.data = float(default_reorder_level())
+
+    existing = _match(form.name.data or item_request.item_name)
+    if existing:
+        # Stock goes onto the existing item; the new-item fields are not shown or needed.
+        for f in ('category_id', 'supplier_id', 'location_id'):
+            del form[f]
+    if form.validate_on_submit():
+        qty = Decimal(str(form.quantity.data or 0))
+        if qty <= 0:
+            form.quantity.errors.append('Enter the quantity received.')
+        else:
+            reason = f'Received from supplier — request by {item_request.requester.name if item_request.requester else "unknown"}'
+            try:
+                if existing:
+                    item = existing
+                    if form.unit_price.data is not None:
+                        item.unit_price = form.unit_price.data
+                    if form.expiry_date.data:
+                        item.expiry_date = form.expiry_date.data
+                    msg = f'{stock_svc._fmt(qty)} added to "{item.name}".'
+                else:
+                    item = InventoryItem(
+                        organization_id=org_id, name=form.name.data.strip(),
+                        catalog_number=form.catalog_number.data or None,
+                        category_id=uuid.UUID(form.category_id.data),
+                        supplier_id=uuid.UUID(form.supplier_id.data),
+                        quantity=0, pack_size=form.pack_size.data or None,
+                        location_id=uuid.UUID(form.location_id.data) if form.location_id.data else None,
+                        unit_price=form.unit_price.data, expiry_date=form.expiry_date.data,
+                        min_stock_level=form.min_stock_level.data,
+                        company=form.company.data or None, notes=form.notes.data or None)
+                    db.session.add(item)
+                    db.session.flush()
+                    msg = f'"{item.name}" added to inventory.'
+                # Through the ledger, so the receipt shows in the item history.
+                result = stock_svc.record_movement(item, 'in', qty, user_id=current_user.id,
+                                                   reason=reason, lock=bool(existing))
+                item_request.status = 'completed'
+                db.session.commit()
+                stock_svc.notify_if_low(result, item)
+                flash(msg, 'success')
+                return redirect(url_for('inventory.view_inventory', item_id=item.id)
+                                if current_user.has_permission(P.INVENTORY_VIEW)
+                                else url_for('requests.view_requests'))
+            except stock_svc.StockError as e:
+                db.session.rollback()
+                form.quantity.errors.append(str(e))
+
     return render_template('item_requests/add_to_inventory.html',
-                           form=form, item_request=item_request)
+                           form=form, item_request=item_request, existing=existing)
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────

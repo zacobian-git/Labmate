@@ -30,6 +30,7 @@ class StorageService:
         'logos': 'logos',
         'msds': 'msds',
         'bills': 'bills',
+        'supplier_invoices': 'bills',
         'task_attachments': 'task_attachments',
     }
 
@@ -38,6 +39,7 @@ class StorageService:
         'logos': {'path_prefix': '{id}'},
         'msds': {'path_prefix': '{id}'},
         'bills': {'path_prefix': '{id}'},
+        'supplier_invoices': {'path_prefix': '{id}'},
         'task_attachments': {'path_prefix': '{id}'},
     }
 
@@ -77,7 +79,12 @@ class StorageService:
             return None
 
     @staticmethod
-    def _base_dir() -> str:
+    def _base_dir(bucket_type: str | None = None) -> str:
+        if bucket_type == 'supplier_invoices':
+            private_folder = current_app.config.get('PRIVATE_UPLOAD_FOLDER')
+            if private_folder:
+                return private_folder
+            return os.path.join(current_app.instance_path, 'private_uploads')
         upload_folder = current_app.config.get('UPLOAD_FOLDER') if current_app else None
         if upload_folder:
             return upload_folder
@@ -136,7 +143,7 @@ class StorageService:
                 or 'application/octet-stream'
             )
             try:
-                client.storage.from_(bucket_type).upload(
+                client.storage.from_(StorageService.BUCKETS[bucket_type]).upload(
                     path=supabase_path,
                     file=file_content,
                     file_options={"content-type": content_type, "upsert": "true"}
@@ -148,7 +155,7 @@ class StorageService:
                 return None
 
         # ── Local Filesystem Backend ────────────────────────────────────────
-        destination = os.path.join(StorageService._base_dir(), relative_path)
+        destination = os.path.join(StorageService._base_dir(bucket_type), relative_path)
         os.makedirs(os.path.dirname(destination), exist_ok=True)
 
         try:
@@ -188,7 +195,7 @@ class StorageService:
                 client = StorageService._get_supabase_client()
                 if client:
                     try:
-                        res = client.storage.from_(bucket_type).get_public_url(supabase_path)
+                        res = client.storage.from_(StorageService.BUCKETS[bucket_type]).get_public_url(supabase_path)
                         if res:
                             return res
                     except Exception as exc:
@@ -205,7 +212,7 @@ class StorageService:
                 return None
 
             try:
-                signed_res = client.storage.from_(bucket_type).create_signed_url(
+                signed_res = client.storage.from_(StorageService.BUCKETS[bucket_type]).create_signed_url(
                     supabase_path, expires_in
                 )
                 if isinstance(signed_res, dict):
@@ -218,6 +225,8 @@ class StorageService:
                 return None
 
         # ── Local Filesystem Backend ────────────────────────────────────────
+        if bucket_type == 'supplier_invoices':
+            return None
         if path.startswith('/') or path.startswith('\\'):
             logger.warning(f'Invalid path traversal attempt: {path}')
             return None
@@ -241,7 +250,7 @@ class StorageService:
 
             supabase_path = StorageService._to_supabase_path(bucket_type, path)
             try:
-                return client.storage.from_(bucket_type).download(supabase_path)
+                return client.storage.from_(StorageService.BUCKETS[bucket_type]).download(supabase_path)
             except Exception as exc:
                 logger.warning(f'Supabase download error for [{bucket_type}/{supabase_path}]: {exc}')
                 return None
@@ -251,7 +260,7 @@ class StorageService:
             logger.warning(f'Invalid path traversal attempt: {path}')
             return None
 
-        full_path = os.path.join(StorageService._base_dir(), path)
+        full_path = os.path.join(StorageService._base_dir(bucket_type), path)
         if not os.path.exists(full_path):
             return None
 
@@ -279,7 +288,7 @@ class StorageService:
 
             supabase_path = StorageService._to_supabase_path(bucket_type, path)
             try:
-                client.storage.from_(bucket_type).remove([supabase_path])
+                client.storage.from_(StorageService.BUCKETS[bucket_type]).remove([supabase_path])
                 logger.info(f'Deleted Supabase file [{bucket_type}/{supabase_path}]')
                 return True
             except Exception as exc:
@@ -291,7 +300,7 @@ class StorageService:
             logger.warning(f'Invalid path traversal attempt: {path}')
             return False
 
-        full_path = os.path.join(StorageService._base_dir(), path)
+        full_path = os.path.join(StorageService._base_dir(bucket_type), path)
         try:
             if os.path.exists(full_path):
                 os.remove(full_path)

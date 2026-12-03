@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ po.po_number }} details — LABCORE{% endblock %}
+
+{% block content %}
+{{ ui.breadcrumb([('Purchase orders', url_for('purchasing.purchase_orders')), (po.po_number, url_for('purchasing.view_purchase_order', po_id=po.id)), ('Details', None)]) }}
+<div class="page-header">
+  <div>
+    <h1>Add missing PO details</h1>
+    <p class="page-subtitle">Only the project and approver change. Items, amounts and status stay as they are.</p>
+  </div>
+</div>
+
+<form method="post" style="max-width:760px">
+  {{ form.hidden_tag() }}
+  <section class="card form-section">
+    <div class="card-body"><div class="row g-3">
+      <div class="col-md-6">
+        {{ form.project_id.label(class="form-label") }}
+        {{ form.project_id(class="form-select") }}
+        <div class="form-text">Choose a project, or type a name instead.</div>
+      </div>
+      <div class="col-md-6">
+        {{ form.project_name.label(class="form-label") }}
+        {{ form.project_name(class="form-control", maxlength="200", placeholder="Project or department") }}
+      </div>
+      <div class="col-md-6">
+        {{ form.approved_by_id.label(class="form-label") }}
+        {{ form.approved_by_id(class="form-select") }}
+      </div>
+    </div></div>
+  </section>
+  <div class="form-actions justify-content-start">
+    {{ form.submit(class="btn btn-primary") }}
+    <a href="{{ url_for('purchasing.view_purchase_order', po_id=po.id) }}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+{% endblock %}

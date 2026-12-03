@@ -1,250 +1,75 @@
 {% extends "base.html" %}
-{% block title %}Add to Inventory — Request #{{ item_request.id }}{% endblock %}
+{% import "_ui.html" as ui %}
+{% block title %}Add to inventory — LABCORE{% endblock %}
 
-{% block extra_css %}
-<style>
-/* body background set globally in style.css */
-
-/* ── Header band ─────────────────────────────────────────────────────────── */
-.ati-header {
-  background: linear-gradient(120deg, #1b5e20 0%, #2e7d32 55%, #00897b 100%);
-  border-radius: 18px; padding: 1.6rem 2rem; margin-bottom: 1.6rem;
-  position: relative; overflow: hidden;
-}
-.ati-header::after {
-  content:''; position:absolute; width:260px; height:260px; border-radius:50%;
-  background:rgba(255,255,255,.06); right:-50px; top:-70px; pointer-events:none;
-}
-.ati-header h1 { font-size:1.45rem; font-weight:800; color:#fff; margin:0; }
-.ati-header p  { color:rgba(255,255,255,.75); margin:.3rem 0 0; font-size:.9rem; }
-
-.btn-back {
-  background:rgba(255,255,255,.15); color:#fff;
-  border:1.5px solid rgba(255,255,255,.35); border-radius:50px;
-  font-size:.82rem; font-weight:600; padding:.4rem 1rem;
-  display:inline-flex; align-items:center; gap:.4rem;
-  transition:all .18s; text-decoration:none;
-}
-.btn-back:hover { background:rgba(255,255,255,.25); color:#fff; }
-
-/* ── Notice banner ───────────────────────────────────────────────────────── */
-.notice-banner {
-  background: linear-gradient(135deg, #e8f5e9, #f1f8e9);
-  border: 1.5px solid #a5d6a7; border-radius: 14px;
-  padding: 1rem 1.4rem; margin-bottom: 1.4rem;
-  display: flex; align-items: flex-start; gap: 1rem;
-}
-.notice-icon {
-  width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
-  background: #c8e6c9; display: flex; align-items: center;
-  justify-content: center; color: #1b5e20; font-size: 1.1rem;
-}
-.notice-title { font-weight: 700; color: #1b5e20; font-size: .92rem; margin-bottom: .2rem; }
-.notice-sub   { font-size: .82rem; color: #388e3c; }
-
-/* ── Form card ───────────────────────────────────────────────────────────── */
-.form-card {
-  background: #fff; border-radius: 16px;
-  box-shadow: 0 2px 12px rgba(0,0,0,.07); overflow: hidden;
-}
-.form-card-header {
-  padding: .9rem 1.4rem; border-bottom: 1px solid #f1f5f9;
-  font-size: .9rem; font-weight: 700; color: #1e293b;
-  display: flex; align-items: center; gap: .5rem;
-}
-.form-card-header i { color: #2e7d32; }
-.form-card-body { padding: 1.4rem; }
-
-/* ── Field styling ───────────────────────────────────────────────────────── */
-.field-label {
-  font-size: .75rem; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .5px; color: #64748b; margin-bottom: .4rem; display: block;
-}
-.form-input {
-  width: 100%; padding: .6rem .9rem;
-  border: 1.5px solid #e2e8f0; border-radius: 10px;
-  font-size: .9rem; color: #1e293b; background: #f8fafc;
-  outline: none; transition: border-color .2s, box-shadow .2s;
-}
-.form-input:focus {
-  border-color: #2e7d32; background: #fff;
-  box-shadow: 0 0 0 3px rgba(46,125,50,.1);
-}
-.form-input.prefilled {
-  background: #f1f8e9; border-color: #a5d6a7;
-}
-
-/* ── Section divider ─────────────────────────────────────────────────────── */
-.section-divider {
-  font-size: .72rem; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .6px; color: #94a3b8;
-  border-bottom: 1px solid #f1f5f9; padding-bottom: .4rem;
-  margin: 1.2rem 0 1rem;
-}
-
-/* ── Submit bar ──────────────────────────────────────────────────────────── */
-.submit-bar {
-  background: #fff; border-radius: 16px; padding: 1rem 1.4rem;
-  box-shadow: 0 2px 12px rgba(0,0,0,.07); margin-top: 1.2rem;
-  display: flex; flex-wrap: wrap; gap: .75rem; align-items: center;
-  justify-content: space-between;
-}
-.btn-submit {
-  display: inline-flex; align-items: center; gap: .45rem;
-  padding: .6rem 1.4rem; border-radius: 50px; font-size: .88rem;
-  font-weight: 700; border: none; cursor: pointer; transition: all .18s;
-  text-decoration: none;
-}
-.btn-submit:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,.15); }
-.btn-add    { background: linear-gradient(135deg,#1b5e20,#2e7d32); color: #fff; }
-.btn-skip   { background: #f1f5f9; color: #475569; }
-</style>
-{% endblock %}
+{% macro field(f, col='col-md-6', required=False, prefix=None, help=None) -%}
+<div class="{{ col }}">
+  {{ f.label(class='form-label' ~ (' required' if required)) }}
+  {% set cls = ('form-select' if f.type == 'SelectField' else 'form-control') ~ (' is-invalid' if f.errors) %}
+  {% if prefix %}<div class="input-group has-validation"><span class="input-group-text">{{ prefix }}</span>{% endif %}
+  {{ f(class=cls, **kwargs) }}
+  {% for e in f.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+  {% if prefix %}</div>{% endif %}
+  {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
+</div>
+{%- endmacro %}
 
 {% block content %}
-
-<!-- ── Header ───────────────────────────────────────────────────────────── -->
-<div class="ati-header">
-  <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-    <div>
-      <h1><i class="fas fa-boxes me-2" style="opacity:.85;"></i>Add to Inventory</h1>
-      <p>Request #{{ item_request.id }} — {{ item_request.name }} has been marked as received</p>
-    </div>
-    <a href="{{ url_for('requests.view_request', request_id=item_request.id) }}" class="btn-back">
-      <i class="fas fa-arrow-left"></i> Back to Request
-    </a>
-  </div>
-</div>
-
-<!-- ── Notice banner ─────────────────────────────────────────────────────── -->
-<div class="notice-banner">
-  <div class="notice-icon"><i class="fas fa-check-circle"></i></div>
+{% set r = item_request %}
+{{ ui.breadcrumb([('Item requests', url_for('requests.view_requests')), (r.item_name, url_for('requests.view_request', request_id=r.id)), ('Add to inventory', None)]) }}
+<div class="page-header">
   <div>
-    <div class="notice-title">Item marked as received — do you want to add it to inventory?</div>
-    <div class="notice-sub">
-      The form below is pre-filled from the request. Review and adjust any fields before saving,
-      or click <strong>Skip</strong> to go back without adding to inventory.
-    </div>
+    <h1>Add to inventory</h1>
+    <p class="page-subtitle">{{ r.item_name }} has been received. Put it on the shelf so the stock level is right.</p>
   </div>
 </div>
 
-<!-- ── Form ──────────────────────────────────────────────────────────────── -->
-<form method="POST"
-      action="{{ url_for('requests.add_to_inventory_prompt', request_id=item_request.id) }}">
+{% if existing %}
+<div class="notice info mb-4"><i class="fas fa-circle-info"></i><div><strong>Already in inventory</strong>
+  The received quantity is added to <a href="{{ url_for('inventory.view_inventory', item_id=existing.id) }}">{{ existing.name }}</a>
+  ({{ existing.quantity|qty }} in stock now) and recorded in its history. Category, vendor and location below are ignored.</div></div>
+{% endif %}
+
+<form method="POST" novalidate>
   {{ form.hidden_tag() }}
-
-  <div class="form-card">
-    <div class="form-card-header">
-      <i class="fas fa-flask"></i> Item Details
-      <span style="font-size:.75rem; color:#94a3b8; font-weight:400; margin-left:.5rem;">
-        — fields highlighted in green are pre-filled from the request
-      </span>
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-box"></i>Received item</h2><p>Pre-filled from the request; check it against the delivery.</p></div>
+        <div class="card-body"><div class="row g-3">
+          {{ field(form.name, 'col-md-8', True) }}
+          {{ field(form.catalog_number, 'col-md-4') }}
+          {{ field(form.quantity, 'col-6 col-md-4', True, step='any', min='0', help='Requested: ' ~ (r.quantity|qty)) }}
+          {{ field(form.unit_price, 'col-6 col-md-4', prefix=currency_symbol, step='0.01', min='0') }}
+          {{ field(form.expiry_date, 'col-md-4', type='date') }}
+        </div></div>
+      </section>
+      {% if not existing %}
+      <section class="card form-section">
+        <div class="card-header"><h2 class="panel-title"><i class="fas fa-cubes"></i>New inventory item</h2></div>
+        <div class="card-body"><div class="row g-3">
+          {{ field(form.category_id, 'col-md-6', True) }}
+          {{ field(form.supplier_id, 'col-md-6', True) }}
+          {{ field(form.location_id, 'col-md-6') }}
+          {{ field(form.pack_size, 'col-md-3', placeholder='e.g. 500 g') }}
+          {{ field(form.min_stock_level, 'col-md-3', step='any', min='0') }}
+          {{ field(form.company, 'col-md-6') }}
+          {{ field(form.notes, 'col-12', rows=2, placeholder='Handling, storage or supplier notes…') }}
+        </div></div>
+      </section>
+      {% endif %}
     </div>
-    <div class="form-card-body">
-
-      <!-- Row 1 -->
-      <div class="row g-3">
-        <div class="col-12 col-md-6">
-          <label class="field-label">Item Name <span style="color:#e53935;">*</span></label>
-          {{ form.name(class="form-input prefilled") }}
-          {% for e in form.name.errors %}
-            <div style="color:#e53935; font-size:.78rem; margin-top:.25rem;">{{ e }}</div>
-          {% endfor %}
-        </div>
-        <div class="col-12 col-md-6">
-          <label class="field-label">Catalog Number</label>
-          {{ form.catalog_number(class="form-input prefilled") }}
+    <div class="col-lg-4">
+      <div class="card form-section position-sticky" style="top:1rem">
+        <div class="card-body d-grid gap-2">
+          <button type="submit" class="btn btn-primary"><i class="fas fa-boxes-stacked"></i>{{ 'Add to stock' if existing else 'Add to inventory' }}</button>
+          <a href="{{ url_for('requests.view_request', request_id=r.id) }}" class="btn btn-outline-secondary">Not now</a>
+          <button type="submit" name="action" value="skip" class="btn btn-link text-muted" formnovalidate
+                  data-confirm-title="Close without adding stock?" data-confirm="The request is marked complete and no stock is recorded. Use this when the item is consumed straight away or kept outside inventory."
+                  data-confirm-ok="Close request" data-confirm-tone="warning">Close without adding stock</button>
         </div>
       </div>
-
-      <!-- Row 2 -->
-      <div class="row g-3 mt-1">
-        <div class="col-12 col-md-6">
-          <label class="field-label">Category <span style="color:#e53935;">*</span></label>
-          {{ form.category_id(class="form-input prefilled") }}
-          {% for e in form.category_id.errors %}
-            <div style="color:#e53935; font-size:.78rem; margin-top:.25rem;">{{ e }}</div>
-          {% endfor %}
-        </div>
-        <div class="col-12 col-md-6">
-          <label class="field-label">Supplier <span style="color:#e53935;">*</span></label>
-          {{ form.supplier_id(class="form-input prefilled") }}
-          {% for e in form.supplier_id.errors %}
-            <div style="color:#e53935; font-size:.78rem; margin-top:.25rem;">{{ e }}</div>
-          {% endfor %}
-        </div>
-      </div>
-
-      <!-- Row 3 -->
-      <div class="row g-3 mt-1">
-        <div class="col-12 col-md-4">
-          <label class="field-label">Quantity <span style="color:#e53935;">*</span></label>
-          {{ form.quantity(class="form-input prefilled") }}
-          {% for e in form.quantity.errors %}
-            <div style="color:#e53935; font-size:.78rem; margin-top:.25rem;">{{ e }}</div>
-          {% endfor %}
-        </div>
-        <div class="col-12 col-md-4">
-          <label class="field-label">Unit Price</label>
-          {{ form.unit_price(class="form-input prefilled") }}
-        </div>
-        <div class="col-12 col-md-4">
-          <label class="field-label">Min Stock Alert</label>
-          {{ form.min_stock_alert(class="form-input") }}
-        </div>
-      </div>
-
-      <div class="section-divider">Additional Details</div>
-
-      <!-- Row 4 -->
-      <div class="row g-3">
-        <div class="col-12 col-md-4">
-          <label class="field-label">Pack Size</label>
-          {{ form.pack_size(class="form-input") }}
-        </div>
-        <div class="col-12 col-md-4">
-          <label class="field-label">Storage Location</label>
-          <input type="text" name="location" class="form-input"
-                 list="location-list" placeholder="Type or select location…">
-          <datalist id="location-list">
-            {% for loc, _ in form.location.choices %}
-            <option value="{{ loc }}">
-            {% endfor %}
-          </datalist>
-        </div>
-        <div class="col-12 col-md-4">
-          <label class="field-label">Company</label>
-          {{ form.company(class="form-input prefilled") }}
-        </div>
-      </div>
-
-      <!-- Row 5 -->
-      <div class="row g-3 mt-1">
-        <div class="col-12 col-md-6">
-          <label class="field-label">Expiry Date</label>
-          {{ form.expiry_date(class="form-input") }}
-        </div>
-        <div class="col-12 col-md-6">
-          <label class="field-label">Notes</label>
-          {{ form.notes(class="form-input", rows=2,
-             placeholder="Any additional notes about this item…") }}
-        </div>
-      </div>
-
     </div>
   </div>
-
-  <!-- ── Submit bar ──────────────────────────────────────────────────────── -->
-  <div class="submit-bar">
-    <a href="{{ url_for('requests.view_request', request_id=item_request.id) }}"
-       class="btn-submit btn-skip">
-      <i class="fas fa-times"></i> Skip — Don't Add to Inventory
-    </a>
-    <button type="submit" class="btn-submit btn-add">
-      <i class="fas fa-plus-circle"></i> Add to Inventory
-    </button>
-  </div>
-
 </form>
-
 {% endblock %}

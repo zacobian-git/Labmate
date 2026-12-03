@@ -149,31 +149,13 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         _USER_FULL | {P.AUDIT_LOG_VIEW, P.SYSTEM_SETTINGS}
     ),
 
-    "lab_manager": (
-        _INV_FULL | _CAT_FULL | _STOCK_FULL |
-        _PO_FULL  | _VENDOR_FULL | _BILL_FULL |
-        _REPORTS_ALL | _REQ_FULL | _EQ_FULL |
-        {P.AUDIT_LOG_VIEW}
-    ),
-
-    "purchase_manager": (
-        _INV_READONLY | _CAT_READONLY | _STOCK_FULL |
-        _PO_FULL  | _VENDOR_FULL | _BILL_FULL |
-        _REPORTS_ALL | _REQ_FULL | _EQ_BOOK
-    ),
-
-    "staff": (
+    "user": (
         _INV_STAFF | _CAT_STAFF | _STOCK_STAFF |
         _PO_STAFF  | _VENDOR_READONLY |
         _REQ_STAFF | _EQ_BOOK |
         _REPORTS_INV
     ),
-
-    "viewer": (
-        _INV_READONLY | _CAT_READONLY | {P.STOCK_VIEW} |
-        _PO_READONLY  | _VENDOR_READONLY |
-        _REQ_READONLY | _EQ_VIEW
-    ),
+    "supplier": set(),
 }
 
 
@@ -182,39 +164,42 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
 ROLE_LABELS: dict[str, str] = {
     "super_admin":      "Super Admin",
     "admin":            "Admin",
-    "lab_manager":      "Lab Manager",
-    "purchase_manager": "Purchase Manager",
-    "staff":            "Staff",
-    "viewer":           "Viewer",
+    "user":             "User",
+    "supplier":         "Supplier",
 }
 
 ROLE_DESCRIPTIONS: dict[str, str] = {
     "super_admin":      "Platform root administrator. Has unconditional bypass for all permission checks.",
     "admin":            "Organization administrator. Full control over users, settings, audit trails, and data.",
-    "lab_manager":      "Laboratory director. Full oversight over lab equipment, stock movements, and approvals.",
-    "purchase_manager": "Procurement officer. Handles vendor relationships, purchase orders, invoices, and billing.",
-    "staff":            "Daily lab technician. Manages inventory entries, item requests, and equipment reservations.",
-    "viewer":           "Read-only auditor. Can review inventory catalog, logs, and stock without modification rights.",
+    "user":             "Organization member with standard laboratory operations access.",
+    "supplier":         "External supplier account restricted to its own supplier portal.",
 }
 
-ROLE_ORDER       = ["super_admin", "admin", "lab_manager", "purchase_manager", "staff", "viewer"]
-ASSIGNABLE_ROLES = ["admin", "lab_manager", "purchase_manager", "staff", "viewer"]
+ROLE_ORDER       = ["super_admin", "admin", "user"]
+ASSIGNABLE_ROLES = ["user"]
 
 ROLE_COLORS: dict[str, str] = {
     "admin":            "#6366f1",   # Indigo
-    "lab_manager":      "#0ea5e9",   # Sky Blue
-    "purchase_manager": "#10b981",   # Emerald Green
-    "staff":            "#f59e0b",   # Amber / Orange
-    "viewer":           "#94a3b8",   # Slate Grey
+    "user":             "#0ea5e9",   # Sky Blue
+    "supplier":         "#0f766e",
 }
 
 ROLE_ICONS: dict[str, str] = {
     "admin":            "fa-shield-halved",
-    "lab_manager":      "fa-flask-vial",
-    "purchase_manager": "fa-cart-shopping",
-    "staff":            "fa-user-nurse",
-    "viewer":           "fa-eye",
+    "user":             "fa-user",
+    "supplier":         "fa-truck",
 }
+
+_LEGACY_USER_ROLES = frozenset({
+    "lab_manager", "purchase_manager", "staff", "viewer", "member",
+})
+
+
+def canonical_role(role: str | None) -> str:
+    """Map legacy organization roles to the single standard User role."""
+    if role in _LEGACY_USER_ROLES:
+        return "user"
+    return role or "user"
 
 
 # ── 4. Action Types & Badges ──────────────────────────────────────────────────
@@ -569,7 +554,7 @@ PERMISSION_META: dict[str, dict[str, Any]] = {
         "category": "User Management",
         "type": "create",
         "risk": "high",
-        "description": "Send invitations to new laboratory staff and assign initial security roles.",
+        "description": "Invite organization Users and assign their standard access.",
         "depends_on": [P.USER_VIEW],
     },
     P.USER_EDIT: {
@@ -585,7 +570,7 @@ PERMISSION_META: dict[str, dict[str, Any]] = {
         "category": "User Management",
         "type": "delete",
         "risk": "critical",
-        "description": "Revoke login access or delete staff profiles from the organization.",
+        "description": "Revoke login access or remove Users from the organization.",
         "depends_on": [P.USER_VIEW],
     },
 
@@ -670,15 +655,10 @@ ROLE_PRESETS: dict[str, dict[str, Any]] = {
         "description": "Grants viewing and export capabilities across all modules with zero edit or delete rights.",
         "permissions": _all_read_perms(),
     },
-    "standard_staff": {
-        "label": "Standard Lab Staff",
+    "standard_user": {
+        "label": "Standard User",
         "description": "Routine day-to-day lab capabilities (inventory creation, requests, equipment booking, usage).",
-        "permissions": ROLE_PERMISSIONS["staff"],
-    },
-    "manager": {
-        "label": "Full Operations Manager",
-        "description": "Complete access across inventory, purchasing, equipment, and approvals (excluding user admin).",
-        "permissions": ROLE_PERMISSIONS["lab_manager"],
+        "permissions": ROLE_PERMISSIONS["user"],
     },
     "full_access": {
         "label": "Full Administrator Access",
@@ -733,7 +713,9 @@ def get_db_permissions(role: str) -> frozenset:
         if has_request_context():
             _ensure_perm_cache()
             if getattr(g, "_perm_seeded", False):
-                return g._perm_cache.get(role, frozenset())
+                return g._perm_cache.get(
+                    role, frozenset(ROLE_PERMISSIONS.get(role, set()))
+                )
         # Outside request context or DB not seeded → static defaults
         return frozenset(ROLE_PERMISSIONS.get(role, set()))
     except Exception:
@@ -965,12 +947,151 @@ def copy_role_permissions(
     )
 
 
-# ── 9. User model mixin ───────────────────────────────────────────────────────
+# ── 9. Per-member permissions ──────────────────────────────────────────────────
+# Admins always hold every permission. For everyone else the effective set is
+#   role default  +  member grants  −  member revokes
+# and only the differences from the role default are stored (MemberPermission).
+
+FULL_ACCESS_ROLES = frozenset({"admin", "super_admin"})
+
+# Managed through admin-only screens (team, billing, roles), so a per-member
+# toggle would promise access the app never gives. Not offered per member.
+ADMIN_ONLY_PERMISSIONS = frozenset({P.USER_VIEW, P.USER_CREATE, P.USER_EDIT, P.USER_DELETE})
+
+MEMBER_PRESETS: dict[str, dict[str, Any]] = {
+    "read_only": {
+        "label": "Read only",
+        "description": "Can look at everything, change nothing.",
+        "icon": "fa-eye",
+    },
+    "standard": {
+        "label": "Standard",
+        "description": "The default for the User role.",
+        "icon": "fa-user",
+    },
+    "manager": {
+        "label": "Lab manager",
+        "description": "Everything except team and organisation settings.",
+        "icon": "fa-user-tie",
+    },
+}
+
+
+def delegable_permissions() -> frozenset:
+    """Permissions an admin can switch on or off for an individual member."""
+    return _all_perm_strings() - ADMIN_ONLY_PERMISSIONS
+
+
+def member_preset(name: str) -> frozenset:
+    if name == "read_only":
+        return frozenset(_all_read_perms()) & delegable_permissions()
+    if name == "manager":
+        return delegable_permissions() - {P.SYSTEM_SETTINGS}
+    return frozenset(get_db_permissions("user")) & delegable_permissions()
+
+
+def effective_permissions(role: str | None, grants=(), revokes=()) -> frozenset:
+    role = canonical_role(role)
+    if role in FULL_ACCESS_ROLES:
+        return _all_perm_strings()
+    return (frozenset(get_db_permissions(role)) | frozenset(grants)) - frozenset(revokes)
+
+
+def drop_unmet_dependencies(perms) -> frozenset:
+    """Remove permissions whose prerequisites are missing (e.g. edit without view).
+
+    Dropping, rather than silently adding, means saving never grants more
+    than the admin ticked.
+    """
+    result = set(perms)
+    changed = True
+    while changed:
+        changed = False
+        for perm in list(result):
+            deps = PERMISSION_META.get(perm, {}).get("depends_on", [])
+            if any(d not in result for d in deps):
+                result.discard(perm)
+                changed = True
+    return frozenset(result)
+
+
+def load_member_overrides(organization_id, user_id) -> tuple[frozenset, frozenset]:
+    """(grants, revokes) for one member, in one query."""
+    from app.models import MemberPermission
+    rows = (MemberPermission.query
+            .with_entities(MemberPermission.permission, MemberPermission.granted)
+            .filter_by(organization_id=organization_id, user_id=user_id)
+            .all())
+    known = _all_perm_strings()
+    grants = frozenset(p for p, ok in rows if ok and p in known)
+    revokes = frozenset(p for p, ok in rows if not ok and p in known)
+    return grants, revokes
+
+
+def load_overrides_for_org(organization_id) -> dict:
+    """{user_id: (grants, revokes)} for every customised member of an org."""
+    from app.models import MemberPermission
+    out: dict = {}
+    for uid, perm, ok in (MemberPermission.query
+                          .with_entities(MemberPermission.user_id, MemberPermission.permission,
+                                         MemberPermission.granted)
+                          .filter_by(organization_id=organization_id)):
+        g_, r_ = out.setdefault(uid, (set(), set()))
+        (g_ if ok else r_).add(perm)
+    return {k: (frozenset(a), frozenset(b)) for k, (a, b) in out.items()}
+
+
+def set_member_permissions(organization_id, user_id, role: str, wanted,
+                           updated_by=None) -> tuple[frozenset, frozenset]:
+    """Store *wanted* as the member's permissions; returns (added, removed).
+
+    Only the difference from the role default is written. Admin-only
+    permissions keep the role default. The caller commits.
+    """
+    from app.extensions import db
+    from app.models import MemberPermission
+
+    role = canonical_role(role)
+    if role in FULL_ACCESS_ROLES:
+        raise ValueError("Admins always have full access.")
+
+    known = _all_perm_strings()
+    default = frozenset(get_db_permissions(role)) & known
+    before = effective_permissions(role, *load_member_overrides(organization_id, user_id))
+
+    wanted = frozenset(wanted) & delegable_permissions()
+    wanted |= default & ADMIN_ONLY_PERMISSIONS
+    wanted = drop_unmet_dependencies(wanted)
+
+    MemberPermission.query.filter_by(organization_id=organization_id,
+                                     user_id=user_id).delete(synchronize_session=False)
+    for perm in sorted(wanted - default):
+        db.session.add(MemberPermission(organization_id=organization_id, user_id=user_id,
+                                        permission=perm, granted=True, updated_by=updated_by))
+    for perm in sorted(default - wanted):
+        db.session.add(MemberPermission(organization_id=organization_id, user_id=user_id,
+                                        permission=perm, granted=False, updated_by=updated_by))
+    return wanted - before, before - wanted
+
+
+def clear_member_permissions(organization_id, user_id) -> None:
+    from app.models import MemberPermission
+    MemberPermission.query.filter_by(organization_id=organization_id,
+                                     user_id=user_id).delete(synchronize_session=False)
+
+
+# ── 10. User model mixin ──────────────────────────────────────────────────────
 
 class RBACMixin:
     """
-    Mixin for the Profile model providing high-speed permission checks.
+    Mixin for the Profile model providing permission checks.
+
+    ``load_user_from_session`` puts the member's overrides on the profile as
+    ``_perm_grants`` / ``_perm_revokes``; without them the role default applies.
     """
+
+    _perm_grants: frozenset = frozenset()
+    _perm_revokes: frozenset = frozenset()
 
     @property
     def is_super_admin(self) -> bool:
@@ -982,37 +1103,40 @@ class RBACMixin:
 
     @property
     def is_lab_manager(self) -> bool:
-        return self.role in ("admin", "lab_manager", "super_admin")
+        return self.role in ("admin", "super_admin")
 
     @property
     def is_staff_or_above(self) -> bool:
-        return self.role in ("admin", "lab_manager", "purchase_manager",
-                             "staff", "super_admin")
+        return self.role in ("admin", "user", "super_admin")
 
     @property
     def role_label(self) -> str:
-        return ROLE_LABELS.get(self.role, self.role.replace("_", " ").title())
+        role = canonical_role(self.role)
+        return ROLE_LABELS.get(role, role.replace("_", " ").title())
+
+    def _granted(self) -> frozenset:
+        return effective_permissions(self.role, self._perm_grants, self._perm_revokes)
 
     def can(self, permission: str) -> bool:
-        if self.is_super_admin:
+        if self.is_admin:
             return True
-        return permission in get_db_permissions(self.role)
+        return permission in self._granted()
 
     def has_permission(self, permission: str) -> bool:
         return self.can(permission)
 
     def has_any_permission(self, *permissions: str) -> bool:
-        if self.is_super_admin:
+        if self.is_admin:
             return True
-        granted = get_db_permissions(self.role)
+        granted = self._granted()
         return any(p in granted for p in permissions)
 
     def has_all_permissions(self, *permissions: str) -> bool:
-        if self.is_super_admin:
+        if self.is_admin:
             return True
-        granted = get_db_permissions(self.role)
+        granted = self._granted()
         return all(p in granted for p in permissions)
 
     @property
     def permissions(self) -> set[str]:
-        return set(get_db_permissions(self.role))
+        return set(self._granted())
