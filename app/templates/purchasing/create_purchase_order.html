@@ -112,29 +112,29 @@
                     <div id="po-items-container">
                         <!-- Initial item row -->
                         <div class="row item-row mb-3 g-2 align-items-center">
-                            <div class="col-md-3">
+                            <div class="col-12 col-lg-3">
                                 <div class="autocomplete-wrapper position-relative">
                                     <input type="text" name="items[0][item_name]" class="form-control item-name-input" placeholder="Search item name..." autocomplete="off" required>
                                     <input type="hidden" name="items[0][item_id]" class="item-id-input">
                                     <div class="autocomplete-results d-none position-absolute w-100 bg-white shadow-sm border rounded" style="z-index: 1000; max-height: 200px; overflow-y: auto;"></div>
                                 </div>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-6 col-lg-2">
                                 <input type="text" name="items[0][catalog_number]" class="form-control item-catalog" placeholder="Catalog #" autocomplete="off" required>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-6 col-lg-2">
                                 <input type="text" name="items[0][company]" class="form-control item-company" placeholder="Company" required>
                             </div>
-                            <div class="col-md-1">
+                            <div class="col-4 col-lg-1">
                                 <input type="number" name="items[0][quantity]" class="form-control item-quantity" placeholder="Qty" min="1" required>
                             </div>
-                            <div class="col-md-1">
+                            <div class="col-4 col-lg-1">
                                 <input type="number" name="items[0][unit_price]" class="form-control item-price" placeholder="Price" step="0.01" min="0" required>
                             </div>
-                            <div class="col-md-1">
+                            <div class="col-4 col-lg-1">
                                 <input type="number" name="items[0][tax]" class="form-control item-tax" placeholder="Tax %" step="0.01" min="0" required>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-12 col-lg-2">
                                 <div class="input-group">
                                     <input type="text" name="items[0][total]" class="form-control item-total" placeholder="Total" readonly>
                                     <button type="button" class="btn btn-outline-danger remove-item-row" disabled>

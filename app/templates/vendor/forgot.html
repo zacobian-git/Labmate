@@ -1,0 +1,15 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import field %}
+{% block title %}Reset password{% endblock %}
+{% block content %}
+<div class="vp-auth"><div class="vp-card"><div class="vp-card-body p-4">
+  <h1 class="vp-title mb-1">Reset your password</h1>
+  <p class="vp-sub mb-4">Enter your account email and we'll send a reset link.</p>
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    {{ field(form.email, attrs={'autocomplete': 'email', 'type': 'email'}) }}
+    <button class="btn btn-teal w-100" type="submit">Send reset link</button>
+  </form>
+  <p class="text-center small mt-3 mb-0"><a href="{{ url_for('vendor.login') }}">Back to sign in</a></p>
+</div></div></div>
+{% endblock %}

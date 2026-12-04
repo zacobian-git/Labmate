@@ -138,7 +138,7 @@ body .summary-card.sc-red,    body .stat-card.sc-red    { background: #991b1b; }
 }
 .lc-navbar .org-chip i { color: #93c5fd; font-size: .8rem; }
 .lc-navbar .org-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 991.98px) { .lc-navbar .org-chip { margin: .5rem 0; max-width: 100%; } }
+@media (max-width: 1199.98px) { .lc-navbar .org-chip { margin: .5rem 0; max-width: 100%; } }
 .lc-navbar .nav-link {
   color: #b6c2d3 !important;
   font-weight: 500; font-size: .875rem;
@@ -478,12 +478,16 @@ a.card:hover, .card-link-hover:hover { border-color: #c7d2fe; box-shadow: var(--
 .border-hairline { border-color: var(--lc-hairline) !important; }
 
 /* ── Responsive ──────────────────────────────────────────────────────────── */
-@media (max-width: 991.98px) {
+/* The main nav has seven menus plus org chip, bell and avatar: it only fits
+   on one line from 1200px, so phones and tablets (incl. landscape iPad) get
+   the collapsed menu. Keep this breakpoint in step with navbar-expand-xl. */
+@media (max-width: 1199.98px) {
   .lc-navbar .navbar-collapse {
     padding: .75rem 0 .5rem;
     margin-top: .5rem;
     border-top: 1px solid rgba(255, 255, 255, .08);
-    max-height: calc(100vh - 64px); overflow-y: auto;
+    max-height: calc(100vh - 64px); max-height: calc(100dvh - 64px);
+    overflow-y: auto; overscroll-behavior: contain;
   }
   .lc-navbar .nav-link { font-size: .95rem; padding: .6rem .75rem !important; }
   .lc-navbar .dropdown-menu {
@@ -525,6 +529,87 @@ a.card:hover, .card-link-hover:hover { border-color: #c7d2fe; box-shadow: var(--
   h2, .h2 { font-size: 1.25rem; }
   h3, .h3 { font-size: 1.1rem; }
   .btn-group { display: flex; flex-wrap: wrap; }
+}
+
+/* ── Mobile & tablet ─────────────────────────────────────────────────────── */
+img, video { max-width: 100%; height: auto; }
+body { overflow-wrap: break-word; }
+.select2-container { max-width: 100%; }
+
+/* Tablet (portrait & landscape) */
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  main > .container-fluid { margin-top: 1.25rem !important; }
+  .chart-box { height: 260px; }
+  .toolbar .search-field { flex-basis: 220px; }
+}
+
+/* Phones & small tablets */
+@media (max-width: 767.98px) {
+  main > .container-fluid { margin-top: 1rem !important; margin-bottom: 2rem !important; }
+  .page-header { margin-bottom: 1rem; align-items: stretch; }
+  .page-header > div:first-child { flex: 1 1 100%; min-width: 0; }
+  .page-header .page-actions { width: 100%; }
+  .page-header .page-actions > .btn,
+  .page-header .page-actions > .dropdown,
+  .page-header .page-actions > form { flex: 1 1 auto; }
+  .page-header .page-actions > .dropdown > .btn,
+  .page-header .page-actions > form > .btn { width: 100%; }
+
+  /* Toolbars: full-width search, filters share the next row */
+  .toolbar { padding: .75rem; }
+  .toolbar .search-field { flex: 1 1 100%; min-width: 0; }
+  .toolbar .form-select { flex: 1 1 140px; min-width: 0; width: auto; }
+  .toolbar > .btn { flex: 1 1 auto; }
+
+  /* Filter tabs scroll sideways instead of wrapping into a tall block */
+  .filter-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .filter-tabs::-webkit-scrollbar { display: none; }
+  .filter-tab { white-space: nowrap; flex-shrink: 0; }
+  .nav-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .nav-tabs::-webkit-scrollbar { display: none; }
+  .nav-tabs .nav-link { white-space: nowrap; }
+
+  .card-header.panel-head, .form-section > .card-header { padding: .75rem 1rem; }
+  .form-section > .card-body { padding: 1rem; }
+  .form-actions { justify-content: stretch; }
+  .form-actions > .btn, .form-actions > a.btn { flex: 1 1 auto; }
+  .sticky-actions, .perm-savebar { padding: .6rem .75rem; }
+
+  .metric { padding: .85rem .95rem; }
+  .metric-value { font-size: 1.4rem; }
+  .chart-box { height: 230px; }
+  .totals { max-width: none; }
+  .bulk-bar { padding: .6rem .85rem; }
+  .breadcrumb { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  .breadcrumb::-webkit-scrollbar { display: none; }
+
+  /* Line-item rows (purchase orders / requests) read as separate cards */
+  .item-row {
+    border: 1px solid var(--lc-border); border-radius: var(--lc-radius);
+    padding: .6rem .35rem .25rem; margin-left: 0; margin-right: 0; background: var(--lc-subtle);
+  }
+
+  .modal-dialog-scrollable .modal-body, .modal-body { -webkit-overflow-scrolling: touch; }
+  .dropdown-menu { max-width: calc(100vw - 1.5rem); }
+  .pagination { flex-wrap: wrap; justify-content: center; }
+}
+
+@media (max-width: 575.98px) {
+  .page-header h1 { font-size: 1.2rem; }
+  .modal-footer > .btn { flex: 1 1 auto; }
+  .plan-grid { grid-template-columns: 1fr; }
+  .logo-field { flex-direction: column; }
+  .set-narrow { max-width: none; }
+  .flash-stack .alert { align-items: flex-start; }
+}
+
+/* Touch screens: bigger hit areas, no hover-only affordances */
+@media (pointer: coarse) {
+  .btn-icon { width: 40px; height: 40px; font-size: .9rem; }
+  .dropdown-item { padding-top: .6rem; padding-bottom: .6rem; }
+  .nav-icon-btn { width: 42px; height: 42px; }
+  .filter-tab { padding-top: .7rem; padding-bottom: .7rem; }
+  .settings-nav-link { padding: .7rem .8rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -789,3 +874,23 @@ a.item-name:hover { color: var(--lc-brand); }
 .tile-icon { width: 40px; height: 40px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
   background: var(--lc-brand-soft); color: var(--lc-brand); flex-shrink: 0; }
 .chart-box { position: relative; height: 280px; }
+
+/* ── Billing ─────────────────────────────────────────────────────────────── */
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; }
+.plan-card { position: relative; }
+.plan-card.is-featured { border-color: var(--lc-brand); box-shadow: 0 0 0 1px var(--lc-brand); }
+.plan-card.is-current { border-color: var(--lc-success, #16a34a); }
+.plan-flag { position: absolute; top: -.65rem; left: 1rem; font-size: .7rem; font-weight: 700; letter-spacing: .02em;
+             padding: .15rem .55rem; border-radius: 999px; background: var(--lc-brand); color: #fff; }
+.plan-card.is-current .plan-flag { background: var(--lc-success, #16a34a); }
+.plan-price { display: flex; align-items: baseline; gap: .35rem; margin: .75rem 0 .15rem; }
+.plan-price .amount { font-size: 1.9rem; font-weight: 800; color: var(--lc-ink); letter-spacing: -.02em; }
+.plan-price .per { font-size: .82rem; color: var(--lc-muted); }
+.plan-total { font-size: .78rem; color: var(--lc-muted); min-height: 2.4em; }
+.plan-limits, .plan-features { list-style: none; padding: 0; margin: .9rem 0 0; font-size: .84rem; }
+.plan-limits li, .plan-features li { display: flex; gap: .5rem; padding: .22rem 0; color: var(--lc-text); }
+.plan-limits i, .plan-features i { width: 1rem; margin-top: .2rem; color: var(--lc-brand); font-size: .78rem; }
+.plan-features i { color: var(--lc-success, #16a34a); }
+.period-toggle .btn { min-width: 7.5rem; }
+.saving-tag { font-size: .72rem; font-weight: 700; color: var(--lc-success, #16a34a); }
+[data-period][hidden] { display: none !important; }

@@ -1,0 +1,47 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import status_badge, entitlement_banner, stepper %}
+{% block title %}Account setup{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+  <div><h1 class="vp-title">Set up your supplier account</h1><p class="vp-sub">{{ vendor.business_name }} · {{ status_badge(vendor.status) }}</p></div>
+</div>
+{{ stepper(wizard_steps()) }}
+{{ entitlement_banner(entitlement, vendor) }}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="vp-card"><div class="vp-card-head">Checklist</div><div class="vp-card-body">
+      <ol class="vp-steps">
+        {% for step in steps %}
+        <li>
+          <span class="vp-step-dot{% if step.done %} done{% endif %}">{% if step.done %}<i class="fas fa-check"></i>{% else %}{{ loop.index }}{% endif %}</span>
+          <div class="flex-grow-1">
+            <div class="fw-semibold">{{ step.label }}</div>
+            {% if step.key == 'email' and not step.done %}
+              <div class="small text-muted mb-2">We sent a link to {{ vendor_user.email }}.</div>
+              <form method="post" action="{{ url_for('vendor.resend_verification') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary">Send a new link</button></form>
+            {% elif step.key == 'identity' and not step.done %}
+              <div class="small text-muted mb-2">GSTIN, PAN or Udyam number with a matching certificate.</div>
+              <a class="btn btn-sm btn-teal{% if not vendor_user.email_verified_at %} disabled{% endif %}" href="{{ url_for('vendor.identity') }}">Add business details</a>
+            {% elif step.key == 'review' and not step.done %}
+              <div class="small text-muted">
+              {% if vendor.status == 'rejected' %}<span class="text-danger">Not approved{% if vendor.status_reason %}: {{ vendor.status_reason }}{% endif %}.</span> <a href="{{ url_for('vendor.identity') }}">Update and resubmit</a>
+              {% elif vendor.submitted_at %}Submitted {{ vendor.submitted_at.strftime('%d %b %Y') }}. We usually reply within 2 working days.
+              {% else %}Starts once you submit your details.{% endif %}</div>
+            {% elif step.key == 'subscribe' and not step.done %}
+              <div class="small text-muted mb-2">You can pay now; you're listed once verified.</div>
+              <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('vendor.subscription') }}">View plan</a>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+    </div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="vp-card"><div class="vp-card-head">While you wait</div><div class="vp-card-body small text-muted">
+      <p>Complete your <a href="{{ url_for('vendor.profile') }}">public profile</a>: description, categories and the states you deliver to. Labs use these to find you.</p>
+      <p class="mb-0">Labs you already work with can link to you as soon as you're verified and subscribed.</p>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Vendor billing — Super Admin{% endblock %}
+{% block content %}
+{% set heading = 'Vendor billing' %}{% set subheading = active ~ ' vendor(s) currently paid.' %}
+{% include 'vendor_admin/_nav.html' %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">Revenue by month (net of refunds)</div>
+      <ul class="list-group list-group-flush">{% for month, total in revenue %}<li class="list-group-item d-flex justify-content-between"><span>{{ month }}</span><strong>₹{{ '{:,.2f}'.format(total) }}</strong></li>{% else %}<li class="list-group-item text-muted">No payments yet.</li>{% endfor %}</ul>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm mb-4"><div class="card-header bg-white fw-bold">Subscriptions</div><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr><th>Vendor</th><th>Razorpay</th><th>Status</th><th>Paid through</th><th>Cancels</th></tr></thead>
+      <tbody>{% for s in subs %}<tr><td><a href="{{ url_for('vendor_admin.vendor_detail', vendor_id=s.vendor_id) }}">{{ s.vendor.business_name }}</a></td><td><code class="small">{{ s.gateway_id }}</code></td><td>{{ s.status }}</td><td>{{ s.paid_through.strftime('%d %b %Y') if s.paid_through else '—' }}</td><td>{{ 'Yes' if s.cancel_at_period_end else '' }}</td></tr>
+      {% else %}<tr><td colspan="5" class="text-muted text-center py-3">No subscriptions.</td></tr>{% endfor %}</tbody></table></div></div>
+    <div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">Failed payments</div><div class="table-responsive"><table class="table table-sm mb-0">
+      <thead class="table-light"><tr><th>Date</th><th>Vendor</th><th>Amount</th><th>Reason</th></tr></thead>
+      <tbody>{% for p in failed %}<tr><td>{{ p.created_at.strftime('%d %b %Y') if p.created_at else '' }}</td><td>{{ p.vendor.business_name }}</td><td>₹{{ '%.2f'|format(p.amount|float) }}</td><td class="small">{{ p.failure_reason or '' }}</td></tr>
+      {% else %}<tr><td colspan="4" class="text-muted text-center py-3">None.</td></tr>{% endfor %}</tbody></table></div></div>
+  </div>
+</div>
+{% endblock %}

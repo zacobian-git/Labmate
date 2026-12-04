@@ -1,0 +1,107 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import stepper %}
+{% block title %}Subscription{% endblock %}
+{% block head %}<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>{% endblock %}
+{% block content %}
+<h1 class="vp-title">Subscription</h1>
+<p class="vp-sub mb-4">₹{{ '%.0f'|format(price.total) }}/month, GST included. Billed automatically through Razorpay.</p>
+{% if vendor.status != 'verified' or not entitlement.entitled %}{{ stepper(wizard_steps()) }}{% endif %}
+<div id="subMsg"></div>
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="vp-card"><div class="vp-card-head">Status</div><div class="vp-card-body">
+      {% set st = entitlement.state %}
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:48px;height:48px;background:{{ {'active': '#ccfbf1', 'grace': '#fef3c7', 'lapsed': '#fee2e2'}.get(st, '#e2e8f0') }}">
+          <i class="fas {{ {'active': 'fa-circle-check text-teal', 'grace': 'fa-triangle-exclamation text-warning', 'lapsed': 'fa-circle-xmark text-danger'}.get(st, 'fa-circle text-secondary') }} fa-lg"></i></div>
+        <div>
+          <div class="fw-bold fs-5">{{ {'active': 'Active', 'grace': 'Payment overdue', 'lapsed': 'Expired', 'none': 'Not subscribed'}[st] }}</div>
+          <div class="small text-muted">
+            {% if entitlement.paid_through %}Paid through {{ entitlement.paid_through.strftime('%d %b %Y') }}{% if st == 'grace' %} · listed until {{ entitlement.grace_until.strftime('%d %b %Y') }}{% endif %}{% else %}No payments yet{% endif %}
+          </div>
+        </div>
+      </div>
+      {% if live %}
+      <dl class="row small mb-3">
+        <dt class="col-sm-5 text-muted fw-normal">Razorpay status</dt><dd class="col-sm-7">{{ status_labels.get(live.status, live.status|title) }}</dd>
+        {% if live.current_end and not live.cancel_at_period_end %}<dt class="col-sm-5 text-muted fw-normal">Next charge</dt><dd class="col-sm-7">{{ live.current_end.strftime('%d %b %Y') }}</dd>{% endif %}
+        {% if live.payment_method %}<dt class="col-sm-5 text-muted fw-normal">Payment method</dt><dd class="col-sm-7">{{ live.payment_method|upper }}</dd>{% endif %}
+        {% if live.cancel_at_period_end %}<dt class="col-sm-5 text-muted fw-normal">Renewal</dt><dd class="col-sm-7 text-danger">Cancelled; ends {{ live.current_end.strftime('%d %b %Y') if live.current_end else 'at period end' }}</dd>{% endif %}
+      </dl>
+      {% endif %}
+
+      {% if vendor.status == 'suspended' or vendor.status == 'rejected' %}
+        <p class="text-muted small mb-0">Subscription is unavailable while your account is {{ vendor.status }}.</p>
+      {% elif not live or live.cancel_at_period_end or live.status in ('created', 'authenticated') %}
+        {% if not gateway_ready %}<div class="alert alert-secondary small mb-0">Online payments are not set up yet. Please check back soon.</div>
+        {% else %}
+        <button class="btn btn-teal btn-lg vp-mobile-full" id="subscribeBtn" data-url="{{ url_for('vendor.subscription_checkout') }}" data-verify="{{ url_for('vendor.subscription_verify') }}" data-status="{{ url_for('vendor.subscription_status') }}">
+          <i class="fas fa-lock me-1"></i>{{ 'Resubscribe' if live and live.cancel_at_period_end else ('Renew' if st in ('lapsed', 'grace') else 'Subscribe') }} · ₹{{ '%.0f'|format(price.total) }}/month
+        </button>
+        {% if vendor.status == 'pending' %}<p class="small text-muted mt-2 mb-0">You can pay now; your listing goes live when we verify your account.</p>{% endif %}
+        {% endif %}
+      {% else %}
+        <form method="post" action="{{ url_for('vendor.subscription_cancel') }}" data-confirm="Cancel your subscription? You stay listed until the end of the paid period, then labs can no longer find you." data-confirm-title="Cancel subscription?" data-confirm-ok="Cancel subscription" data-confirm-tone="warning">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-outline-danger">Cancel subscription</button>
+        </form>
+        {% if live.status in ('pending', 'halted') %}<p class="small text-danger mt-2 mb-0">Razorpay could not charge your payment method and will retry. Update your card or UPI mandate from the Razorpay email or link, or cancel and subscribe again.</p>{% endif %}
+      {% endif %}
+    </div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="vp-card"><div class="vp-card-head">Plan</div><div class="vp-card-body">
+      <div class="fw-bold mb-2">Supplier listing (monthly)</div>
+      <table class="table table-sm small mb-3">
+        <tr><td class="text-muted">Taxable value</td><td class="text-end">₹{{ '%.2f'|format(price.taxable) }}</td></tr>
+        <tr><td class="text-muted">GST</td><td class="text-end">₹{{ '%.2f'|format(price.gst) }}</td></tr>
+        <tr class="fw-bold"><td>Total per month</td><td class="text-end">₹{{ '%.2f'|format(price.total) }}</td></tr>
+      </table>
+      <ul class="small text-muted ps-3 mb-0">
+        <li>Listed in the marketplace while paid (plus a {{ config.get('VENDOR_GRACE_DAYS', 3) }}-day grace period if a renewal fails).</li>
+        <li>If it ends, your listing is hidden; existing labs can still order from you.</li>
+        <li>A GST invoice for every payment is in <a href="{{ url_for('vendor.billing') }}">Billing history</a>.</li>
+      </ul>
+    </div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var btn = document.getElementById('subscribeBtn'), box = document.getElementById('subMsg');
+  if (!btn) return;
+  function say(text, tone) { box.innerHTML = ''; var d = document.createElement('div'); d.className = 'alert alert-' + (tone || 'info'); d.textContent = text; box.appendChild(d); }
+  function busy(on) { btn.disabled = on; }
+  function post(url, body) {
+    return fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}, body: JSON.stringify(body || {})})
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong. Please try again.'); return d; }); });
+  }
+  function poll(tries) {
+    fetch(btn.dataset.status, {headers: {'Accept': 'application/json'}}).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.status === 'active') { say('Payment confirmed. Your subscription is active.', 'success'); setTimeout(function () { location = d.redirect_url; }, 1200); }
+      else if (tries > 0) setTimeout(function () { poll(tries - 1); }, 2500);
+      else say('Razorpay has your payment and is still confirming it. This page will show it as active within a few minutes.', 'info');
+    }).catch(function () { if (tries > 0) setTimeout(function () { poll(tries - 1); }, 4000); });
+  }
+  btn.addEventListener('click', function () {
+    busy(true);
+    post(btn.dataset.url).then(function (d) {
+      if (!window.Razorpay) { say('The payment window could not load. Check your connection and try again.', 'danger'); busy(false); return; }
+      var rzp = new window.Razorpay({
+        key: d.key, subscription_id: d.subscription_id, name: d.name, description: d.description, prefill: d.prefill,
+        theme: {color: '#0f766e'},
+        handler: function (res) {
+          say('Payment submitted. Confirming with Razorpay…', 'info');
+          post(btn.dataset.verify, res).then(function (s) { if (s.status === 'active') { say('Payment confirmed. Your subscription is active.', 'success'); setTimeout(function () { location = s.redirect_url; }, 1200); } else poll(16); })
+            .catch(function (e) { say(e.message, 'warning'); poll(16); });
+        },
+        modal: {ondismiss: function () { busy(false); say('Checkout closed. You have not been charged.', 'secondary'); }}
+      });
+      rzp.on('payment.failed', function (r) { say((r.error && r.error.description) || 'The payment failed. Try another method.', 'danger'); });
+      rzp.open();
+    }).catch(function (e) { say(e.message, 'danger'); busy(false); });
+  });
+})();
+</script>
+{% endblock %}

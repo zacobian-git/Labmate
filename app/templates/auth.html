@@ -139,54 +139,16 @@
           </form>
         </section>
 
-        <section class="auth-panel" id="panel-vendor-login" role="tabpanel"
-                 aria-label="Vendor login" data-panel="vendor-login" hidden>
-          <form method="post" action="{{ url_for('auth.login') }}" novalidate>
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="field">
-              <label for="vendor-login-email">Business email</label>
-              <input id="vendor-login-email" name="email" type="email" autocomplete="username"
-                     placeholder="you@business.com" required data-validate="email">
-              <p class="field-error" id="vendor-login-email-error" aria-live="polite"></p>
-            </div>
-            <div class="field">
-              <label for="vendor-login-password">Password</label>
-              <div class="password-control">
-                <input id="vendor-login-password" name="password" type="password"
-                       autocomplete="current-password" placeholder="Enter your password"
-                       required data-validate="required">
-                <button class="password-toggle" type="button" aria-label="Show password"
-                        aria-pressed="false" data-password-toggle="vendor-login-password">Show</button>
-              </div>
-              <p class="field-error" id="vendor-login-password-error" aria-live="polite"></p>
-            </div>
-            <button class="submit-button" type="submit">
-              Vendor sign in
-              <span class="button-spinner" aria-hidden="true"></span>
-            </button>
-          </form>
-        </section>
-
-        <section class="auth-panel" id="panel-vendor-register" role="tabpanel"
-                 aria-label="Supplier registration" data-panel="vendor-register" hidden>
-          <div class="field">
-            <p>Supplier portal accounts are created by invitation from a LABCORE organization.</p>
-            <p class="text-link">Ask your laboratory contact to invite the email address registered for your supplier account.</p>
-          </div>
-        </section>
       </div>
 
       <footer class="card-footer">
         <div class="vendor-section" id="vendor-section">
-          <p class="vendor-divider"><span>Supplier account?</span></p>
+          <p class="vendor-divider"><span>Supplier or distributor?</span></p>
           <div class="vendor-actions">
-            <button class="vendor-button" type="button" data-mode="vendor-login">Supplier Login</button>
-            <button class="vendor-button" type="button" data-mode="vendor-register">Registration info</button>
+            <a class="vendor-button" href="{{ url_for('vendor.login') }}">Supplier sign in</a>
+            <a class="vendor-button" href="{{ url_for('vendor.register') }}">Register as a supplier</a>
           </div>
         </div>
-        <button class="back-link" type="button" data-mode="login" hidden>
-          <span aria-hidden="true">&larr;</span> Back to login
-        </button>
       </footer>
     </section>
   </main>

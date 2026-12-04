@@ -1,0 +1,10 @@
+<div style="background:linear-gradient(120deg,#0b3b38,#0f766e,#14b8a6);border-radius:18px;padding:1.4rem 1.8rem;margin-bottom:1.2rem;">
+  <h1 style="color:#fff;font-size:1.35rem;font-weight:800;margin:0;"><i class="fas fa-truck-fast me-2"></i>{{ heading }}</h1>
+  <p style="color:rgba(255,255,255,.78);margin:.25rem 0 0;font-size:.88rem;">{{ subheading }}</p>
+</div>
+<ul class="nav nav-pills mb-3 gap-1">
+  <li class="nav-item"><a class="nav-link {% if request.endpoint in ('vendor_admin.vendors', 'vendor_admin.vendor_detail') %}active{% endif %}" href="{{ url_for('vendor_admin.vendors') }}">Vendors</a></li>
+  <li class="nav-item"><a class="nav-link {% if request.endpoint == 'vendor_admin.vendor_billing' %}active{% endif %}" href="{{ url_for('vendor_admin.vendor_billing') }}">Vendor billing</a></li>
+  <li class="nav-item"><a class="nav-link {% if request.endpoint == 'vendor_admin.vendor_categories' %}active{% endif %}" href="{{ url_for('vendor_admin.vendor_categories') }}">Categories</a></li>
+  <li class="nav-item"><a class="nav-link" href="{{ url_for('superadmin.dashboard') }}">Platform console</a></li>
+</ul>

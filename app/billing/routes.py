@@ -1,90 +1,92 @@
-"""Billing screens, subscription checkout, payment verification, and webhooks."""
+"""Billing pages and JSON endpoints. Business rules live in ``service`` and ``lifecycle``."""
 from __future__ import annotations
 
-import json
-import uuid
-from datetime import date, timedelta
-from decimal import Decimal
+from collections import OrderedDict
+from datetime import date
+from functools import wraps
 
-from flask import Blueprint, current_app, flash, g, jsonify, render_template, request, url_for
-from sqlalchemy.exc import IntegrityError
+from flask import Blueprint, current_app, g, jsonify, render_template, request, url_for
 
 from app.auth import current_user, login_required
+from app.billing import razorpay_service, service, webhook
+from app.billing.access import entitlement, get_plan_quotas
+from app.billing.lifecycle import STATUS_LABELS
+from app.billing.pricing import annual_saving, quote
 from app.decorators import admin_required
 from app.extensions import db
-from app.models import payments, plans, subscription
-from app.billing import razorpay_service
-from app.billing.access import active_subscription, get_plan_quotas
-from app.billing.webhook import process_event, verify_signature
+from app.models import BillingEvent, payments, plans, subscription
 
 billing_bp = Blueprint('billing', __name__, url_prefix='/billing')
 
 
-def _org_or_error():
-    if g.get('org'):
-        return g.org, None
-    if current_user.is_authenticated:
-        org_id = getattr(current_user, 'org_id', None) or getattr(current_user, 'organization_id', None)
-        if not org_id:
-            from app.models import Membership
-            mem = Membership.query.filter_by(user_id=current_user.id).first()
-            if mem:
-                org_id = mem.organization_id
-        if org_id:
-            from app.models import Organization
-            org = db.session.get(Organization, org_id)
-            if org:
-                g.org = org
-                return org, None
-    return None, (jsonify(error='No organization context is available.'), 400)
+def _json_errors(view):
+    """Turn billing refusals and gateway failures into clear JSON errors."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not g.get('org'):
+            return jsonify(error='Open an organisation before managing billing.'), 400
+        try:
+            return view(*args, **kwargs)
+        except service.BillingError as exc:
+            db.session.rollback()
+            return jsonify(error=exc.message, code=exc.code), exc.status
+        except razorpay_service.RazorpayConfigurationError:
+            db.session.rollback()
+            return jsonify(error='Online payments are not set up yet. Please contact support.',
+                           code='not_configured'), 503
+        except razorpay_service.GatewayError:
+            db.session.rollback()
+            current_app.logger.exception('Razorpay call failed for org %s', g.org.id)
+            return jsonify(error='Razorpay could not be reached. Nothing was charged; please try again.',
+                           code='gateway_error'), 502
+    return wrapped
 
 
-def _ensure_razorpay_plan_id(plan) -> str:
-    """Ensure the plan has a valid Razorpay plan ID; auto-create if missing."""
-    if plan.razorpay_plan_id and not plan.razorpay_plan_id.startswith('plan_mock_'):
-        return plan.razorpay_plan_id
+def catalogue() -> list[dict]:
+    """Public plans grouped by tier, each with its monthly and annual variant."""
+    rows = (plans.query.filter(plans.is_active.is_(True), plans.is_public.is_(True), plans.audience == 'lab')
+            .order_by(plans.sort_order, plans.price).all())
+    tiers: OrderedDict[str, dict] = OrderedDict()
+    for p in rows:
+        key = p.tier or p.code or p.name
+        tier = tiers.setdefault(key, {'key': key, 'name': p.name, 'description': p.description,
+                                      'monthly': None, 'yearly': None, 'free': p.is_free})
+        tier['yearly' if p.is_yearly else 'monthly'] = p
+    for tier in tiers.values():
+        for period in ('monthly', 'yearly'):
+            p = tier[period]
+            tier[f'{period}_quote'] = quote(p) if p else None
+        tier['saving'] = annual_saving(tier['monthly'], tier['yearly'])
+        ref = tier['monthly'] or tier['yearly']
+        tier['features'] = ref.features or []
+        tier['plan'] = ref
+    return list(tiers.values())
 
-    # Create plan on Razorpay via API
-    try:
-        new_plan_id = razorpay_service.create_or_get_plan(
-            name=plan.name,
-            amount_in_inr=plan.price,
-            period=plan.billing_period,
-        )
-        plan.razorpay_plan_id = new_plan_id
-        db.session.commit()
-        return new_plan_id
-    except Exception as e:
-        current_app.logger.warning(f"Could not auto-create Razorpay plan for {plan.name}: {e}")
-        return plan.razorpay_plan_id or f"plan_{plan.id.hex[:14]}"
+
+def _checkout_payload(local: subscription, starts_on: date | None = None) -> dict:
+    q = quote(local.plan)
+    return {
+        'status': 'checkout',
+        'subscription_id': local.subscription_id,
+        'key_id': current_app.config.get('RAZORPAY_KEY_ID', ''),
+        'plan_name': local.plan.name,
+        'description': f'{local.plan.name} · ₹{q.total:,.2f} per {"year" if q.period == "yearly" else "month"} incl. GST',
+        'starts_on': starts_on.isoformat() if starts_on else None,
+        'prefill': {'name': current_user.name or '', 'email': current_user.email or ''},
+    }
 
 
-def _begin_paid_subscription(org, plan):
-    """Create a Razorpay Checkout subscription."""
-    rp_plan_id = _ensure_razorpay_plan_id(plan)
-    remote = razorpay_service.create_subscription(
-        rp_plan_id,
-        {
-            'labcore_organization_id': str(org.id),
-            'labcore_plan_id': str(plan.id),
-            'labcore_user_id': str(current_user.id),
-        },
-        period=plan.billing_period,
-    )
-    remote_id = remote.get('id')
-    if not remote_id:
-        raise ValueError('Razorpay did not return a subscription ID.')
-    return remote
-
+# ── Pages ─────────────────────────────────────────────────────────────────────
 
 @billing_bp.route('/pricing')
 def pricing():
-    listed_plans = plans.query.filter_by(is_active=True).order_by(plans.price.asc()).all()
-    current = active_subscription() if current_user.is_authenticated and g.get('org') else None
-    quotas = get_plan_quotas() if current_user.is_authenticated and g.get('org') else None
-    return render_template('billing/pricing.html', plans=listed_plans, current_subscription=current,
-                           quotas=quotas,
-                           razorpay_key_id=current_app.config.get('RAZORPAY_KEY_ID', ''),
+    signed_in = current_user.is_authenticated and g.get('org')
+    ent = entitlement() if signed_in else None
+    tiers = catalogue()
+    listed = {p.id for t in tiers for p in (t['monthly'], t['yearly']) if p}
+    return render_template('billing/pricing.html', tiers=tiers, ent=ent, listed_ids=listed,
+                           can_buy=bool(signed_in and current_user.is_admin),
+                           razorpay_ready=razorpay_service.is_configured(),
                            hide_navbar=not current_user.is_authenticated)
 
 
@@ -92,298 +94,124 @@ def pricing():
 @login_required
 @admin_required
 def dashboard():
-    org, error = _org_or_error()
-    if error:
-        return error
-
-    current = active_subscription(org.id)
-    quotas = get_plan_quotas(org.id)
+    if not g.get('org'):
+        return render_template('errors/404.html'), 404
+    org_id = g.org.id
+    quotas = get_plan_quotas(org_id)
+    ent = quotas['entitlement']
+    open_checkout = (subscription.query
+                     .filter(subscription.organization_id == org_id, subscription.status.in_(('created', 'authenticated')))
+                     .order_by(subscription.created_at.desc()).first())
     history = (payments.query.join(subscription, payments.subscription_id == subscription.id)
-               .filter(subscription.organization_id == org.id)
-               .order_by(payments.payment_date.desc()).limit(15).all())
-    return render_template('billing/billing.html', subscription=current, quotas=quotas, payment_history=history)
+               .filter(subscription.organization_id == org_id)
+               .order_by(payments.payment_date.desc(), payments.created_at.desc()).limit(12).all())
+    events = (BillingEvent.query.filter_by(organization_id=org_id)
+              .order_by(BillingEvent.created_at.desc()).limit(8).all())
+    return render_template('billing/billing.html', ent=ent, quotas=quotas, sub=ent.subscription,
+                           open_checkout=open_checkout, payment_history=history, events=events,
+                           tiers=catalogue(), labels=STATUS_LABELS,
+                           quote=quote(ent.plan) if ent.plan else None)
 
 
 @billing_bp.route('/history', methods=['GET'])
 @login_required
 @admin_required
 def payment_history():
-    org, error = _org_or_error()
-    if error:
-        return error
+    if not g.get('org'):
+        return render_template('errors/404.html'), 404
     records = (payments.query.join(subscription, payments.subscription_id == subscription.id)
-               .filter(subscription.organization_id == org.id)
-               .order_by(payments.payment_date.desc()).all())
+               .filter(subscription.organization_id == g.org.id)
+               .order_by(payments.payment_date.desc(), payments.created_at.desc()).all())
     return render_template('billing/payment_history.html', payments=records)
 
 
-@billing_bp.route('/create-subscription', methods=['POST'])
+# ── JSON actions ──────────────────────────────────────────────────────────────
+
+def _subscribe_or_change():
+    body = request.get_json(silent=True) or {}
+    plan = service.get_plan(body.get('plan_id'))
+    result = service.change_plan(g.org, plan, current_user)
+    if 'checkout' in result:
+        return jsonify(_checkout_payload(result['checkout'], result.get('starts_on')))
+    return jsonify(status='scheduled', message=result['message'])
+
+
+@billing_bp.route('/subscribe', methods=['POST'])
+@billing_bp.route('/create-subscription', methods=['POST'])       # legacy path
 @login_required
 @admin_required
+@_json_errors
 def create_subscription():
-    org, error = _org_or_error()
-    if error:
-        return error
-
-    body = request.get_json(silent=True) or {}
-    try:
-        plan_id = uuid.UUID(str(body.get('plan_id')))
-    except (ValueError, TypeError):
-        return jsonify(error='Please choose a valid plan.'), 400
-
-    plan = db.session.get(plans, plan_id)
-    if not plan or not plan.is_active:
-        return jsonify(error='This plan is no longer available.'), 404
-
-    # 1. Zero-price / Free Plan: Provision locally immediately
-    if Decimal(str(plan.price or 0)) == 0:
-        # Retire any old free subscriptions
-        (subscription.query
-         .filter_by(organization_id=org.id, status='active')
-         .update({'status': 'replaced'}, synchronize_session=False))
-
-        local = subscription(
-            id=uuid.uuid4(),
-            user_id=current_user.id,
-            organization_id=org.id,
-            plan_id=plan.id,
-            subscription_id=f'free_{uuid.uuid4().hex}',
-            status='active',
-            start_date=date.today(),
-            end_date=date.max,
-            next_billing_date=None,
-        )
-        db.session.add(local)
-        db.session.commit()
-        flash(f'Your organization is now active on the {plan.name} plan.', 'success')
-        return jsonify(status='active', redirect_url=url_for('billing.dashboard'))
-
-    # 2. Paid Plan: Start Razorpay Checkout
-    try:
-        remote = _begin_paid_subscription(org, plan)
-    except razorpay_service.RazorpayConfigurationError as exc:
-        current_app.logger.error('Razorpay configuration error: %s', exc)
-        return jsonify(error='Online billing credentials are not configured. Please contact support.'), 503
-    except IntegrityError:
-        db.session.rollback()
-        return jsonify(error='A subscription request is already being processed.'), 409
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.exception('Razorpay subscription creation failed for org %s: %s', org.id, e)
-        return jsonify(error=f'Could not initiate checkout: {e}'), 502
-
-    return jsonify(
-        subscription_id=remote['id'],
-        key_id=current_app.config.get('RAZORPAY_KEY_ID', ''),
-        plan_name=plan.name,
-        plan_id=str(plan.id),
-        status='checkout_started',
-    )
-
-
-@billing_bp.route('/verify-payment', methods=['POST'])
-@login_required
-@admin_required
-def verify_payment():
-    """
-    Verify client-completed Razorpay checkout payment/subscription and activate plan immediately.
-    """
-    org, error = _org_or_error()
-    if error:
-        return error
-
-    body = request.get_json(silent=True) or {}
-    payment_id = (body.get('razorpay_payment_id') or '').strip()
-    subscription_id = (body.get('razorpay_subscription_id') or '').strip()
-    signature = (body.get('razorpay_signature') or '').strip()
-    plan_id_str = body.get('plan_id')
-
-    if not payment_id or not subscription_id or not signature:
-        return jsonify(error='Missing required payment verification parameters.'), 400
-
-    # 1. Cryptographic HMAC Signature Verification
-    is_valid = razorpay_service.verify_payment_signature(payment_id, subscription_id, signature)
-    if not is_valid:
-        current_app.logger.warning(
-            f"Invalid Razorpay payment signature from user {current_user.id} for sub {subscription_id}"
-        )
-        return jsonify(error='Payment signature verification failed. Please contact support.'), 400
-
-    # 2. Lookup or Resolve Plan
-    plan = None
-    if plan_id_str:
-        try:
-            plan = db.session.get(plans, uuid.UUID(str(plan_id_str)))
-        except (ValueError, TypeError):
-            plan = None
-
-    if not plan:
-        # Fallback: look up by subscription details
-        existing_sub = subscription.query.filter_by(subscription_id=subscription_id).first()
-        if existing_sub:
-            plan = existing_sub.plan
-
-    if not plan:
-        plan = plans.query.filter(plans.price > 0).first()
-
-    # 3. Calculate Cycle Dates
-    start_date = date.today()
-    is_yearly = 'year' in (plan.billing_period or '').lower() or 'annual' in (plan.billing_period or '').lower()
-    cycle_days = 365 if is_yearly else 30
-    end_date = start_date + timedelta(days=cycle_days)
-    next_billing_date = end_date
-
-    try:
-        # 4. Find or Create Active Subscription
-        local_sub = subscription.query.filter_by(subscription_id=subscription_id).first()
-        if not local_sub:
-            # Retire existing subscriptions for this org
-            active_subs = subscription.query.filter_by(organization_id=org.id, status='active').all()
-            for sub in active_subs:
-                sub.status = 'replaced'
-                if sub.subscription_id and not sub.subscription_id.startswith('free_'):
-                    try:
-                        razorpay_service.cancel_subscription(sub.subscription_id, True)
-                    except Exception as e:
-                        current_app.logger.error(f"Failed to cancel old sub {sub.subscription_id}: {e}")
-
-            local_sub = subscription(
-                id=uuid.uuid4(),
-                user_id=current_user.id,
-                organization_id=org.id,
-                plan_id=plan.id,
-                subscription_id=subscription_id,
-                status='active',
-                start_date=start_date,
-                end_date=end_date,
-                next_billing_date=next_billing_date,
-            )
-            db.session.add(local_sub)
-            db.session.flush()
-        else:
-            local_sub.status = 'active'
-            local_sub.plan_id = plan.id
-            local_sub.start_date = start_date
-            local_sub.end_date = end_date
-            local_sub.next_billing_date = next_billing_date
-
-        # 5. Record Payment
-        if not payments.query.filter_by(payment_id=payment_id).first():
-            p_record = payments(
-                id=uuid.uuid4(),
-                user_id=current_user.id,
-                subscription_id=local_sub.id,
-                payment_id=payment_id,
-                amount=Decimal(str(plan.price or 0)),
-                currency='INR',
-                status='success',
-                payment_method='razorpay',
-                payment_date=start_date,
-            )
-            db.session.add(p_record)
-
-        db.session.commit()
-        current_app.logger.info(
-            f"Subscription activated for org {org.id}: plan={plan.name}, sub_id={subscription_id}, pay_id={payment_id}"
-        )
-        flash(f"Payment successful! Your organization is now subscribed to {plan.name}.", "success")
-        return jsonify(
-            status='success',
-            plan_name=plan.name,
-            redirect_url=url_for('billing.dashboard'),
-        )
-
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.exception(f"Payment verification persistence failed: {e}")
-        return jsonify(error=f'Could not activate plan: {e}'), 500
+    return _subscribe_or_change()
 
 
 @billing_bp.route('/change-plan', methods=['POST'])
 @login_required
 @admin_required
+@_json_errors
 def change_plan():
-    org, error = _org_or_error()
-    if error:
-        return error
-
-    body = request.get_json(silent=True) or {}
-    try:
-        plan = db.session.get(plans, uuid.UUID(str(body.get('plan_id'))))
-    except (ValueError, TypeError):
-        plan = None
-
-    local = active_subscription(org.id)
-    if not local or not plan or not plan.is_active:
-        return jsonify(error='An active subscription and valid plan are required.'), 400
-    if local.plan_id == plan.id:
-        return jsonify(error='This is already your current plan.'), 400
-
-    # Switching from Free to Paid or Paid to Paid
-    if Decimal(str(plan.price or 0)) > 0:
-        try:
-            remote = _begin_paid_subscription(org, plan)
-            return jsonify(
-                subscription_id=remote['id'],
-                key_id=current_app.config.get('RAZORPAY_KEY_ID', ''),
-                plan_name=plan.name,
-                plan_id=str(plan.id),
-                status='checkout_started',
-            )
-        except Exception as e:
-            current_app.logger.exception('Plan change failed for org %s', org.id)
-            return jsonify(error=f'Could not start checkout: {e}'), 502
-
-    # Switching to Free
-    if not local.subscription_id.startswith('free_'):
-        try:
-            razorpay_service.cancel_subscription(local.subscription_id, True)
-        except Exception as e:
-            return jsonify(error=f'Failed to schedule downgrade: {e}'), 502
-    local.pending_plan_id = plan.id
-    db.session.commit()
-    return jsonify(message='Your downgrade to the Starter plan will take effect at the end of the billing cycle.')
+    return _subscribe_or_change()
 
 
 @billing_bp.route('/cancel', methods=['POST'])
 @login_required
 @admin_required
+@_json_errors
 def cancel():
-    org, error = _org_or_error()
-    if error:
-        return error
-    local = active_subscription(org.id)
-    if not local or local.subscription_id.startswith('free_'):
-        return jsonify(error='There is no paid active subscription to cancel.'), 400
-    try:
-        razorpay_service.cancel_subscription(local.subscription_id, True)
+    sub = service.cancel(g.org, current_user)
+    until = sub.paid_through.strftime('%d %b %Y') if sub.paid_through else 'the end of the paid period'
+    return jsonify(status='scheduled', message=f'Renewal stopped. Your plan stays available until {until}.')
+
+
+@billing_bp.route('/checkout/confirm', methods=['POST'])
+@billing_bp.route('/verify-payment', methods=['POST'])             # legacy path
+@login_required
+@admin_required
+@_json_errors
+def verify_payment():
+    body = request.get_json(silent=True) or {}
+    payment_id = (body.get('razorpay_payment_id') or '').strip()
+    gateway_id = (body.get('razorpay_subscription_id') or '').strip()
+    signature = (body.get('razorpay_signature') or '').strip()
+    if not (payment_id and gateway_id and signature):
+        return jsonify(error='The payment response was incomplete.', code='invalid'), 400
+    local = service.confirm_checkout(g.org, gateway_id, payment_id, signature)
+    return jsonify(_status_payload(local))
+
+
+def _status_payload(local: subscription) -> dict:
+    ent = entitlement(local.organization_id)
+    live = bool(ent and ent.subscription and ent.subscription.id == local.id)
+    return {
+        'status': local.status,
+        'label': STATUS_LABELS.get(local.status, local.status),
+        'active': live and local.status == 'active',
+        'scheduled': local.status == 'authenticated' and bool(local.replaces_id),
+        'plan_name': local.plan.name if local.plan else None,
+        'paid_through': local.paid_through.isoformat() if local.paid_through else None,
+        'redirect_url': url_for('billing.dashboard'),
+    }
+
+
+@billing_bp.route('/status', methods=['GET'])
+@login_required
+@admin_required
+@_json_errors
+def status():
+    gateway_id = (request.args.get('subscription_id') or '').strip()
+    local = subscription.query.filter_by(subscription_id=gateway_id, organization_id=g.org.id).first()
+    if not local:
+        return jsonify(error='Unknown subscription.', code='not_found'), 404
+    if local.status in ('created', 'authenticated'):
+        effects = service.sync(local, min_interval_seconds=5)
         db.session.commit()
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.exception('Cancellation failed for org %s', org.id)
-        return jsonify(error=f'We could not cancel the subscription: {e}'), 502
-    return jsonify(message='Cancellation is scheduled for the end of the current billing cycle.')
+        from app.billing import effects as side_effects
+        side_effects.run(effects)
+    return jsonify(_status_payload(local))
 
 
 @billing_bp.route('/webhooks/razorpay', methods=['POST'])
 def razorpay_webhook():
     """Razorpay's public callback: raw-body HMAC verification is mandatory."""
-    raw = request.get_data(cache=True)
-    if not verify_signature(raw, request.headers.get('X-Razorpay-Signature')):
-        current_app.logger.warning('Rejected Razorpay webhook with invalid signature')
-        return jsonify(error='Invalid webhook signature.'), 400
-    try:
-        event_payload = json.loads(raw)
-    except (TypeError, ValueError):
-        return jsonify(error='Invalid webhook payload.'), 400
-    event = event_payload.get('event')
-    try:
-        result = process_event(event, event_payload)
-    except IntegrityError:
-        db.session.rollback()
-        result = 'duplicate'
-    except Exception:
-        db.session.rollback()
-        current_app.logger.exception('Razorpay webhook processing failed for event %s', event)
-        return jsonify(error='Webhook processing failed.'), 500
-    return jsonify(status=result), 200
+    body, code = webhook.handle(request.get_data(cache=False), request.headers)
+    return jsonify(body), code

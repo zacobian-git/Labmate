@@ -1,0 +1,47 @@
+<div class="modal-header">
+  <div class="d-flex gap-3 align-items-center">
+    {% if p.logo_url %}<img src="{{ p.logo_url }}" alt="" width="52" height="52" class="rounded-3 border object-fit-contain">
+    {% else %}<span class="tile-icon" style="width:52px;height:52px" aria-hidden="true">{{ p.name[:1]|upper }}</span>{% endif %}
+    <div>
+      <h2 class="modal-title h5 mb-0" id="mpModalTitle">{{ p.name }} {% if p.verified %}<i class="fas fa-circle-check text-success" title="Verified by LABCORE"></i>{% endif %}</h2>
+      <div class="small text-muted">{{ [p.city, p.state]|select|join(', ') }}{% if p.member_since %} · on LABCORE since {{ p.member_since }}{% endif %}</div>
+    </div>
+  </div>
+  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+</div>
+<div class="modal-body">
+  <div class="mb-3">{% for c in p.categories %}<span class="badge rounded-pill text-bg-light border me-1">{{ c }}</span>{% endfor %}</div>
+  <p style="white-space:pre-line">{{ p.description or 'No description.' }}</p>
+  <dl class="row small mb-0">
+    <dt class="col-sm-4 text-muted fw-normal">Delivers to</dt><dd class="col-sm-8">{{ p.service_states|join(', ') if p.service_states else 'All of India' }}</dd>
+    {% if p.gstin_masked %}<dt class="col-sm-4 text-muted fw-normal">GSTIN</dt><dd class="col-sm-8">{{ p.gstin_masked }}</dd>{% endif %}
+    {% if p.website %}<dt class="col-sm-4 text-muted fw-normal">Website</dt><dd class="col-sm-8"><a href="{{ p.website }}" target="_blank" rel="noopener nofollow">{{ p.website }}</a></dd>{% endif %}
+    <dt class="col-sm-4 text-muted fw-normal">Rating</dt><dd class="col-sm-8">{% if p.rating %}<i class="fas fa-star text-warning"></i> {{ '%.1f'|format(p.rating) }} from {{ p.rating_count }} lab{{ 's' if p.rating_count != 1 }}{% else %}Not rated yet{% endif %}</dd>
+  </dl>
+  <hr>
+  {% set st = p.link.status %}
+  {% if st == 'accepted' %}
+    <div class="alert alert-success mb-0"><i class="fas fa-circle-check me-1"></i>Already linked to your lab. Choose them when you create a purchase order.</div>
+  {% elif st == 'requested' %}
+    <div class="alert alert-warning mb-0"><i class="fas fa-hourglass-half me-1"></i>Request sent. Waiting for the supplier to reply (until {{ p.link.expires_at }}).</div>
+  {% elif st == 'cooldown' %}
+    <div class="alert alert-secondary mb-0">This supplier declined a recent request. You can ask again on {{ p.link.until }}.</div>
+  {% elif can(P.VENDOR_REQUEST) %}
+    <form method="post" action="{{ url_for('purchasing.marketplace_request', slug=p.slug) }}" data-mp-request>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="form-label fw-semibold" for="mpMsg">Message to the supplier (optional)</label>
+      <textarea class="form-control mb-3" id="mpMsg" name="message" rows="2" maxlength="1000" placeholder="e.g. We order cell-culture media every month."></textarea>
+      {% if candidates %}
+      <label class="form-label fw-semibold" for="mpLink">Link to an existing vendor record</label>
+      <select class="form-select mb-1" id="mpLink" name="link_supplier_id">
+        <option value="">Create a new vendor record</option>
+        {% for s in candidates %}<option value="{{ s.id }}" {% if loop.first and likely.get(s.id) %}selected{% endif %}>{{ s.name }}{% if likely.get(s.id) %} (likely match){% endif %}</option>{% endfor %}
+      </select>
+      <div class="form-text mb-3">Already buy from them? Link your existing record so past orders stay together.</div>
+      {% endif %}
+      <button type="submit" class="btn btn-primary w-100"><i class="fas fa-paper-plane"></i>Send request</button>
+    </form>
+  {% else %}
+    <p class="small text-muted mb-0">Ask a lab admin to send this supplier a request.</p>
+  {% endif %}
+</div>

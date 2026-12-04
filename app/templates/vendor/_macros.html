@@ -1,0 +1,103 @@
+{% macro status_badge(status) -%}
+{% set styles = {
+    'pending': ('#fef3c7', '#92400e', 'Under review'),
+    'verified': ('#ccfbf1', '#0f766e', 'Verified'),
+    'rejected': ('#fee2e2', '#b91c1c', 'Needs changes'),
+    'suspended': ('#e2e8f0', '#334155', 'Suspended'),
+} %}
+{% set s = styles.get(status, ('#e2e8f0', '#334155', status|title)) %}
+<span class="vp-badge" style="background:{{ s[0] }};color:{{ s[1] }}">{{ s[2] }}</span>
+{%- endmacro %}
+
+{% macro link_badge(status) -%}
+{% set styles = {
+    'requested': ('#fef3c7', '#92400e', 'Awaiting reply'),
+    'accepted': ('#ccfbf1', '#0f766e', 'Linked'),
+    'declined': ('#fee2e2', '#b91c1c', 'Declined'),
+    'withdrawn': ('#e2e8f0', '#334155', 'Withdrawn'),
+    'expired': ('#e2e8f0', '#334155', 'Expired'),
+    'removed': ('#e2e8f0', '#334155', 'Removed by lab'),
+} %}
+{% set s = styles.get(status, ('#e2e8f0', '#334155', status|title)) %}
+<span class="vp-badge" style="background:{{ s[0] }};color:{{ s[1] }}">{{ s[2] }}</span>
+{%- endmacro %}
+
+{% macro po_badge(status) -%}
+{% set tone = {'submitted': 'primary', 'approved': 'primary', 'ordered': 'info', 'partially_received': 'warning',
+               'received': 'success', 'cancelled': 'secondary'}.get(status, 'secondary') %}
+<span class="badge text-bg-{{ tone }}">{{ (status or '')|replace('_', ' ')|title }}</span>
+{%- endmacro %}
+
+{% macro field(f, help=None, attrs={}) -%}
+<div class="mb-3">
+    {% if f.type == 'BooleanField' %}
+    <div class="form-check">
+        {{ f(class_='form-check-input' + (' is-invalid' if f.errors else ''), **attrs) }}
+        {{ f.label(class_='form-check-label') }}
+        {% for e in f.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+    </div>
+    {% else %}
+    {{ f.label(class_='form-label') }}
+    {% set cls = 'form-select' if f.type in ('SelectField', 'SelectMultipleField') else 'form-control' %}
+    {{ f(class_=cls + (' is-invalid' if f.errors else ''), **attrs) }}
+    {% for e in f.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+    {% endif %}
+    {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro empty(title, text, icon='fa-inbox') -%}
+<div class="vp-empty"><i class="fas {{ icon }}"></i><div class="fw-semibold text-dark">{{ title }}</div><div class="small">{{ text }}</div></div>
+{%- endmacro %}
+
+{% macro entitlement_banner(ent, vendor) -%}
+{% if vendor.status == 'verified' %}
+  {% if ent.state == 'none' %}
+  <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span><i class="fas fa-store me-2"></i>Subscribe for ₹100/month to appear in the marketplace and accept new labs.</span>
+      <a class="btn btn-sm btn-teal" href="{{ url_for('vendor.subscription') }}">Subscribe</a>
+  </div>
+  {% elif ent.state == 'grace' %}
+  <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span><i class="fas fa-triangle-exclamation me-2"></i>Your subscription payment is overdue. You stay listed until {{ ent.grace_until.strftime('%d %b %Y') }}.</span>
+      <a class="btn btn-sm btn-warning" href="{{ url_for('vendor.subscription') }}">Fix payment</a>
+  </div>
+  {% elif ent.state == 'lapsed' %}
+  <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span><i class="fas fa-eye-slash me-2"></i>Your marketplace listing is hidden because the subscription ended. Labs you already work with are not affected.</span>
+      <a class="btn btn-sm btn-danger" href="{{ url_for('vendor.subscription') }}">Renew</a>
+  </div>
+  {% endif %}
+{% elif vendor.status == 'pending' %}
+  <div class="alert alert-warning mb-3"><i class="fas fa-hourglass-half me-2"></i>
+  {% if vendor.submitted_at %}Your business details are under review, usually within 2 working days.
+  {% else %}Finish setting up your account so we can verify your business. <a href="{{ url_for('vendor.onboarding') }}" class="alert-link">Continue setup</a>{% endif %}
+  {% if vendor.legacy and vendor.verification_due_at %} Please submit by <strong>{{ vendor.verification_due_at.strftime('%d %b %Y') }}</strong>.{% endif %}
+  </div>
+{% elif vendor.status == 'rejected' %}
+  <div class="alert alert-danger mb-3"><i class="fas fa-circle-xmark me-2"></i>We could not verify your business.
+  {% if vendor.status_reason %}<strong>Reason:</strong> {{ vendor.status_reason }}{% endif %}
+  <a class="alert-link" href="{{ url_for('vendor.identity') }}">Update and resubmit</a></div>
+{% endif %}
+{%- endmacro %}
+
+{% macro stepper(steps) -%}
+{% set cur = steps|selectattr('state', 'in', ['current', 'error'])|first %}
+{% set idx = (steps|map(attribute='key')|list).index(cur.key) + 1 if cur else steps|length %}
+<nav class="vp-stepper" aria-label="Registration progress">
+  <div class="vp-stepper-mobile">Step {{ idx }} of {{ steps|length }}: <strong>{{ cur.label if cur else 'Complete' }}</strong></div>
+  <ol>
+    {% for s in steps %}
+    <li class="vp-step is-{{ s.state }}"{% if s.state in ('current', 'error') %} aria-current="step"{% endif %}>
+      {% set inner %}
+        <span class="vp-step-icon" aria-hidden="true">
+          {% if s.state == 'done' %}<i class="fas fa-check"></i>{% elif s.state == 'error' %}<i class="fas fa-exclamation"></i>{% else %}<i class="fas {{ s.icon }}"></i>{% endif %}
+        </span>
+        <span class="vp-step-label">{{ s.label }}<span class="visually-hidden"> ({{ {'done': 'completed', 'current': 'current step', 'error': 'needs attention', 'todo': 'not started'}[s.state] }})</span></span>
+      {% endset %}
+      {% if s.url and s.state != 'todo' %}<a href="{{ s.url }}">{{ inner }}</a>{% else %}<span>{{ inner }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</nav>
+{%- endmacro %}

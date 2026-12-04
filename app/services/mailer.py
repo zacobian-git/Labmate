@@ -345,41 +345,6 @@ def notify_user_invited(email: str, inviter_name: str, org_name: str, temp_passw
     )
 
 
-def notify_supplier_invited(supplier, invitation_url: str, inviter_name: str) -> bool:
-    """Send an expiring supplier-portal account invitation."""
-    email = (supplier.email or '').strip()
-    if not email:
-        return False
-
-    org_name = supplier.organization.name if supplier.organization else 'your laboratory'
-    body = f"""
-    <p>Hello {escape(supplier.contact_person or supplier.name)},</p>
-    <p><strong>{escape(inviter_name)}</strong> has invited <strong>{escape(supplier.name)}</strong>
-    to use the supplier portal for <strong>{escape(org_name)}</strong>.</p>
-    <p>Use the secure link below to set a password. This invitation expires in 72 hours.</p>
-    <div class="btn-wrapper">
-      <a href="{escape(invitation_url, quote=True)}" class="btn" style="color:#ffffff !important;">
-        Set up supplier account
-      </a>
-    </div>
-    """
-    html = _render(
-        title="Supplier portal invitation",
-        subtitle=f"{org_name} invited {supplier.name}",
-        body=body,
-        hdr_from="#0f766e",
-        hdr_to="#14b8a6",
-        btn_color="#0f766e",
-    )
-    return _send(
-        subject=f"Supplier portal invitation from {org_name}",
-        recipients=[email],
-        html=html,
-    )
-
-
-# ── Business Notification Emails ──────────────────────────────────────────────
-
 def notify_new_request(item_request) -> bool:
     """Send email to all admin users when a new item request is submitted."""
     if not item_request:

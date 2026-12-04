@@ -30,7 +30,7 @@
     <div id="page-loader" aria-hidden="true"></div>
 
     {% if not hide_navbar %}
-    <nav class="navbar navbar-expand-lg lc-navbar" aria-label="Main navigation">
+    <nav class="navbar navbar-expand-xl lc-navbar" aria-label="Main navigation">
         <div class="container-fluid px-3 px-lg-4">
             <a class="navbar-brand d-flex align-items-center gap-2 me-3" href="{{ url_for('main.index') }}">
                 {% if g_settings and g_settings.logo_url %}
@@ -190,10 +190,10 @@
                 <ul class="navbar-nav me-auto"></ul>
                 {% endif %}
 
-                <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
+                <ul class="navbar-nav ms-auto align-items-xl-center gap-xl-1">
                     {% if current_user.is_authenticated %}
                     {% if g_org %}
-                    <li class="nav-item d-flex align-items-center me-lg-1">
+                    <li class="nav-item d-flex align-items-center me-xl-1">
                         <span class="org-chip" title="Organisation: {{ g_org.name }}">
                             <i class="fas fa-building" aria-hidden="true"></i>
                             <span class="org-chip-name">{{ g_org.name }}</span>
@@ -230,7 +230,7 @@
                                     {{ (current_user.name or current_user.email or 'U')[:1]|upper }}
                                 {% endif %}
                             </span>
-                            <span class="d-lg-none">{{ current_user.name }}</span>
+                            <span class="d-xl-none">{{ current_user.name }}</span>
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="profileDropdown" style="min-width: 250px;">
                             <li class="user-menu-head">
@@ -262,6 +262,7 @@
                             {% endif %}
                             {% if current_user.is_super_admin %}
                             <li><a class="dropdown-item{{ active_if(bp == 'superadmin') }}" href="{{ url_for('superadmin.dashboard') }}"><i class="fas fa-crown fa-fw"></i>Platform console</a></li>
+                            <li><a class="dropdown-item{{ active_if(bp == 'vendor_admin') }}" href="{{ url_for('vendor_admin.vendors') }}"><i class="fas fa-truck-fast fa-fw"></i>Vendor review</a></li>
                             {% endif %}
                             {% endif %}
 
@@ -276,8 +277,8 @@
                     {% else %}
                     <li class="nav-item"><a class="nav-link" href="{{ url_for('billing.pricing') }}">Pricing</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ url_for('main.sitemap') }}">Site map</a></li>
-                    <li class="nav-item ms-lg-2"><a class="nav-link" href="{{ url_for('auth.login') }}">Sign in</a></li>
-                    <li class="nav-item ms-lg-1"><a class="btn btn-sm btn-primary" href="{{ url_for('register.register') }}">Get started</a></li>
+                    <li class="nav-item ms-xl-2"><a class="nav-link" href="{{ url_for('auth.login') }}">Sign in</a></li>
+                    <li class="nav-item ms-xl-1"><a class="btn btn-sm btn-primary" href="{{ url_for('register.register') }}">Get started</a></li>
                     {% endif %}
                 </ul>
             </div>
@@ -317,46 +318,7 @@
             {% endif %}
             {% endwith %}
 
-            <div class="modal fade" id="appNoticeModal" tabindex="-1" aria-labelledby="appNoticeTitle" aria-describedby="appNoticeMessage" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered modal-sm">
-                    <div class="modal-content">
-                        <div class="modal-body text-center px-4 py-4">
-                            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:52px;height:52px;background:#fef2f2;color:#dc2626;">
-                                <i class="fas fa-lock" aria-hidden="true"></i>
-                            </div>
-                            <h2 class="h5 fw-bold mb-2" id="appNoticeTitle">Access denied</h2>
-                            <p class="text-muted mb-4" id="appNoticeMessage"></p>
-                            <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">OK</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Shared confirmation dialog: any form/button/link with data-confirm opens it (see main.js) -->
-            <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmTitle" aria-describedby="confirmMessage" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content">
-                        <div class="modal-body p-4">
-                            <div class="d-flex gap-3">
-                                <div class="confirm-icon" aria-hidden="true"><i class="fas fa-triangle-exclamation"></i></div>
-                                <div class="flex-grow-1 min-w-0">
-                                    <h2 class="h5 fw-bold mb-1" id="confirmTitle">Are you sure?</h2>
-                                    <p class="text-muted mb-0" id="confirmMessage"></p>
-                                    <ul class="confirm-details mt-3 mb-0" id="confirmDetails" hidden></ul>
-                                    <div class="mt-3" id="confirmMatchWrap" hidden>
-                                        <label for="confirmMatch" class="form-label mb-1">Type <strong id="confirmMatchText"></strong> to confirm</label>
-                                        <input type="text" class="form-control" id="confirmMatch" autocomplete="off" spellcheck="false">
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="modal-footer border-0 pt-0 px-4 pb-4">
-                            <button type="button" class="btn btn-light" data-bs-dismiss="modal" id="confirmCancel">Cancel</button>
-                            <button type="button" class="btn btn-danger" id="confirmOk"><i class="fas fa-trash"></i><span>Delete</span></button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            {% include '_dialogs.html' %}
 
             {% block content %}{% endblock %}
         </div>
@@ -366,7 +328,7 @@
     <footer class="footer mt-auto no-print">
         <div class="container-fluid d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 px-lg-4">
             <span>&copy; {{ now.year }} LABCORE &middot; Laboratory Management System</span>
-            <nav class="d-flex align-items-center gap-3" aria-label="Footer">
+            <nav class="d-flex flex-wrap align-items-center gap-2 gap-sm-3" aria-label="Footer">
                 {% if current_user.is_authenticated %}
                 <a href="{{ url_for('main.help_support') }}">Help</a>
                 <a href="{{ url_for('main.feedback', **{'from': request.path}) }}">Feedback</a>

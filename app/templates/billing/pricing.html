@@ -1,759 +1,135 @@
-{% extends 'base.html' %}
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Plans and pricing — LabMate{% endblock %}
 
-{% block title %}Subscription Plans &amp; Pricing — LABCORE{% endblock %}
+{% set sub = ent.subscription if ent else None %}
+{% set gst = (tiers|rejectattr('free')|map(attribute='plan')|map(attribute='tax_percent')|map('float')|max or 0)|round|int if tiers|rejectattr('free')|list else 0 %}
+{% set current_plan = ent.plan if ent else None %}
 
-{% block extra_css %}
-<style>
-  :root {
-    --price-primary: #3b82f6;
-    --price-indigo: #6366f1;
-    --price-dark: #0f172a;
-    --price-card-bg: #ffffff;
-    --price-border: #e2e8f0;
-    --price-text: #1e293b;
-    --price-muted: #64748b;
-  }
-
-  /* ── Header Section ──────────────────────────────────────────────────────── */
-  .pricing-hero {
-    text-align: center;
-    padding: 3rem 1rem 2.5rem;
-    max-width: 860px;
-    margin: 0 auto;
-  }
-
-  .pricing-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.4rem 1.1rem;
-    background: rgba(59, 130, 246, 0.08);
-    border: 1px solid rgba(59, 130, 246, 0.25);
-    border-radius: 50px;
-    color: #2563eb;
-    font-size: 0.84rem;
-    font-weight: 700;
-    margin-bottom: 1.25rem;
-    letter-spacing: 0.02em;
-  }
-
-  .pricing-title {
-    font-size: clamp(2rem, 3.8vw, 2.9rem);
-    font-weight: 800;
-    color: var(--price-dark);
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-    margin-bottom: 1rem;
-  }
-
-  .pricing-subtitle {
-    font-size: 1.08rem;
-    color: var(--price-muted);
-    line-height: 1.6;
-    max-width: 620px;
-    margin: 0 auto;
-  }
-
-  /* ── Pricing Cards Grid ──────────────────────────────────────────────────── */
-  .pricing-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-    gap: 2rem;
-    max-width: 1200px;
-    margin: 0 auto 4rem;
-    align-items: stretch;
-  }
-
-  .plan-card {
-    background: var(--price-card-bg);
-    border: 1px solid var(--price-border);
-    border-radius: 20px;
-    padding: 2.25rem 2rem;
-    display: flex;
-    flex-direction: column;
-    position: relative;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
-  }
-
-  .plan-card:hover {
-    transform: translateY(-6px);
-    box-shadow: 0 20px 35px -10px rgba(59, 130, 246, 0.12);
-    border-color: #cbd5e1;
-  }
-
-  /* Highlight / Featured Card */
-  .plan-card.featured {
-    border: 2px solid #3b82f6;
-    box-shadow: 0 12px 30px -5px rgba(59, 130, 246, 0.18);
-    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-  }
-
-  .plan-card.is-current {
-    border: 2px solid #10b981;
-    background: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
-  }
-
-  .plan-badge-top {
-    position: absolute;
-    top: -12px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-    color: #ffffff;
-    padding: 0.3rem 1rem;
-    border-radius: 20px;
-    font-size: 0.75rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
-    white-space: nowrap;
-  }
-
-  .plan-badge-current {
-    position: absolute;
-    top: -12px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-    color: #ffffff;
-    padding: 0.3rem 1rem;
-    border-radius: 20px;
-    font-size: 0.75rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
-    white-space: nowrap;
-  }
-
-  .plan-header {
-    margin-bottom: 1.5rem;
-  }
-
-  .plan-name {
-    font-size: 1.45rem;
-    font-weight: 800;
-    color: var(--price-dark);
-    margin-bottom: 0.4rem;
-  }
-
-  .plan-tagline {
-    font-size: 0.88rem;
-    color: var(--price-muted);
-  }
-
-  /* Price Area */
-  .plan-price-wrapper {
-    display: flex;
-    align-items: baseline;
-    gap: 0.35rem;
-    margin-bottom: 1.75rem;
-    padding-bottom: 1.5rem;
-    border-bottom: 1px solid var(--price-border);
-  }
-
-  .plan-amount {
-    font-size: 2.75rem;
-    font-weight: 800;
-    color: var(--price-dark);
-    line-height: 1;
-    letter-spacing: -0.03em;
-  }
-
-  .plan-frequency {
-    font-size: 0.9rem;
-    color: var(--price-muted);
-    font-weight: 600;
-  }
-
-  /* Quotas overview */
-  .plan-quotas {
-    display: flex;
-    flex-direction: column;
-    gap: 0.65rem;
-    margin-bottom: 1.5rem;
-    background: #f8fafc;
-    border: 1px solid #f1f5f9;
-    padding: 0.9rem 1rem;
-    border-radius: 12px;
-  }
-
-  .quota-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 0.88rem;
-  }
-
-  .quota-label {
-    color: #64748b;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .quota-val {
-    font-weight: 700;
-    color: #0f172a;
-  }
-
-  /* Features List */
-  .plan-features-list {
-    list-style: none;
-    padding: 0;
-    margin: 0 0 2rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    flex-grow: 1;
-  }
-
-  .plan-feature-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.65rem;
-    font-size: 0.9rem;
-    color: #334155;
-    line-height: 1.45;
-  }
-
-  .feature-icon-check {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: rgba(16, 185, 129, 0.12);
-    color: #10b981;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.72rem;
-    flex-shrink: 0;
-    margin-top: 1px;
-  }
-
-  /* CTA Buttons */
-  .btn-plan-action {
-    width: 100%;
-    padding: 0.85rem 1.25rem;
-    border-radius: 12px;
-    font-size: 0.95rem;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    text-decoration: none;
-    transition: all 0.2s ease;
-    border: none;
-    cursor: pointer;
-  }
-
-  .btn-plan-primary {
-    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-    color: #ffffff;
-    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);
-  }
-
-  .btn-plan-primary:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 22px rgba(37, 99, 235, 0.45);
-    color: #ffffff;
-  }
-
-  .btn-plan-secondary {
-    background: #f1f5f9;
-    color: #0f172a;
-    border: 1px solid #e2e8f0;
-  }
-
-  .btn-plan-secondary:hover {
-    background: #e2e8f0;
-    color: #0f172a;
-  }
-
-  .btn-plan-current {
-    background: rgba(16, 185, 129, 0.12);
-    color: #059669;
-    border: 1px solid rgba(16, 185, 129, 0.3);
-    cursor: default;
-  }
-
-  /* ── Comparison Section ──────────────────────────────────────────────────── */
-  .comparison-wrapper {
-    max-width: 1050px;
-    margin: 4rem auto;
-    background: #ffffff;
-    border: 1px solid var(--price-border);
-    border-radius: 20px;
-    overflow: hidden;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
-  }
-
-  .comparison-header {
-    padding: 2rem 2rem 1.5rem;
-    border-bottom: 1px solid var(--price-border);
-  }
-
-  .comparison-header h3 {
-    font-size: 1.4rem;
-    font-weight: 800;
-    color: var(--price-dark);
-    margin-bottom: 0.3rem;
-  }
-
-  .comparison-table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-
-  .comparison-table th,
-  .comparison-table td {
-    padding: 1rem 1.25rem;
-    text-align: center;
-    border-bottom: 1px solid #f1f5f9;
-    font-size: 0.9rem;
-  }
-
-  .comparison-table th {
-    background: #f8fafc;
-    font-weight: 700;
-    color: #334155;
-    font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-
-  .comparison-table th:first-child,
-  .comparison-table td:first-child {
-    text-align: left;
-    font-weight: 600;
-    color: #1e293b;
-    width: 40%;
-  }
-
-  .comparison-table tr:last-child td {
-    border-bottom: none;
-  }
-
-  /* ── FAQ Section ─────────────────────────────────────────────────────────── */
-  .faq-container {
-    max-width: 860px;
-    margin: 4rem auto 2rem;
-  }
-
-  .faq-title {
-    text-align: center;
-    font-size: 1.8rem;
-    font-weight: 800;
-    color: var(--price-dark);
-    margin-bottom: 2rem;
-  }
-
-  .faq-item {
-    background: #ffffff;
-    border: 1px solid var(--price-border);
-    border-radius: 14px;
-    margin-bottom: 1rem;
-    padding: 1.25rem 1.5rem;
-    transition: all 0.2s;
-  }
-
-  .faq-item:hover {
-    border-color: #cbd5e1;
-  }
-
-  .faq-q {
-    font-weight: 700;
-    color: #0f172a;
-    font-size: 1.02rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    cursor: pointer;
-  }
-
-  .faq-a {
-    margin-top: 0.75rem;
-    color: #64748b;
-    font-size: 0.92rem;
-    line-height: 1.6;
-  }
-
-  /* ── Mobile Responsive ───────────────────────────────────────────────────── */
-  @media (max-width: 768px) {
-    .pricing-hero {
-      padding: 2rem 0.5rem 1.5rem;
-    }
-    .pricing-grid {
-      grid-template-columns: 1fr;
-      gap: 1.5rem;
-      padding: 0 0.5rem;
-    }
-    .plan-card {
-      padding: 1.75rem 1.25rem;
-    }
-    .comparison-wrapper {
-      margin: 2rem 0.5rem;
-      overflow-x: auto;
-    }
-    .comparison-table {
-      min-width: 550px;
-    }
-  }
-</style>
-{% endblock %}
+{% macro action(plan, tier) -%}
+{%- if not current_user.is_authenticated -%}
+  <a href="{{ url_for('register.register') }}" class="btn {{ 'btn-primary' if not plan.is_free else 'btn-outline-secondary' }} w-100">{{ 'Start free' if plan.is_free else 'Start with ' ~ plan.name }}</a>
+{%- elif current_plan and current_plan.id == plan.id and not (sub and sub.cancel_at_period_end) -%}
+  <button type="button" class="btn btn-outline-secondary w-100" disabled><i class="fas fa-check"></i>Current plan</button>
+{%- elif sub and sub.pending_plan_id == plan.id -%}
+  <button type="button" class="btn btn-outline-secondary w-100" disabled><i class="fas fa-clock"></i>Starts {{ sub.end_date.strftime('%d %b') }}</button>
+{%- elif not can_buy -%}
+  <button type="button" class="btn btn-outline-secondary w-100" disabled title="Only your organisation's admin can change the plan">Admins can change plans</button>
+{%- elif plan.is_free -%}
+  {%- if ent and ent.is_paid -%}
+  <button type="button" class="btn btn-outline-secondary w-100" data-plan-id="{{ plan.id }}"
+          data-ask-title="Move to the free plan?" data-ask-ok="Move to Free"
+          data-ask="Renewal stops now. You keep {{ current_plan.name }} until {{ sub.paid_through.strftime('%d %b %Y') }}, then your organisation moves to {{ plan.name }}. No data is deleted, but you cannot add users or items beyond the free limits.">Move to Free</button>
+  {%- endif -%}
+{%- elif not razorpay_ready -%}
+  <button type="button" class="btn btn-outline-secondary w-100" disabled>Online payment unavailable</button>
+{%- else -%}
+  {%- set in_place = ent and ent.is_paid and sub.status == 'active' and (sub.payment_method or '') == 'card' and not sub.cancel_at_period_end -%}
+  <button type="button" class="btn {{ 'btn-primary' if tier.key == 'pro' or not (ent and ent.is_paid) else 'btn-outline-primary' }} w-100"
+          data-plan-id="{{ plan.id }}"
+          {% if in_place %}data-ask-title="Change to {{ plan.name }}?" data-ask-ok="Change plan"
+          data-ask="Razorpay changes your card subscription. An upgrade applies now and your card is charged the prorated difference; a downgrade or a switch to annual billing applies when the current period ends."{% endif %}>
+    {{ 'Switch to ' if ent and ent.is_paid else 'Choose ' }}{{ plan.name }}{{ ' annual' if plan.is_yearly and ent and ent.is_paid and current_plan and current_plan.tier == plan.tier else '' }}
+  </button>
+{%- endif -%}
+{%- endmacro %}
 
 {% block content %}
-<div class="container py-4">
+<div class="{{ 'container py-4' if hide_navbar }}" data-billing
+     data-subscribe-url="{{ url_for('billing.create_subscription') }}" data-confirm-url="{{ url_for('billing.verify_payment') }}"
+     data-status-url="{{ url_for('billing.status') }}" data-cancel-url="{{ url_for('billing.cancel') }}">
 
-  <!-- Feedback Alert Banner -->
-  <div id="billing-message" class="alert d-none shadow-sm mb-4" role="alert"></div>
-
-  <!-- Hero Header -->
-  <div class="pricing-hero">
-    <div class="pricing-pill">
-      <i class="fas fa-sparkles"></i>
-      <span>Flexible &amp; Transparent Plans</span>
+  {% if current_user.is_authenticated and can_buy %}{{ ui.breadcrumb([('Billing', url_for('billing.dashboard')), ('Plans', None)]) }}{% endif %}
+  <div class="page-header">
+    <div>
+      <h1>Plans and pricing</h1>
+      <p class="page-subtitle">Every plan includes every module. Plans differ in users, items, storage and support.{% if gst %} Prices are shown before {{ gst }}% GST; the total you pay is under each price.{% endif %}</p>
     </div>
-    <h1 class="pricing-title">Simple Plans Built for Scientific Precision</h1>
-    <p class="pricing-subtitle">
-      Scale your laboratory operations with real-time reagent tracking, automated purchase approvals, and collaborative project taskboards.
-    </p>
+    {% set best = tiers|selectattr('saving')|map(attribute='saving')|map('last')|max if tiers|selectattr('saving')|list else None %}
+    <div class="page-actions">
+      <div class="btn-group period-toggle" role="group" aria-label="Billing period">
+        <input type="radio" class="btn-check" name="period" id="periodMonthly" value="monthly" autocomplete="off" {{ 'checked' if not (current_plan and current_plan.is_yearly) }}>
+        <label class="btn btn-outline-secondary" for="periodMonthly">Monthly</label>
+        <input type="radio" class="btn-check" name="period" id="periodYearly" value="yearly" autocomplete="off" {{ 'checked' if current_plan and current_plan.is_yearly }}>
+        <label class="btn btn-outline-secondary" for="periodYearly">Annual{% if best %} <span class="saving-tag ms-1">save {{ best }}%</span>{% endif %}</label>
+      </div>
+    </div>
   </div>
 
-  <!-- Pricing Cards Grid -->
-  <div class="pricing-grid">
-    {% for plan in plans %}
-    {% set is_active_plan = current_subscription and current_subscription.plan_id == plan.id %}
-    {% set is_starter = 'starter' in plan.name|lower %}
-    {% set is_pro = 'pro' in plan.name|lower or 'professional' in plan.name|lower %}
-    
-    <div class="plan-card {% if is_pro %}featured{% elif is_active_plan %}is-current{% endif %}">
-      
-      <!-- Badges -->
-      {% if is_active_plan %}
-      <div class="plan-badge-current">
-        <i class="fas fa-check-circle me-1"></i> Current Plan
-      </div>
-      {% elif is_pro %}
-      <div class="plan-badge-top">
-        <i class="fas fa-fire me-1"></i> Most Popular
-      </div>
-      {% endif %}
+  <div id="billingMessage" class="alert" role="status" aria-live="polite" hidden></div>
 
-      <div class="plan-header">
-        <h2 class="plan-name">{{ plan.name }}</h2>
-        <p class="plan-tagline">
-          {% if is_starter %}
-          Perfect for small research teams &amp; independent labs
-          {% elif is_pro %}
-          Advanced workflows for growing multi-member facilities
-          {% else %}
-          Enterprise capabilities for high-throughput operations
-          {% endif %}
-        </p>
-      </div>
+  {% if ent and current_plan and current_plan.id not in listed_ids %}
+  <div class="alert alert-info">You are on <strong>{{ current_plan.name }}</strong>, which is no longer offered to new customers. It continues and renews at its current price until you change it.</div>
+  {% endif %}
 
-      <div class="plan-price-wrapper">
-        <div class="plan-amount">{{ plan.price|currency }}</div>
-        <div class="plan-frequency">/ {{ plan.billing_period }}</div>
-      </div>
-
-      <!-- Key Capacity Quotas -->
-      <div class="plan-quotas">
-        <div class="quota-row">
-          <span class="quota-label"><i class="fas fa-users text-primary"></i> Team Capacity</span>
-          <span class="quota-val">Up to {{ plan.max_user }} Members</span>
-        </div>
-        <div class="quota-row">
-          <span class="quota-label"><i class="fas fa-database text-info"></i> Cloud Storage</span>
-          <span class="quota-val">{{ plan.storage_limit }} MB</span>
-        </div>
-      </div>
-
-      <!-- Feature Checklist -->
-      <ul class="plan-features-list">
-        <li class="plan-feature-item">
-          <span class="feature-icon-check"><i class="fas fa-check"></i></span>
-          <span>Full Reagent &amp; Consumables Tracking</span>
-        </li>
-        <li class="plan-feature-item">
-          <span class="feature-icon-check"><i class="fas fa-check"></i></span>
-          <span>Project Kanban Boards &amp; Task Assignments</span>
-        </li>
-        <li class="plan-feature-item">
-          <span class="feature-icon-check"><i class="fas fa-check"></i></span>
-          <span>Purchase Order Generation &amp; Bills</span>
-        </li>
-        <li class="plan-feature-item">
-          <span class="feature-icon-check"><i class="fas fa-check"></i></span>
-          <span>Role-Based Access (RBAC) &amp; Audit Trail</span>
-        </li>
-        {% for feature in plan.features or [] %}
-        <li class="plan-feature-item">
-          <span class="feature-icon-check"><i class="fas fa-check"></i></span>
-          <span>{{ feature|replace('_', ' ')|title }}</span>
-        </li>
-        {% endfor %}
-      </ul>
-
-      <!-- Action Button -->
-      <div class="plan-action-box">
-        {% if is_active_plan %}
-        <button class="btn-plan-action btn-plan-current" disabled>
-          <i class="fas fa-check-circle"></i> Currently Active
-        </button>
-        {% elif current_user.is_authenticated and current_user.role == 'admin' %}
-        <button class="btn-plan-action btn-plan-primary subscribe" 
-                data-plan-id="{{ plan.id }}" 
-                data-plan-name="{{ plan.name }}"
-                data-change="{{ 'true' if current_subscription else 'false' }}">
-          <i class="fas fa-bolt"></i> 
-          <span>{% if current_subscription %}Switch to {{ plan.name }}{% else %}Subscribe to {{ plan.name }}{% endif %}</span>
-        </button>
-        {% elif current_user.is_authenticated %}
-        <a class="btn-plan-action btn-plan-secondary" href="{{ url_for('billing.dashboard') }}">
-          <i class="fas fa-shield-alt"></i> Contact Admin to Upgrade
-        </a>
+  {% if tiers %}
+  <div class="plan-grid mb-4">
+    {% for tier in tiers %}
+    {% for period in ('monthly', 'yearly') %}
+    {% set plan = tier[period] or (tier.monthly if tier.free else None) %}
+    {% set q = tier[period ~ '_quote'] or (tier.monthly_quote if tier.free else None) %}
+    {% set is_current = plan and current_plan and current_plan.id == plan.id %}
+    <div class="tile plan-card{{ ' is-current' if is_current else (' is-featured' if tier.key == 'pro') }}" data-period="{{ period }}">
+      {% if is_current %}<span class="plan-flag">Your plan</span>{% elif tier.key == 'pro' %}<span class="plan-flag">Most capacity</span>{% endif %}
+      <h2 class="tile-title">{{ tier.name }}</h2>
+      <p class="tile-sub mb-0">{{ tier.description or '' }}</p>
+      {% if plan %}
+        {% if plan.is_free %}
+        <div class="plan-price"><span class="amount">₹0</span><span class="per">forever</span></div>
+        <div class="plan-total">No card needed.</div>
         {% else %}
-        <a class="btn-plan-action btn-plan-primary" href="{{ url_for('auth.login') }}">
-          <i class="fas fa-arrow-right"></i> Sign In to Subscribe
-        </a>
+        <div class="plan-price"><span class="amount">{{ q.base|currency }}</span><span class="per">/ {{ 'year' if period == 'yearly' else 'month' }}{{ ' + GST' if q.tax }}</span></div>
+        <div class="plan-total">
+          {{ q.total|currency }} per {{ 'year' if period == 'yearly' else 'month' }}{{ (' incl. ' ~ (q.tax_percent|round|int) ~ '% GST') if q.tax else '' }}{% if period == 'yearly' %} · {{ q.per_month|currency }}/month{% endif %}
+          {% if period == 'yearly' and tier.saving %}<br><span class="saving-tag">Save {{ tier.saving[0]|currency }} a year ({{ tier.saving[1] }}%)</span>{% endif %}
+        </div>
         {% endif %}
-      </div>
-
-    </div>
-    {% else %}
-    <div class="text-center text-muted col-12 py-5">
-      <i class="fas fa-layer-group fa-3x mb-3 text-secondary"></i>
-      <p class="fs-5">No subscription plans have been configured yet.</p>
+        <ul class="plan-limits">
+          <li><i class="fas fa-users"></i>Up to {{ plan.max_user }} user{{ 's' if plan.max_user != 1 }}</li>
+          <li><i class="fas fa-boxes-stacked"></i>{{ 'Unlimited inventory items' if plan.max_items is none else 'Up to ' ~ '{:,}'.format(plan.max_items) ~ ' inventory items' }}</li>
+          <li><i class="fas fa-hard-drive"></i>{{ (plan.storage_limit / 1024)|round(1)|string|replace('.0', '') ~ ' GB' if plan.storage_limit >= 1024 else plan.storage_limit ~ ' MB' }} file storage</li>
+        </ul>
+        <ul class="plan-features">
+          {% for f in tier.features if 'user' not in f|lower and 'item' not in f|lower and 'storage' not in f|lower %}<li><i class="fas fa-check"></i>{{ f }}</li>{% endfor %}
+        </ul>
+        <div class="tile-foot">{{ action(plan, tier) }}</div>
+      {% else %}
+        <p class="small text-muted mt-3">Not offered with {{ 'annual' if period == 'yearly' else 'monthly' }} billing.</p>
+      {% endif %}
     </div>
     {% endfor %}
+    {% endfor %}
   </div>
+  {% else %}
+  <div class="card">{{ ui.empty('No plans are on sale yet', 'An administrator needs to run "flask billing seed-plans".', 'fa-tags') }}</div>
+  {% endif %}
 
-  <!-- Plan Comparison Table -->
-  <div class="comparison-wrapper">
-    <div class="comparison-header">
-      <h3><i class="fas fa-list-check text-primary me-2"></i> Plan Comparison</h3>
-      <p class="text-muted mb-0">Detailed breakdown of quotas and capabilities across tiers.</p>
-    </div>
-    <div class="table-responsive">
-      <table class="comparison-table">
-        <thead>
-          <tr>
-            <th>Feature / Capability</th>
-            <th>Starter</th>
-            <th>Professional</th>
-            <th>Enterprise</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Included Team Members</td>
-            <td><strong>2 Members</strong></td>
-            <td><strong>10 Members</strong></td>
-            <td><strong>50+ Members</strong></td>
-          </tr>
-          <tr>
-            <td>Reagent &amp; Inventory Tracking</td>
-            <td><i class="fas fa-check text-success"></i></td>
-            <td><i class="fas fa-check text-success"></i></td>
-            <td><i class="fas fa-check text-success"></i></td>
-          </tr>
-          <tr>
-            <td>Kanban Taskboard &amp; Projects</td>
-            <td><i class="fas fa-check text-success"></i></td>
-            <td><i class="fas fa-check text-success"></i></td>
-            <td><i class="fas fa-check text-success"></i></td>
-          </tr>
-          <tr>
-            <td>Purchase Orders &amp; Vendor Management</td>
-            <td><i class="fas fa-check text-success"></i></td>
-            <td><i class="fas fa-check text-success"></i></td>
-            <td><i class="fas fa-check text-success"></i></td>
-          </tr>
-          <tr>
-            <td>Permission Matrix (5 Roles)</td>
-            <td><i class="fas fa-check text-success"></i></td>
-            <td><i class="fas fa-check text-success"></i></td>
-            <td><i class="fas fa-check text-success"></i></td>
-          </tr>
-          <tr>
-            <td>GxP Immutable Audit Logs</td>
-            <td><i class="fas fa-check text-success"></i></td>
-            <td><i class="fas fa-check text-success"></i></td>
-            <td><i class="fas fa-check text-success"></i></td>
-          </tr>
-          <tr>
-            <td>Priority Technical Support</td>
-            <td>Standard</td>
-            <td>Priority 24/7</td>
-            <td>Dedicated Account Rep</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- Frequently Asked Questions -->
-  <div class="faq-container">
-    <h3 class="faq-title">Frequently Asked Questions</h3>
-    
-    <div class="faq-item">
-      <div class="faq-q">
-        <span>Can I add additional team members to my plan?</span>
-        <i class="fas fa-chevron-down text-muted"></i>
-      </div>
-      <div class="faq-a">
-        Yes! The Starter plan supports up to 2 active users (including the Admin). If your team expands, upgrading to Professional or Enterprise instantly unlocks extra member seats without losing any data.
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card h-100">
+        <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-circle-question"></i>How billing works</h2></div>
+        <div class="card-body small">
+          <p><strong>When you are charged.</strong> Paid plans renew automatically through Razorpay each month or year, on the date you first paid. Your plan becomes active only after Razorpay confirms the payment.</p>
+          <p><strong>Changing plans.</strong> Upgrades on a card apply immediately and are charged the prorated difference. Downgrades, and any change paid by UPI or e-mandate, start when your current paid period ends, so you are never billed twice for the same days.</p>
+          <p><strong>Failed payments.</strong> Razorpay retries a failed renewal automatically. Your plan stays available for {{ config.BILLING_GRACE_DAYS }} days past the paid period while that happens.</p>
+          <p class="mb-0"><strong>Cancelling.</strong> Stop renewal at any time from the billing page. You keep the plan until the end of the period you paid for, and no data is deleted.</p>
+        </div>
       </div>
     </div>
-
-    <div class="faq-item">
-      <div class="faq-q">
-        <span>How does plan switching work?</span>
-        <i class="fas fa-chevron-down text-muted"></i>
-      </div>
-      <div class="faq-a">
-        Organization Admins can switch plans at any time directly from this page or the Billing Dashboard. Upgrades take effect immediately and are securely processed via Razorpay.
-      </div>
-    </div>
-
-    <div class="faq-item">
-      <div class="faq-q">
-        <span>Is our laboratory data secure and GxP compliant?</span>
-        <i class="fas fa-chevron-down text-muted"></i>
-      </div>
-      <div class="faq-a">
-        All inventory actions, approvals, and stock adjustments generate immutable audit logs with timestamp and user attributions, maintaining compliance readiness for regulatory audits.
+    <div class="col-lg-4">
+      <div class="card h-100">
+        <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-building-columns"></i>Larger institutions</h2></div>
+        <div class="card-body small">
+          <p>Need more than 15 users, purchase-order billing or an annual invoice for your institution?</p>
+          <a href="{{ url_for('main.feedback') if current_user.is_authenticated else url_for('register.register') }}" class="btn btn-outline-secondary btn-sm">Contact us</a>
+        </div>
       </div>
     </div>
   </div>
-
 </div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-<script>
-  const messageBox = (text, kind = 'info') => {
-    const el = document.getElementById('billing-message');
-    if (!el) return;
-    el.textContent = text;
-    el.className = 'alert alert-' + kind + ' shadow-sm mb-4';
-    el.classList.remove('d-none');
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  };
-
-  const csrfToken = document.querySelector('meta[name="csrf-token"]') 
-    ? document.querySelector('meta[name="csrf-token"]').content 
-    : '';
-
-  document.querySelectorAll('.subscribe').forEach(button => {
-    button.addEventListener('click', async () => {
-      const planId = button.dataset.planId;
-      const planName = button.dataset.planName || 'Plan';
-      const isChange = button.dataset.change === 'true';
-
-      button.disabled = true;
-      button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Preparing checkout...';
-      messageBox(`Preparing secure checkout for ${planName}...`, 'info');
-
-      try {
-        const endpoint = isChange 
-          ? '{{ url_for("billing.change_plan") }}' 
-          : '{{ url_for("billing.create_subscription") }}';
-
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrfToken,
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({ plan_id: planId })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || 'Unable to initiate checkout.');
-        }
-
-        // 1. Direct Redirect (e.g., Free / Starter tier activated locally)
-        if (data.redirect_url) {
-          window.location = data.redirect_url;
-          return;
-        }
-
-        // 2. Razorpay Checkout Popup (Paid plans & Upgrades)
-        if (data.subscription_id && data.key_id) {
-          const rzp = new Razorpay({
-            key: data.key_id,
-            subscription_id: data.subscription_id,
-            name: 'LabCore',
-            description: data.plan_name || planName,
-            handler: async function (res) {
-              messageBox('Payment authorized! Verifying subscription and activating plan...', 'info');
-              try {
-                const verifyResp = await fetch('{{ url_for("billing.verify_payment") }}', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': csrfToken,
-                    'Accept': 'application/json'
-                  },
-                  body: JSON.stringify({
-                    razorpay_payment_id: res.razorpay_payment_id,
-                    razorpay_subscription_id: res.razorpay_subscription_id,
-                    razorpay_signature: res.razorpay_signature,
-                    plan_id: data.plan_id || planId
-                  })
-                });
-                const verifyData = await verifyResp.json();
-                if (!verifyResp.ok) {
-                  throw new Error(verifyData.error || 'Verification failed.');
-                }
-                messageBox('Plan verified and activated successfully! Redirecting...', 'success');
-                setTimeout(() => {
-                  window.location = verifyData.redirect_url || '{{ url_for("billing.dashboard") }}';
-                }, 1200);
-              } catch (vErr) {
-                messageBox('Payment received, but verification returned: ' + vErr.message + '. Redirecting to billing dashboard...', 'warning');
-                setTimeout(() => {
-                  window.location = '{{ url_for("billing.dashboard") }}';
-                }, 2500);
-              }
-            },
-            modal: {
-              ondismiss: function () {
-                messageBox('Checkout was cancelled. No charges were made.', 'warning');
-              }
-            }
-          });
-
-          rzp.open();
-          return;
-        }
-
-        // 3. Information / Scheduled Cycle message (e.g., downgrade at cycle end)
-        if (data.message) {
-          messageBox(data.message, 'success');
-          setTimeout(() => location.reload(), 1500);
-          return;
-        }
-
-        throw new Error('Unexpected response received from billing server.');
-
-      } catch (err) {
-        messageBox(err.message || 'An unexpected error occurred during checkout.', 'danger');
-      } finally {
-        button.disabled = false;
-        button.innerHTML = '<i class="fas fa-bolt"></i> <span>' + (isChange ? 'Switch Plan' : 'Subscribe') + '</span>';
-      }
-    });
-  });
-</script>
+{% if can_buy %}<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>{% endif %}
+<script src="{{ url_for('static', filename='js/billing.js') }}" defer></script>
 {% endblock %}

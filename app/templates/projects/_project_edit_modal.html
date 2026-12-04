@@ -145,7 +145,7 @@ function deleteProject(id) {
             'Accept': 'application/json'
         }
     })
-    .then(r => r.json())
+    .then(r => r.json().catch(() => ({ error: `Server error (${r.status}).` })))
     .then(data => {
         if (data.success) {
             if (window.location.pathname.includes('/board')) {
@@ -154,7 +154,8 @@ function deleteProject(id) {
                 location.reload();
             }
         } else {
-            window.showAppNotice(data.error || data.message || 'Error deleting project', 'Access denied');
+            const msg = data.error || data.message || 'Error deleting project';
+            window.showAppNotice ? window.showAppNotice(msg, 'Could not delete project') : alert(msg);
         }
     })
     .catch(err => {

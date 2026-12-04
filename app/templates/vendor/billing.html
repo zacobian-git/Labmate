@@ -1,0 +1,22 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import empty %}
+{% block title %}Billing history{% endblock %}
+{% block content %}
+<h1 class="vp-title">Billing history</h1>
+<p class="vp-sub mb-4">Payments for your supplier subscription, with GST invoices.</p>
+<div class="vp-card">
+{% if payments %}
+  <div class="table-responsive"><table class="table vp-table vp-stack mb-0">
+    <thead><tr><th>Date</th><th>Period</th><th class="text-end">Amount</th><th>Method</th><th>Status</th><th>Invoice</th></tr></thead>
+    <tbody>{% for p in payments %}<tr>
+      <td data-label="Date">{{ (p.paid_at or p.created_at).strftime('%d %b %Y') if (p.paid_at or p.created_at) else '' }}</td>
+      <td data-label="Period">{% if p.period_start and p.period_end %}{{ p.period_start.strftime('%d %b') }} – {{ p.period_end.strftime('%d %b %Y') }}{% else %}—{% endif %}</td>
+      <td data-label="Amount" class="text-end">₹{{ '%.2f'|format(p.amount|float) }}{% if p.amount_refunded and p.amount_refunded|float > 0 %}<div class="small text-muted">₹{{ '%.2f'|format(p.amount_refunded|float) }} refunded</div>{% endif %}</td>
+      <td data-label="Method">{{ (p.method or '—')|upper }}</td>
+      <td data-label="Status"><span class="badge text-bg-{{ {'captured': 'success', 'failed': 'danger', 'refunded': 'secondary', 'partially_refunded': 'warning'}.get(p.status, 'secondary') }}">{{ p.status|replace('_', ' ')|title }}</span>{% if p.failure_reason %}<div class="small text-muted">{{ p.failure_reason }}</div>{% endif %}</td>
+      <td data-label="Invoice">{% if p.invoice_number %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('vendor.billing_invoice', payment_id=p.id) }}"><i class="fas fa-file-pdf me-1"></i>{{ p.invoice_number }}</a>{% else %}—{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+{% else %}{{ empty('No payments yet', 'Payments appear here once Razorpay confirms them.', 'fa-receipt') }}{% endif %}
+</div>
+{% endblock %}

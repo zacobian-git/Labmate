@@ -1,1 +1,23 @@
-<div class="card shadow-sm"><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Date</th><th>Plan</th><th>Amount</th><th>Currency</th><th>Status</th><th>Payment ID</th></tr></thead><tbody>{% for payment in payments|default(payment_history, true) %}<tr><td>{{ payment.payment_date.strftime('%d %b %Y') }}</td><td>{{ payment.subscription.plan.name if payment.subscription and payment.subscription.plan else '—' }}</td><td>{{ payment.amount|currency }}</td><td>{{ payment.currency }}</td><td class="text-capitalize">{{ payment.status }}</td><td><code>{{ payment.payment_id }}</code></td></tr>{% else %}<tr><td colspan="6" class="text-center text-muted py-4">No payment records yet.</td></tr>{% endfor %}</tbody></table></div></div>
+{% import "_ui.html" as ui %}
+{% set rows = payments|default(payment_history, true) %}
+{% if rows %}
+<div class="table-responsive">
+  <table class="table table-hover align-middle mb-0">
+    <thead><tr><th>Date</th><th>Plan</th><th class="num">Amount</th><th class="d-none d-md-table-cell">Method</th><th>Status</th><th class="d-none d-lg-table-cell">Razorpay payment</th></tr></thead>
+    <tbody>
+      {% for p in rows %}
+      <tr>
+        <td class="small text-nowrap">{{ p.payment_date.strftime('%d %b %Y') }}</td>
+        <td class="small">{{ p.subscription.plan.name if p.subscription and p.subscription.plan else '—' }}{% if p.subscription and p.subscription.plan %} <span class="text-muted">· {{ 'annual' if p.subscription.plan.is_yearly else 'monthly' }}</span>{% endif %}</td>
+        <td class="num fw-semibold">{{ p.amount|currency }}{% if p.amount_refunded and p.amount_refunded > 0 %}<div class="small text-muted fw-normal">{{ p.amount_refunded|currency }} refunded</div>{% endif %}</td>
+        <td class="d-none d-md-table-cell small text-uppercase">{{ p.payment_method if p.payment_method not in ('unknown', 'razorpay') else '—' }}</td>
+        <td>{{ ui.payment_status(p.status) }}{% if p.failure_reason %}<div class="small text-muted">{{ p.failure_reason }}</div>{% endif %}</td>
+        <td class="d-none d-lg-table-cell"><code class="small">{{ p.payment_id }}</code></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+{{ ui.empty('No payments yet', 'Payments appear here once Razorpay confirms them.', 'fa-receipt') }}
+{% endif %}

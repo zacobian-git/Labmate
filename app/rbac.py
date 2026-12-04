@@ -65,6 +65,8 @@ class P:
     VENDOR_CREATE = "vendor:create"
     VENDOR_EDIT   = "vendor:edit"
     VENDOR_DELETE = "vendor:delete"
+    VENDOR_MARKETPLACE = "vendor:marketplace"   # browse marketplace vendors
+    VENDOR_REQUEST     = "vendor:request"       # send / withdraw link requests
 
     # Bills / Finance
     BILL_VIEW   = "bill:view"
@@ -120,8 +122,9 @@ _PO_FULL     = {P.PO_VIEW, P.PO_CREATE, P.PO_EDIT, P.PO_DELETE, P.PO_RECEIVE, P.
 _PO_READONLY = {P.PO_VIEW, P.PO_EXPORT}
 _PO_STAFF    = {P.PO_VIEW, P.PO_CREATE, P.PO_EXPORT}
 
-_VENDOR_FULL    = {P.VENDOR_VIEW, P.VENDOR_CREATE, P.VENDOR_EDIT, P.VENDOR_DELETE}
-_VENDOR_READONLY = {P.VENDOR_VIEW}
+_VENDOR_FULL    = {P.VENDOR_VIEW, P.VENDOR_CREATE, P.VENDOR_EDIT, P.VENDOR_DELETE,
+                   P.VENDOR_MARKETPLACE, P.VENDOR_REQUEST}
+_VENDOR_READONLY = {P.VENDOR_VIEW, P.VENDOR_MARKETPLACE}
 
 _BILL_FULL   = {P.BILL_VIEW, P.BILL_CREATE, P.BILL_EDIT, P.BILL_DELETE}
 
@@ -155,7 +158,6 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         _REQ_STAFF | _EQ_BOOK |
         _REPORTS_INV
     ),
-    "supplier": set(),
 }
 
 
@@ -165,14 +167,12 @@ ROLE_LABELS: dict[str, str] = {
     "super_admin":      "Super Admin",
     "admin":            "Admin",
     "user":             "User",
-    "supplier":         "Supplier",
 }
 
 ROLE_DESCRIPTIONS: dict[str, str] = {
     "super_admin":      "Platform root administrator. Has unconditional bypass for all permission checks.",
     "admin":            "Organization administrator. Full control over users, settings, audit trails, and data.",
     "user":             "Organization member with standard laboratory operations access.",
-    "supplier":         "External supplier account restricted to its own supplier portal.",
 }
 
 ROLE_ORDER       = ["super_admin", "admin", "user"]
@@ -181,13 +181,11 @@ ASSIGNABLE_ROLES = ["user"]
 ROLE_COLORS: dict[str, str] = {
     "admin":            "#6366f1",   # Indigo
     "user":             "#0ea5e9",   # Sky Blue
-    "supplier":         "#0f766e",
 }
 
 ROLE_ICONS: dict[str, str] = {
     "admin":            "fa-shield-halved",
     "user":             "fa-user",
-    "supplier":         "fa-truck",
 }
 
 _LEGACY_USER_ROLES = frozenset({
@@ -411,6 +409,22 @@ PERMISSION_META: dict[str, dict[str, Any]] = {
         "description": "Remove supplier records from the active vendor master list.",
         "depends_on": [P.VENDOR_VIEW],
     },
+    P.VENDOR_MARKETPLACE: {
+        "label": "Browse Vendor Marketplace",
+        "category": "Vendors",
+        "type": "read",
+        "risk": "low",
+        "description": "Search verified marketplace suppliers and view their public profiles.",
+        "depends_on": [P.VENDOR_VIEW],
+    },
+    P.VENDOR_REQUEST: {
+        "label": "Request Marketplace Vendors",
+        "category": "Vendors",
+        "type": "create",
+        "risk": "medium",
+        "description": "Send link requests to marketplace suppliers and withdraw pending requests.",
+        "depends_on": [P.VENDOR_MARKETPLACE],
+    },
 
     # Bills / Invoices
     P.BILL_VIEW: {
@@ -615,6 +629,7 @@ PERMISSION_GROUPS: dict[str, list[str]] = {
     ],
     "🏢 Vendors": [
         P.VENDOR_VIEW, P.VENDOR_CREATE, P.VENDOR_EDIT, P.VENDOR_DELETE,
+        P.VENDOR_MARKETPLACE, P.VENDOR_REQUEST,
     ],
     "🧾 Billing & Invoices": [
         P.BILL_VIEW, P.BILL_CREATE, P.BILL_EDIT, P.BILL_DELETE,
@@ -762,6 +777,30 @@ def seed_permissions_to_db(granted_by_id: str | uuid.UUID | None = None) -> int:
         db.session.bulk_save_objects(records_to_insert)
         db.session.commit()
     return inserted
+
+
+# Permissions added after a database was first seeded. Each is granted once to the
+# roles that have it by default; a permission that already has any row is left
+# alone, so an admin's later changes are never overwritten.
+NEW_DEFAULT_PERMISSIONS = (P.VENDOR_MARKETPLACE, P.VENDOR_REQUEST)
+
+
+def backfill_new_permissions() -> int:
+    from app.extensions import db
+    from app.models import RolePermission
+    if RolePermission.query.count() == 0:
+        return 0                                   # seed_permissions_to_db handles empty tables
+    added = 0
+    for perm in NEW_DEFAULT_PERMISSIONS:
+        if RolePermission.query.filter_by(permission=perm).first():
+            continue
+        for role, perms in ROLE_PERMISSIONS.items():
+            if role != "super_admin" and perm in perms:
+                db.session.add(RolePermission(role=role, permission=perm))
+                added += 1
+    if added:
+        db.session.commit()
+    return added
 
 
 def get_role_permission_stats() -> dict[str, dict[str, Any]]:

@@ -1,0 +1,62 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import link_badge, empty %}
+{% block title %}Lab requests{% endblock %}
+{% block content %}
+<h1 class="vp-title">Lab requests</h1>
+<p class="vp-sub mb-4">Labs that want to add you as a supplier. Accepting lets them send you purchase orders.</p>
+{% if not can_accept and pending %}
+<div class="alert alert-warning"><i class="fas fa-lock me-2"></i>{{ accept_block_reason }}
+  {% if vendor.status == 'verified' %}<a class="alert-link" href="{{ url_for('vendor.subscription') }}">Subscribe</a>{% endif %}</div>
+{% endif %}
+<ul class="nav nav-tabs mb-3" role="tablist">
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabPending" type="button">Pending <span class="badge text-bg-secondary">{{ pending|length }}</span></button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabHistory" type="button">History</button></li>
+</ul>
+<div class="tab-content">
+  <div class="tab-pane fade show active" id="tabPending">
+    {% if not pending %}<div class="vp-card">{{ empty('No pending requests', 'When a lab finds you in the marketplace and sends a request, it shows here.') }}</div>{% endif %}
+    <div class="row g-3">
+    {% for link in pending %}
+      <div class="col-lg-6"><div class="vp-card h-100" id="req-{{ link.id }}"><div class="vp-card-body">
+        <div class="d-flex justify-content-between gap-2">
+          <div><div class="fw-bold fs-6">{{ link.organization.name }}</div>
+            <div class="small text-muted">Requested by {{ link.requester.full_name if link.requester else 'a lab member' }} · {{ link.requested_at.strftime('%d %b %Y') if link.requested_at else '' }}</div></div>
+          <span class="small text-muted text-nowrap">Expires {{ link.expires_at.strftime('%d %b') }}</span>
+        </div>
+        {% if link.message %}<blockquote class="border-start border-3 ps-3 my-3 text-muted small">{{ link.message }}</blockquote>{% endif %}
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <form method="post" action="{{ url_for('vendor.accept_request', link_id=link.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-teal" {% if not can_accept %}disabled{% endif %}><i class="fas fa-check me-1"></i>Accept</button>
+          </form>
+          <button class="btn btn-outline-danger" type="button" data-bs-toggle="collapse" data-bs-target="#decline-{{ link.id }}">Decline</button>
+        </div>
+        <div class="collapse mt-3" id="decline-{{ link.id }}">
+          <form method="post" action="{{ url_for('vendor.decline_request', link_id=link.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="form-label small" for="reason-{{ link.id }}">Reason (optional, shared with the lab)</label>
+            <textarea class="form-control mb-2" name="reason" id="reason-{{ link.id }}" rows="2" maxlength="500"></textarea>
+            <button class="btn btn-sm btn-danger">Decline request</button>
+          </form>
+        </div>
+      </div></div></div>
+    {% endfor %}
+    </div>
+  </div>
+  <div class="tab-pane fade" id="tabHistory">
+    <div class="vp-card">
+    {% if history %}
+      <div class="table-responsive"><table class="table vp-table vp-stack mb-0">
+        <thead><tr><th>Lab</th><th>Requested</th><th>Answered</th><th>Status</th></tr></thead>
+        <tbody>{% for link in history %}<tr>
+          <td data-label="Lab">{{ link.organization.name }}</td>
+          <td data-label="Requested">{{ link.requested_at.strftime('%d %b %Y') if link.requested_at else '' }}</td>
+          <td data-label="Answered">{{ link.responded_at.strftime('%d %b %Y') if link.responded_at else '—' }}</td>
+          <td data-label="Status">{{ link_badge(link.status) }}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+    {% else %}{{ empty('No history yet', 'Answered, withdrawn and expired requests appear here.', 'fa-clock-rotate-left') }}{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

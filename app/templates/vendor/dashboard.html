@@ -1,0 +1,56 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import entitlement_banner, po_badge, empty, stepper %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+  <div><h1 class="vp-title">{{ vendor.business_name }}</h1><p class="vp-sub">Welcome back, {{ vendor_user.full_name }}.</p></div>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('vendor.profile') }}"><i class="fas fa-eye me-1"></i>Public profile</a>
+</div>
+{% set ws = wizard_steps() %}
+{% if ws|rejectattr('state', 'equalto', 'done')|list %}{{ stepper(ws) }}{% endif %}
+{{ entitlement_banner(entitlement, vendor) }}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><a class="vp-metric" href="{{ url_for('vendor.requests') }}"><strong>{{ metrics.requests }}</strong><span>Lab requests waiting</span></a></div>
+  <div class="col-6 col-lg-3"><a class="vp-metric" href="{{ url_for('vendor.labs') }}"><strong>{{ metrics.labs }}</strong><span>Linked labs</span></a></div>
+  <div class="col-6 col-lg-3"><a class="vp-metric" href="{{ url_for('vendor.orders', status='open') }}"><strong>{{ metrics.orders }}</strong><span>Open orders</span></a></div>
+  <div class="col-6 col-lg-3"><a class="vp-metric" href="{{ url_for('vendor.invoices') }}"><strong>{{ metrics.invoices }}</strong><span>Invoices awaiting the lab</span></a></div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="vp-card h-100"><div class="vp-card-head">Needs action</div><div class="vp-card-body">
+      {% if not requests_open and not stale_orders %}
+        {{ empty('All caught up', 'New lab requests and orders without recent delivery updates show here.', 'fa-circle-check') }}
+      {% endif %}
+      {% for link in requests_open %}
+      <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+        <div><i class="fas fa-inbox text-warning me-2"></i><strong>{{ link.organization.name }}</strong> wants to add you<div class="small text-muted">Expires {{ link.expires_at.strftime('%d %b') }}</div></div>
+        <a class="btn btn-sm btn-teal" href="{{ url_for('vendor.requests') }}">Review</a>
+      </div>
+      {% endfor %}
+      {% for po in stale_orders %}
+      <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+        <div><i class="fas fa-truck text-secondary me-2"></i>{{ po.po_number or 'PO' }} · {{ po.organization.name if po.organization else '' }}<div class="small text-muted">No delivery update in 3 days</div></div>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('vendor.order', po_id=po.id) }}">Update</a>
+      </div>
+      {% endfor %}
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="vp-card h-100"><div class="vp-card-head">Recent orders <a class="small fw-normal" href="{{ url_for('vendor.orders') }}">All orders</a></div>
+      {% if recent_orders %}
+      <div class="table-responsive"><table class="table vp-table vp-stack mb-0">
+        <thead><tr><th>PO</th><th>Lab</th><th>Date</th><th class="text-end">Total</th><th>Status</th></tr></thead>
+        <tbody>{% for po in recent_orders %}
+        <tr>
+          <td data-label="PO"><a href="{{ url_for('vendor.order', po_id=po.id) }}">{{ po.po_number or 'PO' }}</a></td>
+          <td data-label="Lab">{{ po.organization.name if po.organization else '' }}</td>
+          <td data-label="Date">{{ po.created_at.strftime('%d %b %Y') if po.created_at else '' }}</td>
+          <td data-label="Total" class="text-end">₹{{ '{:,.2f}'.format((po.total or po.total_amount or 0)|float) }}</td>
+          <td data-label="Status">{{ po_badge(po.status) }}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<div class="vp-card-body">{{ empty('No orders yet', 'Orders from linked labs appear here.', 'fa-file-invoice') }}</div>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

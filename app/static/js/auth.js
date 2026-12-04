@@ -7,18 +7,12 @@
   const title = document.querySelector("#page-title");
   const subtitle = document.querySelector("#page-subtitle");
   const tabList = document.querySelector('[role="tablist"]');
-  const vendorSection = document.querySelector("#vendor-section");
-  const backLink = document.querySelector(".back-link");
 
   if (panels.length === 0) return;
 
   const customerText = {
     login: ["Welcome back", "Sign in to your workspace"],
     register: ["Create workspace", "Set up your lab in a few steps"],
-  };
-  const vendorText = {
-    "vendor-login": ["Supplier Portal", "Sign in to your supplier account"],
-    "vendor-register": ["Supplier registration", "Supplier accounts are invitation-only"],
   };
 
   function switchMode(mode, moveFocus = true) {
@@ -30,13 +24,9 @@
       panel.classList.toggle("is-current", panel === nextPanel);
     });
 
-    const isVendor = mode.startsWith("vendor-");
-    const copy = isVendor ? vendorText[mode] : customerText[mode];
+    const copy = customerText[mode];
     title.textContent = copy[0];
     subtitle.textContent = copy[1];
-    if (tabList) tabList.hidden = isVendor;
-    if (vendorSection) vendorSection.hidden = isVendor;
-    if (backLink) backLink.hidden = !isVendor;
 
     tabs.forEach((tab) => {
       const selected = tab.dataset.mode === mode;

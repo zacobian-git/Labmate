@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "vendor/_macros.html" import status_badge, link_badge %}
+{% block title %}{{ v.business_name }} — Vendors{% endblock %}
+{% block content %}
+{% set heading = v.business_name %}{% set subheading = 'Registered ' ~ (v.created_at.strftime('%d %b %Y') if v.created_at else '') %}
+{% include 'vendor_admin/_nav.html' %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm mb-4"><div class="card-header bg-white fw-bold d-flex justify-content-between">Business identity {{ status_badge(v.status) }}</div><div class="card-body">
+      {% if v.flags %}<div class="alert alert-warning small">{% for f in v.flags %}<div><i class="fas fa-flag me-1"></i>{{ flag_labels.get(f, f) }}</div>{% endfor %}</div>{% endif %}
+      {% if v.status_reason %}<div class="alert alert-secondary small"><strong>Last reason:</strong> {{ v.status_reason }}</div>{% endif %}
+      <dl class="row small mb-0">
+        <dt class="col-sm-4 text-muted fw-normal">ID type</dt><dd class="col-sm-8">{{ id_labels.get(v.id_type or '', '—') }}</dd>
+        <dt class="col-sm-4 text-muted fw-normal">ID number</dt><dd class="col-sm-8"><code>{{ v.id_number or '—' }}</code>{% if v.gstin %} · state {{ v.gstin[:2] }} ({{ states.get(v.gstin[:2], '?') }}){% endif %}</dd>
+        <dt class="col-sm-4 text-muted fw-normal">PAN</dt><dd class="col-sm-8">{{ v.pan or '—' }}</dd>
+        <dt class="col-sm-4 text-muted fw-normal">Legal name</dt><dd class="col-sm-8">{{ v.legal_name or '—' }}</dd>
+        <dt class="col-sm-4 text-muted fw-normal">Address</dt><dd class="col-sm-8">{{ v.address_line or '' }}<br>{{ v.city or '' }} {{ states.get(v.state_code or '', '') }} {{ v.pincode or '' }}</dd>
+        <dt class="col-sm-4 text-muted fw-normal">Contact</dt><dd class="col-sm-8">{{ v.contact_person }} · {{ v.phone }} · {{ v.email }}</dd>
+        <dt class="col-sm-4 text-muted fw-normal">Sign-in</dt><dd class="col-sm-8">{% for u in v.users %}{{ u.email }}{% if u.email_verified_at %} <i class="fas fa-circle-check text-success" title="Email verified"></i>{% else %} <span class="text-muted">(email not verified)</span>{% endif %}{% endfor %}</dd>
+        <dt class="col-sm-4 text-muted fw-normal">Categories</dt><dd class="col-sm-8">{{ v.categories|map(attribute='name')|join(', ') or '—' }}</dd>
+        <dt class="col-sm-4 text-muted fw-normal">Submitted</dt><dd class="col-sm-8">{{ v.submitted_at.strftime('%d %b %Y, %H:%M') if v.submitted_at else 'Not yet' }}</dd>
+        {% if v.legacy %}<dt class="col-sm-4 text-muted fw-normal">Legacy deadline</dt><dd class="col-sm-8">{{ v.verification_due_at.strftime('%d %b %Y') if v.verification_due_at else '—' }}</dd>{% endif %}
+        <dt class="col-sm-4 text-muted fw-normal">Subscription</dt><dd class="col-sm-8">{{ entitlement.state|title }}{% if entitlement.paid_through %} · paid through {{ entitlement.paid_through.strftime('%d %b %Y') }}{% endif %}</dd>
+      </dl>
+    </div></div>
+    <div class="card border-0 shadow-sm mb-4"><div class="card-header bg-white fw-bold">Documents</div><div class="card-body">
+      {% for d in v.documents %}
+        <div class="d-flex justify-content-between border-bottom py-2 small"><span><i class="fas fa-file me-2"></i>{{ doc_labels.get(d.kind, d.kind) }} · {{ d.original_name or '' }} · {{ (d.size_bytes / 1024)|round|int }} KB</span>
+        <a href="{{ url_for('vendor_admin.vendor_document', vendor_id=v.id, doc_id=d.id) }}" target="_blank" rel="noopener">Open</a></div>
+      {% else %}<p class="text-muted small mb-0">No documents uploaded.</p>{% endfor %}
+    </div></div>
+    <div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">Lab links</div><div class="card-body small">
+      {% for l in links %}<div class="d-flex justify-content-between border-bottom py-1"><span>{{ l.organization.name }}</span>{{ link_badge(l.status) }}</div>
+      {% else %}<p class="text-muted mb-0">No lab links.</p>{% endfor %}
+    </div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm mb-4"><div class="card-header bg-white fw-bold">Decision</div><div class="card-body">
+      {% if v.status in ('pending', 'rejected') %}
+      <form method="post" action="{{ url_for('vendor_admin.approve', vendor_id=v.id) }}" class="mb-3" data-confirm="Approve {{ v.business_name }}? They can then subscribe and appear in the marketplace." data-confirm-ok="Approve" data-confirm-tone="warning">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-success w-100" {% if not v.id_number %}disabled{% endif %}><i class="fas fa-check me-1"></i>Approve</button>
+      </form>
+      {% endif %}
+      {% if v.status == 'pending' %}
+      <form method="post" action="{{ url_for('vendor_admin.reject', vendor_id=v.id) }}" class="mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label small fw-semibold" for="rejectReason">Reject: reason shown to the vendor</label>
+        <textarea class="form-control mb-2" id="rejectReason" name="reason" rows="2" required placeholder="e.g. The GST certificate name does not match the legal name."></textarea>
+        <button class="btn btn-outline-danger w-100">Reject</button>
+      </form>
+      {% endif %}
+      {% if v.status in ('pending', 'verified') %}
+      <form method="post" action="{{ url_for('vendor_admin.suspend', vendor_id=v.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label small fw-semibold" for="suspendReason">Suspend: reason</label>
+        <textarea class="form-control mb-2" id="suspendReason" name="reason" rows="2" required></textarea>
+        <button class="btn btn-outline-dark w-100">Suspend account</button>
+      </form>
+      {% endif %}
+      {% if v.status == 'suspended' %}
+      <form method="post" action="{{ url_for('vendor_admin.reinstate', vendor_id=v.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-success w-100">Reinstate</button>
+      </form>
+      {% endif %}
+    </div></div>
+    <div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">History</div><div class="card-body small">
+      {% for e in events %}
+      <div class="border-bottom py-2"><div class="d-flex justify-content-between"><strong>{{ e.action|replace('_', ' ')|capitalize }}</strong><span class="text-muted">{{ e.created_at.strftime('%d %b %Y %H:%M') if e.created_at else '' }}</span></div>
+        <div class="text-muted">{{ e.actor_kind }}{% if e.old_status or e.new_status %} · {{ e.old_status or '—' }} → {{ e.new_status or '—' }}{% endif %}</div>
+        {% if e.reason %}<div>{{ e.reason }}</div>{% endif %}</div>
+      {% else %}<p class="text-muted mb-0">No history.</p>{% endfor %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}

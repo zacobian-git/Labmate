@@ -1,0 +1,14 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import field %}
+{% block title %}Choose a new password{% endblock %}
+{% block content %}
+<div class="vp-auth"><div class="vp-card"><div class="vp-card-body p-4">
+  <h1 class="vp-title mb-4">Choose a new password</h1>
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    {{ field(form.password, help='At least 10 characters.', attrs={'autocomplete': 'new-password'}) }}
+    {{ field(form.confirm_password, attrs={'autocomplete': 'new-password'}) }}
+    <button class="btn btn-teal w-100" type="submit">Set new password</button>
+  </form>
+</div></div></div>
+{% endblock %}

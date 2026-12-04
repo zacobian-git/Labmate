@@ -23,8 +23,6 @@ def _safe_next(next_url: str | None) -> str:
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
     if current_user.is_authenticated:
-        if current_user.role == 'supplier':
-            return redirect(url_for('supplier_portal.dashboard'))
         return redirect(url_for('main.index'))
 
     form = LoginForm()
@@ -69,12 +67,15 @@ def login():
                         flash('Account setup error. Please contact your administrator.', 'danger')
                         return render_template('auth.html', initial_mode='login')
 
-                supplier_account = Supplier.query.filter_by(portal_user_id=uid).first()
-                # Supplier accounts are not organization members and must not
-                # inherit the standard user's internal workspace permissions.
-                membership = None if supplier_account else Membership.query.filter_by(user_id=uid).first()
+                # Suppliers sign in at /vendor. An old invitation-portal profile that has
+                # not been migrated yet gets the same answer as a wrong password.
+                if (Supplier.query.filter_by(portal_user_id=uid).first()
+                        and not Membership.query.filter_by(user_id=uid).first()):
+                    flash('Invalid email or password.', 'danger')
+                    return render_template('auth.html', initial_mode='login'), 401
+                membership = Membership.query.filter_by(user_id=uid).first()
 
-                if not membership and not supplier_account:
+                if not membership:
                     # User has a profile but no membership — check if they have org_id on profile
                     if profile.org_id:
                         # Auto-create membership with the standard user role.
@@ -91,15 +92,11 @@ def login():
 
                 # Store session data
                 session.clear()
-                if supplier_account:
-                    profile._role = 'supplier'
                 store_session(auth_data, profile=profile, membership=membership)
 
                 from flask import current_app
                 from app.rbac import canonical_role
-                if supplier_account:
-                    role = 'supplier'
-                elif membership:
+                if membership:
                     role = canonical_role(membership.role)
                 else:
                     role = 'user'
@@ -110,9 +107,6 @@ def login():
 
                 display_name = profile.full_name or email.split('@')[0].title()
                 flash(f'Welcome back, {display_name}!', 'success')
-
-                if supplier_account:
-                    return redirect(url_for('supplier_portal.dashboard'))
 
                 # Determine redirect
                 next_url = request.args.get('next') or request.form.get('next')

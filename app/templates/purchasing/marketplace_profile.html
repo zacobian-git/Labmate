@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} — Marketplace — LABCORE{% endblock %}
+{% block content %}
+<a class="small" href="{{ url_for('purchasing.marketplace') }}">&larr; Marketplace</a>
+<div class="card mt-2" style="max-width:760px">{% include 'purchasing/_marketplace_profile.html' %}</div>
+{% endblock %}

@@ -1,4 +1,5 @@
 """Requests, purchasing, projects, equipment and report pages: rendering, permissions and the bugs fixed on them."""
+import json
 import os
 import tempfile
 import unittest
@@ -279,6 +280,42 @@ class PurchasingPagesTests(ModulePagesBase):
         self.assertIn('Requests on this order', html)
         self.assertIn('₹15.00', html)                                # outstanding on the bill
 
+    def test_po_pdf_figures_add_up(self):
+        from decimal import Decimal as D
+        from app.services.pdf import compute_po
+        fig = compute_po([{'quantity': 1.5, 'unit_price': 89.99, 'tax': 12},     # 134.985 → 134.99, tax 16.20
+                          {'quantity': 3, 'unit_price': 333.33, 'tax': 0},
+                          {'quantity': 2, 'unit_price': 1234.5, 'tax': 18}], shipping=450, round_off=-0.4)
+        self.assertEqual([l['taxable'] for l in fig['lines']], [D('134.99'), D('999.99'), D('2469.00')])
+        self.assertEqual(fig['tax'], D('16.20') + D('444.42'))
+        self.assertEqual(fig['grand'], fig['taxable'] + fig['tax'] + D('450') - D('0.4'))
+        self.assertEqual(sum(l['amount'] for l in fig['lines']), fig['taxable'] + fig['tax'])
+
+    def test_po_pdf_tax_split_and_words(self):
+        from app.services.pdf import amount_in_words, tax_mode, _group, _split
+        from decimal import Decimal as D
+        self.assertEqual(tax_mode('INR', '36AAACA9876K1Z2', '36AABCC1234F1Z5'), 'intra')
+        self.assertEqual(tax_mode('INR', '27AAACA9876K1Z2', '36AABCC1234F1Z5'), 'inter')
+        self.assertEqual(tax_mode('INR', 'not-a-gstin', '36AABCC1234F1Z5'), 'gst')
+        self.assertEqual(tax_mode('USD', '27AAACA9876K1Z2', '36AABCC1234F1Z5'), 'tax')
+        self.assertEqual(sum(_split(D('0.05'))), D('0.05'))
+        self.assertEqual(_group(D('1234567.5'), True), '12,34,567.50')
+        self.assertEqual(_group(D('1234567.5'), False), '1,234,567.50')
+        self.assertEqual(amount_in_words(D('804359.19')),
+                         'Rupees Eight Lakh Four Thousand Three Hundred Fifty-Nine and Nineteen Paise Only')
+        self.assertEqual(amount_in_words(D('1000000'), 'USD'), 'US Dollars One Million Only')
+
+    def test_po_pdf_downloads_with_special_characters(self):
+        po = self._po(number='PO-PDF')
+        po.items_json = json.dumps([{'item_name': 'Ethanol <99.9%> & HPLC', 'company': 'R&D Co',
+                                     'quantity': 2, 'unit_price': 10, 'tax': 18}])
+        po.notes = 'Keep < 4 °C & dry'
+        db.session.commit()
+        resp = self._client().get(f'/purchasing/purchase-orders/download/{po.id}')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.mimetype, 'application/pdf')
+        self.assertTrue(resp.data.startswith(b'%PDF'))
+
     def test_receiving_a_po_goes_through_the_ledger(self):
         import json
         item = InventoryItem(organization_id=self.org.id, name='Acetone', quantity=Decimal('2'),
@@ -472,7 +509,8 @@ class ProjectPagesTests(ModulePagesBase):
         self.assertIn('1 of 2 tasks done', html)
         self.assertIn('1 overdue', html)
         self.assertNotIn('deleteProject', html.split('function deleteProject')[0])   # members cannot delete
-        self.assertIn('deleteProject(', self._get('/projects/'))
+        admin_html = self._get('/projects/')
+        self.assertIn(f"""onclick='deleteProject("{pr.id}")'""", admin_html)   # quoting must not break the attribute
 
     def test_member_creating_a_project_is_added_to_it(self):
         from app.models import Project
@@ -490,6 +528,28 @@ class ProjectPagesTests(ModulePagesBase):
         self.assertEqual(self._client(self.user).delete(f'/projects/{pr.id}').status_code, 403)
         self.assertEqual(self._client().delete(f'/projects/{pr.id}').status_code, 200)
         self.assertEqual(Project.query.count(), 0)
+
+    def test_admin_deletes_project_linked_to_requests_orders_and_sub_projects(self):
+        from app.models import Project, Task
+        pr, (todo, _) = self._project('Linked')
+        sub, _ = self._project('Child')
+        sub.parent_id = pr.id
+        req = self._req('Acetone', self.user)
+        req.project_id = pr.id
+        po = PurchaseRecord(organization_id=self.org.id, supplier_id=self.sup.id, po_number='PO-L',
+                            status='draft', total=10, total_amount=10, subtotal=10, project_id=pr.id)
+        db.session.add_all([po, Task(organization_id=self.org.id, project_id=pr.id, column_id=todo.id, title='T')])
+        db.session.commit()
+        ids = (req.id, po.id, sub.id)
+
+        resp = self._client().delete(f'/projects/{pr.id}')
+        self.assertEqual(resp.status_code, 200, resp.get_data(as_text=True))
+        db.session.expire_all()
+        self.assertIsNone(db.session.get(Project, pr.id))
+        self.assertEqual(Task.query.count(), 0)
+        self.assertIsNone(db.session.get(NewItemRequest, ids[0]).project_id)   # records kept, unlinked
+        self.assertIsNone(db.session.get(PurchaseRecord, ids[1]).project_id)
+        self.assertIsNone(db.session.get(Project, ids[2]).parent_id)           # sub-project becomes top-level
 
     def test_assignees_and_parent_must_belong_to_the_org(self):
         from app.models import Project

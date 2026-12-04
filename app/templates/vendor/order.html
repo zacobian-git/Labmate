@@ -1,0 +1,60 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import po_badge, field %}
+{% block title %}PO {{ po.po_number }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+  <div>
+    <a class="small text-decoration-none" href="{{ url_for('vendor.orders') }}">&larr; Orders</a>
+    <h1 class="vp-title mt-1">PO {{ po.po_number or '' }}</h1>
+    <p class="vp-sub">{{ po.organization.name if po.organization else '' }} · {{ po_badge(po.status) }}</p>
+  </div>
+  <div class="text-end">
+    <div class="small text-muted">Order total</div>
+    <div class="fs-4 fw-bold">{{ po.currency or 'INR' }} {{ '{:,.2f}'.format((po.total or po.total_amount or 0)|float) }}</div>
+    <a class="btn btn-sm btn-outline-secondary mt-1" href="{{ url_for('vendor.order_pdf', po_id=po.id) }}"><i class="fas fa-file-pdf me-1"></i>Download PDF</a>
+  </div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="vp-card mb-4"><div class="vp-card-head">Items</div>
+      {% set rows = items or po.items %}
+      {% if rows %}
+      <div class="table-responsive"><table class="table vp-table vp-stack mb-0">
+        <thead><tr><th>Item</th><th class="text-end">Qty</th><th class="text-end">Unit price</th><th class="text-end">Total</th></tr></thead>
+        <tbody>{% for it in rows %}<tr>
+          <td data-label="Item">{{ (it.get('item_name') or it.get('name')) if it is mapping else it.item_name }}{% if it is mapping and it.get('catalog_number') %}<div class="small text-muted">Cat. {{ it.get('catalog_number') }}</div>{% endif %}</td>
+          <td data-label="Qty" class="text-end">{{ it.get('quantity', '') if it is mapping else it.quantity }}</td>
+          <td data-label="Unit price" class="text-end">{{ '{:,.2f}'.format(((it.get('unit_price') if it is mapping else it.unit_price) or 0)|float) }}</td>
+          <td data-label="Total" class="text-end">{{ '{:,.2f}'.format(((it.get('total_price', it.get('total')) if it is mapping else it.total_price) or 0)|float) }}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<div class="vp-card-body text-muted">No line items on this order.</div>{% endif %}
+      {% if po.notes %}<div class="vp-card-body border-top"><strong>Notes</strong><p class="mb-0 mt-1">{{ po.notes }}</p></div>{% endif %}
+    </div>
+    <div class="vp-card"><div class="vp-card-head">Delivery history</div><div class="vp-card-body">
+      {% for u in po.delivery_updates %}
+      <div class="border-bottom py-2">
+        <div class="d-flex justify-content-between"><strong>{{ u.status|title }}</strong><span class="small text-muted">{{ u.created_at.strftime('%d %b %Y, %H:%M') if u.created_at else '' }}</span></div>
+        {% if u.tracking_number %}<div class="small">Tracking: {{ u.tracking_number }}</div>{% endif %}
+        {% if u.expected_date %}<div class="small">Expected: {{ u.expected_date.strftime('%d %b %Y') }}</div>{% endif %}
+        {% if u.note %}<div class="small text-muted">{{ u.note }}</div>{% endif %}
+      </div>
+      {% else %}<p class="text-muted mb-0">No delivery updates yet.</p>{% endfor %}
+    </div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="vp-card"><div class="vp-card-head">Post a delivery update</div><div class="vp-card-body">
+      {% if can_update %}
+      <form method="post" action="{{ url_for('vendor.order_delivery', po_id=po.id) }}" novalidate>
+        {{ delivery_form.hidden_tag() }}
+        {{ field(delivery_form.status) }}
+        {{ field(delivery_form.tracking_number) }}
+        {{ field(delivery_form.expected_date, attrs={'type': 'date'}) }}
+        {{ field(delivery_form.note, attrs={'rows': 3}) }}
+        <button class="btn btn-teal w-100" type="submit">Send update to the lab</button>
+      </form>
+      {% else %}<p class="text-muted mb-0">This order is {{ po.status|replace('_', ' ') }}; it no longer takes delivery updates.</p>{% endif %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}

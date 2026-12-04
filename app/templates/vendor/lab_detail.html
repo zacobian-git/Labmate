@@ -1,0 +1,22 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import po_badge, empty %}
+{% block title %}{{ row.org.name }}{% endblock %}
+{% block content %}
+<a class="small text-decoration-none" href="{{ url_for('vendor.labs') }}">&larr; Linked labs</a>
+<h1 class="vp-title mt-1">{{ row.org.name }}</h1>
+<p class="vp-sub mb-4">Linked since {{ row.link.responded_at.strftime('%d %b %Y') if row.link.responded_at else '—' }}{% if not row.active %} · <span class="text-warning">This lab has paused ordering from you</span>{% endif %}</p>
+<div class="vp-card">
+  {% if row.orders %}
+  <div class="table-responsive"><table class="table vp-table vp-stack mb-0">
+    <thead><tr><th>PO</th><th>Date</th><th class="text-end">Total</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for po in row.orders %}<tr>
+      <td data-label="PO"><a href="{{ url_for('vendor.order', po_id=po.id) }}">{{ po.po_number or 'PO' }}</a></td>
+      <td data-label="Date">{{ po.created_at.strftime('%d %b %Y') if po.created_at else '' }}</td>
+      <td data-label="Total" class="text-end">₹{{ '{:,.2f}'.format((po.total or po.total_amount or 0)|float) }}</td>
+      <td data-label="Status">{{ po_badge(po.status) }}</td>
+      <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('vendor.order_pdf', po_id=po.id) }}"><i class="fas fa-file-pdf"></i></a></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty('No orders from this lab yet', 'Purchase orders appear here once the lab sends them.', 'fa-file-invoice') }}{% endif %}
+</div>
+{% endblock %}

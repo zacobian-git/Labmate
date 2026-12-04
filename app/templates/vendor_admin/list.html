@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "vendor/_macros.html" import status_badge %}
+{% block title %}Vendors — Super Admin{% endblock %}
+{% block content %}
+{% set heading = 'Vendor verification' %}{% set subheading = 'Review supplier registrations, suspend or reinstate accounts.' %}
+{% include 'vendor_admin/_nav.html' %}
+<div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+  <div class="btn-group flex-wrap" role="group">
+    {% for s in ['pending', 'verified', 'rejected', 'suspended', 'all'] %}
+    <a class="btn btn-sm {{ 'btn-dark' if status == s else 'btn-outline-secondary' }}" href="{{ url_for('vendor_admin.vendors', status=s) }}">{{ s|title }}{% if s != 'all' %} <span class="badge text-bg-light">{{ counts.get(s, 0) }}</span>{% endif %}</a>
+    {% endfor %}
+  </div>
+  <form class="d-flex gap-2" method="get"><input type="hidden" name="status" value="{{ status }}">
+    <input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Name, GSTIN or email" aria-label="Search"><button class="btn btn-sm btn-outline-secondary">Search</button></form>
+</div>
+<div class="card border-0 shadow-sm"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+  <thead class="table-light"><tr><th>Business</th><th>ID</th><th>State</th><th>Submitted</th><th>Flags</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for v in vendors %}<tr>
+    <td><div class="fw-semibold">{{ v.business_name }}</div><div class="small text-muted">{{ v.email }}</div></td>
+    <td class="small">{% if v.id_number %}<span class="text-muted">{{ v.id_type|upper }}</span> <code>{{ v.id_number }}</code>{% else %}<span class="text-muted">Not added</span>{% endif %}</td>
+    <td class="small">{{ states.get(v.state_code or '', '—') }}</td>
+    <td class="small">{{ v.submitted_at.strftime('%d %b %Y') if v.submitted_at else '—' }}</td>
+    <td>{% for f in v.flags %}<span class="badge text-bg-warning me-1">{{ f|replace('_', ' ') }}</span>{% endfor %}</td>
+    <td>{{ status_badge(v.status) }}</td>
+    <td class="text-end"><a class="btn btn-sm btn-outline-dark" href="{{ url_for('vendor_admin.vendor_detail', vendor_id=v.id) }}">Review</a></td>
+  </tr>{% else %}<tr><td colspan="7" class="text-center text-muted py-4">No vendors in this list.</td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+{% endblock %}

@@ -1090,9 +1090,9 @@ def _inventory_form(**kwargs):
     form = InventoryForm(**kwargs)
     form.category_id.choices = [(str(c.id), c.name)
                                 for c in Category.for_org(org_id).all()]
+    keep = getattr(kwargs.get('obj'), 'supplier_id', None)
     form.supplier_id.choices = [(str(v.id), v.name)
-                                for v in Supplier.for_org(org_id).order_by(
-                                    Supplier.name).all()]
+                                for v in Supplier.selectable_for(org_id, keep_id=keep).all()]
     form.location_id.choices = [('', 'Unassigned')] + [
         (str(l.id), l.path or l.name)
         for l in Location.for_org(org_id).order_by(Location.name).all()

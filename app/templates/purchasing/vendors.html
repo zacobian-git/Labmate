@@ -11,9 +11,16 @@
     <p class="page-subtitle">Suppliers, their contacts and what you spend with them.</p>
   </div>
   <div class="page-actions">
+    {% if can(P.VENDOR_MARKETPLACE) %}<a href="{{ url_for('purchasing.marketplace') }}" class="btn btn-outline-primary"><i class="fas fa-store"></i>Find in marketplace</a>{% endif %}
     {% if can(P.VENDOR_CREATE) %}<a href="{{ url_for('purchasing.add_vendor') }}" class="btn btn-primary"><i class="fas fa-plus"></i>Add vendor</a>{% endif %}
   </div>
 </div>
+{% if can(P.VENDOR_MARKETPLACE) %}
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link active" aria-current="page" href="{{ url_for('purchasing.vendors') }}"><i class="fas fa-building me-1"></i>My vendors</a></li>
+  <li class="nav-item"><a class="nav-link" href="{{ url_for('purchasing.marketplace') }}"><i class="fas fa-store me-1"></i>Marketplace</a></li>
+</ul>
+{% endif %}
 
 <div class="row g-3 mb-4">
   <div class="col-6 col-xl-3">{{ ui.metric('Vendors', vendors|length, 'fa-building', 'brand', active_count ~ ' supply stocked items') }}</div>
@@ -29,6 +36,8 @@
     <button type="button" class="filter-tab" data-filter="active" role="tab">Supplying items <span class="count">{{ active_count }}</span></button>
     <button type="button" class="filter-tab tone-warning" data-filter="owed" role="tab">Money owed <span class="count">{{ outstanding|length }}</span></button>
     <button type="button" class="filter-tab" data-filter="unused" role="tab">Unused <span class="count">{{ vendors|length - (vendors|selectattr('id', 'in', po_counts)|list|length) }}</span></button>
+    <button type="button" class="filter-tab" data-filter="linked" role="tab">Marketplace <span class="count">{{ vendors|selectattr('vendor_id')|list|length }}</span></button>
+    <button type="button" class="filter-tab" data-filter="disabled" role="tab">Disabled <span class="count">{{ vendors|rejectattr('is_active')|list|length }}</span></button>
   </div>
   <div class="toolbar">
     <div class="search-field">
@@ -56,14 +65,17 @@
         {% set items_n = item_counts.get(v.id, 0) %}
         {% set pos_n = po_counts.get(v.id, 0) %}
         {% set owed = outstanding.get(v.id) %}
-        <tr data-status="{{ 'active' if items_n }} {{ 'owed' if owed }} {{ 'unused' if not pos_n }}"
+        <tr data-status="{{ 'active' if items_n }} {{ 'owed' if owed }} {{ 'unused' if not pos_n }} {{ 'linked' if v.vendor_id }} {{ 'disabled' if not v.is_active }}"{% if not v.is_active %} class="opacity-75"{% endif %}
             data-search="{{ [v.name, v.contact_person, v.email, v.phone, v.gst_no]|select|join(' ')|lower }}">
           <td class="min-w-0">
             <div class="d-flex align-items-center gap-2">
               <span class="tile-icon" style="width:34px;height:34px;font-size:.85rem" aria-hidden="true">{{ v.name[:1]|upper }}</span>
               <div class="item-cell">
                 <a class="item-name" href="{{ url_for('purchasing.view_vendor', vendor_id=v.id) }}">{{ v.name }}</a>
-                <span class="item-sub">{{ ('GST ' ~ v.gst_no) if v.gst_no }}{% if v.portal_user_id %}{{ ' · ' if v.gst_no }}<i class="fas fa-plug"></i> portal{% endif %}</span>
+                <span class="item-sub">{{ ('GST ' ~ v.gst_no) if v.gst_no }}
+                  {% if v.vendor_id %}<span class="status-pill status-success ms-1" title="Linked marketplace supplier"><i class="fas fa-circle-check"></i> Marketplace</span>{% endif %}
+                  {% if v.vendor_id and v.vendor and v.vendor.status == 'suspended' %}<span class="status-pill status-danger ms-1">Vendor suspended</span>{% endif %}
+                  {% if not v.is_active %}<span class="status-pill status-neutral ms-1">Disabled</span>{% endif %}</span>
               </div>
             </div>
           </td>
@@ -80,8 +92,8 @@
           <td class="d-none d-xl-table-cell small text-muted">{{ last_order.get(v.id)|timeago if last_order.get(v.id) else '—' }}</td>
           <td class="text-end">
             <div class="row-actions">
-              {% if can(P.PO_CREATE) %}<a href="{{ url_for('purchasing.create_purchase_order', vendor_id=v.id) }}" class="btn-icon" title="New purchase order" aria-label="New purchase order for {{ v.name }}"><i class="fas fa-file-invoice"></i></a>{% endif %}
-              {% if can(P.VENDOR_EDIT) %}<a href="{{ url_for('purchasing.edit_vendor', vendor_id=v.id) }}" class="btn-icon" title="Edit" aria-label="Edit {{ v.name }}"><i class="fas fa-pen"></i></a>{% endif %}
+              {% if can(P.PO_CREATE) and v.is_active %}<a href="{{ url_for('purchasing.create_purchase_order', vendor_id=v.id) }}" class="btn-icon" title="New purchase order" aria-label="New purchase order for {{ v.name }}"><i class="fas fa-file-invoice"></i></a>{% endif %}
+              {% if can(P.VENDOR_EDIT) and not v.vendor_id %}<a href="{{ url_for('purchasing.edit_vendor', vendor_id=v.id) }}" class="btn-icon" title="Edit" aria-label="Edit {{ v.name }}"><i class="fas fa-pen"></i></a>{% endif %}
               {% if can(P.VENDOR_DELETE) and not items_n and not pos_n %}
               <form method="POST" action="{{ url_for('purchasing.delete_vendor', vendor_id=v.id) }}" class="d-inline"
                     data-confirm-title="Delete this vendor?" data-confirm="{{ v.name }} will be permanently removed." data-confirm-ok="Delete vendor">

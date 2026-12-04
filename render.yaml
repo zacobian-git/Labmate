@@ -19,7 +19,7 @@ services:
       - key: FLASK_ENV
         value: "production"
       - key: AUTO_INIT_DB
-        value: "true"
+        value: "false"
       - key: SESSION_COOKIE_SECURE
         value: "true"
       - key: UPLOAD_FOLDER
@@ -46,3 +46,7 @@ services:
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
+      - key: BILLING_GRACE_DAYS
+        value: "5"
+      - key: BILLING_CHECKOUT_TTL_HOURS
+        value: "24"

@@ -203,6 +203,22 @@ def delete_project(project_id):
     project = Project.for_org(g.org.id).filter_by(id=project_id).first_or_404()
     if not _is_admin():
         return jsonify({'error': 'Only administrators can delete projects.'}), 403
-    db.session.delete(project)
-    db.session.commit()
+    from app.models import NewItemRequest, PurchaseRecord
+    try:
+        # Requests and purchase orders reference projects without ON DELETE, so
+        # the database refuses the delete while any of them still point here.
+        # Keep those records; just unlink them from the project.
+        for model in (NewItemRequest, PurchaseRecord):
+            model.query.filter(model.project_id == project.id) \
+                .update({model.project_id: None}, synchronize_session=False)
+        # Sub-projects survive as top-level projects.
+        for child in list(project.sub_projects):
+            child.parent_id = None
+        db.session.delete(project)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        from flask import current_app
+        current_app.logger.exception('Failed to delete project %s', project_id)
+        return jsonify({'error': 'Could not delete the project. Please try again.'}), 500
     return jsonify({'success': True, 'message': 'Project deleted'})

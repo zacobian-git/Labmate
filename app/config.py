@@ -48,10 +48,9 @@ class Config:
         }
 
     VERCEL = os.getenv("VERCEL") == "1"
-    AUTO_INIT_DB = os.getenv(
-        "AUTO_INIT_DB",
-        "false" if os.getenv("FLASK_ENV") == "production" else "true",
-    ).lower() in {"1", "true", "yes", "on"}
+    # Off unless explicitly enabled: schema changes go through reviewed SQL
+    # migrations in migrations/, never through startup bootstrap.
+    AUTO_INIT_DB = os.getenv("AUTO_INIT_DB", "false").lower() in {"1", "true", "yes", "on"}
     WTF_CSRF_ENABLED = os.getenv("WTF_CSRF_ENABLED", "true").lower() in {"1", "true", "yes", "on"}
     WTF_CSRF_CHECK_DEFAULT = WTF_CSRF_ENABLED
 
@@ -92,6 +91,24 @@ class Config:
     RAZORPAY_SUBSCRIPTION_TOTAL_COUNT = _positive_int_env(
         "RAZORPAY_SUBSCRIPTION_TOTAL_COUNT", 60
     )
+    RAZORPAY_SUBSCRIPTION_YEARLY_TOTAL_COUNT = _positive_int_env(
+        "RAZORPAY_SUBSCRIPTION_YEARLY_TOTAL_COUNT", 10
+    )
+    # Days a paid plan stays in force after its paid period while a renewal is
+    # retried or its webhook is late.
+    BILLING_GRACE_DAYS = _positive_int_env("BILLING_GRACE_DAYS", 5)
+    # How long a started checkout can be paid before Razorpay expires it.
+    BILLING_CHECKOUT_TTL_HOURS = _positive_int_env("BILLING_CHECKOUT_TTL_HOURS", 24)
+    BILLING_ASYNC_SIDE_EFFECTS = os.getenv("BILLING_ASYNC_SIDE_EFFECTS", "true").lower() in {"1", "true", "yes", "on"}
+    # Vendor portal (/vendor): ₹100/month listing, GST included in the price.
+    VENDOR_GRACE_DAYS = _positive_int_env("VENDOR_GRACE_DAYS", 3)
+    VENDOR_PLAN_GST_PERCENT = _positive_int_env("VENDOR_PLAN_GST_PERCENT", 18)
+    VENDOR_INVOICE_PREFIX = os.getenv("VENDOR_INVOICE_PREFIX", "LCV")
+    VENDOR_RATE_LIMITS = os.getenv("VENDOR_RATE_LIMITS", "true").lower() in {"1", "true", "yes", "on"}
+    # Seller details printed on vendor GST invoices.
+    PLATFORM_LEGAL_NAME = os.getenv("PLATFORM_LEGAL_NAME", "LABCORE")
+    PLATFORM_GSTIN = os.getenv("PLATFORM_GSTIN", "")
+    PLATFORM_ADDRESS = os.getenv("PLATFORM_ADDRESS", "")
     STORAGE_BACKEND = os.getenv("STORAGE_BACKEND", "supabase" if VERCEL else "local")
     SUPABASE_URL = os.getenv("SUPABASE_URL")
     SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY")

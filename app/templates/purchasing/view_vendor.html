@@ -23,8 +23,8 @@
       <button type="submit" class="btn btn-outline-danger"><i class="fas fa-trash"></i>Delete</button>
     </form>
     {% endif %}
-    {% if can(P.VENDOR_EDIT) %}<a href="{{ url_for('purchasing.edit_vendor', vendor_id=v.id) }}" class="btn btn-outline-secondary"><i class="fas fa-pen"></i>Edit</a>{% endif %}
-    {% if can(P.PO_CREATE) %}<a href="{{ url_for('purchasing.create_purchase_order', vendor_id=v.id) }}" class="btn btn-primary"><i class="fas fa-file-invoice"></i>New purchase order</a>{% endif %}
+    {% if can(P.VENDOR_EDIT) and not v.vendor_id %}<a href="{{ url_for('purchasing.edit_vendor', vendor_id=v.id) }}" class="btn btn-outline-secondary"><i class="fas fa-pen"></i>Edit</a>{% endif %}
+    {% if can(P.PO_CREATE) and v.is_active %}<a href="{{ url_for('purchasing.create_purchase_order', vendor_id=v.id) }}" class="btn btn-primary"><i class="fas fa-file-invoice"></i>New purchase order</a>{% endif %}
   </div>
 </div>
 
@@ -131,21 +131,55 @@
     </div>
 
     <div class="card">
-      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-plug"></i>Supplier portal</h2></div>
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-store"></i>Marketplace &amp; status</h2></div>
       <div class="card-body">
-        {% if v.portal_user %}
-        <span class="status-pill status-success">Active</span>
-        <p class="small text-muted mt-2 mb-0">{{ v.portal_user.email }} can post delivery updates and upload invoices.</p>
+        {% if marketplace_vendor %}
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            <span class="status-pill status-success"><i class="fas fa-circle-check"></i> Linked supplier</span>
+            {% if marketplace_vendor.status == 'suspended' %}<span class="status-pill status-danger">Vendor suspended</span>
+            {% elif marketplace_vendor.status == 'verified' %}<span class="status-pill status-info">Verified</span>{% endif %}
+          </div>
+          <p class="small text-muted mb-3">{{ marketplace_vendor.business_name }} keeps these contact details up to date and can see this lab's purchase orders, post delivery updates and upload invoices.{% if vendor_link and vendor_link.responded_at %} Linked {{ vendor_link.responded_at.strftime('%d %b %Y') }}.{% endif %}</p>
+          {% if marketplace_vendor.rating_count %}<p class="small mb-3"><i class="fas fa-star text-warning"></i> {{ '%.1f'|format(marketplace_vendor.rating_avg|float) }} from {{ marketplace_vendor.rating_count }} lab{{ 's' if marketplace_vendor.rating_count != 1 }}</p>{% endif %}
+          {% if can_rate and can(P.PO_RECEIVE) %}
+          <form method="post" action="{{ url_for('purchasing.rate_vendor', supplier_id=v.id) }}" class="mb-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="form-label small fw-semibold" for="rateScore">{{ 'Your rating' if my_rating else 'Rate this supplier' }}</label>
+            <div class="d-flex gap-2">
+              <select class="form-select form-select-sm" id="rateScore" name="score" style="max-width:120px">
+                {% for n in [5, 4, 3, 2, 1] %}<option value="{{ n }}" {% if my_rating and my_rating.score == n %}selected{% endif %}>{{ '★' * n }}</option>{% endfor %}
+              </select>
+              <button class="btn btn-sm btn-outline-primary">Save</button>
+            </div>
+          </form>
+          {% endif %}
+          {% if can(P.VENDOR_DELETE) %}
+          <form method="post" action="{{ url_for('purchasing.unlink_vendor', supplier_id=v.id) }}"
+                data-confirm-title="Unlink this supplier?" data-confirm="{{ v.name }} will no longer see your purchase orders or send invoices through LABCORE."
+                data-confirm-details="Your past orders, bills and invoices stay.|The vendor record stays here, disabled, and you can edit it again." data-confirm-ok="Unlink">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-danger w-100 mb-2"><i class="fas fa-link-slash"></i>Unlink supplier</button>
+          </form>
+          {% endif %}
         {% else %}
-        <span class="status-pill status-neutral">Not activated</span>
-        <p class="small text-muted mt-2">Invite the vendor so they can post delivery updates and upload invoices themselves.</p>
-        {% if can(P.VENDOR_EDIT) %}
-        <form method="post" action="{{ url_for('purchasing.invite_supplier_portal', vendor_id=v.id) }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="btn btn-sm btn-outline-primary w-100" type="submit" {{ 'disabled' if not v.email }}><i class="fas fa-paper-plane"></i>Send portal invitation</button>
-          {% if not v.email %}<div class="form-text">Add an email address first.</div>{% endif %}
-        </form>
+          <span class="status-pill status-neutral">Offline vendor</span>
+          <p class="small text-muted mt-2">This vendor is managed by your lab. If they register on LABCORE, find them in the marketplace and send a request to link this record.</p>
+          {% if can(P.VENDOR_MARKETPLACE) %}<a class="btn btn-sm btn-outline-primary w-100 mb-2" href="{{ url_for('purchasing.marketplace', q=v.name) }}"><i class="fas fa-store"></i>Search the marketplace</a>{% endif %}
         {% endif %}
+        {% if can(P.VENDOR_EDIT) %}
+          {% if v.is_active %}
+          <form method="post" action="{{ url_for('purchasing.disable_vendor', supplier_id=v.id) }}"
+                data-confirm-title="Disable this vendor?" data-confirm="{{ v.name }} will not appear when you create purchase orders, requests or items." data-confirm-ok="Disable" data-confirm-tone="warning">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-secondary w-100"><i class="fas fa-ban"></i>Disable vendor</button>
+          </form>
+          {% else %}
+          <div class="small text-muted mb-2">Disabled{% if v.disabled_at %} on {{ v.disabled_at.strftime('%d %b %Y') }}{% endif %}. Hidden from new purchase orders.</div>
+          <form method="post" action="{{ url_for('purchasing.enable_vendor', supplier_id=v.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-success w-100"><i class="fas fa-check"></i>Enable vendor</button>
+          </form>
+          {% endif %}
         {% endif %}
       </div>
     </div>

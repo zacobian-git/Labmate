@@ -1,0 +1,115 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import field, status_badge, stepper %}
+{% block title %}Business details{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <a class="small text-decoration-none" href="{{ url_for('vendor.onboarding') }}">&larr; Setup</a>
+  <h1 class="vp-title mt-1">Business details</h1>
+  <p class="vp-sub">Used only to verify your business. Labs see a masked GSTIN, never your documents. {{ status_badge(vendor.status) }}</p>
+</div>
+{{ stepper(wizard_steps()) }}
+{% if vendor.status == 'rejected' and vendor.status_reason %}
+<div class="alert alert-danger"><strong>Why we could not verify you:</strong> {{ vendor.status_reason }}</div>
+{% endif %}
+{% if not editable %}
+<div class="alert alert-secondary"><i class="fas fa-lock me-2"></i>Your business details are locked after verification. Contact support to change them.</div>
+{% endif %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="vp-card"><div class="vp-card-head">1. Identity and address</div><div class="vp-card-body">
+      <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        <fieldset {% if not editable %}disabled{% endif %}>
+        <div class="row g-3">
+          <div class="col-md-5">{{ field(form.id_type) }}</div>
+          <div class="col-md-7">{{ field(form.id_number, attrs={'autocomplete': 'off', 'style': 'text-transform:uppercase', 'placeholder': '27AAPFU0939F1ZV'}) }}</div>
+        </div>
+        <div id="idHint" class="form-text mt-n2 mb-3"></div>
+        {{ field(form.legal_name) }}
+        {{ field(form.address_line, attrs={'rows': 2}) }}
+        <div class="row g-3">
+          <div class="col-md-5">{{ field(form.city) }}</div>
+          <div class="col-md-4">{{ field(form.state_code) }}</div>
+          <div class="col-md-3">{{ field(form.pincode, attrs={'inputmode': 'numeric', 'maxlength': 6}) }}</div>
+        </div>
+        {{ field(form.office_elsewhere) }}
+        {{ field(form.categories, help='Hold Ctrl (Cmd on Mac) to choose several.', attrs={'size': 7}) }}
+        <button class="btn btn-teal vp-mobile-full" type="submit">Save details</button>
+        </fieldset>
+      </form>
+    </div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="vp-card mb-4" id="documents"><div class="vp-card-head">2. Documents <span class="small text-muted fw-normal">{{ vendor.documents|length }}/{{ max_docs }}</span></div><div class="vp-card-body">
+      {% if required_doc %}<p class="small text-muted">Upload your <strong>{{ document_kinds[required_doc] }}</strong>. PDF, JPG or PNG, up to 5 MB.</p>{% endif %}
+      {% for doc in vendor.documents %}
+      <div class="d-flex justify-content-between align-items-center border rounded-3 px-3 py-2 mb-2">
+        <div class="small"><i class="fas fa-file-lines me-2 text-teal"></i><a href="{{ url_for('vendor.view_document', doc_id=doc.id) }}" target="_blank" rel="noopener">{{ document_kinds.get(doc.kind, doc.kind) }}</a>
+          <div class="text-muted">{{ doc.original_name or '' }} · {{ (doc.size_bytes / 1024)|round|int }} KB</div></div>
+        {% if editable and not (vendor.submitted_at and vendor.status == 'pending') %}
+        <form method="post" action="{{ url_for('vendor.delete_document', doc_id=doc.id) }}" data-confirm="Remove this document?" data-confirm-ok="Remove">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-danger" aria-label="Remove"><i class="fas fa-trash"></i></button>
+        </form>
+        {% endif %}
+      </div>
+      {% endfor %}
+      {% if editable and vendor.documents|length < max_docs and not (vendor.submitted_at and vendor.status == 'pending') %}
+      <form method="post" action="{{ url_for('vendor.upload_document') }}" enctype="multipart/form-data" class="mt-3" id="docForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2"><select name="kind" class="form-select form-select-sm" aria-label="Document type">
+          {% for key, label in document_kinds.items() %}<option value="{{ key }}" {% if key == required_doc %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></div>
+        <label class="w-100 border border-2 rounded-3 text-center p-3 text-muted small" style="border-style:dashed !important;cursor:pointer" id="dropZone">
+          <i class="fas fa-cloud-arrow-up fa-lg d-block mb-1 text-teal"></i><span id="dropText">Drop a file here or click to choose</span>
+          <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="d-none" id="docFile" required>
+        </label>
+        <button class="btn btn-sm btn-teal mt-2 w-100" type="submit">Upload</button>
+      </form>
+      {% endif %}
+    </div></div>
+
+    <div class="vp-card"><div class="vp-card-head">3. Submit for review</div><div class="vp-card-body">
+      {% if vendor.status == 'verified' %}
+        <p class="mb-0 text-teal fw-semibold"><i class="fas fa-circle-check me-1"></i>Verified{% if vendor.verified_at %} on {{ vendor.verified_at.strftime('%d %b %Y') }}{% endif %}.</p>
+      {% elif vendor.submitted_at and vendor.status == 'pending' %}
+        <p class="mb-0 small">Submitted {{ vendor.submitted_at.strftime('%d %b %Y, %H:%M') }}. We usually reply within 2 working days; you'll get an email.</p>
+      {% else %}
+        <p class="small text-muted">Check your details and documents, then send them to our team.</p>
+        <form method="post" action="{{ url_for('vendor.submit_for_review') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-teal w-100" {% if not vendor.id_number or not vendor.documents %}disabled{% endif %}>Submit for review</button>
+        </form>
+      {% endif %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var type = document.getElementById('id_type'), num = document.getElementById('id_number'), hint = document.getElementById('idHint');
+  var rules = {
+    gstin: [/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, '15 characters, e.g. 27AAPFU0939F1ZV'],
+    pan: [/^[A-Z]{3}[ABCFGHLJPT][A-Z]\d{4}[A-Z]$/, '10 characters, e.g. AAPFU0939F'],
+    udyam: [/^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/, 'e.g. UDYAM-MH-12-0012345'],
+    other: [/.{3,}/, 'Trade licence or registration number']
+  };
+  function check() {
+    if (!type || !num) return;
+    var r = rules[type.value] || rules.other, v = num.value.toUpperCase().replace(/\s/g, '');
+    hint.textContent = r[1];
+    hint.className = 'form-text mt-n2 mb-3' + (v && !r[0].test(v) ? ' text-danger' : (v ? ' text-success' : ''));
+    if (v && r[0].test(v)) hint.textContent = 'Format looks right.';
+  }
+  if (type) { type.addEventListener('change', check); num.addEventListener('input', check); check(); }
+  var zone = document.getElementById('dropZone'), file = document.getElementById('docFile'), text = document.getElementById('dropText');
+  if (zone && file) {
+    file.addEventListener('change', function () { text.textContent = file.files.length ? file.files[0].name : 'Drop a file here or click to choose'; });
+    ['dragover', 'dragenter'].forEach(function (e) { zone.addEventListener(e, function (ev) { ev.preventDefault(); zone.classList.add('bg-light'); }); });
+    ['dragleave', 'drop'].forEach(function (e) { zone.addEventListener(e, function (ev) { ev.preventDefault(); zone.classList.remove('bg-light'); }); });
+    zone.addEventListener('drop', function (ev) { if (ev.dataTransfer.files.length) { file.files = ev.dataTransfer.files; file.dispatchEvent(new Event('change')); } });
+  }
+})();
+</script>
+{% endblock %}

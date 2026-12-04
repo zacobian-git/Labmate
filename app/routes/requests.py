@@ -438,7 +438,7 @@ def purchase_order_request():
             flash('No valid item requests found.', 'warning')
         return redirect(url_for('requests.view_requests'))
     form = PurchaseOrderForm()
-    form.supplier_id.choices  = [(str(v.id), v.name) for v in Supplier.for_org(org_id).all()]
+    form.supplier_id.choices  = [(str(v.id), v.name) for v in Supplier.selectable_for(org_id).all()]
     form.project_id.choices = ([("0", 'Select Project')] +
                                 [(str(p.id), p.name) for p in Project.for_org(org_id).all()])
     now = datetime.now()
@@ -543,8 +543,7 @@ def add_to_inventory_prompt(request_id):
     form = InventoryForm()
     form.category_id.choices = [(str(c.id), c.name)
                                 for c in Category.for_org(org_id).order_by(Category.name).all()]
-    form.supplier_id.choices = [(str(v.id), v.name)
-                                for v in Supplier.for_org(org_id).order_by(Supplier.name).all()]
+    form.supplier_id.choices = [(str(v.id), v.name) for v in Supplier.selectable_for(org_id).all()]
     form.location_id.choices = [('', 'Unassigned')] + [
         (str(l.id), l.path or l.name)
         for l in Location.for_org(org_id).order_by(Location.name).all()]
@@ -621,7 +620,8 @@ def _request_form(**kwargs):
     org_id = _oid()
     form = NewItemRequestForm(**kwargs)
     form.category_id.choices = [(str(c.id), c.name) for c in Category.for_org(org_id).all()]
-    form.supplier_id.choices   = [(str(v.id), v.name) for v in Supplier.for_org(org_id).all()]
+    keep = getattr(kwargs.get('obj'), 'supplier_id', None)
+    form.supplier_id.choices   = [(str(v.id), v.name) for v in Supplier.selectable_for(org_id, keep_id=keep).all()]
     form.project_id.choices  = ([("0", "Select Project")] + 
                                 [(str(p.id), p.name) for p in Project.for_org(org_id).all()])
     return form

@@ -1172,6 +1172,7 @@
             .hero-copy { max-width: 680px; }
             .mockup-wrapper { max-width: 760px; transform: none; }
             .trust-grid { justify-content: flex-start; }
+            .mockup-body { grid-template-columns: 1fr; }
         }
         @media (max-width: 576px) {
             .hero-section { padding: 3.5rem 1.1rem 3rem; }
@@ -1221,6 +1222,7 @@
                 <li><a href="#modules" class="nav-link">Modules</a></li>
                 <li><a href="{{ url_for('main.pricing') }}" class="nav-link">Pricing</a></li>
                 <li><a href="#metrics" class="nav-link">Why LABCORE</a></li>
+                <li><a href="{{ url_for('vendor.landing') }}" class="nav-link">For suppliers</a></li>
             </ul>
 
             <div class="nav-actions">
@@ -1241,6 +1243,7 @@
             <a href="#modules" class="nav-link">Modules</a>
             <a href="{{ url_for('main.pricing') }}" class="nav-link">Pricing</a>
             <a href="#metrics" class="nav-link">Why LABCORE</a>
+            <a href="{{ url_for('vendor.landing') }}" class="nav-link">For suppliers</a>
             <div class="mobile-nav-actions">
                 <a href="{{ url_for('auth.login') }}" class="btn-nav-login text-center">Sign In</a>
                 <a href="{{ url_for('register.register') }}" class="btn-nav-primary justify-content-center">Create workspace</a>
@@ -1482,6 +1485,7 @@
                     <li><a href="{{ url_for('main.pricing') }}">Pricing</a></li>
                     <li><a href="#metrics">LABCORE by the numbers</a></li>
                     <li><a href="{{ url_for('auth.login') }}">Member Portal</a></li>
+                    <li><a href="{{ url_for('vendor.landing') }}">For suppliers</a></li>
                 </ul>
             </div>
             <div class="footer-col">

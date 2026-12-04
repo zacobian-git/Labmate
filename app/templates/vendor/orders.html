@@ -1,0 +1,32 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import po_badge, empty %}
+{% block title %}Orders{% endblock %}
+{% block content %}
+<h1 class="vp-title">Purchase orders</h1>
+<p class="vp-sub mb-3">Orders sent to you by linked labs.</p>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-sm-5 col-lg-4"><select class="form-select" name="lab" aria-label="Lab" onchange="this.form.submit()">
+    <option value="">All labs</option>
+    {% for id, name in labs %}<option value="{{ id }}" {% if lab == id %}selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select></div>
+  <div class="col-sm-4 col-lg-3"><select class="form-select" name="status" aria-label="Status" onchange="this.form.submit()">
+    {% for key, label in [('', 'All statuses'), ('open', 'Open'), ('submitted', 'Submitted'), ('approved', 'Approved'), ('ordered', 'Ordered'), ('partially_received', 'Partly received'), ('received', 'Received'), ('cancelled', 'Cancelled')] %}
+    <option value="{{ key }}" {% if status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></div>
+</form>
+<div class="vp-card">
+{% if orders %}
+  <div class="table-responsive"><table class="table vp-table vp-stack mb-0">
+    <thead><tr><th>PO</th><th>Lab</th><th>Date</th><th class="text-end">Total</th><th>Status</th><th>Delivery</th></tr></thead>
+    <tbody>{% for po in orders %}{% set last = po.delivery_updates[0] if po.delivery_updates else None %}<tr>
+      <td data-label="PO"><a class="fw-semibold" href="{{ url_for('vendor.order', po_id=po.id) }}">{{ po.po_number or 'PO' }}</a></td>
+      <td data-label="Lab">{{ po.organization.name if po.organization else '' }}</td>
+      <td data-label="Date">{{ po.created_at.strftime('%d %b %Y') if po.created_at else '' }}</td>
+      <td data-label="Total" class="text-end">{{ po.currency or 'INR' }} {{ '{:,.2f}'.format((po.total or po.total_amount or 0)|float) }}</td>
+      <td data-label="Status">{{ po_badge(po.status) }}</td>
+      <td data-label="Delivery">{{ last.status|title if last else '—' }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+{% else %}{{ empty('No orders found', 'Orders from linked labs appear here once they are sent.', 'fa-file-invoice') }}{% endif %}
+</div>
+{% endblock %}

@@ -4,22 +4,13 @@ All models use UUID primary keys and map to the PostgreSQL schema used by the ap
 The app stores profile metadata and membership information directly in the database.
 """
 import uuid as _uuid
+from decimal import Decimal
 
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 
 
 from app.extensions import db
 from app.rbac import RBACMixin
-
-
-# ── UUID helper ───────────────────────────────────────────────────────────────
-def UUIDColumn(**kwargs):
-    """Create a UUID column for PostgreSQL."""
-    return db.Column(
-        PG_UUID(as_uuid=True),
-        default=_uuid.uuid4,
-        **kwargs,
-    )
 
 
 # ── Tenant mixin ──────────────────────────────────────────────────────────────
@@ -125,8 +116,6 @@ class Profile(RBACMixin, db.Model):
         if self._role:
             from app.rbac import canonical_role
             return canonical_role(self._role)
-        if Supplier.query.filter_by(portal_user_id=self.id).first():
-            return 'supplier'
         # Fallback: query memberships table
         membership = Membership.query.filter_by(user_id=self.id).first()
         if membership:
@@ -209,11 +198,20 @@ class Supplier(OrgScoped, db.Model):
     phone          = db.Column(db.Text)
     address        = db.Column(db.Text)
     gst_no         = db.Column(db.Text)
+    # Deprecated: invitation-era portal login. Read only by
+    # `flask vendors migrate-portal-accounts`; dropped in a later release.
     portal_user_id = db.Column(
         PG_UUID(as_uuid=True),
         db.ForeignKey('profiles.id', ondelete='SET NULL'),
         unique=True,
     )
+    # Marketplace vendor this record is linked to (null for manual vendors).
+    vendor_id      = db.Column(PG_UUID(as_uuid=True),
+                               db.ForeignKey('vendor_accounts.id', ondelete='SET NULL'), index=True)
+    # A disabled supplier is hidden from every picker but keeps its history.
+    is_active      = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text('true'))
+    disabled_at    = db.Column(db.DateTime(timezone=True))
+    disabled_by    = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id', ondelete='SET NULL'))
     created_at     = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
     inventory_items  = db.relationship('InventoryItem',   back_populates='supplier', lazy=True)
@@ -222,6 +220,31 @@ class Supplier(OrgScoped, db.Model):
     organization     = db.relationship('Organization')
     portal_user      = db.relationship('Profile', foreign_keys=[portal_user_id])
     invoices         = db.relationship('SupplierInvoice', back_populates='supplier', lazy=True)
+    vendor           = db.relationship('VendorAccount', foreign_keys=[vendor_id])
+
+    __table_args__ = (
+        db.Index('uq_suppliers_org_vendor', 'organization_id', 'vendor_id', unique=True,
+                 postgresql_where=db.text('vendor_id IS NOT NULL'),
+                 sqlite_where=db.text('vendor_id IS NOT NULL')),
+    )
+
+    @classmethod
+    def selectable_for(cls, org_id, keep_id=None):
+        """Suppliers a lab may pick on a new PO, request or item: active ones, by name.
+
+        ``keep_id`` keeps one (possibly disabled) supplier in the list, so editing a
+        record that already uses it does not silently change its supplier.
+        """
+        q = cls.for_org(org_id)
+        if keep_id:
+            q = q.filter(db.or_(cls.is_active.is_(True), cls.id == keep_id))
+        else:
+            q = q.filter(cls.is_active.is_(True))
+        return q.order_by(cls.name)
+
+    @property
+    def is_linked(self):
+        return self.vendor_id is not None
 
     def __repr__(self):
         return f'<Supplier {self.name}>'
@@ -565,6 +588,7 @@ class PurchaseRecord(OrgScoped, db.Model):
     bills             = db.relationship('Bill', backref='purchase_record', lazy=True)
     items             = db.relationship('PurchaseOrderItem', backref='purchase_record', lazy=True)
     project           = db.relationship('Project', foreign_keys=[project_id])
+    organization      = db.relationship('Organization', viewonly=True)
     delivery_updates  = db.relationship(
         'SupplierDeliveryUpdate', back_populates='purchase_record',
         order_by='SupplierDeliveryUpdate.created_at.desc()', lazy=True,
@@ -672,12 +696,19 @@ class SupplierDeliveryUpdate(db.Model):
     tracking_number    = db.Column(db.Text)
     expected_date      = db.Column(db.Date)
     note               = db.Column(db.Text)
-    updated_by         = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id'))
+    updated_by         = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id'))   # legacy portal author
+    vendor_user_id     = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('vendor_users.id', ondelete='SET NULL'))
     created_at         = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
     purchase_record = db.relationship('PurchaseRecord', back_populates='delivery_updates')
     supplier        = db.relationship('Supplier')
     updater         = db.relationship('Profile')
+    vendor_user     = db.relationship('VendorUser')
+
+    @property
+    def author_name(self):
+        person = self.vendor_user or self.updater
+        return person.full_name if person else None
 
 
 # ── PurchaseOrderItem ─────────────────────────────────────────────────────────
@@ -795,13 +826,15 @@ class SupplierInvoice(OrgScoped, db.Model):
     invoice_date       = db.Column(db.Date, nullable=False)
     amount             = db.Column(db.Numeric, nullable=False)
     file_path          = db.Column(db.Text, nullable=False)
-    uploaded_by        = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id'))
+    uploaded_by        = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id'))   # legacy portal author
+    vendor_user_id     = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('vendor_users.id', ondelete='SET NULL'))
     status             = db.Column(db.Text, nullable=False, default='submitted')
     uploaded_at        = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
     supplier        = db.relationship('Supplier', back_populates='invoices')
     purchase_record = db.relationship('PurchaseRecord')
     uploader        = db.relationship('Profile')
+    vendor_user     = db.relationship('VendorUser')
 
     @property
     def file_url(self):
@@ -1079,19 +1112,35 @@ class AuditLog(OrgScoped, db.Model):
         return None
 
 class plans(db.Model):
+    """A sellable price point. Prices and limits live here, not in code.
+
+    Razorpay plans cannot be edited once created, so a price change means a new
+    row (or a new Razorpay plan id). ``razorpay_amount`` records the amount, in
+    paise, the linked Razorpay plan charges; checkout refuses to start if it no
+    longer matches the amount shown to the customer.
+    """
     __tablename__ = 'plans'
 
     id          = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    code        = db.Column(db.Text, unique=True)            # e.g. 'lab_monthly'; null on legacy rows
+    tier        = db.Column(db.Text)                         # groups monthly/annual variants: 'free', 'lab', 'pro'
     name        = db.Column(db.Text, nullable=False)
-    price       = db.Column(db.Numeric(12, 2), nullable=False)
-    billing_period = db.Column(db.Text, nullable=False)  # 'monthly', 'yearly', etc.
+    description = db.Column(db.Text)
+    price       = db.Column(db.Numeric(12, 2), nullable=False)          # per cycle, before tax
+    tax_percent = db.Column(db.Numeric(5, 2), nullable=False, default=0, server_default=db.text('0'))
+    billing_period = db.Column(db.Text, nullable=False)  # 'monthly' or 'yearly'
     max_user = db.Column(db.Integer, nullable=False)
+    max_items = db.Column(db.Integer)                    # null = unlimited
     storage_limit = db.Column(db.Integer, nullable=False)  # in MB
     is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text('true'))
+    is_public = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text('true'))
+    sort_order = db.Column(db.Integer, nullable=False, default=0, server_default=db.text('0'))
+    # Who buys the plan: 'lab' (organisations) or 'vendor' (marketplace suppliers).
+    # Every lab pricing/checkout query must filter audience == 'lab'.
+    audience = db.Column(db.Text, nullable=False, default='lab', server_default=db.text("'lab'"))
     razorpay_plan_id = db.Column(db.Text, unique=True)
-    # A database-configured list, for example ["reports", "analytics"].
-    # Null is deliberately supported for existing plans which have not yet
-    # been enriched by an administrator.
+    razorpay_amount = db.Column(db.Integer)              # paise the Razorpay plan charges per cycle
+    # A database-configured list of feature descriptions shown on the pricing page.
     features = db.Column(db.JSON)
     created_at  = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
@@ -1099,7 +1148,24 @@ class plans(db.Model):
         db.CheckConstraint('price >= 0', name='ck_plans_nonnegative_price'),
         db.CheckConstraint('max_user > 0', name='ck_plans_positive_max_user'),
         db.CheckConstraint('storage_limit >= 0', name='ck_plans_nonnegative_storage_limit'),
+        db.CheckConstraint('tax_percent >= 0 AND tax_percent <= 100', name='ck_plans_tax_percent'),
     )
+
+    @property
+    def is_free(self) -> bool:
+        return Decimal(str(self.price or 0)) == 0
+
+    @property
+    def is_yearly(self) -> bool:
+        p = (self.billing_period or '').lower()
+        return 'year' in p or 'annual' in p
+
+
+# Subscription states. Gateway states mirror Razorpay's; 'replaced' is local
+# (superseded by another subscription of the same organisation).
+SUBSCRIPTION_LIVE_STATES = ('active', 'pending', 'halted')
+SUBSCRIPTION_TERMINAL_STATES = ('cancelled', 'completed', 'replaced')
+
 
 class subscription(db.Model):
     __tablename__ = 'subscription'
@@ -1110,12 +1176,30 @@ class subscription(db.Model):
     organization_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('organizations.id'), nullable=False, index=True)
     plan_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('plans.id'), nullable=False)
     subscription_id = db.Column(db.Text, nullable=False, unique=True)  # Gateway or local free-plan ID
-    status = db.Column(db.Text, nullable=False)  # 'active', 'cancelled', 'expired', etc.
-    start_date = db.Column(db.Date, nullable=False)
-    end_date= db.Column(db.Date, nullable=False)
+    # created | authenticated | active | pending | halted | paused |
+    # cancelled | completed | expired | replaced
+    status = db.Column(db.Text, nullable=False)
+    start_date = db.Column(db.Date, nullable=False)      # current cycle start (gateway current_start)
+    end_date= db.Column(db.Date, nullable=False)         # current cycle end (gateway current_end)
     next_billing_date = db.Column(db.Date)
     cancelled_at = db.Column(db.Date)
     pending_plan_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('plans.id'))
+    # Lifecycle detail (added 2026-12-04).
+    paid_through = db.Column(db.Date)                    # last day covered by a verified charge
+    paid_count = db.Column(db.Integer, nullable=False, default=0, server_default=db.text('0'))
+    amount = db.Column(db.Numeric(12, 2))                # per-cycle total charged, incl. tax
+    payment_method = db.Column(db.Text)                  # card | upi | emandate | ...
+    razorpay_customer_id = db.Column(db.Text)
+    razorpay_plan_id = db.Column(db.Text)
+    cancel_at_period_end = db.Column(db.Boolean, nullable=False, default=False, server_default=db.text('false'))
+    remote_cancel_pending = db.Column(db.Boolean, nullable=False, default=False, server_default=db.text('false'))
+    replaces_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('subscription.id'))
+    checkout_expires_at = db.Column(db.DateTime(timezone=True))
+    activated_at = db.Column(db.DateTime(timezone=True))
+    ended_at = db.Column(db.DateTime(timezone=True))
+    last_event_at = db.Column(db.DateTime(timezone=True))   # gateway time of the newest state applied
+    last_synced_at = db.Column(db.DateTime(timezone=True))  # last direct fetch from Razorpay
+    failure_reason = db.Column(db.Text)
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
     updated_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), onupdate=db.func.now())
 
@@ -1123,24 +1207,41 @@ class subscription(db.Model):
     pending_plan = db.relationship('plans', foreign_keys=[pending_plan_id])
     purchaser = db.relationship('Profile', foreign_keys=[user_id])
     organization = db.relationship('Organization', foreign_keys=[organization_id])
+    replaces = db.relationship('subscription', remote_side=[id], foreign_keys=[replaces_id])
 
     __table_args__ = (
         db.CheckConstraint('end_date >= start_date', name='ck_subscription_valid_date_range'),
         db.Index('ix_subscription_org_status_created', 'organization_id', 'status', 'created_at'),
+        # At most one live (charging or retrying) subscription per organisation.
+        db.Index('uq_subscription_one_live_per_org', 'organization_id', unique=True,
+                 postgresql_where=db.text("status IN ('active', 'pending', 'halted')"),
+                 sqlite_where=db.text("status IN ('active', 'pending', 'halted')")),
     )
+
+    @property
+    def is_free(self) -> bool:
+        return (self.subscription_id or '').startswith('free_')
+
 
 class payments(db.Model):
     __tablename__='payments'
 
     id = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
     user_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id'), nullable=False)
+    organization_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('organizations.id'), index=True)
     subscription_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('subscription.id'), nullable=False)
     payment_id =  db.Column(db.Text, nullable=False, unique=True)  # ID from payment gateway
+    razorpay_invoice_id = db.Column(db.Text)
+    razorpay_order_id = db.Column(db.Text)
     amount = db.Column(db.Numeric(12, 2), nullable=False)
+    amount_refunded = db.Column(db.Numeric(12, 2), nullable=False, default=0, server_default=db.text('0'))
     currency = db.Column(db.Text, nullable=False)
-    status = db.Column(db.Text, nullable=False)  # 'success', 'failed', etc.
-    payment_method = db.Column(db.Text, nullable=False)  # 'card', 'upi
+    # captured | authorized | failed | refunded | partially_refunded ('success' on legacy rows)
+    status = db.Column(db.Text, nullable=False)
+    payment_method = db.Column(db.Text, nullable=False)  # 'card', 'upi'
+    failure_reason = db.Column(db.Text)
     payment_date = db.Column(db.Date, nullable=False)
+    paid_at = db.Column(db.DateTime(timezone=True))
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
     subscription = db.relationship('subscription', backref='payment_records')
@@ -1150,6 +1251,346 @@ class payments(db.Model):
         db.CheckConstraint('amount >= 0', name='ck_payments_nonnegative_amount'),
         db.Index('ix_payments_subscription_date', 'subscription_id', 'payment_date'),
     )
+
+
+class BillingEvent(db.Model):
+    """Append-only billing audit log and webhook idempotency ledger.
+
+    Every Razorpay webhook is stored under its ``x-razorpay-event-id`` (unique),
+    so a redelivery is recognised and not applied twice. User and system billing
+    actions are logged here too, with ids prefixed ``user:`` or ``system:``.
+    """
+    __tablename__ = 'billing_events'
+
+    id = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    event_id = db.Column(db.Text, nullable=False, unique=True)
+    source = db.Column(db.Text, nullable=False)          # webhook | user | system | api
+    event_type = db.Column(db.Text, nullable=False)
+    status = db.Column(db.Text, nullable=False, default='received')  # received | processed | ignored | failed
+    organization_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('organizations.id'), index=True)
+    subscription_ref = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('subscription.id'))
+    gateway_ref = db.Column(db.Text, index=True)         # sub_… / pay_… / rfnd_…
+    actor_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id'))
+    message = db.Column(db.Text)
+    payload = db.Column(db.JSON)
+    event_created_at = db.Column(db.DateTime(timezone=True))
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), index=True)
+    processed_at = db.Column(db.DateTime(timezone=True))
+
+    # Declared so the unit of work inserts the subscription before its events.
+    subscription = db.relationship('subscription', foreign_keys=[subscription_ref])
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# VENDOR MARKETPLACE
+# Vendors are platform-wide businesses with their own sign-in identities,
+# separate from lab profiles and memberships. A lab works with a vendor through
+# a LabVendorLink, which points at the lab's own Supplier record.
+# See docs/VENDOR_MARKETPLACE_PLAN.md.
+# ══════════════════════════════════════════════════════════════════════════════
+
+VENDOR_STATUSES = ('pending', 'verified', 'rejected', 'suspended')
+VENDOR_ID_TYPES = ('gstin', 'pan', 'udyam', 'other')
+LINK_OPEN_STATES = ('requested', 'accepted')
+LINK_STATES = ('requested', 'accepted', 'declined', 'withdrawn', 'expired', 'removed')
+
+vendor_category_map = db.Table(
+    'vendor_category_map',
+    db.Column('vendor_id', PG_UUID(as_uuid=True), db.ForeignKey('vendor_accounts.id', ondelete='CASCADE'),
+              primary_key=True),
+    db.Column('category_id', PG_UUID(as_uuid=True), db.ForeignKey('vendor_categories.id', ondelete='CASCADE'),
+              primary_key=True),
+)
+
+
+class VendorCategory(db.Model):
+    """Platform-level product category (not a lab's own inventory category)."""
+    __tablename__ = 'vendor_categories'
+
+    id   = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    slug = db.Column(db.Text, nullable=False, unique=True)
+    name = db.Column(db.Text, nullable=False)
+
+    def __repr__(self):
+        return f'<VendorCategory {self.slug}>'
+
+
+class VendorAccount(db.Model):
+    __tablename__ = 'vendor_accounts'
+
+    id                  = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    business_name       = db.Column(db.Text, nullable=False)
+    legal_name          = db.Column(db.Text)
+    slug                = db.Column(db.Text, nullable=False, unique=True)
+    id_type             = db.Column(db.Text)                 # set at the identity step
+    id_number           = db.Column(db.Text)                 # normalised: upper-case, no spaces
+    gstin               = db.Column(db.Text)
+    pan                 = db.Column(db.Text, index=True)
+    contact_person      = db.Column(db.Text, nullable=False)
+    email               = db.Column(db.Text, nullable=False)  # public business email
+    phone               = db.Column(db.Text, nullable=False)
+    address_line        = db.Column(db.Text)
+    city                = db.Column(db.Text)
+    state_code          = db.Column(db.Text)
+    pincode             = db.Column(db.Text)
+    website             = db.Column(db.Text)
+    description         = db.Column(db.Text)
+    service_states      = db.Column(db.Text)                 # comma-separated GST state codes; empty = all India
+    logo_path           = db.Column(db.Text)
+    status              = db.Column(db.Text, nullable=False, default='pending', server_default=db.text("'pending'"))
+    status_reason       = db.Column(db.Text)
+    review_flags        = db.Column(db.Text)                 # comma-separated: pan_reuse, state_mismatch, legacy
+    submitted_at        = db.Column(db.DateTime(timezone=True))
+    verified_at         = db.Column(db.DateTime(timezone=True))
+    verified_by         = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id', ondelete='SET NULL'))
+    verification_due_at = db.Column(db.DateTime(timezone=True))
+    listed              = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text('true'))
+    legacy              = db.Column(db.Boolean, nullable=False, default=False, server_default=db.text('false'))
+    rating_avg          = db.Column(db.Numeric(3, 2))
+    rating_count        = db.Column(db.Integer, nullable=False, default=0, server_default=db.text('0'))
+    terms_version       = db.Column(db.Text)
+    terms_accepted_at   = db.Column(db.DateTime(timezone=True))
+    lapse_notified_for  = db.Column(db.Date)                 # paid_through date the lapse email was sent for
+    deleted_at          = db.Column(db.DateTime(timezone=True))
+    created_at          = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    updated_at          = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), onupdate=db.func.now())
+
+    users         = db.relationship('VendorUser', back_populates='vendor', lazy=True,
+                                    cascade='all, delete-orphan')
+    documents     = db.relationship('VendorDocument', back_populates='vendor', lazy=True,
+                                    cascade='all, delete-orphan', order_by='VendorDocument.uploaded_at')
+    categories    = db.relationship('VendorCategory', secondary=vendor_category_map, lazy='selectin',
+                                    order_by='VendorCategory.name')
+    subscriptions = db.relationship('VendorSubscription', back_populates='vendor', lazy=True,
+                                    order_by='VendorSubscription.created_at.desc()')
+
+    __table_args__ = (
+        db.CheckConstraint("status IN ('pending','verified','rejected','suspended')", name='ck_vendor_status'),
+        # One account per business ID, ignoring rejected or deleted attempts (D5).
+        db.Index('uq_vendor_id_number', 'id_type', 'id_number', unique=True,
+                 postgresql_where=db.text("id_number IS NOT NULL AND status <> 'rejected' AND deleted_at IS NULL"),
+                 sqlite_where=db.text("id_number IS NOT NULL AND status <> 'rejected' AND deleted_at IS NULL")),
+        db.Index('ix_vendor_listing', 'status', 'listed', 'state_code'),
+    )
+
+    @property
+    def owner(self):
+        return next((u for u in self.users if u.is_owner), self.users[0] if self.users else None)
+
+    @property
+    def flags(self):
+        return [f for f in (self.review_flags or '').split(',') if f]
+
+    def add_flag(self, flag):
+        if flag not in self.flags:
+            self.review_flags = ','.join(self.flags + [flag])
+
+    @property
+    def logo_url(self):
+        if not self.logo_path:
+            return None
+        from app.services.storage import StorageService
+        return StorageService.get_url('logos', self.logo_path)
+
+    def __repr__(self):
+        return f'<VendorAccount {self.slug}>'
+
+
+class VendorUser(db.Model):
+    """A person who signs in to the vendor portal. Never a lab profile."""
+    __tablename__ = 'vendor_users'
+
+    id                = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    vendor_id         = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('vendor_accounts.id', ondelete='CASCADE'),
+                                  nullable=False, index=True)
+    email             = db.Column(db.Text, nullable=False)
+    full_name         = db.Column(db.Text, nullable=False)
+    password_hash     = db.Column(db.Text, nullable=False)
+    email_verified_at = db.Column(db.DateTime(timezone=True))
+    is_owner          = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text('true'))
+    is_active         = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text('true'))
+    session_version   = db.Column(db.Integer, nullable=False, default=1, server_default=db.text('1'))
+    last_login_at     = db.Column(db.DateTime(timezone=True))
+    legacy_profile_id = db.Column(PG_UUID(as_uuid=True))     # profile migrated from the invitation portal
+    created_at        = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    vendor = db.relationship('VendorAccount', back_populates='users')
+
+    __table_args__ = (
+        db.Index('uq_vendor_users_email', db.func.lower(email), unique=True),
+    )
+
+    @property
+    def name(self):
+        return self.full_name or self.email
+
+    def __repr__(self):
+        return f'<VendorUser {self.email}>'
+
+
+class VendorDocument(db.Model):
+    __tablename__ = 'vendor_documents'
+
+    id           = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    vendor_id    = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('vendor_accounts.id', ondelete='CASCADE'),
+                             nullable=False, index=True)
+    kind         = db.Column(db.Text, nullable=False)
+    original_name = db.Column(db.Text)
+    file_path    = db.Column(db.Text, nullable=False)
+    sha256       = db.Column(db.Text, nullable=False)
+    size_bytes   = db.Column(db.Integer, nullable=False)
+    content_type = db.Column(db.Text)
+    review_state = db.Column(db.Text, nullable=False, default='submitted', server_default=db.text("'submitted'"))
+    uploaded_at  = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    vendor = db.relationship('VendorAccount', back_populates='documents')
+
+
+class VendorSubscription(db.Model):
+    """A vendor's Razorpay subscription. Same state vocabulary as `subscription`."""
+    __tablename__ = 'vendor_subscriptions'
+
+    id                   = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    vendor_id            = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('vendor_accounts.id'), nullable=False,
+                                     index=True)
+    plan_id              = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('plans.id'), nullable=False)
+    gateway_id           = db.Column(db.Text, nullable=False, unique=True)
+    status               = db.Column(db.Text, nullable=False)
+    current_start        = db.Column(db.Date)
+    current_end          = db.Column(db.Date)
+    paid_through         = db.Column(db.Date)
+    paid_count           = db.Column(db.Integer, nullable=False, default=0, server_default=db.text('0'))
+    cancel_at_period_end = db.Column(db.Boolean, nullable=False, default=False, server_default=db.text('false'))
+    payment_method       = db.Column(db.Text)
+    failure_reason       = db.Column(db.Text)
+    last_event_at        = db.Column(db.DateTime(timezone=True))
+    activated_at         = db.Column(db.DateTime(timezone=True))
+    ended_at             = db.Column(db.DateTime(timezone=True))
+    renewal_reminded_for = db.Column(db.Date)                # current_end the reminder was sent for
+    created_at           = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    updated_at           = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), onupdate=db.func.now())
+
+    vendor   = db.relationship('VendorAccount', back_populates='subscriptions')
+    plan     = db.relationship('plans')
+    payments = db.relationship('VendorPayment', back_populates='subscription', lazy=True,
+                               order_by='VendorPayment.created_at.desc()')
+
+    __table_args__ = (
+        db.Index('uq_vendor_sub_one_live', 'vendor_id', unique=True,
+                 postgresql_where=db.text("status IN ('active', 'pending', 'halted')"),
+                 sqlite_where=db.text("status IN ('active', 'pending', 'halted')")),
+    )
+
+
+class VendorPayment(db.Model):
+    __tablename__ = 'vendor_payments'
+
+    id                  = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    vendor_id           = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('vendor_accounts.id'), nullable=False,
+                                    index=True)
+    subscription_id     = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('vendor_subscriptions.id'), nullable=False)
+    gateway_payment_id  = db.Column(db.Text, nullable=False, unique=True)
+    razorpay_invoice_id = db.Column(db.Text)
+    amount              = db.Column(db.Numeric(12, 2), nullable=False)
+    amount_refunded     = db.Column(db.Numeric(12, 2), nullable=False, default=0, server_default=db.text('0'))
+    currency            = db.Column(db.Text, nullable=False, default='INR')
+    status              = db.Column(db.Text, nullable=False)   # captured | authorized | failed | refunded
+    method              = db.Column(db.Text)
+    failure_reason      = db.Column(db.Text)
+    paid_at             = db.Column(db.DateTime(timezone=True))
+    period_start        = db.Column(db.Date)
+    period_end          = db.Column(db.Date)
+    invoice_number      = db.Column(db.Text, unique=True)
+    created_at          = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    vendor       = db.relationship('VendorAccount')
+    subscription = db.relationship('VendorSubscription', back_populates='payments')
+
+
+class VendorInvoiceCounter(db.Model):
+    """Gap-free invoice numbering, one row per Indian financial year ('2026-27')."""
+    __tablename__ = 'vendor_invoice_counters'
+
+    financial_year = db.Column(db.Text, primary_key=True)
+    last_number    = db.Column(db.Integer, nullable=False, default=0)
+
+
+class LabVendorLink(db.Model):
+    """A lab's relationship with a marketplace vendor, with its own history."""
+    __tablename__ = 'lab_vendor_links'
+
+    id              = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    organization_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('organizations.id', ondelete='CASCADE'),
+                                nullable=False, index=True)
+    vendor_id       = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('vendor_accounts.id', ondelete='CASCADE'),
+                                nullable=False)
+    supplier_id     = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('suppliers.id', ondelete='SET NULL'))
+    # Supplier the lab asked to link on acceptance (instead of creating a new record).
+    link_supplier_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('suppliers.id', ondelete='SET NULL'))
+    status          = db.Column(db.Text, nullable=False)
+    message         = db.Column(db.Text)
+    requested_by    = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id', ondelete='SET NULL'))
+    requested_at    = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    responded_by    = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('vendor_users.id', ondelete='SET NULL'))
+    responded_at    = db.Column(db.DateTime(timezone=True))
+    decline_reason  = db.Column(db.Text)
+    removed_by      = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id', ondelete='SET NULL'))
+    removed_at      = db.Column(db.DateTime(timezone=True))
+    expires_at      = db.Column(db.DateTime(timezone=True), nullable=False)
+
+    organization = db.relationship('Organization')
+    vendor       = db.relationship('VendorAccount')
+    supplier     = db.relationship('Supplier', foreign_keys=[supplier_id])
+    link_supplier = db.relationship('Supplier', foreign_keys=[link_supplier_id])
+    requester    = db.relationship('Profile', foreign_keys=[requested_by])
+
+    __table_args__ = (
+        db.CheckConstraint(
+            "status IN ('requested','accepted','declined','withdrawn','expired','removed')", name='ck_link_status'),
+        db.Index('uq_lab_vendor_open', 'organization_id', 'vendor_id', unique=True,
+                 postgresql_where=db.text("status IN ('requested', 'accepted')"),
+                 sqlite_where=db.text("status IN ('requested', 'accepted')")),
+        db.Index('ix_links_vendor_status', 'vendor_id', 'status'),
+    )
+
+
+class VendorRating(db.Model):
+    """One rating per lab per vendor, allowed only after a received PO."""
+    __tablename__ = 'vendor_ratings'
+
+    id              = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    vendor_id       = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('vendor_accounts.id', ondelete='CASCADE'),
+                                nullable=False, index=True)
+    organization_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('organizations.id', ondelete='CASCADE'),
+                                nullable=False)
+    rated_by        = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id', ondelete='SET NULL'))
+    score           = db.Column(db.SmallInteger, nullable=False)
+    comment         = db.Column(db.Text)
+    created_at      = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    updated_at      = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), onupdate=db.func.now())
+
+    __table_args__ = (
+        db.UniqueConstraint('vendor_id', 'organization_id', name='uq_vendor_rating_per_lab'),
+        db.CheckConstraint('score BETWEEN 1 AND 5', name='ck_vendor_rating_score'),
+    )
+
+
+class VendorEvent(db.Model):
+    """History of a vendor account: review decisions, submissions, account changes."""
+    __tablename__ = 'vendor_events'
+
+    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    vendor_id  = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('vendor_accounts.id', ondelete='CASCADE'),
+                           nullable=False, index=True)
+    actor_id   = db.Column(PG_UUID(as_uuid=True))          # profile (platform admin) or vendor user
+    actor_kind = db.Column(db.Text, nullable=False, default='vendor')   # vendor | admin | system
+    action     = db.Column(db.Text, nullable=False)
+    old_status = db.Column(db.Text)
+    new_status = db.Column(db.Text)
+    reason     = db.Column(db.Text)
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    vendor = db.relationship('VendorAccount')
 
 
 # ══════════════════════════════════════════════════════════════════════════════

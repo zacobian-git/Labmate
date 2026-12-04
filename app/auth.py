@@ -206,13 +206,6 @@ def store_session(auth_data: dict, profile=None, membership=None) -> None:
         from app.rbac import canonical_role
         session['organization_id'] = str(membership.organization_id)
         session['role'] = canonical_role(membership.role)
-    elif profile and profile.role == 'supplier':
-        session['role'] = 'supplier'
-
-
-def get_current_user():
-    """Return the current user's Profile object from g, or None."""
-    return g.get('current_user')
 
 
 class _CurrentUserProxy:
@@ -307,8 +300,6 @@ def login_required(f: Callable) -> Callable:
             flash('Your session has expired. Please log in again.', 'warning')
             session.clear()
             return redirect(url_for('auth.login', next=request.url))
-        if current_user.role == 'supplier' and request.blueprint != 'supplier_portal':
-            return redirect(url_for('supplier_portal.dashboard'))
         return f(*args, **kwargs)
 
     return wrapped
@@ -336,7 +327,7 @@ def load_user_from_session() -> None:
     the membership + organisation (plus the org's settings row).
     """
     from app.extensions import db
-    from app.models import Membership, Organization, Profile, Supplier, SystemSettings
+    from app.models import Membership, Organization, Profile, SystemSettings
     from app.rbac import FULL_ACCESS_ROLES, canonical_role, load_member_overrides
 
     g.current_user = None
@@ -360,17 +351,6 @@ def load_user_from_session() -> None:
             session.clear()
             return
         g.current_user = profile
-
-        # Supplier portal accounts never carry an organisation context.
-        is_supplier = db.session.query(
-            Supplier.query.filter_by(portal_user_id=uid).exists()
-        ).scalar()
-        if is_supplier:
-            profile._role = 'supplier'
-            profile._organization_id = None
-            session.pop('organization_id', None)
-            session['role'] = 'supplier'
-            return
 
         membership_q = (
             db.session.query(Membership, Organization)

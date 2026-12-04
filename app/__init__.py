@@ -51,6 +51,10 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     csrf.init_app(app)
     mail.init_app(app)
 
+    # Lab users and vendors get separate session cookies (vendor: path /vendor).
+    from app.vendor.session import SplitSessionInterface
+    app.session_interface = SplitSessionInterface()
+
 
     # Exempt JSON API endpoints from CSRF (they use bearer/header token instead)
     csrf.exempt('app.routes.permission_mgmt.get_permissions_api')
@@ -75,11 +79,14 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     def before_request_hooks():
         """Attach user, organisation, and start-timer to Flask g."""
         g._req_start = time.monotonic()
+        from app.vendor.session import is_vendor_path
+        if is_vendor_path(request.path):
+            # The vendor portal never sees a lab user, and lab pages never see a vendor.
+            from app.vendor.auth import load_vendor_from_session
+            g.current_user = None
+            load_vendor_from_session()
+            return
         load_user_from_session()
-        if (current_user.is_authenticated and current_user.role == 'supplier'
-                and request.blueprint not in {'supplier_portal', 'auth'}
-                and request.endpoint != 'static'):
-            abort(403)
 
     @app.after_request
     def after_request_hooks(response):
@@ -117,7 +124,7 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
         if request.is_secure:
             h['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
         # Never let shared caches store pages rendered for a signed-in user.
-        if g.get('current_user') is not None and request.endpoint != 'static':
+        if (g.get('current_user') is not None or g.get('vendor_user') is not None) and request.endpoint != 'static':
             h.setdefault('Cache-Control', 'private, no-store')
         # Inject CSRF token as cookie so AJAX can read it
         if request.endpoint != 'static' and not request.cookies.get('csrftoken'):
@@ -166,9 +173,16 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     app.register_blueprint(perm_mgmt_bp)
     app.register_blueprint(storage_bp)
     app.register_blueprint(billing_bp)
+    from app.billing.cli import billing_cli
+    app.cli.add_command(billing_cli)
     app.register_blueprint(tasks_bp)
     app.register_blueprint(projects_bp)
     app.register_blueprint(supplier_portal_bp)
+    from app.vendor import vendor_bp, vendor_admin_bp
+    from app.vendor.cli import vendors_cli
+    app.register_blueprint(vendor_bp)
+    app.register_blueprint(vendor_admin_bp)
+    app.cli.add_command(vendors_cli)
 
     # ── Template filters ──────────────────────────────────────────────────────
     @app.template_filter('nl2br')
@@ -437,6 +451,11 @@ def _init_db(app: Flask) -> None:
         db.create_all()
         _ensure_schema_compat_columns(app)
 
+        from app.models import VendorCategory
+        if VendorCategory.query.count() == 0:
+            from app.vendor.cli import seed_categories
+            seed_categories()
+
         org = Organization.query.filter_by(slug='default').first()
         if not org:
             org = Organization(name='Lab Inventory System', slug='default')
@@ -473,16 +492,14 @@ def _init_db(app: Flask) -> None:
         n = seed_permissions_to_db()
         if n:
             app.logger.info(f'Seeded {n} role-permission rows')
+        from app.rbac import backfill_new_permissions
+        n = backfill_new_permissions()
+        if n:
+            app.logger.info(f'Granted {n} new default role-permission rows')
     except Exception as e:
         app.logger.warning(f'Permission seed skipped: {e}')
 
-    try:
-        from app.billing.seed import seed_plans_to_db
-        p_count = seed_plans_to_db()
-        if p_count:
-            app.logger.info(f'Seeded {p_count} subscription plans')
-    except Exception as e:
-        app.logger.warning(f'Plan seed skipped: {e}')
+    # Plans are seeded explicitly with `flask billing seed-plans`, never at startup.
 
 
 _PERFORMANCE_INDEXES = (
@@ -574,6 +591,21 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
                 'postgresql': "UUID REFERENCES profiles(id) ON DELETE SET NULL",
                 'default': "TEXT REFERENCES profiles(id) ON DELETE SET NULL",
             },
+            'vendor_id': {
+                'postgresql': "UUID REFERENCES vendor_accounts(id) ON DELETE SET NULL",
+                'default': "TEXT",
+            },
+            'is_active': {'postgresql': 'BOOLEAN NOT NULL DEFAULT TRUE', 'default': 'BOOLEAN NOT NULL DEFAULT 1'},
+            'disabled_at': {'postgresql': 'TIMESTAMPTZ', 'default': 'DATETIME'},
+            'disabled_by': {'postgresql': 'UUID REFERENCES profiles(id) ON DELETE SET NULL', 'default': 'TEXT'},
+        },
+        'supplier_delivery_updates': {
+            'vendor_user_id': {'postgresql': 'UUID REFERENCES vendor_users(id) ON DELETE SET NULL',
+                               'default': 'TEXT'},
+        },
+        'supplier_invoices': {
+            'vendor_user_id': {'postgresql': 'UUID REFERENCES vendor_users(id) ON DELETE SET NULL',
+                               'default': 'TEXT'},
         },
         'system_settings': {
             'contact_email':           {'postgresql': 'TEXT', 'default': 'TEXT'},
@@ -606,6 +638,7 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
         'plans': {
             'razorpay_plan_id': {'postgresql': 'TEXT', 'default': 'TEXT'},
             'features': {'postgresql': 'JSONB', 'default': 'TEXT'},
+            'audience': {'postgresql': "TEXT NOT NULL DEFAULT 'lab'", 'default': "TEXT NOT NULL DEFAULT 'lab'"},
         },
         'subscription': {
             'organization_id': {'postgresql': 'UUID', 'default': 'TEXT'},
@@ -645,6 +678,10 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
         'CREATE UNIQUE INDEX IF NOT EXISTS uq_suppliers_portal_user '
         'ON suppliers (portal_user_id) WHERE portal_user_id IS NOT NULL'
     ))
+    db.session.execute(text(
+        'CREATE UNIQUE INDEX IF NOT EXISTS uq_suppliers_org_vendor '
+        'ON suppliers (organization_id, vendor_id) WHERE vendor_id IS NOT NULL'
+    ))
     db.session.commit()
 
     # Hot-path indexes (see migrations/20261203_performance_indexes.sql).
@@ -676,10 +713,4 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
             'ON payments (payment_id)'))
         db.session.commit()
 
-    # Seed standard plans if not present
-    try:
-        from app.billing.seed import seed_plans_to_db
-        seed_plans_to_db()
-    except Exception as seed_err:
-        app.logger.warning(f"Could not seed plans during startup: {seed_err}")
 

@@ -38,6 +38,12 @@
 .recent td { font-size:.82rem; padding:.5rem .75rem; }
 .delta-pos { color:#15803d; font-weight:600; }
 .delta-neg { color:#b91c1c; font-weight:600; }
+@media (max-width: 575.98px) {
+  .mv-types { grid-template-columns:1fr 1fr; }
+  .preview { padding:.7rem .5rem; gap:.25rem; }
+  .preview .val { font-size:1.05rem; }
+  .preview .lbl { font-size:.66rem; }
+}
 </style>
 {% endblock %}
 
@@ -146,7 +152,7 @@
         <a href="{{ url_for('inventory.view_inventory', item_id=item.id) }}#history" class="small">Full history</a>
       </div>
       {% if recent %}
-      <table class="table mb-0 recent">
+      <div class="table-responsive"><table class="table mb-0 recent">
         <tbody>
           {% for row in recent %}
           <tr>
@@ -157,7 +163,7 @@
           </tr>
           {% endfor %}
         </tbody>
-      </table>
+      </table></div>
       {% else %}
       <div class="card-body text-muted small">No movements recorded yet.</div>
       {% endif %}

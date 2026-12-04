@@ -1,168 +1,173 @@
-"""Reusable server-side subscription, quota, and plan-limit checks."""
+"""Organisation entitlements: which plan's limits apply right now.
+
+Policy
+------
+* A paid plan applies while ``today <= paid_through + grace``. ``paid_through``
+  only advances when Razorpay reports a paid cycle, so nothing the browser does
+  can extend it.
+* The grace period (``BILLING_GRACE_DAYS``, default 5) covers a renewal webhook
+  that is late and Razorpay's automatic retries (subscription ``pending`` and
+  ``halted``). After it, the organisation falls back to the free plan.
+* A cancelled or completed subscription keeps its paid plan until the end of
+  the paid cycle, without grace.
+* Data is never deleted on downgrade; over-limit organisations just cannot add
+  more users or items until they upgrade or tidy up.
+
+Reading an entitlement never writes to the database.
+"""
 from __future__ import annotations
 
-import uuid
-from datetime import date
-from functools import wraps
+from dataclasses import dataclass, field
+from datetime import date, timedelta
 
-from flask import current_app, flash, g, redirect, request, url_for
+from flask import current_app, g
 
-from app.auth import current_user
-from app.extensions import db
 from app.models import Membership, plans, subscription
 
-ACCESS_STATUSES = {'active'}
+# Used only if the database has no free plan at all.
+FALLBACK_LIMITS = {'max_user': 2, 'max_items': 100, 'storage_limit': 100}
+
+_PAID_STATES = ('active', 'pending', 'halted', 'paused', 'cancelled', 'completed')
 
 
-def active_subscription(org_id=None):
-    """
-    Return the active subscription for an organization.
-    If none exists in the DB, auto-provisions or links the default Starter plan.
-    """
-    org = org_id or (g.org.id if g.get('org') else None)
+@dataclass
+class Entitlement:
+    plan: plans | None
+    subscription: subscription | None = None     # the paid subscription granting access, if any
+    paid_through: date | None = None
+    grace_until: date | None = None
+    state: str = 'free'                          # paid | grace | free
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def is_paid(self) -> bool:
+        return self.state in ('paid', 'grace')
+
+    @property
+    def payment_issue(self) -> bool:
+        return bool(self.subscription and self.subscription.status in ('pending', 'halted'))
+
+    def limit(self, name: str):
+        if self.plan is None:
+            return FALLBACK_LIMITS[name]
+        return getattr(self.plan, name)
+
+
+def _org_id(org_id=None):
+    return org_id or (g.org.id if g.get('org') else None)
+
+
+def grace_days() -> int:
+    try:
+        return max(0, int(current_app.config.get('BILLING_GRACE_DAYS', 5)))
+    except (TypeError, ValueError):
+        return 5
+
+
+def free_plan() -> plans | None:
+    p = plans.query.filter_by(code='free', is_active=True, audience='lab').first()
+    if p:
+        return p
+    return (plans.query.filter(plans.price == 0, plans.is_active.is_(True), plans.audience == 'lab')
+            .order_by(plans.sort_order, plans.created_at).first())
+
+
+def entitlement(org_id=None, today: date | None = None) -> Entitlement | None:
+    org = _org_id(org_id)
     if not org:
         return None
+    cache = g.setdefault('_billing_entitlements', {})
+    if today is None and org in cache:
+        return cache[org]
+    today = today or date.today()
+    grace = timedelta(days=grace_days())
 
-    sub = (subscription.query.filter_by(organization_id=org)
-           .filter(subscription.status.in_(ACCESS_STATUSES))
-           .order_by(subscription.created_at.desc()).first())
+    ent = None
+    rows = (subscription.query
+            .filter(subscription.organization_id == org,
+                    subscription.status.in_(_PAID_STATES + ('replaced',)),
+                    subscription.paid_through.isnot(None))
+            .order_by(subscription.paid_through.desc(), subscription.created_at.desc())
+            .all())
+    for row in rows:
+        if row.is_free:
+            continue
+        ended = row.status in ('cancelled', 'completed', 'replaced', 'paused')
+        # A replaced subscription still covers the cycle it was paid for, but
+        # only until its successor is live.
+        if row.status == 'replaced' and any(r.status in ('active', 'pending', 'halted') and r.id != row.id
+                                            for r in rows):
+            continue
+        until = row.paid_through if ended else row.paid_through + grace
+        if today <= until:
+            in_period = today <= row.paid_through and row.status in ('active', 'cancelled', 'completed', 'replaced')
+            ent = Entitlement(plan=row.plan, subscription=row, paid_through=row.paid_through,
+                              grace_until=None if ended else row.paid_through + grace,
+                              state='paid' if in_period else 'grace')
+            break
 
-    if not sub:
-        # Check if a Starter plan exists to auto-provision default free tier
-        try:
-            starter_plan = plans.query.filter_by(name='Starter').first()
-            if not starter_plan:
-                starter_plan = plans.query.filter_by(is_active=True).order_by(plans.price.asc()).first()
-
-            if starter_plan:
-                # Find an admin or profile for this org
-                admin_mem = Membership.query.filter_by(organization_id=org).first()
-                user_id = admin_mem.user_id if admin_mem else None
-                if not user_id and current_user.is_authenticated:
-                    user_id = current_user.id
-
-                if user_id:
-                    sub = subscription(
-                        id=uuid.uuid4(),
-                        user_id=user_id,
-                        organization_id=org,
-                        plan_id=starter_plan.id,
-                        subscription_id=f'free_{uuid.uuid4().hex}',
-                        status='active',
-                        start_date=date.today(),
-                        end_date=date.max,
-                        next_billing_date=None,
-                    )
-                    db.session.add(sub)
-                    db.session.commit()
-                    current_app.logger.info(f"Auto-provisioned Starter subscription for org {org}")
-        except Exception as e:
-            db.session.rollback()
-            current_app.logger.warning(f"Could not auto-provision starter plan: {e}")
-
-    return sub
-
-
-def user_has_active_subscription(org_id=None) -> bool:
-    return active_subscription(org_id) is not None
+    if ent is None:
+        legacy_free = (subscription.query
+                       .filter(subscription.organization_id == org, subscription.status == 'active',
+                               subscription.subscription_id.like('free_%'))
+                       .order_by(subscription.created_at.desc()).first())
+        # The current free plan applies; a legacy free row only matters if none is on sale.
+        ent = Entitlement(plan=free_plan() or (legacy_free.plan if legacy_free else None), state='free')
+    cache[org] = ent
+    return ent
 
 
-def user_has_feature(feature: str, org_id=None) -> bool:
-    sub = active_subscription(org_id)
-    if not sub or not sub.plan:
-        return False
-    features = [f.lower() for f in (sub.plan.features or [])]
-    return feature.lower() in features or any(feature.lower() in f for f in features)
+def invalidate_cache() -> None:
+    g.pop('_billing_entitlements', None)
 
+
+# ── Compatibility helpers used across the app ─────────────────────────────────
 
 def user_can_add_member(org_id=None) -> bool:
-    org = org_id or (g.org.id if g.get('org') else None)
-    if not org:
+    org = _org_id(org_id)
+    ent = entitlement(org)
+    if not ent:
         return False
-    sub = active_subscription(org)
-    if not sub or not sub.plan:
-        return False
-    max_user = sub.plan.max_user or 2
-    return Membership.query.filter_by(organization_id=org).count() < max_user
+    return Membership.query.filter_by(organization_id=org).count() < ent.limit('max_user')
 
 
 def user_can_add_inventory_item(org_id=None) -> bool:
-    org = org_id or (g.org.id if g.get('org') else None)
-    if not org:
+    org = _org_id(org_id)
+    ent = entitlement(org)
+    if not ent:
         return False
-    sub = active_subscription(org)
-    if not sub or not sub.plan:
+    max_items = ent.limit('max_items')
+    if max_items is None:
         return True
-
-    plan_name = (sub.plan.name or '').lower()
     from app.models import InventoryItem
-    current_count = InventoryItem.for_org(org).count()
-
-    if 'starter' in plan_name or 'free' in plan_name:
-        return current_count < 25
-    elif 'basic' in plan_name:
-        return current_count < 200
-    return True  # Pro & Enterprise have unlimited items
+    return InventoryItem.for_org(org).count() < max_items
 
 
 def user_can_upload(org_id=None) -> bool:
-    sub = active_subscription(org_id)
-    return bool(sub and sub.plan and sub.plan.storage_limit > 0)
-
-
-def user_can_create_project(org_id=None) -> bool:
-    return True  # Projects enabled by default across all tiers
+    ent = entitlement(org_id)
+    return bool(ent and (ent.limit('storage_limit') or 0) > 0)
 
 
 def get_plan_quotas(org_id=None) -> dict:
-    """
-    Return comprehensive usage quotas and limits for the organization dashboard.
-    """
-    org = org_id or (g.org.id if g.get('org') else None)
-    if not org:
+    org = _org_id(org_id)
+    ent = entitlement(org)
+    if not ent:
         return {}
-
-    sub = active_subscription(org)
-    plan = sub.plan if sub else None
-
     from app.models import InventoryItem
     current_users = Membership.query.filter_by(organization_id=org).count()
     current_items = InventoryItem.for_org(org).count()
-
-    max_users = plan.max_user if plan else 2
-    plan_name = (plan.name or '').lower() if plan else 'starter'
-
-    if 'starter' in plan_name or 'free' in plan_name:
-        max_items = 25
-    elif 'basic' in plan_name:
-        max_items = 200
-    else:
-        max_items = None  # Unlimited
-
-    storage_limit_mb = plan.storage_limit if plan else 50
-
+    max_users, max_items = ent.limit('max_user'), ent.limit('max_items')
     return {
-        'plan': plan,
-        'subscription': sub,
-        'plan_name': plan.name if plan else 'Starter (Free)',
+        'entitlement': ent,
+        'plan': ent.plan,
+        'subscription': ent.subscription,
+        'plan_name': ent.plan.name if ent.plan else 'Free',
         'current_users': current_users,
         'max_users': max_users,
         'can_add_user': current_users < max_users,
         'current_items': current_items,
         'max_items': max_items,
-        'can_add_item': (current_items < max_items) if max_items else True,
-        'storage_limit_mb': storage_limit_mb,
-        'features': plan.features if plan else [],
+        'can_add_item': current_items < max_items if max_items is not None else True,
+        'storage_limit_mb': ent.limit('storage_limit'),
+        'features': (ent.plan.features or []) if ent.plan else [],
     }
-
-
-def active_subscription_required(view):
-    @wraps(view)
-    def wrapped(*args, **kwargs):
-        if not current_user.is_authenticated:
-            return redirect(url_for('auth.login', next=request.url))
-        if not user_has_active_subscription():
-            flash('An active organization subscription is required for this feature.', 'warning')
-            return redirect(url_for('billing.pricing'))
-        return view(*args, **kwargs)
-    return wrapped

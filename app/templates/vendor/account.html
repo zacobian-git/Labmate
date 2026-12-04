@@ -1,0 +1,36 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import field %}
+{% block title %}Account{% endblock %}
+{% block content %}
+<h1 class="vp-title">Account</h1>
+<p class="vp-sub mb-4">Signed in as {{ vendor_user.email }}.</p>
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="vp-card mb-4"><div class="vp-card-head">Change password</div><div class="vp-card-body">
+      <form method="post" novalidate>
+        {{ pw_form.hidden_tag() }}<input type="hidden" name="action" value="password">
+        {{ field(pw_form.current_password, attrs={'autocomplete': 'current-password'}) }}
+        {{ field(pw_form.password, help='At least 10 characters.', attrs={'autocomplete': 'new-password'}) }}
+        {{ field(pw_form.confirm_password, attrs={'autocomplete': 'new-password'}) }}
+        <button class="btn btn-teal" type="submit">Change password</button>
+      </form>
+    </div></div>
+    <div class="vp-card"><div class="vp-card-head">Sessions</div><div class="vp-card-body">
+      <p class="small text-muted">Signed in on a shared or lost device? Sign out everywhere except here.</p>
+      <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="signout_all">
+        <button class="btn btn-outline-secondary">Sign out of other devices</button></form>
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="vp-card border-danger-subtle"><div class="vp-card-head text-danger">Delete account</div><div class="vp-card-body">
+      <p class="small text-muted">This cancels your subscription, removes you from the marketplace and ends your links with labs. Labs keep their own records of past orders and invoices. This cannot be undone.</p>
+      <form method="post" novalidate>
+        {{ del_form.hidden_tag() }}<input type="hidden" name="action" value="delete">
+        {{ field(del_form.password, attrs={'autocomplete': 'current-password'}) }}
+        {{ field(del_form.confirm, attrs={'autocomplete': 'off'}) }}
+        <button class="btn btn-danger" type="submit">Delete my supplier account</button>
+      </form>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

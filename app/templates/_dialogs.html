@@ -1,0 +1,41 @@
+{# Shared notice and confirmation dialogs (used by main.js data-confirm). #}
+            <div class="modal fade" id="appNoticeModal" tabindex="-1" aria-labelledby="appNoticeTitle" aria-describedby="appNoticeMessage" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-sm">
+                    <div class="modal-content">
+                        <div class="modal-body text-center px-4 py-4">
+                            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:52px;height:52px;background:#fef2f2;color:#dc2626;">
+                                <i class="fas fa-lock" aria-hidden="true"></i>
+                            </div>
+                            <h2 class="h5 fw-bold mb-2" id="appNoticeTitle">Access denied</h2>
+                            <p class="text-muted mb-4" id="appNoticeMessage"></p>
+                            <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">OK</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Shared confirmation dialog: any form/button/link with data-confirm opens it (see main.js) -->
+            <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmTitle" aria-describedby="confirmMessage" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-body p-4">
+                            <div class="d-flex gap-3">
+                                <div class="confirm-icon" aria-hidden="true"><i class="fas fa-triangle-exclamation"></i></div>
+                                <div class="flex-grow-1 min-w-0">
+                                    <h2 class="h5 fw-bold mb-1" id="confirmTitle">Are you sure?</h2>
+                                    <p class="text-muted mb-0" id="confirmMessage"></p>
+                                    <ul class="confirm-details mt-3 mb-0" id="confirmDetails" hidden></ul>
+                                    <div class="mt-3" id="confirmMatchWrap" hidden>
+                                        <label for="confirmMatch" class="form-label mb-1">Type <strong id="confirmMatchText"></strong> to confirm</label>
+                                        <input type="text" class="form-control" id="confirmMatch" autocomplete="off" spellcheck="false">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal" id="confirmCancel">Cancel</button>
+                            <button type="button" class="btn btn-danger" id="confirmOk"><i class="fas fa-trash"></i><span>Delete</span></button>
+                        </div>
+                    </div>
+                </div>
+            </div>

@@ -16,8 +16,9 @@ from app import create_app
 from app.extensions import db
 from app.models import (Category, InventoryItem, Membership, NewItemRequest, Project,
                         Organization, Profile, PurchaseRecord, StockTransaction,
-                        Supplier, SupplierDeliveryUpdate, SupplierInvitation,
-                        SupplierInvoice)
+                        Supplier, SupplierDeliveryUpdate, SupplierInvoice,
+                        LabVendorLink, VendorAccount, VendorUser)
+from werkzeug.security import generate_password_hash
 
 
 class SupplierPortalTests(unittest.TestCase):
@@ -79,16 +80,23 @@ class SupplierPortalTests(unittest.TestCase):
             status='submitted',
             total_amount=80,
         )
-        self.token = 'one-time-supplier-invite'
-        db.session.add_all([
-            self.other_po,
-            SupplierInvitation(
-                supplier_id=self.supplier.id,
-                email=self.supplier.email,
-                token_hash=hashlib.sha256(self.token.encode()).hexdigest(),
-                expires_at=datetime.now(timezone.utc) + timedelta(hours=12),
-            ),
-        ])
+        db.session.add(self.other_po)
+        db.session.flush()
+        # Northwind is a verified marketplace vendor linked to this lab.
+        self.vendor = VendorAccount(id=uuid.uuid4(), business_name='Northwind Scientific', slug='northwind',
+                                    contact_person='Alex Supplier', email='supplier@example.com',
+                                    phone='+919876543210', status='verified')
+        self.vendor_user = VendorUser(id=uuid.uuid4(), vendor_id=self.vendor.id, email='supplier@example.com',
+                                      full_name='Alex Supplier', is_owner=True,
+                                      password_hash=generate_password_hash('SupplierPass123'),
+                                      email_verified_at=datetime.now(timezone.utc))
+        db.session.add_all([self.vendor, self.vendor_user])
+        db.session.flush()
+        self.supplier.vendor_id = self.vendor.id
+        now = datetime.now(timezone.utc)
+        db.session.add(LabVendorLink(organization_id=self.org.id, vendor_id=self.vendor.id,
+                                     supplier_id=self.supplier.id, status='accepted', requested_at=now,
+                                     responded_at=now, expires_at=now))
         db.session.commit()
 
     def tearDown(self):
@@ -97,107 +105,48 @@ class SupplierPortalTests(unittest.TestCase):
         self.ctx.pop()
         self.upload_dir.cleanup()
 
-    def _accept_invitation(self):
-        response = self.client.post(
-            f'/supplier/register/{self.token}',
-            data={
-                'full_name': 'Alex Supplier',
-                'password': 'SupplierPass123',
-                'confirm_password': 'SupplierPass123',
-            },
-        )
+    def _vendor_login(self):
+        response = self.client.post('/vendor/login', data={
+            'email': 'supplier@example.com', 'password': 'SupplierPass123'})
         self.assertEqual(response.status_code, 302)
-        self.assertIn('/supplier/dashboard', response.location)
+        self.assertIn('/vendor/dashboard', response.location)
 
-    def test_invitation_links_supplier_and_portal_hides_drafts(self):
-        self._accept_invitation()
-
-        response = self.client.get('/supplier/dashboard')
+    def test_vendor_portal_lists_linked_orders_and_hides_drafts(self):
+        self._vendor_login()
+        response = self.client.get('/vendor/orders')
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'PO-SENT-1', response.data)
         self.assertNotIn(b'PO-DRAFT-1', response.data)
-        self.assertIsNotNone(SupplierInvitation.query.first().accepted_at)
-        linked_supplier = db.session.get(Supplier, self.supplier.id)
-        self.assertEqual(linked_supplier.portal_user.role, 'supplier')
-        self.assertEqual(
-            Membership.query.filter_by(user_id=linked_supplier.portal_user_id).count(),
-            0,
-        )
+        self.assertNotIn(b'PO-OTHER-1', response.data)
+        self.assertEqual(self.client.get('/vendor/dashboard').status_code, 200)
 
-        replay = self.client.post(
-            f'/supplier/register/{self.token}',
-            data={
-                'full_name': 'Alex Supplier',
-                'password': 'SupplierPass123',
-                'confirm_password': 'SupplierPass123',
-            },
-        )
-        self.assertIn('/login', replay.location)
-
-    def test_supplier_login_uses_portal_without_lab_membership(self):
-        self._accept_invitation()
-        self.client.get('/logout')
-
+    def test_vendor_email_cannot_sign_in_to_the_lab_app(self):
         response = self.client.post('/login', data={
-            'email': 'supplier@example.com',
-            'password': 'SupplierPass123',
-        })
-
-        self.assertEqual(response.status_code, 302)
-        self.assertIn('/supplier/dashboard', response.location)
+            'email': 'supplier@example.com', 'password': 'SupplierPass123'})
+        self.assertNotEqual(response.status_code, 302)
         with self.client.session_transaction() as session:
-            self.assertNotIn('organization_id', session)
-            self.assertEqual(session.get('role'), 'supplier')
+            self.assertNotIn('user_id', session)
 
-    def test_lab_admin_can_send_expiring_supplier_invitation(self):
-        admin = Profile(
-            id=uuid.uuid4(),
-            full_name='Lab Admin',
-            email='admin@example.com',
-            password_hash='unused',
-            org_id=self.org.id,
-        )
-        db.session.add(admin)
-        db.session.flush()
-        db.session.add(Membership(
-            user_id=admin.id,
-            organization_id=self.org.id,
-            role='admin',
-        ))
-        db.session.commit()
-        with self.client.session_transaction() as session:
-            session['user_id'] = str(admin.id)
-            session['organization_id'] = str(self.org.id)
+    def test_old_supplier_portal_links_redirect_to_vendor_portal(self):
+        register = self.client.get('/supplier/register/some-old-token')
+        self.assertEqual(register.status_code, 301)
+        self.assertIn('/vendor/register', register.location)
+        dashboard = self.client.get('/supplier/dashboard')
+        self.assertIn('/vendor/login', dashboard.location)
+        self.assertEqual(self.client.post(f'/purchasing/vendors/{self.supplier.id}/invite').status_code, 404)
 
-        with patch('app.services.mailer.notify_supplier_invited', return_value=True) as send_email:
-            response = self.client.post(
-                f'/purchasing/vendors/{self.supplier.id}/invite'
-            )
-
-        self.assertEqual(response.status_code, 302)
-        invitation = SupplierInvitation.query.filter_by(supplier_id=self.supplier.id).one()
-        expires_at = invitation.expires_at
-        if expires_at.tzinfo is None:
-            expires_at = expires_at.replace(tzinfo=timezone.utc)
-        self.assertGreater(expires_at, datetime.now(timezone.utc))
-        sent_url = send_email.call_args.args[1]
-        self.assertIn('/supplier/register/', sent_url)
-        sent_token = sent_url.rsplit('/', 1)[-1]
-        self.assertEqual(
-            invitation.token_hash,
-            hashlib.sha256(sent_token.encode()).hexdigest(),
-        )
-
-    def test_supplier_access_is_scoped_and_internal_routes_are_blocked(self):
-        self._accept_invitation()
-
-        own_order = self.client.get(f'/supplier/orders/{self.visible_po.id}')
-        other_order = self.client.get(f'/supplier/orders/{self.other_po.id}')
+    def test_vendor_access_is_scoped_and_lab_routes_need_a_lab_session(self):
+        self._vendor_login()
+        own_order = self.client.get(f'/vendor/orders/{self.visible_po.id}')
+        draft = self.client.get(f'/vendor/orders/{self.draft_po.id}')
+        other_order = self.client.get(f'/vendor/orders/{self.other_po.id}')
         internal_page = self.client.get('/purchasing/vendors')
 
         self.assertEqual(own_order.status_code, 200)
+        self.assertEqual(draft.status_code, 404)
         self.assertEqual(other_order.status_code, 404)
-        self.assertEqual(internal_page.status_code, 403)
+        self.assertEqual(internal_page.status_code, 302)
+        self.assertTrue(internal_page.location.startswith('/login'))
 
     def test_vendor_delivery_update_is_visible_on_lab_purchase_orders(self):
         user = Profile(
@@ -886,10 +835,10 @@ class SupplierPortalTests(unittest.TestCase):
         self.assertNotIn(b'window.alert(', response.data)
         self.assertIsNotNone(db.session.get(InventoryItem, inventory_item.id))
 
-    def test_supplier_can_submit_delivery_update_and_private_invoice(self):
-        self._accept_invitation()
+    def test_vendor_can_submit_delivery_update_and_private_invoice(self):
+        self._vendor_login()
         delivery = self.client.post(
-            f'/supplier/orders/{self.visible_po.id}/delivery',
+            f'/vendor/orders/{self.visible_po.id}/delivery',
             data={
                 'status': 'shipped',
                 'tracking_number': 'TRACK-123',
@@ -898,10 +847,14 @@ class SupplierPortalTests(unittest.TestCase):
             },
         )
         self.assertEqual(delivery.status_code, 302)
+        update = SupplierDeliveryUpdate.query.one()
+        self.assertEqual(update.vendor_user_id, self.vendor_user.id)
+        self.assertIsNone(update.updated_by)
 
         invoice = self.client.post(
-            '/supplier/invoices',
+            '/vendor/invoices',
             data={
+                'lab_supplier_id': str(self.supplier.id),
                 'invoice_number': 'INV-100',
                 'invoice_date': '2026-12-02',
                 'amount': '125.50',
@@ -912,6 +865,8 @@ class SupplierPortalTests(unittest.TestCase):
         )
         self.assertEqual(invoice.status_code, 302)
         stored_invoice = SupplierInvoice.query.one()
+        self.assertEqual(stored_invoice.organization_id, self.org.id)
+        self.assertEqual(stored_invoice.vendor_user_id, self.vendor_user.id)
         self.assertIsNone(stored_invoice.file_url)
         self.assertTrue(os.path.exists(os.path.join(
             self.upload_dir.name, 'private', stored_invoice.file_path
@@ -920,7 +875,7 @@ class SupplierPortalTests(unittest.TestCase):
             self.upload_dir.name, stored_invoice.file_path
         )))
         downloaded = self.client.get(
-            f'/supplier/invoices/{stored_invoice.id}/download'
+            f'/vendor/invoices/{stored_invoice.id}/download'
         )
         self.assertEqual(downloaded.status_code, 200)
         self.assertEqual(downloaded.data, b'%PDF-1.4\ninvoice contents')
@@ -959,7 +914,7 @@ class SupplierPortalTests(unittest.TestCase):
         self.assertEqual(staff_download.status_code, 200)
 
         other_invoice = self.client.get(
-            f'/supplier/invoices/{uuid.uuid4()}/download'
+            f'/vendor/invoices/{uuid.uuid4()}/download'
         )
         self.assertEqual(other_invoice.status_code, 404)
 

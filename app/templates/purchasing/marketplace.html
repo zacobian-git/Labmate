@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Vendor marketplace — LABCORE{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Vendor marketplace</h1>
+    <p class="page-subtitle">Verified suppliers on LABCORE. Send a request; once they accept, they appear in your vendors and receive your purchase orders.</p>
+  </div>
+</div>
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link" href="{{ url_for('purchasing.vendors') }}"><i class="fas fa-building me-1"></i>My vendors</a></li>
+  <li class="nav-item"><a class="nav-link active" aria-current="page" href="{{ url_for('purchasing.marketplace') }}"><i class="fas fa-store me-1"></i>Marketplace</a></li>
+</ul>
+
+{% if open_requests %}
+<div class="card mb-3"><div class="card-body py-2">
+  <div class="small fw-semibold mb-1">Requests awaiting a reply</div>
+  {% for l in open_requests %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-1 border-bottom">
+    <span class="small"><strong>{{ l.vendor.business_name }}</strong> · sent {{ l.requested_at.strftime('%d %b') if l.requested_at else '' }} · expires {{ l.expires_at.strftime('%d %b %Y') }}</span>
+    {% if can(P.VENDOR_REQUEST) %}
+    <form method="post" action="{{ url_for('purchasing.withdraw_vendor_link', link_id=l.id) }}" data-confirm="Withdraw the request to {{ l.vendor.business_name }}?" data-confirm-ok="Withdraw" data-confirm-tone="warning">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-link text-danger p-0">Withdraw</button></form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div></div>
+{% endif %}
+
+<form class="card mb-3" method="get" id="mpFilters"><div class="card-body">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4"><label class="form-label small" for="mpQ">Search</label>
+      <div class="search-field"><i class="fas fa-search"></i><input type="search" class="form-control" id="mpQ" name="q" value="{{ args.q }}" placeholder="Name, product or category"></div></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="mpCat">Category</label>
+      <select class="form-select" id="mpCat" name="category"><option value="">Any</option>
+        {% for c in categories %}<option value="{{ c.slug }}" {% if c.slug in args.categories %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="mpState">State</label>
+      <select class="form-select" id="mpState" name="state"><option value="">Any</option>
+        {% for code, name in states %}<option value="{{ code }}" {% if args.state == code %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="mpRating">Rating</label>
+      <select class="form-select" id="mpRating" name="min_rating"><option value="">Any</option>
+        {% for r in [4, 3] %}<option value="{{ r }}" {% if args.min_rating == r %}selected{% endif %}>{{ r }}★ and up</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="mpSort">Sort</label>
+      <select class="form-select" id="mpSort" name="sort">
+        {% for k, l in [('relevance', 'Most rated'), ('rating', 'Highest rated'), ('newest', 'Newest'), ('name', 'Name')] %}<option value="{{ k }}" {% if args.sort == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  </div>
+</div></form>
+
+<p class="small text-muted mb-2" id="mpCount">{{ total }} supplier{{ 's' if total != 1 }}</p>
+<div class="row g-3" id="mpResults">
+  {% for p in results %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card h-100"><div class="card-body d-flex flex-column">
+      <div class="d-flex gap-3 align-items-center mb-2">
+        {% if p.logo_url %}<img src="{{ p.logo_url }}" alt="" width="46" height="46" class="rounded-3 border object-fit-contain">
+        {% else %}<span class="tile-icon" style="width:46px;height:46px" aria-hidden="true">{{ p.name[:1]|upper }}</span>{% endif %}
+        <div class="min-w-0">
+          <div class="fw-bold text-truncate">{{ p.name }} {% if p.verified %}<i class="fas fa-circle-check text-success" title="Verified by LABCORE"></i>{% endif %}</div>
+          <div class="small text-muted">{{ [p.city, p.state]|select|join(', ') }}</div>
+        </div>
+      </div>
+      <div class="mb-2">{% for c in p.categories[:4] %}<span class="badge rounded-pill text-bg-light border me-1">{{ c }}</span>{% endfor %}</div>
+      <p class="small text-muted flex-grow-1 mb-2">{{ p.description|truncate(140) if p.description else 'No description.' }}</p>
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="small">{% if p.rating %}<i class="fas fa-star text-warning"></i> {{ '%.1f'|format(p.rating) }} <span class="text-muted">({{ p.rating_count }})</span>{% else %}<span class="text-muted">No ratings yet</span>{% endif %}</span>
+        {% set st = p.link.status %}
+        {% if st == 'accepted' %}<span class="status-pill status-success">Linked</span>
+        {% elif st == 'requested' %}<span class="status-pill status-warning">Requested</span>
+        {% elif st == 'cooldown' %}<span class="status-pill status-neutral" title="Declined recently">Again from {{ p.link.until }}</span>{% endif %}
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-primary mt-3" data-mp-open="{{ url_for('purchasing.marketplace_profile', slug=p.slug) }}">View profile</button>
+    </div></div>
+  </div>
+  {% else %}
+  <div class="col-12"><div class="card">{{ ui.empty('No suppliers found', 'Try a different search or filter. Only verified suppliers with an active plan are listed.', 'fa-store') }}</div></div>
+  {% endfor %}
+</div>
+{% if pages > 1 %}
+<nav class="mt-3" aria-label="Pages"><ul class="pagination pagination-sm">
+  {% for n in range(1, pages + 1) %}<li class="page-item {% if n == args.page %}active{% endif %}"><a class="page-link" href="{{ url_for('purchasing.marketplace', q=args.q, category=args.categories, state=args.state, min_rating=args.min_rating, sort=args.sort, page=n) }}">{{ n }}</a></li>{% endfor %}
+</ul></nav>
+{% endif %}
+
+<div class="modal fade" id="mpModal" tabindex="-1" aria-hidden="true" aria-labelledby="mpModalTitle">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"><div class="modal-content" id="mpModalBody">
+    <div class="modal-body text-center py-5 text-muted"><i class="fas fa-spinner fa-spin"></i></div>
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var form = document.getElementById('mpFilters');
+  form.querySelectorAll('select').forEach(function (s) { s.addEventListener('change', function () { form.submit(); }); });
+  var modalEl = document.getElementById('mpModal'), body = document.getElementById('mpModalBody');
+  var modal = window.bootstrap ? new bootstrap.Modal(modalEl) : null;
+  function notice(text, tone) { if (window.showAppNotice) window.showAppNotice(text, tone); else alert(text); }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-mp-open]');
+    if (!btn) return;
+    body.innerHTML = '<div class="modal-body text-center py-5 text-muted"><i class="fas fa-spinner fa-spin"></i></div>';
+    if (modal) modal.show();
+    fetch(btn.getAttribute('data-mp-open'), {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+      .then(function (r) { if (!r.ok) throw new Error('This supplier is no longer listed.'); return r.text(); })
+      .then(function (html) { body.innerHTML = html; })
+      .catch(function (err) { body.innerHTML = '<div class="modal-body text-center py-5">' + err.message + '</div>'; });
+  });
+  body.addEventListener('submit', function (e) {
+    var f = e.target.closest('form[data-mp-request]');
+    if (!f) return;
+    e.preventDefault();
+    var btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+    var data = {message: f.message.value, link_supplier_id: f.link_supplier_id ? f.link_supplier_id.value : null};
+    fetch(f.action, {method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'}, body: JSON.stringify(data)})
+      .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+      .then(function (res) {
+        if (!res.ok) { notice(res.d.error || 'Could not send the request.', 'danger'); btn.disabled = false; return; }
+        if (modal) modal.hide();
+        notice('Request sent. The supplier has until ' + res.d.expires_at + ' to reply.', 'success');
+        setTimeout(function () { location.reload(); }, 1200);
+      })
+      .catch(function () { notice('Could not send the request. Check your connection.', 'danger'); btn.disabled = false; });
+  });
+})();
+</script>
+{% endblock %}

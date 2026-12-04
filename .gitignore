@@ -1,2 +1,28 @@
+# Secrets
 .env
-.venv
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Runtime output
+logs/
+instance/
+
+# User-uploaded files (stored on disk or in object storage, never in git)
+uploads/*/*
+!uploads/*/.gitkeep
+app/static/profile_pics/*
+!app/static/profile_pics/.gitkeep
+app/static/uploads/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,52 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import field %}
+{% block title %}Public profile{% endblock %}
+{% block content %}
+<h1 class="vp-title">Public profile</h1>
+<p class="vp-sub mb-4">What labs see in the marketplace. Changes also update your details in every linked lab's vendor list.</p>
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="vp-card"><div class="vp-card-body">
+      <form method="post" enctype="multipart/form-data" novalidate>
+        {{ form.hidden_tag() }}
+        {{ field(form.business_name) }}
+        <div class="row g-3">
+          <div class="col-md-6">{{ field(form.contact_person) }}</div>
+          <div class="col-md-6">{{ field(form.phone, attrs={'inputmode': 'tel'}) }}</div>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-6">{{ field(form.email, attrs={'type': 'email'}) }}</div>
+          <div class="col-md-6">{{ field(form.website, attrs={'placeholder': 'https://'}) }}</div>
+        </div>
+        {{ field(form.description, help='What you supply, brands you carry, delivery times. Up to 2000 characters.', attrs={'rows': 5, 'maxlength': 2000}) }}
+        <div class="row g-3">
+          <div class="col-md-6">{{ field(form.categories, attrs={'size': 7}) }}</div>
+          <div class="col-md-6">{{ field(form.service_states, attrs={'size': 7}) }}</div>
+        </div>
+        {{ field(form.logo, attrs={'accept': 'image/png,image/jpeg'}) }}
+        {{ field(form.listed, help='Turn off to hide from search without cancelling your subscription.') }}
+        <button class="btn btn-teal vp-mobile-full" type="submit">Save profile</button>
+      </form>
+    </div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="vp-card"><div class="vp-card-head">Preview as labs see it
+      {% if listed_now %}<span class="vp-badge" style="background:#ccfbf1;color:#0f766e">Listed</span>{% else %}<span class="vp-badge" style="background:#e2e8f0;color:#334155">Not listed</span>{% endif %}</div>
+      <div class="vp-card-body">
+        <div class="d-flex gap-3 align-items-center mb-3">
+          {% if preview.logo_url %}<img src="{{ preview.logo_url }}" alt="" width="56" height="56" class="rounded-3 border object-fit-contain">
+          {% else %}<div class="rounded-3 d-flex align-items-center justify-content-center fw-bold text-teal" style="width:56px;height:56px;background:#ccfbf1;font-size:1.3rem">{{ preview.name[:1] }}</div>{% endif %}
+          <div><div class="fw-bold">{{ preview.name }}{% if preview.verified %} <i class="fas fa-circle-check text-teal" title="Verified"></i>{% endif %}</div>
+          <div class="small text-muted">{{ preview.city }}{% if preview.city and preview.state %}, {% endif %}{{ preview.state }}</div></div>
+        </div>
+        {% if preview.categories %}<div class="mb-2">{% for c in preview.categories %}<span class="badge rounded-pill text-bg-light border me-1">{{ c }}</span>{% endfor %}</div>{% endif %}
+        <p class="small mb-2">{{ preview.description or 'No description yet.' }}</p>
+        <div class="small text-muted">Delivers to: {{ preview.service_states|join(', ') if preview.service_states else 'All of India' }}</div>
+        {% if preview.gstin_masked %}<div class="small text-muted">GSTIN {{ preview.gstin_masked }}</div>{% endif %}
+        {% if preview.rating %}<div class="small mt-1"><i class="fas fa-star text-warning"></i> {{ '%.1f'|format(preview.rating) }} ({{ preview.rating_count }})</div>{% endif %}
+        {% if not listed_now %}<div class="alert alert-light border small mt-3 mb-0">You appear in the marketplace once your account is verified, your subscription is active and "Show my business" is on.</div>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

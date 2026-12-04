@@ -1,0 +1,59 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import field, empty %}
+{% block title %}Invoices{% endblock %}
+{% block content %}
+<h1 class="vp-title">Invoices to labs</h1>
+<p class="vp-sub mb-4">Upload your invoice for a linked lab. Only that lab can see it.</p>
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="vp-card"><div class="vp-card-head">Upload an invoice</div><div class="vp-card-body">
+      {% if form.lab_supplier_id.choices|length > 1 %}
+      <form method="post" enctype="multipart/form-data" novalidate>
+        {{ form.hidden_tag() }}
+        {{ field(form.lab_supplier_id) }}
+        {{ field(form.purchase_order_id) }}
+        <div class="row g-3">
+          <div class="col-sm-6">{{ field(form.invoice_number) }}</div>
+          <div class="col-sm-6">{{ field(form.invoice_date, attrs={'type': 'date'}) }}</div>
+        </div>
+        {{ field(form.amount, attrs={'step': '0.01', 'min': '0.01', 'type': 'number'}) }}
+        {{ field(form.invoice_file, help='PDF, up to 10 MB.', attrs={'accept': 'application/pdf,.pdf'}) }}
+        <button class="btn btn-teal w-100" type="submit">Send invoice</button>
+      </form>
+      {% else %}{{ empty('No linked labs', 'Accept a lab request first; then you can invoice that lab.', 'fa-flask') }}{% endif %}
+    </div></div>
+  </div>
+  <div class="col-lg-7">
+    <div class="vp-card"><div class="vp-card-head">Sent invoices</div>
+    {% if invoices %}
+      <div class="table-responsive"><table class="table vp-table vp-stack mb-0">
+        <thead><tr><th>Invoice</th><th>Lab</th><th>Date</th><th class="text-end">Amount</th><th>Status</th><th></th></tr></thead>
+        <tbody>{% for inv in invoices %}<tr>
+          <td data-label="Invoice" class="fw-semibold">{{ inv.invoice_number }}{% if inv.purchase_record %}<div class="small text-muted">PO {{ inv.purchase_record.po_number }}</div>{% endif %}</td>
+          <td data-label="Lab">{{ lab_names.get(inv.supplier_id, '') }}</td>
+          <td data-label="Date">{{ inv.invoice_date.strftime('%d %b %Y') if inv.invoice_date else '' }}</td>
+          <td data-label="Amount" class="text-end">₹{{ '{:,.2f}'.format(inv.amount|float) }}</td>
+          <td data-label="Status"><span class="badge text-bg-{{ 'success' if inv.status in ('approved', 'paid') else ('danger' if inv.status == 'rejected' else 'secondary') }}">{{ inv.status|title }}</span></td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('vendor.download_invoice', invoice_id=inv.id) }}" aria-label="Download"><i class="fas fa-download"></i></a></td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+    {% else %}<div class="vp-card-body">{{ empty('No invoices yet', 'Invoices you send appear here with the lab’s status.', 'fa-receipt') }}</div>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var lab = document.getElementById('lab_supplier_id'), po = document.getElementById('purchase_order_id');
+  if (!lab || !po) return;
+  lab.addEventListener('change', function () {
+    po.innerHTML = '<option value="">Not linked to a purchase order</option>';
+    if (!lab.value) return;
+    fetch('{{ url_for("vendor.invoice_orders") }}?lab_supplier_id=' + encodeURIComponent(lab.value), {headers: {'Accept': 'application/json'}})
+      .then(function (r) { return r.json(); })
+      .then(function (d) { (d.orders || []).forEach(function (o) { var opt = document.createElement('option'); opt.value = o.id; opt.textContent = o.label; po.appendChild(opt); }); });
+  });
+})();
+</script>
+{% endblock %}

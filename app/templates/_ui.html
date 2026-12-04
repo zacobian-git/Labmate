@@ -66,3 +66,21 @@
 {%- set n = (profile.name if profile else '') or '?' -%}
 <span class="member-avatar{{ ' ' ~ size if size }}" aria-hidden="true">{{ n[:1]|upper }}</span>
 {%- endmacro %}
+
+{% macro subscription_status(status) -%}
+{%- set map = {'active': ('success', 'Active'), 'created': ('neutral', 'Awaiting payment'),
+               'authenticated': ('info', 'Authorised'), 'pending': ('warning', 'Payment retrying'),
+               'halted': ('danger', 'Past due'), 'paused': ('neutral', 'Paused'),
+               'cancelled': ('neutral', 'Cancelled'), 'completed': ('neutral', 'Completed'),
+               'expired': ('neutral', 'Expired'), 'replaced': ('neutral', 'Replaced')} -%}
+{%- set tone, label = map.get(status, ('neutral', (status or 'free')|capitalize)) -%}
+<span class="status-pill status-{{ tone }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro payment_status(status) -%}
+{%- set map = {'captured': ('success', 'Paid'), 'success': ('success', 'Paid'), 'authorized': ('info', 'Authorised'),
+               'failed': ('danger', 'Failed'), 'refunded': ('neutral', 'Refunded'),
+               'partially_refunded': ('warning', 'Partly refunded')} -%}
+{%- set tone, label = map.get(status, ('neutral', (status or '')|capitalize)) -%}
+<span class="status-pill status-{{ tone }}">{{ label }}</span>
+{%- endmacro %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Vendor categories — Super Admin{% endblock %}
+{% block content %}
+{% set heading = 'Marketplace categories' %}{% set subheading = 'Vendors choose up to 5; labs filter the marketplace by them.' %}
+{% include 'vendor_admin/_nav.html' %}
+<div class="row g-4">
+  <div class="col-lg-4"><div class="card border-0 shadow-sm"><div class="card-body">
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add">
+      <label class="form-label fw-semibold" for="newCat">New category</label>
+      <input class="form-control mb-2" id="newCat" name="name" maxlength="80" required>
+      <button class="btn btn-dark w-100">Add</button></form>
+  </div></div></div>
+  <div class="col-lg-8"><div class="card border-0 shadow-sm"><ul class="list-group list-group-flush">
+    {% for c in categories %}
+    <li class="list-group-item d-flex flex-wrap gap-2 align-items-center">
+      <form method="post" class="d-flex gap-2 flex-grow-1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="rename"><input type="hidden" name="slug" value="{{ c.slug }}">
+        <input class="form-control form-control-sm" name="name" value="{{ c.name }}" aria-label="Name"><button class="btn btn-sm btn-outline-secondary">Rename</button></form>
+      <span class="small text-muted">{{ usage[c.id] }} vendor(s)</span>
+      <form method="post" data-confirm="Delete {{ c.name }}?" data-confirm-ok="Delete"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="slug" value="{{ c.slug }}">
+        <button class="btn btn-sm btn-outline-danger" {% if usage[c.id] %}disabled{% endif %} aria-label="Delete"><i class="fas fa-trash"></i></button></form>
+    </li>
+    {% else %}<li class="list-group-item text-muted">No categories.</li>{% endfor %}
+  </ul></div></div>
+</div>
+{% endblock %}

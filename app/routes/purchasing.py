@@ -23,8 +23,7 @@ from app.forms import (BillForm, InventoryForm, PurchaseOrderForm,
                        PurchaseOrderMetadataForm, VendorForm)
 from app.models import (Bill, Category, InventoryItem, Location, Membership,
                         NewItemRequest, Profile, Project, PurchaseRecord,
-                        StockTransaction, Supplier, SupplierInvitation,
-                        SupplierInvoice, SystemSettings)
+                        StockTransaction, Supplier, SupplierInvoice, SystemSettings)
 from app.rbac import P
 from app.services import stock as stock_svc
 from app.services.storage import StorageService
@@ -110,61 +109,8 @@ def view_vendor(vendor_id):
     }
     invoices = sorted(vendor.invoices, key=lambda i: i.uploaded_at or datetime.min, reverse=True)
     return render_template('purchasing/view_vendor.html', vendor=vendor, orders=orders[:8],
-                           bills=bills_[:8], stats=stats, invoices=invoices)
-
-
-@purchasing_bp.route('/vendors/<uuid:vendor_id>/invite', methods=['POST'])
-@login_required
-@permission_required(P.VENDOR_EDIT)
-def invite_supplier_portal(vendor_id):
-    supplier = Supplier.for_org(_oid()).filter_by(id=vendor_id).first_or_404()
-    if supplier.portal_user_id:
-        flash('This supplier already has a portal account.', 'info')
-        return redirect(url_for('purchasing.view_vendor', vendor_id=supplier.id))
-
-    email = (supplier.email or '').strip().lower()
-    if not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email):
-        flash('Add a valid supplier email address before sending an invitation.', 'warning')
-        return redirect(url_for('purchasing.view_vendor', vendor_id=supplier.id))
-    if Profile.query.filter_by(email=email).first():
-        flash('This email already belongs to a LABCORE account. Use a unique supplier email address.', 'warning')
-        return redirect(url_for('purchasing.view_vendor', vendor_id=supplier.id))
-
-    token = secrets.token_urlsafe(32)
-    invitation = SupplierInvitation(
-        supplier_id=supplier.id,
-        email=email,
-        token_hash=sha256(token.encode('utf-8')).hexdigest(),
-        expires_at=datetime.now(timezone.utc) + timedelta(hours=72),
-    )
-    try:
-        SupplierInvitation.query.filter_by(
-            supplier_id=supplier.id, accepted_at=None
-        ).delete(synchronize_session=False)
-        db.session.add(invitation)
-        db.session.commit()
-    except SQLAlchemyError:
-        db.session.rollback()
-        current_app.logger.exception('Failed to create supplier portal invitation')
-        flash('Could not create the supplier invitation. Please try again.', 'danger')
-        return redirect(url_for('purchasing.view_vendor', vendor_id=supplier.id))
-
-    from app.services.mailer import notify_supplier_invited
-    invitation_url = url_for(
-        'supplier_portal.register', token=token, _external=True
-    )
-    sent = notify_supplier_invited(
-        supplier,
-        invitation_url,
-        current_user.full_name or current_user.email or 'Your laboratory administrator',
-    )
-    if not sent:
-        db.session.delete(invitation)
-        db.session.commit()
-        flash('The invitation email could not be sent. Check the email configuration and try again.', 'danger')
-    else:
-        flash(f'Supplier portal invitation sent to {email}.', 'success')
-    return redirect(url_for('purchasing.view_vendor', vendor_id=supplier.id))
+                           bills=bills_[:8], stats=stats, invoices=invoices,
+                           **_marketplace.vendor_link_context(vendor))
 
 
 @purchasing_bp.route('/vendors/items/<uuid:vendor_id>')
@@ -189,6 +135,10 @@ def edit_vendor(vendor_id):
         if clash:
             form.name.errors.append('Another vendor already has this name.')
             return render_template('purchasing/edit_vendor.html', form=form, vendor=vendor), 400
+        if vendor.vendor_id:
+            # Identity fields come from the vendor's own marketplace profile.
+            flash('This vendor manages its own details in the marketplace; they update automatically.', 'info')
+            return redirect(url_for('purchasing.view_vendor', vendor_id=vendor.id))
         vendor.name = form.name.data.strip(); vendor.contact_person = form.contact_person.data
         vendor.email = (form.email.data or '').strip().lower() or None; vendor.phone = form.phone.data
         vendor.address = form.address.data; vendor.gst_no = form.gst_no.data
@@ -286,10 +236,12 @@ def create_purchase_order(vendor_id=None):
     form = PurchaseOrderForm()
     if vendor_id:
         v = Supplier.for_org(org_id).filter_by(id=vendor_id).first_or_404()
+        if not v.is_active:
+            flash(f'{v.name} is disabled. Enable it before creating a purchase order.', 'warning')
+            return redirect(url_for('purchasing.view_vendor', vendor_id=v.id))
         form.supplier_id.choices = [(str(v.id), v.name)]; form.supplier_id.data = str(v.id)
     else:
-        form.supplier_id.choices = [(str(v.id), v.name)
-                                  for v in Supplier.for_org(org_id).order_by(Supplier.name).all()]
+        form.supplier_id.choices = [(str(v.id), v.name) for v in Supplier.selectable_for(org_id).all()]
     form.project_id.choices = ([("0", 'Select Project')] +
                                 [(str(p.id), p.name) for p in Project.for_org(org_id).all()])
     if not form.po_number.data:
@@ -525,7 +477,8 @@ def edit_purchase_order(po_id):
         flash('Only draft purchase orders can be edited.', 'danger')
         return redirect(url_for('purchasing.view_purchase_order', po_id=po_id))
     form = PurchaseOrderForm(obj=po)
-    form.supplier_id.choices  = [(str(v.id), v.name) for v in Supplier.for_org(org_id).all()]
+    form.supplier_id.choices  = [(str(v.id), v.name)
+                                 for v in Supplier.selectable_for(org_id, keep_id=po.supplier_id).all()]
     form.project_id.choices = ([("0", 'Select Project')] +
                                 [(str(p.id), p.name) for p in Project.for_org(org_id).all()])
     
@@ -1431,3 +1384,7 @@ def _save_bill_file(file_field):
     from app.services.storage import StorageService
     # Using org_id for structured pathing: bills/{org_id}/filename
     return StorageService.upload_file(file_field, 'bills', str(_oid()))
+
+
+# Marketplace routes register on purchasing_bp.
+from app.routes import marketplace as _marketplace  # noqa: E402,F401

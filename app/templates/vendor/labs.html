@@ -1,0 +1,22 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import empty %}
+{% block title %}Linked labs{% endblock %}
+{% block content %}
+<h1 class="vp-title">Linked labs</h1>
+<p class="vp-sub mb-4">Labs that added you as a supplier. They can send you purchase orders even if your subscription lapses.</p>
+<div class="vp-card">
+{% if rows %}
+  <div class="table-responsive"><table class="table vp-table vp-stack mb-0">
+    <thead><tr><th>Lab</th><th>Linked since</th><th>Status</th><th class="text-end">Open orders</th><th>Last order</th><th></th></tr></thead>
+    <tbody>{% for r in rows %}<tr>
+      <td data-label="Lab" class="fw-semibold">{{ r.org.name }}</td>
+      <td data-label="Since">{{ r.link.responded_at.strftime('%d %b %Y') if r.link.responded_at else '' }}</td>
+      <td data-label="Status">{% if r.active %}<span class="vp-badge" style="background:#ccfbf1;color:#0f766e">Active</span>{% else %}<span class="vp-badge" style="background:#e2e8f0;color:#334155" title="The lab paused ordering from you">Paused by lab</span>{% endif %}</td>
+      <td data-label="Open orders" class="text-end">{{ r.open_orders }}</td>
+      <td data-label="Last order">{{ r.last_order.strftime('%d %b %Y') if r.last_order else '—' }}</td>
+      <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('vendor.lab_detail', org_id=r.org.id) }}">Orders</a></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+{% else %}{{ empty('No linked labs yet', 'Labs appear here after you accept their request.', 'fa-flask') }}{% endif %}
+</div>
+{% endblock %}

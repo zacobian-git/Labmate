@@ -465,6 +465,14 @@ select {
   transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
 }
 
+a.vendor-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+}
+
 .vendor-button:hover {
   border-color: var(--primary);
   color: var(--primary);

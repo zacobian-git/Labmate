@@ -1,260 +1,160 @@
-{% extends 'base.html' %}
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Billing — LabMate{% endblock %}
 
-{% block title %}Billing &amp; Subscription — LABCORE{% endblock %}
-
-{% block extra_css %}
-<style>
-  .billing-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 16px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
-  }
-  .plan-chip-active {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.3rem 0.85rem;
-    background: rgba(16, 185, 129, 0.12);
-    color: #059669;
-    border-radius: 20px;
-    font-size: 0.85rem;
-    font-weight: 700;
-  }
-  .quota-bar-wrapper {
-    height: 8px;
-    background-color: #f1f5f9;
-    border-radius: 999px;
-    overflow: hidden;
-    margin-top: 0.5rem;
-  }
-  .quota-bar-fill {
-    height: 100%;
-    border-radius: 999px;
-    transition: width 0.4s ease;
-  }
-  .feature-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.25rem 0.65rem;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: #334155;
-  }
-</style>
-{% endblock %}
+{% macro bar(current, limit) -%}
+{%- if limit is none -%}<div class="progress-thin success"><span style="width:100%"></span></div>
+{%- else -%}{%- set pct = ((current / limit * 100) if limit else 100)|round|int -%}
+<div class="progress-thin {{ 'danger' if pct >= 100 else ('warning' if pct >= 80) }}" role="progressbar" aria-valuenow="{{ [pct, 100]|min }}" aria-valuemin="0" aria-valuemax="100"><span style="width: {{ [pct, 100]|min }}%"></span></div>
+{%- endif -%}
+{%- endmacro %}
 
 {% block content %}
-<div class="container py-4">
-  
-  <!-- Header -->
-  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <div>
-      <h1 class="h3 fw-bold text-dark mb-1">Billing &amp; Subscription</h1>
-      <p class="text-muted mb-0">Manage your active laboratory plan, resource quotas, and transaction history.</p>
-    </div>
-    <a class="btn btn-primary px-4 py-2 fw-semibold shadow-sm" href="{{ url_for('billing.pricing') }}">
-      <i class="fas fa-bolt me-1"></i> Upgrade / Change Plan
-    </a>
+{% set plan = ent.plan %}
+<div data-billing data-subscribe-url="{{ url_for('billing.create_subscription') }}" data-confirm-url="{{ url_for('billing.verify_payment') }}"
+     data-status-url="{{ url_for('billing.status') }}" data-cancel-url="{{ url_for('billing.cancel') }}">
+
+<div class="page-header">
+  <div>
+    <h1>Billing</h1>
+    <p class="page-subtitle">Your organisation's plan, payments and usage. Everything here comes from payments Razorpay has confirmed.</p>
   </div>
-
-  <!-- Subscription Status Card -->
-  {% if subscription %}
-  <div class="card billing-card mb-4 border-0">
-    <div class="card-body p-4">
-      <div class="row g-4 align-items-center">
-        <div class="col-md-4">
-          <small class="text-muted text-uppercase fw-bold" style="letter-spacing: 0.05em; font-size: 0.75rem;">Current Active Plan</small>
-          <div class="d-flex align-items-center gap-2 mt-1">
-            <h2 class="h3 fw-bold text-dark mb-0">{{ subscription.plan.name if subscription.plan else 'Starter' }}</h2>
-            <span class="plan-chip-active">
-              <i class="fas fa-check-circle"></i> {{ subscription.status | capitalize }}
-            </span>
-          </div>
-          <p class="text-muted small mt-1 mb-0">
-            {% if subscription.plan and subscription.plan.price > 0 %}
-              ₹{{ "{:,.2f}".format(subscription.plan.price) }} / {{ subscription.plan.billing_period }}
-            {% else %}
-              Free Forever Tier
-            {% endif %}
-          </p>
-        </div>
-
-        <div class="col-md-3">
-          <small class="text-muted text-uppercase fw-bold" style="letter-spacing: 0.05em; font-size: 0.75rem;">Billing Cycle Status</small>
-          <p class="fs-6 fw-bold text-dark mt-1 mb-0 text-capitalize">
-            <i class="fas fa-shield-alt text-primary me-1"></i> {{ subscription.status }}
-          </p>
-          <small class="text-muted">Started on {{ subscription.start_date.strftime('%d %b %Y') if subscription.start_date else 'N/A' }}</small>
-        </div>
-
-        <div class="col-md-3">
-          <small class="text-muted text-uppercase fw-bold" style="letter-spacing: 0.05em; font-size: 0.75rem;">Next Renewal Date</small>
-          <p class="fs-6 fw-bold text-dark mt-1 mb-0">
-            <i class="fas fa-calendar-alt text-info me-1"></i> {{ subscription.next_billing_date.strftime('%d %B %Y') if subscription.next_billing_date else 'No renewal (Active free)' }}
-          </p>
-        </div>
-
-        <div class="col-md-2 text-md-end">
-          {% if subscription.plan and subscription.plan.price > 0 %}
-          <button class="btn btn-outline-danger btn-sm px-3 py-2 fw-semibold" id="cancel-plan">
-            <i class="fas fa-ban me-1"></i> Cancel Plan
-          </button>
-          {% else %}
-          <a class="btn btn-outline-primary btn-sm px-3 py-2 fw-semibold" href="{{ url_for('billing.pricing') }}">
-            <i class="fas fa-arrow-up me-1"></i> Upgrade
-          </a>
-          {% endif %}
-        </div>
-      </div>
-    </div>
+  <div class="page-actions">
+    {% if payment_history %}<a href="{{ url_for('billing.payment_history') }}" class="btn btn-outline-secondary"><i class="fas fa-receipt"></i>All payments</a>{% endif %}
+    <a href="{{ url_for('billing.pricing') }}" class="btn btn-primary"><i class="fas fa-arrow-right-arrow-left"></i>{{ 'Change plan' if ent.is_paid else 'Upgrade' }}</a>
   </div>
+</div>
 
-  <!-- Resource Quotas & Usage Grid -->
-  {% if quotas %}
-  <div class="row g-3 mb-4">
-    <!-- Team Members Quota -->
-    <div class="col-md-4">
-      <div class="card billing-card h-100 border-0 p-3">
-        <div class="d-flex justify-content-between align-items-center">
-          <span class="text-muted fw-bold small text-uppercase"><i class="fas fa-users text-primary me-1"></i> Team Seats</span>
-          <span class="badge {% if quotas.can_add_user %}bg-light text-dark{% else %}bg-danger text-white{% endif %}">
-            {{ quotas.current_users }} / {{ quotas.max_users }}
-          </span>
-        </div>
-        <div class="quota-bar-wrapper">
-          {% set user_pct = (quotas.current_users / quotas.max_users * 100) if quotas.max_users else 100 %}
-          <div class="quota-bar-fill {% if user_pct >= 100 %}bg-danger{% elif user_pct > 75 %}bg-warning{% else %}bg-primary{% endif %}" 
-               style="width: {{ [user_pct, 100]|min }}%;"></div>
-        </div>
-        <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
-          <span>{{ quotas.max_users - quotas.current_users if (quotas.max_users - quotas.current_users) > 0 else 0 }} seats remaining</span>
-          {% if not quotas.can_add_user %}
-          <a href="{{ url_for('billing.pricing') }}" class="text-danger fw-bold">Upgrade</a>
-          {% endif %}
-        </div>
-      </div>
-    </div>
+<div id="billingMessage" class="alert" role="status" aria-live="polite" hidden></div>
 
-    <!-- Inventory Quota -->
-    <div class="col-md-4">
-      <div class="card billing-card h-100 border-0 p-3">
-        <div class="d-flex justify-content-between align-items-center">
-          <span class="text-muted fw-bold small text-uppercase"><i class="fas fa-boxes text-info me-1"></i> Inventory Items</span>
-          <span class="badge bg-light text-dark">
-            {{ quotas.current_items }} / {{ quotas.max_items if quotas.max_items else 'Unlimited' }}
-          </span>
-        </div>
-        <div class="quota-bar-wrapper">
-          {% if quotas.max_items %}
-            {% set item_pct = (quotas.current_items / quotas.max_items * 100) %}
-            <div class="quota-bar-fill {% if item_pct >= 100 %}bg-danger{% elif item_pct > 75 %}bg-warning{% else %}bg-info{% endif %}" 
-                 style="width: {{ [item_pct, 100]|min }}%;"></div>
-          {% else %}
-            <div class="quota-bar-fill bg-success" style="width: 100%;"></div>
-          {% endif %}
-        </div>
-        <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
-          <span>{% if quotas.max_items %}{{ [quotas.max_items - quotas.current_items, 0]|max }} items remaining{% else %}Unlimited capacity{% endif %}</span>
-          {% if quotas.max_items and not quotas.can_add_item %}
-          <a href="{{ url_for('billing.pricing') }}" class="text-danger fw-bold">Upgrade</a>
-          {% endif %}
-        </div>
-      </div>
-    </div>
-
-    <!-- Storage Quota -->
-    <div class="col-md-4">
-      <div class="card billing-card h-100 border-0 p-3">
-        <div class="d-flex justify-content-between align-items-center">
-          <span class="text-muted fw-bold small text-uppercase"><i class="fas fa-hdd text-success me-1"></i> Storage Quota</span>
-          <span class="badge bg-light text-dark">
-            {{ quotas.storage_limit_mb }} MB
-          </span>
-        </div>
-        <div class="quota-bar-wrapper">
-          <div class="quota-bar-fill bg-success" style="width: 15%;"></div>
-        </div>
-        <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
-          <span>Encrypted file &amp; document storage</span>
-          <a href="{{ url_for('billing.pricing') }}" class="text-primary fw-bold">Need more?</a>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Plan Features Included -->
-  {% if quotas.features %}
-  <div class="card billing-card mb-4 border-0 p-4">
-    <h5 class="h6 fw-bold text-dark mb-3"><i class="fas fa-check-double text-primary me-2"></i> Features Enabled on {{ quotas.plan_name }}</h5>
-    <div class="d-flex flex-wrap gap-2">
-      {% for feat in quotas.features %}
-      <span class="feature-pill">
-        <i class="fas fa-check text-success"></i> {{ feat }}
-      </span>
-      {% endfor %}
-    </div>
+{% if sub and sub.status == 'halted' %}
+<div class="alert alert-danger"><strong>Your renewal payment failed.</strong> Razorpay stopped retrying.
+  {% if ent.grace_until %}{{ plan.name }} stays available until {{ ent.grace_until.strftime('%d %b %Y') }}.{% endif %}
+  Choose the plan again on the <a href="{{ url_for('billing.pricing') }}">plans page</a> to pay with another method.</div>
+{% elif sub and sub.status == 'pending' %}
+<div class="alert alert-warning"><strong>A renewal payment failed.</strong> Razorpay is retrying automatically; you do not need to do anything yet.
+  {% if ent.grace_until %}Your plan stays available until at least {{ ent.grace_until.strftime('%d %b %Y') }}.{% endif %}</div>
+{% elif ent.state == 'grace' %}
+<div class="alert alert-warning">Razorpay has not yet confirmed this period's renewal. Your plan stays available until {{ ent.grace_until.strftime('%d %b %Y') }} while it does.</div>
+{% endif %}
+{% if sub and sub.cancel_at_period_end and sub.status not in ('cancelled', 'completed', 'replaced') %}
+<div class="alert alert-info">Renewal is stopped. {{ plan.name }} stays available until {{ sub.paid_through.strftime('%d %b %Y') }}{% if sub.pending_plan %}, then your organisation moves to {{ sub.pending_plan.name }}{% else %}, then your organisation moves to the free plan{% endif %}.</div>
+{% elif sub and sub.pending_plan %}
+<div class="alert alert-info">Your plan changes to <strong>{{ sub.pending_plan.name }}{{ ' (annual)' if sub.pending_plan.is_yearly }}</strong> once Razorpay confirms it{% if sub.end_date %} — at the latest on {{ sub.end_date.strftime('%d %b %Y') }}{% endif %}.</div>
+{% endif %}
+{% if open_checkout %}
+  {% if open_checkout.status == 'authenticated' and open_checkout.replaces_id %}
+  <div class="alert alert-info">Your switch to <strong>{{ open_checkout.plan.name }}</strong> is authorised and starts when the current paid period ends.</div>
+  {% elif open_checkout.status == 'created' %}
+  <div class="alert alert-secondary d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <span>A checkout for <strong>{{ open_checkout.plan.name }}</strong> was started {{ open_checkout.created_at|timeago }} but not paid.</span>
+    <button type="button" class="btn btn-sm btn-primary"
+            data-resume-checkout='{{ {"key_id": config.RAZORPAY_KEY_ID, "subscription_id": open_checkout.subscription_id, "description": open_checkout.plan.name ~ " · " ~ (open_checkout.amount|currency) ~ " incl. GST", "prefill": {"name": current_user.name or "", "email": current_user.email or ""}}|tojson|forceescape }}'>Complete payment</button>
   </div>
   {% endif %}
-  {% endif %}
+{% endif %}
 
-  {% else %}
-  <div class="alert alert-info border-0 shadow-sm p-4 rounded-4 mb-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
-    <div class="d-flex align-items-center gap-3">
-      <div class="p-3 bg-white rounded-circle text-primary shadow-sm">
-        <i class="fas fa-layer-group fa-lg"></i>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">{{ ui.metric('Plan', plan.name if plan else 'Free', 'fa-layer-group', 'brand', (('Annual' if plan.is_yearly else 'Monthly') ~ ' billing') if ent.is_paid else 'No charge') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Status', labels.get(sub.status, sub.status) if sub else 'Free plan', 'fa-shield-halved', ('warning' if ent.payment_issue or ent.state == 'grace' else 'success') if sub else '', ('Since ' ~ sub.activated_at.strftime('%d %b %Y')) if sub and sub.activated_at else '') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Amount per cycle', (sub.amount|currency) if sub and sub.amount else '₹0', 'fa-indian-rupee-sign', '', ('incl. ' ~ (quote.tax_percent|round|int) ~ '% GST') if sub and quote and quote.tax_percent else ('as charged by Razorpay' if sub else '')) }}</div>
+  <div class="col-6 col-xl-3">
+    {% if sub and not sub.cancel_at_period_end and sub.next_billing_date and sub.status in ('active', 'pending') %}
+      {{ ui.metric('Next charge', sub.next_billing_date.strftime('%d %b %Y'), 'fa-calendar-day', '', 'Paid through ' ~ sub.paid_through.strftime('%d %b %Y')) }}
+    {% elif sub %}
+      {{ ui.metric('Access until', sub.paid_through.strftime('%d %b %Y'), 'fa-calendar-xmark', 'warning', 'No further charges') }}
+    {% else %}
+      {{ ui.metric('Next charge', '—', 'fa-calendar-day', '', 'Free plans are never charged') }}
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-xl-7">
+    <div class="card h-100">
+      <div class="card-header panel-head">
+        <h2 class="panel-title"><i class="fas fa-file-contract"></i>Subscription</h2>
+        {{ ui.subscription_status(sub.status if sub else 'free') }}
       </div>
-      <div>
-        <h5 class="fw-bold mb-1">No Active Subscription Found</h5>
-        <p class="mb-0 text-muted">Your organization is currently on the default tier. Choose a plan to unlock advanced capacity.</p>
+      <div class="card-body">
+        {% if sub %}
+        <dl class="dl-grid">
+          <div><dt>Plan</dt><dd>{{ plan.name }}</dd></div>
+          <div><dt>Billing frequency</dt><dd>{{ 'Annual' if plan.is_yearly else 'Monthly' }}</dd></div>
+          <div><dt>Amount per cycle</dt><dd>{{ sub.amount|currency if sub.amount else '—' }}{% if quote and quote.tax %} <span class="muted">({{ quote.base|currency }} + {{ quote.tax|currency }} GST)</span>{% endif %}</dd></div>
+          <div><dt>Current period</dt><dd>{{ sub.start_date.strftime('%d %b %Y') }} – {{ sub.end_date.strftime('%d %b %Y') }}</dd></div>
+          <div><dt>Paid through</dt><dd>{{ sub.paid_through.strftime('%d %b %Y') if sub.paid_through else '—' }}</dd></div>
+          <div><dt>Next charge</dt><dd>{{ sub.next_billing_date.strftime('%d %b %Y') if sub.next_billing_date and not sub.cancel_at_period_end else '<span class="muted">None scheduled</span>'|safe }}</dd></div>
+          <div><dt>Payment method</dt><dd>{{ (sub.payment_method or '')|upper or '<span class="muted">Not reported yet</span>'|safe }}</dd></div>
+          <div><dt>Razorpay reference</dt><dd><code class="small">{{ sub.subscription_id }}</code></dd></div>
+        </dl>
+        {% if sub.status in ('active', 'pending', 'halted') and not sub.cancel_at_period_end %}
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <a href="{{ url_for('billing.pricing') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-right-arrow-left"></i>Upgrade or downgrade</a>
+          <button type="button" class="btn btn-outline-danger btn-sm"
+                  data-cancel-subscription="No further charges are made. You keep {{ plan.name }} until {{ sub.paid_through.strftime('%d %b %Y') }}, then your organisation moves to the free plan. No data is deleted.">
+            <i class="fas fa-ban"></i>Stop renewal</button>
+        </div>
+        {% endif %}
+        {% else %}
+        {% call ui.empty('You are on the free plan', 'Upgrade for more users, items and storage. Every module is included on every plan.', 'fa-layer-group') %}
+          <a href="{{ url_for('billing.pricing') }}" class="btn btn-primary"><i class="fas fa-arrow-up"></i>See plans</a>
+        {% endcall %}
+        {% endif %}
       </div>
     </div>
-    <a href="{{ url_for('billing.pricing') }}" class="btn btn-primary fw-bold px-4 py-2">
-      Choose a Plan <i class="fas fa-arrow-right ms-1"></i>
-    </a>
   </div>
-  {% endif %}
+  <div class="col-xl-5">
+    <div class="card h-100">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-gauge"></i>Usage on {{ quotas.plan_name }}</h2></div>
+      <div class="card-body">
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1"><span>Users</span><span class="fw-semibold">{{ quotas.current_users }} / {{ quotas.max_users }}</span></div>
+          {{ bar(quotas.current_users, quotas.max_users) }}
+        </div>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1"><span>Inventory items</span><span class="fw-semibold">{{ '{:,}'.format(quotas.current_items) }} / {{ 'unlimited' if quotas.max_items is none else '{:,}'.format(quotas.max_items) }}</span></div>
+          {{ bar(quotas.current_items, quotas.max_items) }}
+        </div>
+        <div class="d-flex justify-content-between small"><span>File storage</span><span class="fw-semibold">{{ (quotas.storage_limit_mb / 1024)|round(1) ~ ' GB' if quotas.storage_limit_mb >= 1024 else quotas.storage_limit_mb ~ ' MB' }}</span></div>
+        {% if not quotas.can_add_user or not quotas.can_add_item %}
+        <p class="small text-danger mt-3 mb-0">You have reached a limit of your plan. Nothing is deleted, but you cannot add more until you upgrade.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
 
-  <!-- Payments History -->
-  <div class="card billing-card border-0 mt-4">
-    <div class="card-body p-4">
-      <div class="d-flex align-items-center justify-content-between mb-3">
-        <h4 class="h5 fw-bold text-dark mb-0"><i class="fas fa-receipt text-primary me-2"></i> Payment History &amp; Invoices</h4>
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="card">
+      <div class="card-header panel-head">
+        <h2 class="panel-title"><i class="fas fa-receipt"></i>Recent payments</h2>
+        {% if payment_history %}<a href="{{ url_for('billing.payment_history') }}" class="small">All payments</a>{% endif %}
       </div>
       {% include 'billing/_payments_table.html' %}
     </div>
   </div>
-
+  <div class="col-xl-4">
+    <div class="card h-100">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-clock-rotate-left"></i>Billing activity</h2></div>
+      {% if events %}
+      <ul class="list-group list-group-flush small">
+        {% for ev in events %}
+        <li class="list-group-item">
+          <div>{{ ev.message or ev.event_type }}</div>
+          <div class="text-muted">{{ ev.created_at|timeago }} · {{ 'Razorpay' if ev.source == 'webhook' else ('you' if ev.actor_id == current_user.id else ev.source) }}</div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<div class="card-body small text-muted">No billing activity yet.</div>{% endif %}
+    </div>
+  </div>
+</div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
-<script>
-  const cancelBtn = document.getElementById('cancel-plan');
-  if (cancelBtn) {
-    cancelBtn.onclick = async () => {
-      if (!confirm('Are you sure you want to cancel the subscription at the end of the current billing cycle?')) {
-        return;
-      }
-      try {
-        const res = await fetch('{{ url_for("billing.cancel") }}', {
-          method: 'POST',
-          headers: {
-            'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content,
-            'Accept': 'application/json'
-          }
-        });
-        const data = await res.json();
-        alert(data.message || data.error);
-        if (res.ok) location.reload();
-      } catch (e) {
-        alert('Failed to cancel plan. Please try again.');
-      }
-    };
-  }
-</script>
+<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+<script src="{{ url_for('static', filename='js/billing.js') }}" defer></script>
 {% endblock %}

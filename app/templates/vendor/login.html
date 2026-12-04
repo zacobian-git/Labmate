@@ -1,0 +1,17 @@
+{% extends "vendor/base.html" %}
+{% from "vendor/_macros.html" import field %}
+{% block title %}Supplier sign in{% endblock %}
+{% block content %}
+<div class="vp-auth"><div class="vp-card"><div class="vp-card-body p-4">
+  <h1 class="vp-title mb-1">Supplier sign in</h1>
+  <p class="vp-sub mb-4">For suppliers and distributors. Lab staff sign in <a href="{{ url_for('auth.login') }}">here</a>.</p>
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    {{ field(form.email, attrs={'autocomplete': 'username', 'type': 'email', 'autofocus': true}) }}
+    {{ field(form.password, attrs={'autocomplete': 'current-password'}) }}
+    <div class="d-flex justify-content-end mb-3"><a class="small" href="{{ url_for('vendor.forgot_password') }}">Forgot password?</a></div>
+    <button class="btn btn-teal w-100 py-2 fw-semibold" type="submit">Sign in</button>
+  </form>
+  <p class="text-center small text-muted mt-3 mb-0">New supplier? <a href="{{ url_for('vendor.register') }}">Register your business</a></p>
+</div></div></div>
+{% endblock %}

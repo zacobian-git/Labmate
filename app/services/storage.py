@@ -31,6 +31,7 @@ class StorageService:
         'msds': 'msds',
         'bills': 'bills',
         'supplier_invoices': 'bills',
+        'vendor_documents': 'bills',          # private; streamed through the server only
         'task_attachments': 'task_attachments',
     }
 
@@ -40,8 +41,11 @@ class StorageService:
         'msds': {'path_prefix': '{id}'},
         'bills': {'path_prefix': '{id}'},
         'supplier_invoices': {'path_prefix': '{id}'},
+        'vendor_documents': {'path_prefix': '{id}'},
         'task_attachments': {'path_prefix': '{id}'},
     }
+
+    PRIVATE = {'supplier_invoices', 'vendor_documents'}
 
     @staticmethod
     def _is_supabase() -> bool:
@@ -80,7 +84,7 @@ class StorageService:
 
     @staticmethod
     def _base_dir(bucket_type: str | None = None) -> str:
-        if bucket_type == 'supplier_invoices':
+        if bucket_type in StorageService.PRIVATE:
             private_folder = current_app.config.get('PRIVATE_UPLOAD_FOLDER')
             if private_folder:
                 return private_folder
@@ -225,7 +229,7 @@ class StorageService:
                 return None
 
         # ── Local Filesystem Backend ────────────────────────────────────────
-        if bucket_type == 'supplier_invoices':
+        if bucket_type in StorageService.PRIVATE:
             return None
         if path.startswith('/') or path.startswith('\\'):
             logger.warning(f'Invalid path traversal attempt: {path}')

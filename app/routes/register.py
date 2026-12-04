@@ -145,9 +145,10 @@ def register():
 
             # 5.5 Provision Default Starter Subscription
             try:
-                starter_plan = plans.query.filter_by(name='Starter').first()
+                starter_plan = plans.query.filter_by(name='Starter', audience='lab').first()
                 if not starter_plan:
-                    starter_plan = plans.query.filter_by(is_active=True).order_by(plans.price.asc()).first()
+                    starter_plan = (plans.query.filter_by(is_active=True, audience='lab')
+                                    .order_by(plans.price.asc()).first())
                 if starter_plan:
                     db.session.add(subscription(
                         id=uuid.uuid4(),

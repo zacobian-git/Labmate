@@ -37,12 +37,12 @@
       <div class="card-body">
         <div class="chart-box"><canvas id="monthlyChart" role="img" aria-label="Bar chart of the amount billed each month"></canvas></div>
         <div class="collapse mt-3" id="monthTable">
-          <table class="table table-sm mb-0">
+          <div class="table-responsive"><table class="table table-sm mb-0">
             <thead><tr><th>Month</th><th class="num">Billed</th><th class="num">Paid</th></tr></thead>
             <tbody>
               {% for mth in months %}<tr><td>{{ mth }}</td><td class="num">{{ monthly_billed[loop.index0]|currency }}</td><td class="num">{{ monthly_paid[loop.index0]|currency }}</td></tr>{% endfor %}
             </tbody>
-          </table>
+          </table></div>
         </div>
       </div>
     </div>

@@ -51,7 +51,7 @@
                 <li><button type="button" class="dropdown-item" onclick='openEditProjectModal({{ (project.id|string)|tojson }}, {{ project.name|tojson }}, {{ (project.description or "")|tojson }}, {{ project.assignees|map(attribute="id")|map("string")|list|tojson }})'><i class="fas fa-pen fa-fw me-2"></i>Edit</button></li>
                 {% if is_admin %}
                 <li><hr class="dropdown-divider"></li>
-                <li><button type="button" class="dropdown-item text-danger" onclick="deleteProject({{ (project.id|string)|tojson }})"
+                <li><button type="button" class="dropdown-item text-danger" onclick='deleteProject({{ (project.id|string)|tojson }})'
                             data-confirm-title="Delete {{ project.name }}?" data-confirm="The project, its sub-projects' link and every task on its board are permanently deleted."
                             data-confirm-match="{{ project.name }}" data-confirm-ok="Delete project"><i class="fas fa-trash fa-fw me-2"></i>Delete</button></li>
                 {% endif %}
