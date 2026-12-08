@@ -469,3 +469,97 @@ def pan_reused(pan: str | None, exclude_id=None) -> bool:
     if exclude_id:
         q = q.filter(VendorAccount.id != exclude_id)
     return db.session.query(q.exists()).scalar()
+
+
+# ── Dashboard ─────────────────────────────────────────────────────────────────
+
+PIPELINE = (('awaiting', 'Awaiting your first update', 'fa-hourglass-start'),
+            ('processing', 'Processing', 'fa-gears'),
+            ('partial', 'Partly shipped or delivered', 'fa-boxes-packing'),
+            ('shipped', 'Shipped', 'fa-truck-fast'),
+            ('delayed', 'Delayed', 'fa-clock'),
+            ('delivered', 'Delivered, waiting for the lab to receive', 'fa-box-open'))
+
+
+def _month_start(d: date, back: int = 0) -> date:
+    y, m = d.year, d.month - back
+    while m <= 0:
+        y, m = y - 1, m + 12
+    return date(y, m, 1)
+
+
+def _nice_ceiling(value: float) -> float:
+    """Smallest 1/2/2.5/5 × 10^n at or above value (chart axis top)."""
+    if value <= 0:
+        return 0
+    scale = 1.0
+    while scale * 10 <= value:
+        scale *= 10
+    for step in (1, 2, 2.5, 5, 10):
+        if step * scale >= value:
+            return step * scale
+    return 10 * scale
+
+
+def dashboard_overview(vendor: VendorAccount, open_orders: list, today: date | None = None) -> dict:
+    """Figures for the supplier dashboard. ``open_orders`` are the vendor's unclosed POs."""
+    from app.models import SupplierInvoice
+    today = today or date.today()
+
+    # Delivery pipeline of open orders.
+    pipeline = {key: 0 for key, _, _ in PIPELINE}
+    for po in open_orders:
+        ds = po.delivery_summary
+        pipeline['awaiting' if ds is None else (ds.status if ds.status in pipeline else 'processing')] += 1
+
+    # Order value per month (last 6 months), from sent, non-cancelled orders.
+    months = [_month_start(today, back) for back in range(5, -1, -1)]
+    series = {m: {'month': m, 'value': 0.0, 'count': 0} for m in months}
+    rows = (db.session.query(PurchaseRecord.created_at, PurchaseRecord.total, PurchaseRecord.total_amount)
+            .filter(PurchaseRecord.supplier_id.in_(scoped_supplier_ids(vendor.id)),
+                    PurchaseRecord.status.notin_(('draft', 'cancelled'))).all())
+    lifetime_value, lifetime_count = 0.0, 0
+    for created_at, total, total_amount in rows:
+        value = float(total or total_amount or 0)
+        lifetime_value += value
+        lifetime_count += 1
+        if created_at is None:
+            continue
+        key = date(created_at.year, created_at.month, 1)
+        if key in series:
+            series[key]['value'] += value
+            series[key]['count'] += 1
+    monthly = [series[m] for m in months]
+
+    # Invoices sent to labs.
+    invoices = (SupplierInvoice.query.filter(SupplierInvoice.supplier_id.in_(scoped_supplier_ids(vendor.id)))
+                .with_entities(SupplierInvoice.status, func.count(), func.coalesce(func.sum(SupplierInvoice.amount), 0))
+                .group_by(SupplierInvoice.status).all())
+    inv = {status: (count, float(amount or 0)) for status, count, amount in invoices}
+    awaiting = inv.get('submitted', (0, 0.0))
+
+    # Profile completeness: what labs see in the marketplace.
+    checklist = [('Logo', bool(vendor.logo_path)),
+                 ('About your business', bool((vendor.description or '').strip())),
+                 ('Website', bool((vendor.website or '').strip())),
+                 ('Categories you supply', bool(vendor.categories)),
+                 ('Shown in the marketplace', bool(vendor.listed))]
+    done = sum(1 for _, ok in checklist if ok)
+
+    return {
+        'pipeline': [(key, label, icon, pipeline[key]) for key, label, icon in PIPELINE],
+        'monthly': monthly,
+        'chart_top': _nice_ceiling(max((m['value'] for m in monthly), default=0)),
+        'this_month': monthly[-1],
+        'last_month': monthly[-2],
+        'lifetime_value': lifetime_value,
+        'lifetime_count': lifetime_count,
+        'invoices_awaiting': awaiting[0],
+        'invoices_awaiting_amount': awaiting[1],
+        'invoices_rejected': inv.get('rejected', (0, 0.0))[0],
+        'checklist': checklist,
+        'profile_pct': round(done * 100 / len(checklist)),
+        'listed': is_listed(vendor, today),
+        'rating_avg': float(vendor.rating_avg) if vendor.rating_avg is not None else None,
+        'rating_count': vendor.rating_count or 0,
+    }

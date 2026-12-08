@@ -1,7 +1,7 @@
 # Plans and INR pricing — recommendation
 
 This is a recommendation to decide on, not a finished commercial decision. I
-had no data on LabMate's costs, conversion or customers, and no competitor
+had no data on LABCORE's costs, conversion or customers, and no competitor
 prices are assumed. The numbers below are seeded only when you run
 `flask billing seed-plans`, and every value is editable in the `plans` table.
 

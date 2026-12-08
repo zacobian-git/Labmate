@@ -11,7 +11,7 @@ from app.auth import current_user, login_required
 from app.extensions import db
 from app.models import (LabVendorLink, VendorAccount, VendorCategory, VendorDocument, VendorEvent, VendorPayment,
                         VendorSubscription)
-from app.routes.superadmin import super_admin_required
+from app.superadmin.decorators import super_admin_required
 from app.services.storage import StorageService
 from app.vendor import mail, services
 from app.vendor import validation as v

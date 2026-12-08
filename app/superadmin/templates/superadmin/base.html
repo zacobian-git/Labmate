@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+{#- Platform console layout (neumorphic). Standalone: the lab app's navbar is not
+    used here, because a super admin belongs to no organisation. -#}
+{%- set ep = request.endpoint or '' -%}
+{%- macro nav(endpoint, icon, label, active=None, count=None) -%}
+{%- set is_active = active if active is not none else ep == endpoint -%}
+<a class="neu-nav-link{{ ' active' if is_active }}" href="{{ url_for(endpoint) }}"{% if is_active %} aria-current="page"{% endif %}>
+  <i class="fas {{ icon }}" aria-hidden="true"></i><span>{{ label }}</span>{% if count %}<span class="neu-count" aria-label="{{ count }} waiting">{{ count }}</span>{% endif %}
+</a>
+{%- endmacro -%}
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#e6eaf0">
+  <title>{% block title %}{% block page_title %}Console{% endblock %} · LABCORE Platform{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('superadmin.static', filename='console.css') }}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body class="neu">
+<a class="skip-link" href="#console-main">Skip to content</a>
+<div id="page-loader" aria-hidden="true"></div>
+{%- set badges = console_badges() %}
+<div class="neu-shell">
+  <aside class="neu-sidebar" aria-label="Console navigation">
+    <div class="neu-brand">
+      <div class="neu-brand-mark"><i class="fas fa-crown" aria-hidden="true"></i></div>
+      <div><div class="neu-brand-title">LABCORE</div><div class="neu-brand-sub">Platform console</div></div>
+    </div>
+
+    <nav class="neu-nav-group" aria-label="Overview">
+      <div class="neu-nav-label">Overview</div>
+      {{ nav('superadmin.dashboard', 'fa-gauge-high', 'Dashboard', count=badges.attention) }}
+      {{ nav('superadmin.search', 'fa-magnifying-glass', 'Search') }}
+    </nav>
+    <nav class="neu-nav-group" aria-label="Tenants">
+      <div class="neu-nav-label">Tenants</div>
+      {{ nav('superadmin.organizations', 'fa-building', 'Organisations', active=ep.startswith('superadmin.organization')) }}
+      {{ nav('superadmin.users', 'fa-users', 'Users', active=ep in ('superadmin.users', 'superadmin.user_detail')) }}
+    </nav>
+    <nav class="neu-nav-group" aria-label="Revenue">
+      <div class="neu-nav-label">Revenue</div>
+      {{ nav('superadmin.revenue', 'fa-indian-rupee-sign', 'Payments & subscriptions') }}
+      {{ nav('superadmin.plans_page', 'fa-layer-group', 'Plans') }}
+    </nav>
+    <nav class="neu-nav-group" aria-label="Marketplace">
+      <div class="neu-nav-label">Marketplace</div>
+      {{ nav('vendor_admin.vendors', 'fa-truck-fast', 'Vendor approvals', active=ep in ('vendor_admin.vendors', 'vendor_admin.vendor_detail'), count=badges.vendors) }}
+      {{ nav('vendor_admin.vendor_billing', 'fa-file-invoice-dollar', 'Vendor billing') }}
+      {{ nav('vendor_admin.vendor_categories', 'fa-tags', 'Categories') }}
+    </nav>
+    <nav class="neu-nav-group" aria-label="Platform">
+      <div class="neu-nav-label">Platform</div>
+      {{ nav('superadmin.platform_settings', 'fa-sliders', 'Settings') }}
+      {{ nav('superadmin.audit_log', 'fa-clipboard-list', 'Audit log') }}
+      {{ nav('superadmin.security', 'fa-shield-halved', 'Security') }}
+    </nav>
+
+    <div class="neu-sidebar-foot">
+      <a class="neu-nav-link" href="{{ url_for('auth.logout') }}"><i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Sign out</span></a>
+    </div>
+  </aside>
+
+  <div class="neu-main">
+    <header class="neu-topbar">
+      <button type="button" class="neu-iconbtn neu-menu-toggle" data-neu-menu aria-label="Open navigation"><i class="fas fa-bars"></i></button>
+      <form class="neu-search" method="get" action="{{ url_for('superadmin.search') }}" role="search">
+        <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+        <input id="neuSearch" class="neu-input" type="search" name="q" value="{{ request.args.get('q', '') if ep == 'superadmin.search' else '' }}"
+               placeholder="Search organisations, users, vendors…" aria-label="Search the platform" autocomplete="off">
+        <span class="neu-kbd" aria-hidden="true">/</span>
+      </form>
+      <div class="neu-topbar-right">
+        <a class="neu-iconbtn" href="{{ url_for('superadmin.dashboard') }}#attention" title="Needs attention" aria-label="Needs attention: {{ badges.attention }}">
+          <i class="fas fa-bell" aria-hidden="true"></i>{% if badges.attention %}<span class="neu-dot">{{ badges.attention }}</span>{% endif %}
+        </a>
+        <div class="neu-user">
+          <span class="neu-avatar" aria-hidden="true">{{ (current_user.name or current_user.email or '?')[:1]|upper }}</span>
+          <span class="neu-user-text"><span class="fw-semibold">{{ current_user.name }}</span>
+            <small>{{ 'Super admin · 2FA on' if current_user.totp_enabled else 'Super admin · 2FA off' }}</small></span>
+        </div>
+      </div>
+    </header>
+
+    <main id="console-main" tabindex="-1">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+      {% set cat = {'error': 'danger', 'message': 'info', 'access_denied': 'danger'}.get(category, category) %}
+      <div class="neu-flash {{ cat }}" role="{{ 'alert' if cat == 'danger' else 'status' }}">
+        <i class="fas {{ {'success': 'fa-circle-check', 'warning': 'fa-triangle-exclamation', 'danger': 'fa-circle-xmark'}.get(cat, 'fa-circle-info') }}" aria-hidden="true"></i>
+        <span>{{ message }}</span>
+        <button type="button" class="btn-close btn-sm" aria-label="Dismiss" onclick="this.parentElement.remove()"></button>
+      </div>
+      {% endfor %}
+      {% endwith %}
+
+      <div class="neu-page-head">
+        <div>
+          {% block crumbs %}{% endblock %}
+          <h1>{% block heading %}{{ self.page_title() }}{% endblock %}</h1>
+          {% set sub %}{% block subheading %}{% endblock %}{% endset %}
+          {% if sub|trim %}<p>{{ sub }}</p>{% endif %}
+        </div>
+        <div class="d-flex flex-wrap gap-2">{% block page_actions %}{% endblock %}</div>
+      </div>
+
+      {% block console %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+{% include '_dialogs.html' %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script src="{{ url_for('superadmin.static', filename='console.js') }}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

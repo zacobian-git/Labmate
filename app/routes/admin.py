@@ -32,7 +32,7 @@ def _generate_temp_password(length: int = 16) -> str:
 @login_required
 @admin_required
 def users():
-    from app.rbac import FULL_ACCESS_ROLES, canonical_role, effective_permissions, load_overrides_for_org
+    from app.rbac import FULL_ACCESS_ROLES, membership_role, effective_permissions, load_overrides_for_org
     org_id = g.org.id
     rows = (db.session.query(Membership, Profile)
             .join(Profile, Profile.id == Membership.user_id)
@@ -42,7 +42,7 @@ def users():
     total = len(_rbac_all_perms())
     members = []
     for m, profile in rows:
-        role = canonical_role(m.role)
+        role = membership_role(m.role)
         grants, revokes = overrides.get(profile.id, (frozenset(), frozenset()))
         full = role in FULL_ACCESS_ROLES
         members.append({
@@ -75,14 +75,14 @@ def _member_or_404(user_id):
 def member_permissions(user_id):
     """Admin sets exactly what one member may do in this organisation."""
     from app.rbac import (ADMIN_ONLY_PERMISSIONS, FULL_ACCESS_ROLES, MEMBER_PRESETS, PERMISSION_GROUPS,
-                          PERMISSION_META, canonical_role, clear_member_permissions,
+                          PERMISSION_META, membership_role, clear_member_permissions,
                           delegable_permissions, effective_permissions, get_db_permissions,
                           load_member_overrides, set_member_permissions)
     from app.models import AuditLog
 
     membership = _member_or_404(user_id)
     member = membership.profile
-    role = canonical_role(membership.role)
+    role = membership_role(membership.role)
     full_access = role in FULL_ACCESS_ROLES
     org_id = g.org.id
 
@@ -325,13 +325,13 @@ def edit_user(user_id):
             current_app.logger.error(f"Failed to update user: {e}")
             flash('Failed to update user profile. Please try again.', 'danger')
 
-    from app.rbac import canonical_role
+    from app.rbac import membership_role
     return render_template(
         'add_user.html',
         form=form,
         edit_mode=True,
         user=user,
-        member_role=canonical_role(membership.role),
+        member_role=membership_role(membership.role),
     )
 
 

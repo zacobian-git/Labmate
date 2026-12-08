@@ -1,9 +1,9 @@
-{% extends "base.html" %}
+{% extends "superadmin/base.html" %}
 {% from "vendor/_macros.html" import status_badge %}
 {% block title %}Vendors — Super Admin{% endblock %}
-{% block content %}
-{% set heading = 'Vendor verification' %}{% set subheading = 'Review supplier registrations, suspend or reinstate accounts.' %}
-{% include 'vendor_admin/_nav.html' %}
+{% block heading %}{{ 'Vendor verification' }}{% endblock %}
+{% block subheading %}{{ 'Review supplier registrations, suspend or reinstate accounts.' }}{% endblock %}
+{% block console %}
 <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
   <div class="btn-group flex-wrap" role="group">
     {% for s in ['pending', 'verified', 'rejected', 'suspended', 'all'] %}

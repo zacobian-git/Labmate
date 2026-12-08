@@ -65,7 +65,7 @@
     var rzp = new window.Razorpay({
       key: d.key_id,
       subscription_id: d.subscription_id,
-      name: 'LabMate',
+      name: 'LABCORE',
       description: d.description,
       prefill: d.prefill || {},
       theme: { color: '#2563eb' },

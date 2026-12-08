@@ -257,14 +257,14 @@ class VendorOnboardingTests(VendorTestBase):
         self.identity()
         self.upload()
         self.c.post('/vendor/onboarding/submit')
-        sa = Profile(id=uuid.uuid4(), full_name='Root', email='root@platform.test', password_hash='x')
+        # Platform super admin: a profile flag, no organisation membership.
+        sa = Profile(id=uuid.uuid4(), full_name='Root', email='root@platform.test', password_hash='x',
+                     is_super_admin_flag=True)
         db.session.add(sa)
-        db.session.flush()
-        db.session.add(Membership(user_id=sa.id, organization_id=self.org.id, role='super_admin'))
         db.session.commit()
         admin = self.client_for(sa)
         self.assertIn(b'Acme Scientific', admin.get('/superadmin/vendors').data)
-        self.assertEqual(self.client_for(self.admin).get('/superadmin/vendors').status_code, 302)   # lab admin: no
+        self.assertEqual(self.client_for(self.admin).get('/superadmin/vendors').status_code, 404)   # lab admin: no
 
         doc = VendorDocument.query.one()
         self.assertEqual(admin.get(f'/superadmin/vendors/{self.vendor.id}/documents/{doc.id}').status_code, 200)
@@ -623,10 +623,10 @@ class PageRenderTests(VendorTestBase):
         self.assertIn(b'Pipette tips', vc.get(f'/vendor/orders/{po.id}').data)
         self.assertIn(b'PO-R-1', vc.get(f'/vendor/invoices/orders?lab_supplier_id={supplier.id}').data)
 
-        sa = Profile(id=uuid.uuid4(), full_name='Root', email='root2@platform.test', password_hash='x')
+        # Platform super admin: a profile flag, no organisation membership.
+        sa = Profile(id=uuid.uuid4(), full_name='Root', email='root2@platform.test', password_hash='x',
+                     is_super_admin_flag=True)
         db.session.add(sa)
-        db.session.flush()
-        db.session.add(Membership(user_id=sa.id, organization_id=self.org.id, role='super_admin'))
         db.session.commit()
         admin = self.client_for(sa)
         for url in ('/superadmin/vendors', '/superadmin/vendors?status=all&q=acme', f'/superadmin/vendors/{vendor.id}',
@@ -682,8 +682,9 @@ class StepperTests(VendorTestBase):
 
     def test_stepper_is_shown_during_signup_and_hidden_when_live(self):
         r = self.app.test_client().get('/vendor/register')
-        self.assertIn(b'class="vp-stepper"', r.data)
+        self.assertIn(b'vauth-steps', r.data)          # sign-up pages list the steps beside the form
         self.assertIn(b'Step 1 of 6', r.data)
+        self.assertIn(b'aria-current="step"', r.data)
 
         pending, user = self.make_vendor(status='pending', paid=False)
         c = self.vendor_client(user)

@@ -1,10 +1,19 @@
-{% extends "vendor/base.html" %}
+{% extends "vendor/_auth_base.html" %}
+{% from "vendor/_auth_macros.html" import icon %}
+{% block layout_class %} is-narrow{% endblock %}
 {% block title %}Email verification{% endblock %}
-{% block content %}
-<div class="vp-auth"><div class="vp-card"><div class="vp-card-body p-4 text-center">
-  <div class="mb-3"><i class="fas fa-link-slash fa-3x text-danger"></i></div>
-  <h1 class="vp-title mb-2">This link no longer works</h1>
-  <p class="text-muted">It may have expired, or the email is already verified. Sign in; if your email still needs verifying you can send a new link from the setup page.</p>
-  <a class="btn btn-teal" href="{{ url_for('vendor.login') }}">Sign in</a>
-</div></div></div>
+{% block heading %}This link no longer works{% endblock %}
+{% block subheading %}It may have expired, or the email is already verified{% endblock %}
+{% block card %}
+<div class="vauth-center">
+  <span class="vauth-icon is-error">{{ icon('unlink') }}</span>
+  <p>Sign in. If your email still needs verifying, you can send a new link from the setup page.</p>
+  <a class="submit-button submit-link" href="{{ url_for('vendor.login') }}">Sign in</a>
+</div>
+{% endblock %}
+{% block info %}
+<div><p class="vauth-kicker">Account help</p><h2>Verification links</h2></div>
+<ul class="vauth-list">
+  <li><span class="vauth-dot">{{ icon('mail') }}</span><span><strong>Valid for 24 hours</strong><span class="d">Each link works once. Use the newest email if you asked for more than one.</span></span></li>
+</ul>
 {% endblock %}

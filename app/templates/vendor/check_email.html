@@ -1,12 +1,17 @@
-{% extends "vendor/base.html" %}
-{% from "vendor/_macros.html" import stepper %}
+{% extends "vendor/_auth_base.html" %}
+{% from "vendor/_auth_macros.html" import icon, steps_panel %}
 {% block title %}Check your email{% endblock %}
-{% block content %}
-<div class="vp-auth" style="max-width:720px">{{ stepper(wizard_steps('email')) }}<div class="vp-card mx-auto" style="max-width:460px"><div class="vp-card-body p-4 text-center">
-  <div class="mb-3"><i class="fas fa-envelope-open-text fa-3x text-teal"></i></div>
-  <h1 class="vp-title mb-2">Check your email</h1>
-  <p class="text-muted">We sent a message to <strong>{{ email }}</strong>. Open the link in it to verify your address, then sign in to continue.</p>
-  <p class="small text-muted mb-4">Nothing arrived after a few minutes? Check your spam folder. The link is valid for 24 hours.</p>
-  <a class="btn btn-teal" href="{{ url_for('vendor.login') }}">Go to sign in</a>
-</div></div></div>
+{% block heading %}Check your email{% endblock %}
+{% block subheading %}Step 2 of 6 · Verify your address{% endblock %}
+{% block card %}
+<div class="vauth-center">
+  <span class="vauth-icon">{{ icon('mail') }}</span>
+  <p>We sent a message to <strong>{{ email }}</strong>. Open the link in it to verify your address, then sign in to continue.</p>
+  <p class="card-subtitle" style="margin-bottom:22px">Nothing after a few minutes? Check your spam folder. The link is valid for 24 hours.</p>
+  <a class="submit-button submit-link" href="{{ url_for('vendor.login') }}">Go to sign in</a>
+</div>
+{% endblock %}
+{% block info %}
+<div><p class="vauth-kicker">Your progress</p><h2>Almost there</h2></div>
+{{ steps_panel(wizard_steps('email')) }}
 {% endblock %}

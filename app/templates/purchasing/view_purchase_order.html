@@ -44,7 +44,7 @@
 </div>
 
 {% if po.status == 'submitted' and latest and latest.status == 'delayed' %}
-<div class="notice danger mb-4"><i class="fas fa-clock"></i><div><strong>The supplier reported a delay</strong>
+<div class="notice danger mb-4"><i class="fas fa-clock"></i><div><strong>The supplier reported a delay{% if latest.line_items %} for {{ latest.item_names|join(', ') }}{% endif %}</strong>
   {{ latest.note or '' }}{% if latest.expected_date %} New expected date: {{ latest.expected_date.strftime('%d %b %Y') }}.{% endif %}</div></div>
 {% elif po.status == 'cancelled' %}
 <div class="notice warning mb-4"><i class="fas fa-ban"></i><div><strong>This order was cancelled</strong>It is kept for the record only.</div></div>
@@ -60,7 +60,7 @@
       <div class="table-responsive">
         <table class="table align-middle mb-0">
           <thead>
-            <tr><th>Item</th><th class="d-none d-md-table-cell">Manufacturer</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num d-none d-sm-table-cell">Tax</th><th class="num">Amount</th></tr>
+            <tr><th>Item</th><th class="d-none d-md-table-cell">Manufacturer</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num d-none d-sm-table-cell">Tax</th><th class="num">Amount</th>{% if po.delivery_updates %}<th>Delivery</th>{% endif %}</tr>
           </thead>
           <tbody>
             {% for it in items %}
@@ -71,6 +71,9 @@
               <td class="num">{{ money(it.unit_price) }}</td>
               <td class="num d-none d-sm-table-cell">{{ (it.tax or 0)|qty }}%</td>
               <td class="num fw-semibold">{{ money(it.total) }}</td>
+              {% if po.delivery_updates %}{% set u = item_delivery[loop.index0] if item_delivery|length > loop.index0 else None %}
+              <td>{% if u %}<span class="status-pill status-{{ 'danger' if u.status == 'delayed' else ('success' if u.status == 'delivered' else 'info') }}">{{ u.status|replace('_', ' ')|capitalize }}</span>{% if u.expected_date and u.status != 'delivered' %}<div class="small text-muted">Expected {{ u.expected_date.strftime('%d %b') }}</div>{% endif %}{% else %}<span class="small text-muted">No update</span>{% endif %}</td>
+              {% endif %}
             </tr>
             {% endfor %}
           </tbody>
@@ -177,6 +180,7 @@
             <span class="dot"></span>
             <div class="t-title">{{ u.status|replace('_', ' ')|capitalize }}</div>
             <div class="t-meta">{{ u.created_at.strftime('%d %b %Y, %H:%M') if u.created_at }}{% if u.expected_date %} · expected {{ u.expected_date.strftime('%d %b') }}{% endif %}</div>
+            {% if u.line_items %}<div class="t-meta">For: {{ u.item_names|join(', ') }}</div>{% endif %}
             {% if u.tracking_number %}<div class="t-meta">Tracking {{ u.tracking_number }}</div>{% endif %}
             {% if u.note %}<div class="small mt-1">{{ u.note }}</div>{% endif %}
           </li>

@@ -8,7 +8,7 @@ By default the tests use an in-memory database. To run them against
 PostgreSQL (recommended before deploying), point BILLING_TEST_DATABASE_URL at
 an empty, disposable database:
 
-    BILLING_TEST_DATABASE_URL=postgresql+psycopg2://user@localhost/labmate_test pytest tests/test_billing_system.py
+    BILLING_TEST_DATABASE_URL=postgresql+psycopg2://user@localhost/labcore_test pytest tests/test_billing_system.py
 """
 import hashlib
 import hmac
@@ -46,7 +46,7 @@ def _ts(d):
 
 
 class FakeRazorpay:
-    """Stateful stand-in for the parts of the Razorpay API LabMate uses."""
+    """Stateful stand-in for the parts of the Razorpay API LABCORE uses."""
 
     class _Res:
         def __init__(self, **fns):
@@ -331,7 +331,7 @@ class CheckoutTests(BillingTestBase):
         self.assertEqual((local.status, local.plan_id, local.amount), ('created', self.lab.id, Decimal('352.82')))
         created = [c for c in self.gw.calls if c[0] == 'subscription.create'][0][1]
         self.assertEqual(created['plan_id'], self.lab.razorpay_plan_id)
-        self.assertEqual(created['notes']['labmate_organization_id'], str(self.org.id))
+        self.assertEqual(created['notes']['labcore_organization_id'], str(self.org.id))
         self.assertTrue(created['expire_by'])
         self.assertFalse(self.ent().is_paid)
 
@@ -498,7 +498,7 @@ class WebhookTests(BillingTestBase):
 
     def test_unknown_subscription_is_adopted_only_with_valid_ownership(self):
         sid = self.gw._sub_create({'plan_id': self.lab.razorpay_plan_id, 'total_count': 60, 'notes': {
-            'labmate_organization_id': str(self.org.id), 'labmate_user_id': str(self.admin.id)}})['id']
+            'labcore_organization_id': str(self.org.id), 'labcore_user_id': str(self.admin.id)}})['id']
         pay = self.gw.charge(sid, date.today())
         self.webhook('subscription.charged', sid, payment=pay)
         self.assertEqual(self.local(sid).organization_id, self.org.id)

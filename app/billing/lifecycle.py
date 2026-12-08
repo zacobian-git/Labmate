@@ -133,8 +133,8 @@ def adopt_remote_subscription(entity: dict) -> subscription | None:
         return None
     notes = entity.get('notes') or {}
     try:
-        org_id = uuid.UUID(str(notes.get('labmate_organization_id') or notes['labcore_organization_id']))
-        user_id = uuid.UUID(str(notes.get('labmate_user_id') or notes['labcore_user_id']))
+        org_id = uuid.UUID(str(notes.get('labcore_organization_id') or notes['labmate_organization_id']))
+        user_id = uuid.UUID(str(notes.get('labcore_user_id') or notes['labmate_user_id']))
     except (KeyError, TypeError, ValueError):
         return None
     plan = plan_for_gateway_id(entity.get('plan_id'))

@@ -1,8 +1,8 @@
-{% extends "base.html" %}
+{% extends "superadmin/base.html" %}
 {% block title %}Vendor billing — Super Admin{% endblock %}
-{% block content %}
-{% set heading = 'Vendor billing' %}{% set subheading = active ~ ' vendor(s) currently paid.' %}
-{% include 'vendor_admin/_nav.html' %}
+{% block heading %}{{ 'Vendor billing' }}{% endblock %}
+{% block subheading %}{{ active ~ ' vendor(s) currently paid.' }}{% endblock %}
+{% block console %}
 <div class="row g-4">
   <div class="col-lg-4">
     <div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">Revenue by month (net of refunds)</div>

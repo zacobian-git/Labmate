@@ -1,0 +1,103 @@
+{% extends "superadmin/base.html" %}
+{% from "superadmin/_macros.html" import kpi, money, org_state, audit_table %}
+{% block page_title %}Dashboard{% endblock %}
+{% block subheading %}Everything on LABCORE at a glance — {{ now.strftime('%A, %d %b %Y') }}{% endblock %}
+{% block page_actions %}
+<a class="neu-btn neu-btn-sm" href="{{ url_for('superadmin.export', kind='organizations') }}"><i class="fas fa-file-csv" aria-hidden="true"></i>Export organisations</a>
+<a class="neu-btn neu-btn-sm neu-btn-primary" href="{{ url_for('superadmin.platform_settings') }}"><i class="fas fa-sliders" aria-hidden="true"></i>Platform settings</a>
+{% endblock %}
+{% block console %}
+{% set a = stats.attention %}
+
+<section class="neu-grid neu-grid-kpi mb-4" aria-label="Key figures">
+  {{ kpi('Organisations', stats.total_orgs, 'fa-building', ('+' ~ stats.new_orgs_30d ~ ' in 30 days') ~ (' · ' ~ stats.suspended_orgs ~ ' suspended' if stats.suspended_orgs else ''), href=url_for('superadmin.organizations')) }}
+  {{ kpi('Users', stats.total_users, 'fa-users', ('+' ~ stats.new_users_30d ~ ' in 30 days') ~ (' · ' ~ stats.banned_users ~ ' banned' if stats.banned_users else ''), href=url_for('superadmin.users')) }}
+  {{ kpi('Active subscriptions', stats.active_subscriptions, 'fa-circle-check', stats.paying_orgs ~ ' paying · rest granted', 'good', url_for('superadmin.revenue', tab='subscriptions', state='live')) }}
+  {{ kpi('Cancelled', stats.cancelled_subscriptions, 'fa-ban', 'Renewal stopped or ended', 'warn', url_for('superadmin.revenue', tab='subscriptions', state='cancelling')) }}
+  {{ kpi('Monthly recurring', money(stats.mrr), 'fa-arrow-trend-up', 'Live paid plans, per month', 'good', url_for('superadmin.revenue')) }}
+  {{ kpi('Revenue, 30 days', money(stats.revenue_30d), 'fa-indian-rupee-sign', ('Refunded ' ~ money(stats.refunded_30d)) if stats.refunded_30d else 'Captured payments', href=url_for('superadmin.revenue')) }}
+  {{ kpi('Vendor approvals', stats.pending_vendors, 'fa-truck-fast', 'Waiting for review', 'warn' if stats.pending_vendors else '', url_for('vendor_admin.vendors')) }}
+  {{ kpi('Failed payments, 30 days', stats.failed_30d, 'fa-credit-card', 'Razorpay retries automatically', 'bad' if stats.failed_30d else '', url_for('superadmin.revenue', status='failed')) }}
+</section>
+
+<div class="neu-grid neu-grid-3-2 mb-4">
+  {# ── Sign-ups chart: one series, so no legend; the title names it. ── #}
+  <section class="neu-card" aria-labelledby="signupsTitle">
+    {% set series = stats.signups %}
+    {% set peak = series|map(attribute='count')|max %}
+    {% set top = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000]|select('>=', peak)|first|default(peak) %}
+    {% set total = series|map(attribute='count')|sum %}
+    <h2 class="neu-card-title" id="signupsTitle">New users per week <span class="neu-sub">last 12 weeks · {{ total }} total</span></h2>
+    <div class="neu-chart" role="img" aria-label="Column chart of new users per week for the last 12 weeks; {{ total }} in total, peak {{ peak }} in one week.">
+      <div class="neu-chart-plot">
+        <div class="neu-chart-grid" style="bottom:100%"></div><span class="neu-chart-ylabel" style="bottom:auto;top:0">{{ top }}</span>
+        <div class="neu-chart-grid" style="bottom:50%"></div><span class="neu-chart-ylabel" style="top:50%">{{ (top / 2)|round(1)|string|replace('.0', '') }}</span>
+        <span class="neu-chart-ylabel" style="top:100%">0</span>
+        {% for pt in series %}
+        {% set label_it = loop.last or (pt.count == peak and peak > 0 and loop.index == (series|map(attribute='count')|list).index(peak) + 1) %}
+        <div class="neu-chart-col{{ ' zero' if not pt.count }}" tabindex="0" aria-label="Week of {{ pt.week.strftime('%d %b') }}: {{ pt.count }} new user{{ '' if pt.count == 1 else 's' }}">
+          <span class="neu-chart-tip">Week of {{ pt.week.strftime('%d %b') }} · {{ pt.count }} new</span>
+          {% if label_it and pt.count %}<span class="neu-chart-value">{{ pt.count }}</span>{% endif %}
+          <div class="neu-chart-bar" style="height:{{ (pt.count / top * 100) if top else 0 }}%"></div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="neu-chart-x" aria-hidden="true">
+        {% for pt in series %}<span>{{ pt.week.strftime('%d %b') if loop.index0 % 2 == 0 or loop.last else '' }}</span>{% endfor %}
+      </div>
+    </div>
+    <details class="mt-3">
+      <summary>Show as table</summary>
+      <div class="neu-table-wrap mt-2"><table class="neu-table">
+        <thead><tr><th scope="col">Week starting</th><th scope="col" class="num">New users</th></tr></thead>
+        <tbody>{% for pt in series %}<tr><td>{{ pt.week.strftime('%d %b %Y') }}</td><td class="num">{{ pt.count }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+  </section>
+
+  {# ── Needs attention ── #}
+  <section class="neu-card" id="attention" aria-labelledby="attentionTitle">
+    <h2 class="neu-card-title" id="attentionTitle">Needs attention
+      <span class="status-pill status-{{ 'danger' if a.total else 'success' }}">{{ a.total if a.total else 'All clear' }}</span></h2>
+    <ul class="neu-list">
+      {% for v in a.pending_vendors %}
+      <li><span><span class="neu-section-icon" style="color:var(--warn)"><i class="fas fa-truck-fast" aria-hidden="true"></i></span>
+        <a href="{{ url_for('vendor_admin.vendor_detail', vendor_id=v.id) }}">{{ v.business_name }}</a> <span class="neu-muted small">waiting {{ v.submitted_at|timeago }}</span></span>
+        <a class="neu-btn neu-btn-sm" href="{{ url_for('vendor_admin.vendor_detail', vendor_id=v.id) }}">Review</a></li>
+      {% endfor %}
+      {% for s, o in a.past_due %}
+      <li><span><span class="neu-section-icon" style="color:var(--bad)"><i class="fas fa-circle-exclamation" aria-hidden="true"></i></span>
+        <a href="{{ url_for('superadmin.organization_detail', org_id=o.id) }}">{{ o.name }}</a> <span class="neu-muted small">payment {{ 'retrying' if s.status == 'pending' else 'past due' }}</span></span>
+        <a class="neu-btn neu-btn-sm" href="{{ url_for('superadmin.organization_detail', org_id=o.id) }}">Open</a></li>
+      {% endfor %}
+      {% for p in a.failed_payments %}
+      <li><span><span class="neu-section-icon" style="color:var(--bad)"><i class="fas fa-credit-card" aria-hidden="true"></i></span>
+        Payment failed · ₹{{ '{:,.0f}'.format(p.amount or 0) }} <span class="neu-muted small">{{ p.payment_date.strftime('%d %b') }}</span></span>
+        <a class="neu-btn neu-btn-sm" href="{{ url_for('superadmin.revenue', status='failed') }}">View</a></li>
+      {% endfor %}
+      {% for o in a.granted_ending %}
+      <li><span><span class="neu-section-icon" style="color:var(--info)"><i class="fas fa-hourglass-half" aria-hidden="true"></i></span>
+        <a href="{{ url_for('superadmin.organization_detail', org_id=o.id) }}">{{ o.name }}</a> <span class="neu-muted small">granted plan ends {{ o.access_until.strftime('%d %b') }}</span></span>
+        <a class="neu-btn neu-btn-sm" href="{{ url_for('superadmin.organization_detail', org_id=o.id) }}">Extend</a></li>
+      {% endfor %}
+      {% if not a.total %}<li class="neu-empty-line"><i class="fas fa-circle-check me-2" style="color:var(--good)" aria-hidden="true"></i>Nothing is waiting for you.</li>{% endif %}
+    </ul>
+  </section>
+</div>
+
+<div class="neu-grid neu-grid-3-2">
+  <section class="neu-card" aria-labelledby="recentActionsTitle">
+    <h2 class="neu-card-title" id="recentActionsTitle">Recent platform actions <a class="neu-sub" href="{{ url_for('superadmin.audit_log') }}">Full audit log →</a></h2>
+    {{ audit_table(stats.recent_actions, compact=True) }}
+  </section>
+  <section class="neu-card" aria-labelledby="newOrgsTitle">
+    <h2 class="neu-card-title" id="newOrgsTitle">Newest organisations <a class="neu-sub" href="{{ url_for('superadmin.organizations') }}">All →</a></h2>
+    <ul class="neu-list">
+      {% for o in stats.recent_orgs %}
+      <li><a href="{{ url_for('superadmin.organization_detail', org_id=o.id) }}" class="fw-semibold">{{ o.name }}</a>
+        <span>{{ org_state(o) }} <span class="neu-muted small ms-1">{{ o.created_at|timeago }}</span></span></li>
+      {% else %}<li class="neu-empty-line">No organisations yet.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

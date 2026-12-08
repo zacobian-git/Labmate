@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui %}
-{% block title %}Billing — LabMate{% endblock %}
+{% block title %}Billing — LABCORE{% endblock %}
 
 {% macro bar(current, limit) -%}
 {%- if limit is none -%}<div class="progress-thin success"><span style="width:100%"></span></div>
@@ -34,6 +34,8 @@
 {% elif sub and sub.status == 'pending' %}
 <div class="alert alert-warning"><strong>A renewal payment failed.</strong> Razorpay is retrying automatically; you do not need to do anything yet.
   {% if ent.grace_until %}Your plan stays available until at least {{ ent.grace_until.strftime('%d %b %Y') }}.{% endif %}</div>
+{% elif ent.is_granted %}
+<div class="alert alert-info">{{ plan.name }} was granted to your organisation by the LABCORE team until {{ ent.paid_through.strftime('%d %b %Y') }}. No payment is needed until then.</div>
 {% elif ent.state == 'grace' %}
 <div class="alert alert-warning">Razorpay has not yet confirmed this period's renewal. Your plan stays available until {{ ent.grace_until.strftime('%d %b %Y') }} while it does.</div>
 {% endif %}

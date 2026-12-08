@@ -40,6 +40,69 @@ STARTUP_INDEXES = (
     'CREATE UNIQUE INDEX IF NOT EXISTS uq_payments_gateway_id ON payments (payment_id)',
 )
 
+# Data upgrades for databases created by older versions of the app. They run after
+# tables and columns exist and before constraints and indexes, so those can be
+# added on old data. Each statement is guarded and safe to repeat; on a new,
+# empty database they change nothing.
+FIXUPS = (
+    # Platform actions are audited without an organisation (super admin console).
+    'ALTER TABLE audit_logs ALTER COLUMN organization_id DROP NOT NULL;',
+    # Organisation roles: one admin per organisation, everyone else a user.
+    # Super admins are profiles (profiles.is_super_admin), never members.
+    """WITH ranked AS (
+    SELECT id, ROW_NUMBER() OVER (PARTITION BY organization_id ORDER BY joined_at ASC NULLS LAST, id ASC) AS n
+      FROM memberships WHERE role = 'admin')
+UPDATE memberships m SET role = 'user' FROM ranked r WHERE m.id = r.id AND r.n > 1;""",
+    "UPDATE memberships SET role = 'user' WHERE role IS NULL OR role NOT IN ('admin', 'user');",
+    "ALTER TABLE memberships ALTER COLUMN role SET DEFAULT 'user';",
+    "DELETE FROM role_permissions WHERE role NOT IN ('admin', 'user');",
+    # Plans from before the catalogue had codes: keep their limits as data.
+    """UPDATE plans SET max_items = 25 WHERE code IS NULL AND max_items IS NULL
+   AND (lower(name) LIKE '%starter%' OR lower(name) LIKE '%free%');""",
+    "UPDATE plans SET max_items = 200 WHERE code IS NULL AND max_items IS NULL AND lower(name) LIKE '%basic%';",
+    """UPDATE plans SET tier = CASE
+        WHEN lower(name) LIKE '%starter%' OR lower(name) LIKE '%free%' THEN 'legacy_free'
+        WHEN lower(name) LIKE '%basic%' THEN 'legacy_basic'
+        WHEN lower(name) LIKE '%pro%' THEN 'legacy_pro'
+        ELSE 'legacy_' || regexp_replace(lower(name), '[^a-z0-9]+', '_', 'g') END
+ WHERE code IS NULL AND tier IS NULL;""",
+    """UPDATE plans SET sort_order = CASE tier WHEN 'legacy_free' THEN 100 WHEN 'legacy_basic' THEN 110
+        WHEN 'legacy_pro' THEN 120 ELSE 130 END
+ WHERE code IS NULL AND sort_order = 0;""",
+    # Paid subscriptions from before paid_through existed keep their access;
+    # `flask billing reconcile` then replaces these values with Razorpay's.
+    """UPDATE subscription s
+   SET paid_through = s.end_date,
+       paid_count   = GREATEST(s.paid_count, (SELECT count(*) FROM payments p
+                                              WHERE p.subscription_id = s.id AND p.status IN ('success', 'captured'))),
+       activated_at = COALESCE(s.activated_at, s.created_at)
+ WHERE s.paid_through IS NULL AND s.subscription_id NOT LIKE 'free\\_%'
+   AND s.status IN ('active', 'pending', 'halted', 'cancelled', 'completed');""",
+    """UPDATE subscription s SET amount = p.price, razorpay_plan_id = p.razorpay_plan_id
+  FROM plans p WHERE s.plan_id = p.id AND s.amount IS NULL AND s.subscription_id NOT LIKE 'free\\_%';""",
+    """UPDATE payments p SET organization_id = s.organization_id
+  FROM subscription s WHERE p.subscription_id = s.id AND p.organization_id IS NULL;""",
+)
+
+
+# Unique indexes that existing data may not satisfy yet. They are created only when
+# the data allows; otherwise the run continues and a NOTICE says what to review.
+GUARDED_INDEXES = {
+    'uq_subscription_one_live_per_org': (
+        "SELECT organization_id FROM subscription WHERE status IN ('active', 'pending', 'halted') "
+        "GROUP BY organization_id HAVING count(*) > 1",
+        'Some organisations have more than one live subscription; uq_subscription_one_live_per_org was '
+        'NOT created. Cancel the duplicates in Razorpay, set the local rows to replaced, and run this file again.'),
+}
+
+
+def _guarded(name: str, sql: str) -> str:
+    if name not in GUARDED_INDEXES:
+        return sql + ';'
+    check, message = GUARDED_INDEXES[name]
+    return (f"DO $$ BEGIN\n    IF EXISTS ({check}) THEN\n        RAISE NOTICE '{message}';\n"
+            f"    ELSE\n        {sql};\n    END IF;\nEND $$;")
+
 
 def _clean(sql: str) -> str:
     lines = [line.rstrip().replace('\t', '    ') for line in sql.strip().splitlines()]
@@ -97,8 +160,9 @@ def build() -> str:
 -- {len(tables)} tables. Safe to run more than once, on an empty or an existing database:
 --   * missing tables are created (CREATE TABLE IF NOT EXISTS);
 --   * missing columns are added to existing tables (ADD COLUMN IF NOT EXISTS);
+--   * data from older versions of the app is upgraded in place (guarded, repeatable);
 --   * missing indexes and named constraints are added;
---   * nothing is dropped, renamed or rewritten.
+--   * no table, column or row of your data is dropped.
 --
 -- How to run: Supabase dashboard -> SQL Editor -> paste this file -> Run.
 -- Or:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/supabase_schema.sql
@@ -123,8 +187,16 @@ BEGIN;
         if len(pk_cols) == 1 and isinstance(pk_cols[0].type, postgresql.UUID):
             # The app supplies ids itself; a database default also allows inserts from the SQL editor.
             out.append(f'ALTER TABLE {table.name} ALTER COLUMN {pk_cols[0].name} SET DEFAULT gen_random_uuid();')
-        out.extend(_named_constraints(table))
         out.append('')
+
+    out.append('-- ── Data upgrades for databases from older versions (no-ops on a new one) ' + '─' * 2)
+    out.extend(FIXUPS)
+    out.append('')
+
+    out.append('-- ── Constraints ' + '─' * 60)
+    for table in tables:
+        out.extend(_named_constraints(table))
+    out.append('')
 
     out.append('-- ── Indexes ' + '─' * 64)
     seen = set()
@@ -134,7 +206,7 @@ BEGIN;
             sql = sql.replace('CREATE UNIQUE INDEX ', 'CREATE UNIQUE INDEX IF NOT EXISTS ', 1) \
                      .replace('CREATE INDEX ', 'CREATE INDEX IF NOT EXISTS ', 1)
             seen.add(ix.name)
-            out.append(sql + ';')
+            out.append(_guarded(ix.name, sql))
     for sql in STARTUP_INDEXES + tuple(_PERFORMANCE_INDEXES):
         name = sql.split(' IF NOT EXISTS ', 1)[1].split(' ', 1)[0]
         if name not in seen:

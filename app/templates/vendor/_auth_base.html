@@ -1,0 +1,57 @@
+<!doctype html>
+{#- Supplier sign-in pages: the same card and fonts as the lab sign-in (auth.css),
+    with an information panel beside the form. -#}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ef">
+  <title>{% block title %}Supplier portal{% endblock %} | LABCORE Suppliers</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/vendor-auth.css') }}">
+</head>
+<body>
+  <main class="auth-page vauth-page">
+    {% if platform_announcement %}
+    <div class="vauth-announce level-{{ platform_announcement.level }}" role="status">{{ platform_announcement.message }}</div>
+    {% endif %}
+    <div class="vauth{% block layout_class %}{% endblock %}">
+      <section class="auth-card" aria-labelledby="page-title">
+        <header class="card-header">
+          <a class="brand-lockup" href="{{ url_for('vendor.landing') }}" aria-label="LABCORE Suppliers home">
+            <img src="{{ url_for('static', filename='img/logo.png') }}" alt="">
+            <span>LABCORE <span style="font-weight:600;color:var(--muted)">Suppliers</span></span>
+          </a>
+          <h1 id="page-title">{% block heading %}{% endblock %}</h1>
+          <p class="card-subtitle">{% block subheading %}{% endblock %}</p>
+        </header>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+          <div class="flash-list">
+            {% for category, message in messages %}
+            <div class="flash-alert flash-{{ category if category in ['success', 'warning', 'info'] else 'error' }}" role="alert">
+              <span>{{ message }}</span>
+              <button class="alert-dismiss" type="button" aria-label="Dismiss message">&times;</button>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        {% endwith %}
+
+        {% block card %}{% endblock %}
+      </section>
+
+      <aside class="vauth-info" aria-label="About the supplier portal">
+        {% block info %}{% endblock %}
+      </aside>
+    </div>
+  </main>
+  <script src="{{ url_for('static', filename='js/auth.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

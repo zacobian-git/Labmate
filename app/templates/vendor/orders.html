@@ -18,13 +18,13 @@
 {% if orders %}
   <div class="table-responsive"><table class="table vp-table vp-stack mb-0">
     <thead><tr><th>PO</th><th>Lab</th><th>Date</th><th class="text-end">Total</th><th>Status</th><th>Delivery</th></tr></thead>
-    <tbody>{% for po in orders %}{% set last = po.delivery_updates[0] if po.delivery_updates else None %}<tr>
+    <tbody>{% for po in orders %}{% set ds = po.delivery_summary %}<tr>
       <td data-label="PO"><a class="fw-semibold" href="{{ url_for('vendor.order', po_id=po.id) }}">{{ po.po_number or 'PO' }}</a></td>
       <td data-label="Lab">{{ po.organization.name if po.organization else '' }}</td>
       <td data-label="Date">{{ po.created_at.strftime('%d %b %Y') if po.created_at else '' }}</td>
       <td data-label="Total" class="text-end">{{ po.currency or 'INR' }} {{ '{:,.2f}'.format((po.total or po.total_amount or 0)|float) }}</td>
       <td data-label="Status">{{ po_badge(po.status) }}</td>
-      <td data-label="Delivery">{{ last.status|title if last else '—' }}</td>
+      <td data-label="Delivery">{% if ds %}<span class="badge text-bg-{{ ds.tone }}">{{ ds.label }}</span>{% else %}—{% endif %}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
 {% else %}{{ empty('No orders found', 'Orders from linked labs appear here once they are sent.', 'fa-file-invoice') }}{% endif %}

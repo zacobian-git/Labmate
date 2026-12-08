@@ -1,0 +1,44 @@
+{% extends "superadmin/base.html" %}
+{% block page_title %}Security{% endblock %}
+{% block subheading %}Protect the account that controls the whole platform.{% endblock %}
+{% block console %}
+<div class="neu-grid neu-grid-2">
+<section class="neu-card" aria-labelledby="totpTitle">
+  <h2 class="neu-card-title" id="totpTitle">Two-factor sign-in
+    <span class="status-pill status-{{ 'success' if current_user.totp_enabled else 'warning' }}">{{ 'On' if current_user.totp_enabled else 'Off' }}</span></h2>
+  {% if current_user.totp_enabled %}
+  <p>Each sign-in asks for a code from your authenticator app.</p>
+  <form method="post" action="{{ url_for('superadmin.disable_totp') }}" class="neu-form-row"
+        data-confirm="Your account will be protected by its password only." data-confirm-title="Turn off two-factor sign-in?" data-confirm-ok="Turn off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div><label class="neu-label" for="code">Current 6-digit code</label>
+      <input id="code" class="neu-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></div>
+    <div class="neu-shrink"><button class="neu-btn neu-btn-danger">Turn off</button></div>
+  </form>
+  {% else %}
+  <p>Scan this with an authenticator app (Google Authenticator, 1Password, Authy…), then enter the 6-digit code it shows.</p>
+  <div class="d-flex flex-wrap gap-4 align-items-center">
+    {% if qr %}<div class="neu-well p-3"><img src="{{ qr }}" alt="QR code for your authenticator app" width="180" height="180" style="display:block;border-radius:8px;background:#fff"></div>{% endif %}
+    <div style="flex:1 1 220px">
+      <p class="small neu-muted mb-2">Or enter this key:<br><code class="user-select-all">{{ secret }}</code></p>
+      <form method="post" class="neu-form-row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div><label class="neu-label" for="code">6-digit code</label>
+          <input id="code" class="neu-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></div>
+        <div class="neu-shrink"><button class="neu-btn neu-btn-primary">Turn on</button></div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</section>
+<section class="neu-card" aria-labelledby="tipsTitle">
+  <h2 class="neu-card-title" id="tipsTitle">Good practice</h2>
+  <ul class="neu-list">
+    <li class="neu-empty-line"><i class="fas fa-shield-halved me-2" aria-hidden="true"></i>Keep two-factor sign-in on.</li>
+    <li class="neu-empty-line"><i class="fas fa-user-lock me-2" aria-hidden="true"></i>Use an email that is not a member of any lab.</li>
+    <li class="neu-empty-line"><i class="fas fa-clipboard-list me-2" aria-hidden="true"></i>Check the <a href="{{ url_for('superadmin.audit_log') }}">audit log</a> for actions you do not recognise.</li>
+    <li class="neu-empty-line"><i class="fas fa-terminal me-2" aria-hidden="true"></i>New super admins can only be created on the server: <code>flask create-superadmin</code>.</li>
+  </ul>
+</section>
+</div>
+{% endblock %}

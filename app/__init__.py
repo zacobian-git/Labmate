@@ -42,7 +42,7 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
                 raise RuntimeError('Vercel deployments require STORAGE_BACKEND=supabase.')
             if not app.config.get('SUPABASE_URL') or not app.config.get('SUPABASE_SERVICE_ROLE_KEY'):
                 raise RuntimeError('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for Vercel deployments.')
-    # Render forwards requests through one trusted reverse proxy. Without
+    # Vercel forwards requests through one trusted reverse proxy. Without
     # this, Flask sees HTTP and may generate insecure URLs/cookies.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
@@ -56,15 +56,9 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     app.session_interface = SplitSessionInterface()
 
 
-    # Exempt JSON API endpoints from CSRF (they use bearer/header token instead)
-    csrf.exempt('app.routes.permission_mgmt.get_permissions_api')
-    csrf.exempt('app.routes.permission_mgmt.permission_stats')
-    csrf.exempt('app.routes.permission_mgmt.bulk_update_permissions')
-    csrf.exempt('app.routes.permission_mgmt.update_role_permissions')
-    csrf.exempt('app.routes.permission_mgmt.apply_preset')
-    csrf.exempt('app.routes.permission_mgmt.copy_permissions')
-    csrf.exempt('app.routes.permission_mgmt.reset_role_permissions')
-    csrf.exempt('app.routes.permission_mgmt.reset_all_permissions')
+    # Every state-changing route is CSRF-protected. The permission-matrix API is
+    # called with the X-CSRFToken header (main.js); only the Razorpay webhook,
+    # which is verified by its HMAC signature, is exempt.
     csrf.exempt('billing.razorpay_webhook')
 
     # Initialize Audit Hooks
@@ -85,19 +79,18 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
             from app.vendor.auth import load_vendor_from_session
             g.current_user = None
             load_vendor_from_session()
-            return
+            from app.services.platform_settings import maintenance_response
+            return maintenance_response()
         load_user_from_session()
+        from app.services.platform_settings import maintenance_response
+        from app.auth import org_context_redirect
+        return maintenance_response() or org_context_redirect()
 
     @app.after_request
     def after_request_hooks(response):
         """Chain all after-request processing in one place."""
-        # 1. Block inactive organisations
-        if (g.get('org') and not g.org.is_active
-                and request.endpoint not in ('auth.login', 'auth.logout',
-                                             'static', 'main.health_check')):
-            return render_template('errors/403.html',
-                                   message='Your organisation has been suspended.'), 403
-
+        # Suspended organisations and banned users are signed out before the
+        # view runs (app.auth.load_user_from_session), not here.
         csp = (
             "default-src 'self'; "
             "script-src 'self' 'unsafe-inline' 'unsafe-eval' "
@@ -152,7 +145,7 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     from app.routes.purchasing      import purchasing_bp
     from app.routes.requests        import requests_bp
     from app.routes.register        import register_bp
-    from app.routes.superadmin      import superadmin_bp
+    from app.superadmin             import superadmin_bp
     from app.routes.equipment       import equipment_bp
     from app.routes.permission_mgmt import perm_mgmt_bp
     from app.routes.storage         import storage_bp
@@ -173,8 +166,12 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     app.register_blueprint(perm_mgmt_bp)
     app.register_blueprint(storage_bp)
     app.register_blueprint(billing_bp)
+    from app.routes.cron import cron_bp
+    app.register_blueprint(cron_bp)
     from app.billing.cli import billing_cli
     app.cli.add_command(billing_cli)
+    from app.superadmin.cli import create_superadmin_command
+    app.cli.add_command(create_superadmin_command)
     app.register_blueprint(tasks_bp)
     app.register_blueprint(projects_bp)
     app.register_blueprint(supplier_portal_bp)
@@ -271,6 +268,13 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     from datetime import datetime, timezone
     from app.rbac import P as _P
 
+    def _announcement():
+        from app.services.platform_settings import announcement
+        try:
+            return announcement()
+        except RuntimeError:          # rendering outside a request (emails)
+            return None
+
     @app.context_processor
     def inject_globals():
         from app.auth import current_user as _cu
@@ -291,6 +295,8 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
             'g_org':      g.get('org'),
             'g_settings': g.get('settings'),
             'current_user': _cu,
+            'impersonator': g.get('impersonator'),
+            'platform_announcement': _announcement(),
             'P':          _P,
             'can':        _can,
             'csrf_token': generate_csrf,   # callable: {{ csrf_token() }}
@@ -511,6 +517,27 @@ _PERFORMANCE_INDEXES = (
     'CREATE INDEX IF NOT EXISTS ix_bills_org_date ON bills (organization_id, date)',
     'CREATE INDEX IF NOT EXISTS ix_stock_transactions_org_created '
     'ON stock_transactions (organization_id, created_at)',
+    # Billing
+    'CREATE UNIQUE INDEX IF NOT EXISTS uq_plans_code ON plans (code) WHERE code IS NOT NULL',
+    'CREATE INDEX IF NOT EXISTS ix_subscription_status_paid_through ON subscription (status, paid_through)',
+    'CREATE INDEX IF NOT EXISTS ix_payments_status_date ON payments (status, payment_date)',
+    # Super admin console
+    'CREATE INDEX IF NOT EXISTS ix_profiles_is_super_admin ON profiles (is_super_admin) WHERE is_super_admin',
+    'CREATE INDEX IF NOT EXISTS ix_audit_logs_action_created ON audit_logs (action, created_at)',
+    'CREATE INDEX IF NOT EXISTS ix_audit_logs_user_created ON audit_logs (user_id, created_at)',
+    # Projects and task board
+    'CREATE INDEX IF NOT EXISTS ix_project_assignees_profile_id ON project_assignees (profile_id)',
+    'CREATE INDEX IF NOT EXISTS ix_task_columns_project_pos ON task_columns (project_id, position)',
+    'CREATE INDEX IF NOT EXISTS ix_tasks_project_col ON tasks (project_id, column_id)',
+    'CREATE INDEX IF NOT EXISTS ix_tasks_created_by ON tasks (created_by)',
+    'CREATE INDEX IF NOT EXISTS ix_task_assignees_profile_id ON task_assignees (profile_id)',
+    'CREATE INDEX IF NOT EXISTS ix_task_tags_project_id ON task_tags (project_id)',
+    'CREATE INDEX IF NOT EXISTS ix_task_comments_task_created ON task_comments (task_id, created_at)',
+    'CREATE INDEX IF NOT EXISTS ix_task_attachments_task_id ON task_attachments (task_id)',
+    'CREATE INDEX IF NOT EXISTS ix_task_checklist_items_task_pos ON task_checklist_items (task_id, position)',
+    'CREATE INDEX IF NOT EXISTS ix_task_activity_logs_task_created ON task_activity_logs (task_id, created_at)',
+    'CREATE INDEX IF NOT EXISTS ix_project_custom_fields_project_id ON project_custom_fields (project_id)',
+    'CREATE INDEX IF NOT EXISTS ix_task_custom_field_values_task_field ON task_custom_field_values (task_id, field_id)',
 )
 
 
@@ -538,6 +565,21 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
                 'postgresql': "TIMESTAMPTZ NOT NULL DEFAULT NOW()",
                 'default': "DATETIME DEFAULT CURRENT_TIMESTAMP",
             },
+            # Platform super admin
+            'is_super_admin':      {'postgresql': 'BOOLEAN NOT NULL DEFAULT FALSE', 'default': 'BOOLEAN NOT NULL DEFAULT 0'},
+            'is_banned':           {'postgresql': 'BOOLEAN NOT NULL DEFAULT FALSE', 'default': 'BOOLEAN NOT NULL DEFAULT 0'},
+            'banned_reason':       {'postgresql': 'TEXT', 'default': 'TEXT'},
+            'banned_at':           {'postgresql': 'TIMESTAMPTZ', 'default': 'DATETIME'},
+            'last_login_at':       {'postgresql': 'TIMESTAMPTZ', 'default': 'DATETIME'},
+            'must_reset_password': {'postgresql': 'BOOLEAN NOT NULL DEFAULT FALSE', 'default': 'BOOLEAN NOT NULL DEFAULT 0'},
+            'totp_secret':         {'postgresql': 'TEXT', 'default': 'TEXT'},
+            'totp_enabled':        {'postgresql': 'BOOLEAN NOT NULL DEFAULT FALSE', 'default': 'BOOLEAN NOT NULL DEFAULT 0'},
+        },
+        'organizations': {
+            'suspended_reason': {'postgresql': 'TEXT', 'default': 'TEXT'},
+            'deleted_at':       {'postgresql': 'TIMESTAMPTZ', 'default': 'DATETIME'},
+            'access_until':     {'postgresql': 'DATE', 'default': 'DATE'},
+            'access_plan_id':   {'postgresql': 'UUID REFERENCES plans(id)', 'default': 'TEXT'},
         },
         'inventory_items': {
             'unit_price': {
@@ -602,6 +644,7 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
         'supplier_delivery_updates': {
             'vendor_user_id': {'postgresql': 'UUID REFERENCES vendor_users(id) ON DELETE SET NULL',
                                'default': 'TEXT'},
+            'line_items': {'postgresql': 'JSON', 'default': 'JSON'},
         },
         'supplier_invoices': {
             'vendor_user_id': {'postgresql': 'UUID REFERENCES vendor_users(id) ON DELETE SET NULL',
@@ -684,7 +727,7 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
     ))
     db.session.commit()
 
-    # Hot-path indexes (see migrations/20261203_performance_indexes.sql).
+    # Hot-path indexes (also in migrations/supabase_schema.sql).
     # create_all() never adds indexes to tables that already exist.
     for ddl in _PERFORMANCE_INDEXES:
         table = ddl.split(' ON ', 1)[1].split(' ', 1)[0]
@@ -694,6 +737,7 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
 
     # These indexes & tables ensure complete DB schema compatibility.
     if dialect == 'postgresql':
+        db.session.execute(text('ALTER TABLE audit_logs ALTER COLUMN organization_id DROP NOT NULL'))
         db.session.execute(text(
             'CREATE TABLE IF NOT EXISTS project_assignees ('
             '  project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,'

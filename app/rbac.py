@@ -200,6 +200,14 @@ def canonical_role(role: str | None) -> str:
     return role or "user"
 
 
+def membership_role(role: str | None) -> str:
+    """Role an organisation membership grants. Platform super admin comes only
+    from ``Profile.is_super_admin``, so a legacy 'super_admin' membership row
+    grants plain User access in that organisation."""
+    role = canonical_role(role)
+    return "user" if role == "super_admin" else role
+
+
 # ── 4. Action Types & Badges ──────────────────────────────────────────────────
 
 ACTION_TYPES = {

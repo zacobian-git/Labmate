@@ -19,7 +19,7 @@ needs your test keys and is listed in `04-operations.md` (13 scenarios).
 Run the suite on PostgreSQL yourself with:
 
 ```bash
-BILLING_TEST_DATABASE_URL=postgresql+psycopg2://user@localhost/labmate_test pytest tests/test_billing_system.py
+BILLING_TEST_DATABASE_URL=postgresql+psycopg2://user@localhost/labcore_test pytest tests/test_billing_system.py
 ```
 
 ## Required scenarios → tests

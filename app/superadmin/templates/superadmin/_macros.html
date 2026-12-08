@@ -1,0 +1,101 @@
+{# Shared pieces for the platform console (neumorphic theme). #}
+
+{% macro kpi(label, value, icon, foot='', tone='', href=None) -%}
+{%- if href %}<a class="neu-kpi{{ ' tone-' ~ tone if tone }}" href="{{ href }}">{% else %}<div class="neu-kpi{{ ' tone-' ~ tone if tone }}">{% endif -%}
+  <div class="neu-kpi-label"><span class="neu-kpi-icon"><i class="fas {{ icon }}" aria-hidden="true"></i></span>{{ label }}</div>
+  <div class="neu-kpi-value">{{ value }}</div>
+  {% if foot %}<div class="neu-kpi-foot">{{ foot }}</div>{% endif %}
+{%- if href %}</a>{% else %}</div>{% endif -%}
+{%- endmacro %}
+
+{% macro money(v) -%}₹{{ '{:,.0f}'.format(v or 0) }}{%- endmacro %}
+
+{% macro sub_badge(s) -%}
+{%- set map = {'active': ('success', 'Active'), 'past_due': ('danger', 'Past due'),
+               'cancelled': ('neutral', 'Cancelled'), 'free': ('info', 'Free')} -%}
+{%- set tone, label = map.get(s.status, ('neutral', s.status|capitalize)) -%}
+<span class="status-pill status-{{ tone }}">{{ label }}{% if s.granted %} · granted{% endif %}</span>
+{%- endmacro %}
+
+{% macro gateway_status(status, cancelling=False) -%}
+{%- set map = {'active': ('success', 'Active'), 'created': ('neutral', 'Awaiting payment'),
+               'authenticated': ('info', 'Authorised'), 'pending': ('warning', 'Payment retrying'),
+               'halted': ('danger', 'Past due'), 'paused': ('neutral', 'Paused'),
+               'cancelled': ('neutral', 'Cancelled'), 'completed': ('neutral', 'Completed'),
+               'expired': ('neutral', 'Expired'), 'replaced': ('neutral', 'Replaced')} -%}
+{%- set tone, label = map.get(status, ('neutral', (status or '')|capitalize)) -%}
+<span class="status-pill status-{{ tone }}">{{ label }}</span>{% if cancelling %} <span class="status-pill status-warning">Renewal stopped</span>{% endif %}
+{%- endmacro %}
+
+{% macro payment_status(status) -%}
+{%- set map = {'captured': ('success', 'Paid'), 'success': ('success', 'Paid'), 'failed': ('danger', 'Failed'),
+               'refunded': ('neutral', 'Refunded'), 'partially_refunded': ('warning', 'Part refunded'),
+               'authorized': ('info', 'Authorised')} -%}
+{%- set tone, label = map.get(status, ('neutral', (status or '')|capitalize)) -%}
+<span class="status-pill status-{{ tone }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro org_state(org) -%}
+{%- if org.deleted_at -%}<span class="status-pill status-danger">Deleted</span>
+{%- elif not org.is_active -%}<span class="status-pill status-warning">Suspended</span>
+{%- else -%}<span class="status-pill status-success">Active</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro user_state(u) -%}
+{%- if u.is_super_admin_flag -%}<span class="status-pill status-primary">Super admin</span>{%- endif -%}
+{%- if u.is_banned -%} <span class="status-pill status-danger">Banned</span>
+{%- elif u.must_reset_password -%} <span class="status-pill status-warning">Reset required</span>
+{%- elif not u.is_super_admin_flag -%} <span class="status-pill status-success">Active</span>{%- endif -%}
+{%- if not u.is_verified and not u.is_super_admin_flag -%} <span class="status-pill status-neutral">Unverified</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro pager(pagination, endpoint) -%}
+<div class="neu-pager">
+  <span class="neu-muted small">{{ pagination.total }} result{{ '' if pagination.total == 1 else 's' }}{% if pagination.pages > 1 %} · page {{ pagination.page }} of {{ pagination.pages }}{% endif %}</span>
+  {%- if pagination.pages > 1 -%}
+  {%- set args = request.args.to_dict() -%}
+  <nav class="neu-pages" aria-label="Pages">
+    {%- for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) -%}
+    {%- if p -%}{%- set _ = args.update({'page': p}) -%}
+    <a class="{{ 'active' if p == pagination.page }}" href="{{ url_for(endpoint, **args) }}"{% if p == pagination.page %} aria-current="page"{% endif %}>{{ p }}</a>
+    {%- else -%}<span class="gap">…</span>{%- endif -%}
+    {%- endfor -%}
+  </nav>
+  {%- endif -%}
+</div>
+{%- endmacro %}
+
+{% macro audit_table(entries, actors=None, empty='No platform actions yet.', compact=False) -%}
+<div class="neu-table-wrap"><table class="neu-table">
+  <thead><tr><th scope="col">When (UTC)</th><th scope="col">By</th><th scope="col">Action</th>{% if not compact %}<th scope="col">Target</th>{% endif %}<th scope="col">Details</th>{% if not compact %}<th scope="col">IP</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for e in entries %}<tr>
+    <td class="small text-nowrap">{{ e.created_at.strftime('%d %b %H:%M' if compact else '%d %b %Y %H:%M') if e.created_at else '' }}</td>
+    <td class="small">{% set a = (actors or {}).get(e.user_id) or e.user %}{{ a.email if a else '—' }}</td>
+    <td><span class="status-pill status-neutral">{{ e.action[9:] if e.action.startswith('platform.') else e.action }}</span></td>
+    {% if not compact %}<td class="small">{{ e.table_name or '' }}{% if e.record_id %} <span class="neu-muted">{{ e.record_id[:8] }}</span>{% endif %}</td>{% endif %}
+    <td style="min-width:12rem"><div class="neu-details">{% for k, v in (e.new_data|audit_details(3 if compact else 6)) %}<span><b>{{ k }}:</b> {{ v }}</span>{% endfor %}</div></td>
+    {% if not compact %}<td class="small neu-muted">{{ e.ip_address or '' }}</td>{% endif %}
+  </tr>{% else %}<tr class="neu-empty"><td colspan="{{ 4 if compact else 6 }}">{{ empty }}</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{%- endmacro %}
+
+{# Bulk action bar. Row checkboxes use form="{{ form_id }}" so they can sit in the table. #}
+{% macro bulk_bar(form_id, action_url, actions, noun, with_reason=True) -%}
+<form id="{{ form_id }}" method="post" action="{{ action_url }}" data-bulk-form
+      data-confirm="Apply this action to the selected {{ noun }}s?" data-confirm-title="Bulk action" data-confirm-ok="Apply" data-confirm-tone="warning">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="back" value="{{ request.full_path }}">
+  <div class="neu-bulkbar" data-bulk-bar="{{ form_id }}" role="region" aria-label="Bulk actions">
+    <span class="neu-bulk-count">0 selected</span>
+    <select class="neu-select" name="action" aria-label="Bulk action" required>
+      <option value="">Choose an action…</option>
+      {% for key, label in actions.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+    </select>
+    {% if with_reason %}<input class="neu-input" name="reason" maxlength="500" placeholder="Reason (for ban / suspend)" aria-label="Reason">{% endif %}
+    <button class="neu-btn neu-btn-sm neu-btn-primary"><i class="fas fa-bolt" aria-hidden="true"></i>Apply</button>
+    <button type="button" class="neu-btn neu-btn-sm" data-bulk-clear>Clear</button>
+  </div>
+</form>
+{%- endmacro %}

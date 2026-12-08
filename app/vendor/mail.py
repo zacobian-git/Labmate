@@ -29,7 +29,7 @@ def _button(href: str, label: str) -> str:
 def _url(endpoint: str, **values) -> str:
     """Absolute link; works in a request and in background jobs (webhook thread, CLI sweep)."""
     from flask import has_request_context
-    if has_request_context():
+    if has_request_context() and not current_app.config.get('APP_BASE_URL'):
         return url_for(endpoint, _external=True, **values)
     from app.services.mailer import _app_url
     with current_app.test_request_context(base_url=_app_url() or 'http://localhost'):

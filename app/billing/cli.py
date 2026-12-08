@@ -2,7 +2,8 @@
 
     seed-plans [--retire-legacy]   insert the recommended plans that are missing
     sync-plans                     create/verify the Razorpay plan for each paid plan
-    reconcile                      repair state from Razorpay (run daily, e.g. Render cron)
+    reconcile                      repair state from Razorpay (runs daily through the
+                                   Vercel cron endpoint /internal/cron/daily)
     refund PAYMENT_ID [--amount]   refund a subscription payment
 """
 from __future__ import annotations
@@ -51,10 +52,10 @@ def sync_plans():
             ok = plan.razorpay_amount == expected
             problems += not ok
             click.echo(f'{"ok" if ok else "MISMATCH":<8} {plan.code or plan.name:<14} {plan.razorpay_plan_id}  '
-                       f'Razorpay ₹{plan.razorpay_amount / 100:,.2f} / LabMate ₹{expected / 100:,.2f}')
+                       f'Razorpay ₹{plan.razorpay_amount / 100:,.2f} / LABCORE ₹{expected / 100:,.2f}')
         db.session.commit()
     if problems:
-        click.echo('\nRazorpay plans cannot be edited. For each mismatch either restore the LabMate price, or '
+        click.echo('\nRazorpay plans cannot be edited. For each mismatch either restore the LABCORE price, or '
                    'clear razorpay_plan_id on that row and run sync-plans again to create a new Razorpay plan '
                    '(existing subscribers stay on the old one).')
         raise SystemExit(1)
@@ -64,6 +65,14 @@ def sync_plans():
 @click.option('--limit', default=200, show_default=True)
 def reconcile(limit):
     """Expire abandoned checkouts, refresh subscriptions whose renewal is overdue, retry remote cancels."""
+    result = reconcile_all(limit, report=click.echo)
+    click.echo(f"Expired {result['expired']} checkout(s); refreshed {result['refreshed']} subscription(s); "
+               f"cancelled {result['cancelled']} replaced subscription(s).")
+
+
+def reconcile_all(limit: int = 200, report=None) -> dict:
+    """The daily repair pass. Used by ``flask billing reconcile`` and the cron endpoint."""
+    report = report or (lambda message: None)
     now = lifecycle.utcnow()
     expired = 0
     # Open checkouts: pick up payments whose webhooks were lost, expire the rest.
@@ -90,14 +99,13 @@ def reconcile(limit):
         side_effects.run(effects)
 
     retried = 0
-    for row in subscription.query.filter(subscription.remote_cancel_pending.is_(True)).all():
+    for row in subscription.query.filter(subscription.remote_cancel_pending.is_(True)).limit(limit).all():
         try:
             retried += side_effects.cancel_remote(row.id)
         except Exception as exc:
             db.session.rollback()
-            click.echo(f'cancel failed for {row.subscription_id}: {exc}')
-    click.echo(f'Expired {expired} checkout(s); refreshed {len(stale)} subscription(s); '
-               f'cancelled {retried} replaced subscription(s).')
+            report(f'cancel failed for {row.subscription_id}: {exc}')
+    return {'expired': expired, 'refreshed': len(stale), 'cancelled': retried}
 
 
 def _safe_sync(row):
@@ -124,7 +132,7 @@ def refund(payment_id, amount, end_access, yes):
         raise click.ClickException(f'Refund must be between ₹0.01 and ₹{remaining}.')
     if not yes:
         click.confirm(f'Refund ₹{amount} of {payment_id} ({row.subscription.organization.name})?', abort=True)
-    result = razorpay_service.refund_payment(payment_id, int(amount * 100), {'reason': 'labmate_operator'})
+    result = razorpay_service.refund_payment(payment_id, int(amount * 100), {'reason': 'labcore_operator'})
     lifecycle.log_event('refund.requested', source='system', sub=row.subscription, gateway_ref=result.get('id'),
                         message=f'Operator refund of ₹{amount} on {payment_id}.')
     if end_access:

@@ -1,4 +1,4 @@
-"""Unambiguous production WSGI entry point for Gunicorn and Render."""
+"""Production WSGI entry point (Vercel: `[tool.vercel] entrypoint = "wsgi:app"` in pyproject.toml)."""
 import os
 
 from app import create_app

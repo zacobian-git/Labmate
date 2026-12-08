@@ -286,6 +286,21 @@
     </nav>
     {% endif %}
 
+    {% if impersonator %}
+    <div class="text-white py-2 px-3 d-flex flex-wrap align-items-center justify-content-center gap-3" role="alert"
+         style="background:#7e22ce;position:sticky;top:0;z-index:1080;">
+        <span><i class="fas fa-user-secret me-1"></i>You are signed in as <strong>{{ current_user.email }}</strong>{% if g_org %} ({{ g_org.name }}){% endif %}. Everything you do is recorded as this user.</span>
+        <form method="post" action="{{ url_for('superadmin.stop_impersonation') }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-light"><i class="fas fa-arrow-rotate-left"></i> Return to super admin</button>
+        </form>
+    </div>
+    {% endif %}
+{% if platform_announcement %}
+<div class="alert alert-{{ platform_announcement.level }} rounded-0 border-0 border-bottom mb-0 py-2 text-center small" role="status">
+  <i class="fas fa-bullhorn me-1" aria-hidden="true"></i>{{ platform_announcement.message }}
+</div>
+{% endif %}
     <main id="main-content" class="flex-grow-1" tabindex="-1">
         <div class="container-fluid mt-4 mb-5 px-3 px-lg-4">
             {% if current_user.is_authenticated and not current_user.is_verified and request.endpoint != 'auth.verify_email' %}

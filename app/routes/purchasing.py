@@ -104,9 +104,24 @@ def view_vendor(vendor_id):
         'open': sum(1 for o in orders if o.status == 'submitted'),
         'outstanding': sum((b.due_value for b in bills_), Decimal('0')),
         'unpaid': sum(1 for b in bills_ if b.due_value > 0),
-        'items': InventoryItem.for_org(org_id).filter_by(supplier_id=vendor.id).count(),
+        # Not 'items': Jinja would resolve stats.items to dict.items().
+        'inventory_count': InventoryItem.for_org(org_id).filter_by(supplier_id=vendor.id).count(),
         'last_order': live[0].created_at if live else None,
+        'recent_item': None,
     }
+    # Most recently ordered line item from this vendor (latest sent order that has items).
+    for o in live:
+        if o.status == 'draft':
+            continue
+        try:
+            rows = json.loads(o.items_json) if o.items_json else []
+        except (TypeError, ValueError):
+            rows = []
+        names = [str(r.get('item_name') or r.get('name')) for r in rows
+                 if isinstance(r, dict) and (r.get('item_name') or r.get('name'))]
+        if names:
+            stats['recent_item'] = {'name': names[0], 'more': len(names) - 1, 'po': o}
+            break
     invoices = sorted(vendor.invoices, key=lambda i: i.uploaded_at or datetime.min, reverse=True)
     return render_template('purchasing/view_vendor.html', vendor=vendor, orders=orders[:8],
                            bills=bills_[:8], stats=stats, invoices=invoices,
@@ -386,8 +401,10 @@ def view_purchase_order(po_id):
     billed = sum((Decimal(str(b.total_amount or 0)) for b in po.bills), Decimal('0'))
     paid = sum((Decimal(str(b.amount_paid or 0)) if b.payment_status != 'paid'
                 else Decimal(str(b.total_amount or 0)) for b in po.bills), Decimal('0'))
+    from app.services import delivery
+    item_delivery = delivery.item_states(po, items if isinstance(items, list) else [])
     return render_template('purchasing/view_purchase_order.html', po=po,
-                           items=items, linked_requests=linked_requests,
+                           items=items, item_delivery=item_delivery, linked_requests=linked_requests,
                            billed=billed, paid=paid,
                            project_display=project_display,
                            approved_by_display=approved_by_display,

@@ -40,6 +40,24 @@ class Organization(db.Model):
     logo_url   = db.Column(db.Text)
     is_active  = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    # Platform administration (super admin). Soft delete: rows are never removed.
+    suspended_reason = db.Column(db.Text)
+    deleted_at       = db.Column(db.DateTime(timezone=True))
+    # A super admin can grant paid access without a payment (trial, extension or
+    # complimentary plan). billing.access.entitlement() honours it until this date.
+    access_until     = db.Column(db.Date)
+    access_plan_id   = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('plans.id'))
+
+    access_plan = db.relationship('plans', foreign_keys=[access_plan_id])
+
+    @property
+    def is_deleted(self) -> bool:
+        return self.deleted_at is not None
+
+    @property
+    def is_usable(self) -> bool:
+        """Members may sign in and work only while this is true."""
+        return bool(self.is_active) and self.deleted_at is None
 
     @property
     def logo(self):
@@ -80,6 +98,19 @@ class Profile(RBACMixin, db.Model):
     verified_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
     updated_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    # Platform super admin: belongs to no organisation (no Membership). Only
+    # ever set by `flask create-superadmin`, never through a web form.
+    is_super_admin_flag = db.Column('is_super_admin', db.Boolean, nullable=False, default=False,
+                                    server_default=db.false())
+    is_banned     = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    banned_reason = db.Column(db.Text)
+    banned_at     = db.Column(db.DateTime(timezone=True))
+    last_login_at = db.Column(db.DateTime(timezone=True))
+    # Set by a super admin; the user must choose a new password before continuing.
+    must_reset_password = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Optional TOTP second factor (super admins).
+    totp_secret  = db.Column(db.Text)
+    totp_enabled = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
 
     # Dynamically resolved from memberships — cached in session after login
     _role = None
@@ -113,14 +144,15 @@ class Profile(RBACMixin, db.Model):
     @property
     def role(self):
         """Role from session-cached membership lookup."""
+        if self.is_super_admin_flag:
+            return 'super_admin'
+        from app.rbac import membership_role
         if self._role:
-            from app.rbac import canonical_role
-            return canonical_role(self._role)
+            return membership_role(self._role)
         # Fallback: query memberships table
         membership = Membership.query.filter_by(user_id=self.id).first()
         if membership:
-            from app.rbac import canonical_role
-            return canonical_role(membership.role)
+            return membership_role(membership.role)
         return 'user'
 
     @role.setter
@@ -625,6 +657,12 @@ class PurchaseRecord(OrgScoped, db.Model):
         return self.total or self.total_amount or 0
 
     @property
+    def delivery_summary(self):
+        """Delivery state across line items (app/services/delivery.py), or None."""
+        from app.services.delivery import summary
+        return summary(self)
+
+    @property
     def approved_by_id(self):
         return self.approved_by
 
@@ -698,6 +736,9 @@ class SupplierDeliveryUpdate(db.Model):
     note               = db.Column(db.Text)
     updated_by         = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id'))   # legacy portal author
     vendor_user_id     = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('vendor_users.id', ondelete='SET NULL'))
+    # Line items this update is for: [{"i": <position in items_json>, "name": <name then>}].
+    # NULL means the whole order (every update before per-item updates existed).
+    line_items         = db.Column(db.JSON)
     created_at         = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
     purchase_record = db.relationship('PurchaseRecord', back_populates='delivery_updates')
@@ -709,6 +750,18 @@ class SupplierDeliveryUpdate(db.Model):
     def author_name(self):
         person = self.vendor_user or self.updater
         return person.full_name if person else None
+
+    @property
+    def item_indexes(self) -> set[int] | None:
+        """Positions of the line items covered, or None for the whole order."""
+        if not self.line_items:
+            return None
+        return {r['i'] for r in self.line_items if isinstance(r, dict) and isinstance(r.get('i'), int)}
+
+    @property
+    def item_names(self) -> list[str]:
+        return [str(r.get('name') or f"Item {r.get('i', 0) + 1}") for r in (self.line_items or [])
+                if isinstance(r, dict)]
 
 
 # ── PurchaseOrderItem ─────────────────────────────────────────────────────────
@@ -1062,13 +1115,42 @@ class MemberPermission(db.Model):
         return f'<MemberPermission {self.user_id}:{self.permission}={self.granted}>'
 
 
+# ── Platform settings (super admin) ──────────────────────────────────────────
+
+class RateLimitHit(db.Model):
+    """One rate-limited attempt (sign-in, registration, ...), shared by every app
+    instance. Used when RATE_LIMIT_STORE=database (the default on Vercel, where
+    in-memory counters would be per instance). Rows older than a day are deleted
+    by the daily cron job."""
+    __tablename__ = 'rate_limit_hits'
+    __table_args__ = (db.Index('ix_rate_limit_hits_key_at', 'key', 'hit_at'),)
+
+    id     = db.Column(db.BigInteger().with_variant(db.Integer, 'sqlite'), primary_key=True, autoincrement=True)
+    key    = db.Column(db.Text, nullable=False)
+    hit_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
+
+
+class PlatformSetting(db.Model):
+    """Platform-wide switches set from the super admin console (announcement,
+    maintenance mode, registrations). One JSON value per key."""
+    __tablename__ = 'platform_settings'
+
+    key        = db.Column(db.Text, primary_key=True)
+    value      = db.Column(db.JSON, nullable=False)
+    updated_by = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id', ondelete='SET NULL'))
+    updated_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), onupdate=db.func.now())
+
+
 # ── Audit Log (GxP Compliance) ────────────────────────────────────────────────
 
 class AuditLog(OrgScoped, db.Model):
     __tablename__ = 'audit_logs'
 
+    # Nullable: platform actions by a super admin may concern no organisation.
+    organization_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('organizations.id'),
+                                nullable=True, index=True)
     id          = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
-    user_id     = db.Column(PG_UUID(as_uuid=True))
+    user_id     = db.Column(PG_UUID(as_uuid=True))       # the actor
     action      = db.Column(db.Text, nullable=False)
     table_name  = db.Column(db.Text)         # was target_type
     record_id   = db.Column(db.Text)         # was target_id

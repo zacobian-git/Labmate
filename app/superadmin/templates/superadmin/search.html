@@ -1,0 +1,33 @@
+{% extends "superadmin/base.html" %}
+{% from "superadmin/_macros.html" import org_state, user_state %}
+{% block page_title %}Search{% endblock %}
+{% block subheading %}{% if results.term %}Results for “{{ results.term }}”{% else %}Find any organisation, user or vendor. Press <kbd>/</kbd> anywhere in the console.{% endif %}{% endblock %}
+{% block console %}
+{% if results.term and results.term|length < 2 %}
+<div class="neu-well">Type at least 2 characters.</div>
+{% elif results.term %}
+<div class="neu-grid neu-grid-2">
+  <section class="neu-card" aria-labelledby="rOrgs">
+    <h2 class="neu-card-title" id="rOrgs"><span><span class="neu-section-icon"><i class="fas fa-building" aria-hidden="true"></i></span>Organisations</span><span class="neu-sub">{{ results.orgs|length }}</span></h2>
+    <ul class="neu-list">{% for o in results.orgs %}
+      <li><a class="fw-semibold" href="{{ url_for('superadmin.organization_detail', org_id=o.id) }}">{{ o.name }}</a>{{ org_state(o) }}</li>
+    {% else %}<li class="neu-empty-line">No organisations.</li>{% endfor %}</ul>
+  </section>
+  <section class="neu-card" aria-labelledby="rUsers">
+    <h2 class="neu-card-title" id="rUsers"><span><span class="neu-section-icon"><i class="fas fa-user" aria-hidden="true"></i></span>Users</span><span class="neu-sub">{{ results.users|length }}</span></h2>
+    <ul class="neu-list">{% for u in results.users %}
+      <li><span><a class="fw-semibold" href="{{ url_for('superadmin.user_detail', user_id=u.id) }}">{{ u.name }}</a><span class="neu-cell-sub d-block">{{ u.email }}</span></span><span>{{ user_state(u) }}</span></li>
+    {% else %}<li class="neu-empty-line">No users.</li>{% endfor %}</ul>
+  </section>
+  <section class="neu-card" aria-labelledby="rVendors">
+    <h2 class="neu-card-title" id="rVendors"><span><span class="neu-section-icon"><i class="fas fa-truck-fast" aria-hidden="true"></i></span>Vendors</span><span class="neu-sub">{{ results.vendors|length }}</span></h2>
+    <ul class="neu-list">{% for v in results.vendors %}
+      <li><span><a class="fw-semibold" href="{{ url_for('vendor_admin.vendor_detail', vendor_id=v.id) }}">{{ v.business_name }}</a><span class="neu-cell-sub d-block">{{ v.email }}</span></span>
+        <span class="status-pill status-{{ {'verified': 'success', 'pending': 'warning', 'rejected': 'danger', 'suspended': 'danger'}.get(v.status, 'neutral') }}">{{ v.status|title }}</span></li>
+    {% else %}<li class="neu-empty-line">No vendors.</li>{% endfor %}</ul>
+  </section>
+</div>
+{% else %}
+<div class="neu-well"><i class="fas fa-lightbulb me-2" aria-hidden="true"></i>Search by organisation name or slug, user email or name, or vendor name, email or GSTIN.</div>
+{% endif %}
+{% endblock %}
