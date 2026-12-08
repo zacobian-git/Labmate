@@ -73,6 +73,10 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     def before_request_hooks():
         """Attach user, organisation, and start-timer to Flask g."""
         g._req_start = time.monotonic()
+        if request.endpoint in ('static', 'favicon'):
+            # Static files need no user, org or settings: skipping these saves
+            # 3-4 database round trips per CSS/JS/image request.
+            return None
         from app.vendor.session import is_vendor_path
         if is_vendor_path(request.path):
             # The vendor portal never sees a lab user, and lab pages never see a vendor.
@@ -116,6 +120,10 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
         h['Content-Security-Policy']      = csp
         if request.is_secure:
             h['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+        # Versioned static files (?v=<content hash>) never change at that URL, so
+        # browsers and Vercel's edge CDN may keep them for a year.
+        if request.endpoint == 'static' and response.status_code == 200 and request.args.get('v'):
+            h['Cache-Control'] = 'public, max-age=31536000, s-maxage=31536000, immutable'
         # Never let shared caches store pages rendered for a signed-in user.
         if (g.get('current_user') is not None or g.get('vendor_user') is not None) and request.endpoint != 'static':
             h.setdefault('Cache-Control', 'private, no-store')
@@ -136,6 +144,11 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
                     f'took {elapsed:.2f}s'
                 )
         return response
+
+    # Browsers ask for /favicon.ico on every site; send them to the cached copy.
+    @app.route('/favicon.ico')
+    def favicon():
+        return redirect(url_for('static', filename='img/favicon.ico'), code=301)
 
     # ── Blueprints ────────────────────────────────────────────────────────────
     from app.routes.auth            import auth_bp
@@ -243,11 +256,21 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
                 return f'{v / limit:.1f}'.rstrip('0').rstrip('.') + suffix
         return f'{v:,.0f}'
 
-    # Static assets: long browser cache + cache-busting by file mtime, so a
-    # deploy is picked up immediately while repeat page loads cost nothing.
-    if not app.debug:
-        app.config.setdefault('SEND_FILE_MAX_AGE_DEFAULT', 60 * 60 * 24 * 30)
+    # Static assets: cache-busting by content hash (not mtime: Vercel gives every
+    # deployed file the same mtime), so a deploy is picked up immediately while
+    # repeat page loads cost nothing. Unversioned static URLs get a short cache.
+    # Flask's defaults already define SEND_FILE_MAX_AGE_DEFAULT (None), so assign.
+    if not app.debug and app.config.get('SEND_FILE_MAX_AGE_DEFAULT') is None:
+        app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 60 * 60
     _static_versions: dict[str, str] = {}
+
+    def _file_hash(path: str) -> str:
+        import hashlib
+        h = hashlib.md5(usedforsecurity=False)
+        with open(path, 'rb') as f:
+            for chunk in iter(lambda: f.read(65536), b''):
+                h.update(chunk)
+        return h.hexdigest()[:10]
 
     @app.url_defaults
     def _static_cache_buster(endpoint, values):
@@ -257,7 +280,7 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
         version = _static_versions.get(filename)
         if version is None:
             try:
-                version = str(int(os.stat(os.path.join(app.static_folder, filename)).st_mtime))
+                version = _file_hash(os.path.join(app.static_folder, filename))
             except OSError:
                 version = ''
             _static_versions[filename] = version
