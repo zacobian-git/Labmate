@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui %}
-{% block title %}Plans and pricing — LabMate{% endblock %}
+{% block title %}Plans and pricing — LABCORE{% endblock %}
 
 {% set sub = ent.subscription if ent else None %}
 {% set gst = (tiers|rejectattr('free')|map(attribute='plan')|map(attribute='tax_percent')|map('float')|max or 0)|round|int if tiers|rejectattr('free')|list else 0 %}

@@ -55,7 +55,7 @@ def ensure_sellable(plan: plans) -> None:
         remote = razorpay_service.fetch_plan(plan.razorpay_plan_id)
         plan.razorpay_amount = int((remote.get('item') or {}).get('amount') or 0)
     if plan.razorpay_amount != quote(plan).total_paise:
-        current_app.logger.error('Price mismatch for plan %s: Razorpay charges %s paise, LabMate shows %s',
+        current_app.logger.error('Price mismatch for plan %s: Razorpay charges %s paise, LABCORE shows %s',
                                  plan.id, plan.razorpay_amount, quote(plan).total_paise)
         raise BillingError('This plan\'s price is being updated. Please try again later or contact support.',
                            409, 'price_mismatch')
@@ -87,8 +87,8 @@ def start_checkout(org, plan: plans, user, *, replaces: subscription | None = No
     start_at = razorpay_service.unix(start_on) if start_on and start_on > date.today() else None
     remote = razorpay_service.create_subscription(
         plan.razorpay_plan_id,
-        {'labmate_organization_id': str(org.id), 'labmate_plan_id': str(plan.id), 'labmate_user_id': str(user.id),
-         'labmate_plan_code': plan.code or ''},
+        {'labcore_organization_id': str(org.id), 'labcore_plan_id': str(plan.id), 'labcore_user_id': str(user.id),
+         'labcore_plan_code': plan.code or ''},
         period=plan.billing_period, start_at=start_at, expire_by=razorpay_service.unix(expires))
     if not remote.get('id'):
         raise razorpay_service.GatewayError('Razorpay returned no subscription id.')

@@ -1,0 +1,61 @@
+{% extends "superadmin/base.html" %}
+{% from "superadmin/_macros.html" import kpi, money, pager, payment_status, gateway_status %}
+{% block page_title %}Payments & subscriptions{% endblock %}
+{% block subheading %}Everything Razorpay has reported, across all organisations.{% endblock %}
+{% block console %}
+<section class="neu-grid neu-grid-kpi mb-4" aria-label="Revenue figures">
+  {{ kpi('Monthly recurring', money(summary.mrr), 'fa-arrow-trend-up', 'Live paid plans', 'good') }}
+  {{ kpi('Revenue, 30 days', money(summary.revenue_30d), 'fa-indian-rupee-sign', 'Captured') }}
+  {{ kpi('Refunded, 30 days', money(summary.refunded_30d), 'fa-rotate-left') }}
+  {{ kpi('Revenue, all time', money(summary.revenue_all_time), 'fa-sack-dollar') }}
+  {{ kpi('Paying organisations', summary.paying_orgs, 'fa-building') }}
+  {{ kpi('Failed, 30 days', summary.failed_30d, 'fa-triangle-exclamation', '', 'bad' if summary.failed_30d else '') }}
+</section>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+  <nav class="neu-tabs" aria-label="View">
+    <a class="neu-tab{{ ' active' if tab == 'payments' }}" href="{{ url_for('superadmin.revenue', tab='payments') }}">Payments</a>
+    <a class="neu-tab{{ ' active' if tab == 'subscriptions' }}" href="{{ url_for('superadmin.revenue', tab='subscriptions') }}">Subscriptions</a>
+  </nav>
+  {% if tab == 'subscriptions' %}
+  <nav class="neu-tabs" aria-label="Subscription state">
+    {% for s in sub_filters %}<a class="neu-tab{{ ' active' if state == s }}" href="{{ url_for('superadmin.revenue', tab='subscriptions', state=s) }}">{{ {'live': 'Active', 'past_due': 'Past due', 'cancelling': 'Renewal stopped', 'ended': 'Ended', 'all': 'All'}[s] }}</a>{% endfor %}
+  </nav>
+  {% else %}
+  <form class="neu-form-row" method="get" style="min-width:min(100%,520px)">
+    <input type="hidden" name="tab" value="payments">
+    <div><input class="neu-input" name="q" value="{{ q }}" placeholder="Organisation or payment id" aria-label="Search payments"></div>
+    <div><select class="neu-select" name="status" aria-label="Payment status"><option value="">Any status</option>
+      {% for s in payment_statuses %}<option value="{{ s }}" {{ 'selected' if status == s }}>{{ s|replace('_', ' ')|title }}</option>{% endfor %}</select></div>
+    <div class="neu-shrink"><button class="neu-btn neu-btn-primary">Filter</button></div>
+  </form>
+  {% endif %}
+</div>
+
+{% if tab == 'payments' %}
+<div class="neu-table-wrap"><table class="neu-table">
+  <thead><tr><th scope="col">Date</th><th scope="col">Organisation</th><th scope="col" class="num">Amount</th><th scope="col">Status</th><th scope="col">Method</th><th scope="col">Payment id</th></tr></thead>
+  <tbody>{% for p, o in pagination.items %}<tr>
+    <td class="small text-nowrap">{{ p.payment_date.strftime('%d %b %Y') if p.payment_date else '' }}</td>
+    <td>{% if o %}<a class="neu-cell-title" href="{{ url_for('superadmin.organization_detail', org_id=o.id) }}">{{ o.name }}</a>{% else %}<span class="neu-muted">—</span>{% endif %}</td>
+    <td class="num">₹{{ '{:,.2f}'.format(p.amount or 0) }}{% if p.amount_refunded %}<div class="neu-cell-sub">refunded ₹{{ '{:,.2f}'.format(p.amount_refunded) }}</div>{% endif %}</td>
+    <td>{{ payment_status(p.status) }}{% if p.failure_reason %}<div class="neu-cell-sub">{{ p.failure_reason }}</div>{% endif %}</td>
+    <td class="small">{{ (p.payment_method or '')|upper }}</td>
+    <td><code>{{ p.payment_id }}</code></td>
+  </tr>{% else %}<tr class="neu-empty"><td colspan="6">No payments match.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="neu-table-wrap"><table class="neu-table">
+  <thead><tr><th scope="col">Organisation</th><th scope="col">Plan</th><th scope="col">Status</th><th scope="col" class="num">Per cycle</th><th scope="col">Paid through</th><th scope="col">Razorpay id</th></tr></thead>
+  <tbody>{% for s, o in pagination.items %}<tr>
+    <td><a class="neu-cell-title" href="{{ url_for('superadmin.organization_detail', org_id=o.id) }}">{{ o.name }}</a></td>
+    <td>{{ s.plan.name if s.plan else '' }}{% if s.plan %} <span class="neu-cell-sub">{{ s.plan.billing_period }}</span>{% endif %}</td>
+    <td>{{ gateway_status(s.status, s.cancel_at_period_end and s.status in ('active', 'pending', 'halted')) }}</td>
+    <td class="num">{{ ('₹' ~ '{:,.2f}'.format(s.amount)) if s.amount else '—' }}</td>
+    <td class="small">{{ s.paid_through.strftime('%d %b %Y') if s.paid_through else '—' }}</td>
+    <td><code>{{ s.subscription_id }}</code></td>
+  </tr>{% else %}<tr class="neu-empty"><td colspan="6">No subscriptions in this view.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{{ pager(pagination, 'superadmin.revenue') }}
+{% endblock %}

@@ -1,8 +1,8 @@
-{% extends "base.html" %}
+{% extends "superadmin/base.html" %}
 {% block title %}Vendor categories — Super Admin{% endblock %}
-{% block content %}
-{% set heading = 'Marketplace categories' %}{% set subheading = 'Vendors choose up to 5; labs filter the marketplace by them.' %}
-{% include 'vendor_admin/_nav.html' %}
+{% block heading %}{{ 'Marketplace categories' }}{% endblock %}
+{% block subheading %}{{ 'Vendors choose up to 5; labs filter the marketplace by them.' }}{% endblock %}
+{% block console %}
 <div class="row g-4">
   <div class="col-lg-4"><div class="card border-0 shadow-sm"><div class="card-body">
     <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add">

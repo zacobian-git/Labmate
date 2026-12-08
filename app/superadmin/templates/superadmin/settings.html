@@ -1,0 +1,50 @@
+{% extends "superadmin/base.html" %}
+{% block page_title %}Platform settings{% endblock %}
+{% block subheading %}Switches that affect every lab and vendor. Every change is in the audit log.{% endblock %}
+{% block console %}
+{% set ann = settings.announcement %}{% set mnt = settings.maintenance %}{% set reg = settings.registrations %}
+<div class="neu-grid neu-grid-2">
+  <section class="neu-card" aria-labelledby="annTitle">
+    <h2 class="neu-card-title" id="annTitle"><span><span class="neu-section-icon"><i class="fas fa-bullhorn" aria-hidden="true"></i></span>Announcement banner</span>
+      <span class="status-pill status-{{ 'success' if ann.enabled else 'neutral' }}">{{ 'Showing' if ann.enabled else 'Off' }}</span></h2>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="section" value="announcement">
+      <label class="neu-switch mb-3"><input type="checkbox" name="enabled" {{ 'checked' if ann.enabled }}><span class="track"></span>
+        <span class="neu-switch-text"><strong>Show to everyone</strong><small>On every lab and vendor page</small></span></label>
+      <label class="neu-label" for="annMsg">Message</label>
+      <textarea id="annMsg" class="neu-input mb-3" name="message" rows="3" maxlength="500" placeholder="e.g. Scheduled maintenance on Sunday 10 pm – 11 pm IST.">{{ ann.message }}</textarea>
+      <div class="neu-form-row">
+        <div><label class="neu-label" for="annLevel">Style</label>
+          <select id="annLevel" class="neu-select" name="level">{% for l in levels %}<option value="{{ l }}" {{ 'selected' if ann.level == l }}>{{ {'info': 'Information', 'warning': 'Warning', 'danger': 'Urgent', 'success': 'Good news'}[l] }}</option>{% endfor %}</select></div>
+        <div class="neu-shrink"><button class="neu-btn neu-btn-primary">Save</button></div>
+      </div>
+    </form>
+  </section>
+
+  <section class="neu-card" aria-labelledby="mntTitle">
+    <h2 class="neu-card-title" id="mntTitle"><span><span class="neu-section-icon" style="color:var(--warn)"><i class="fas fa-screwdriver-wrench" aria-hidden="true"></i></span>Maintenance mode</span>
+      <span class="status-pill status-{{ 'danger' if mnt.enabled else 'success' }}">{{ 'ON — app closed' if mnt.enabled else 'Off' }}</span></h2>
+    <form method="post" data-confirm="While maintenance mode is on, only super admins can use LABCORE. Labs and vendors see a maintenance page; payment webhooks keep working."
+          data-confirm-title="Change maintenance mode?" data-confirm-ok="Save" data-confirm-tone="warning">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="section" value="maintenance">
+      <label class="neu-switch mb-3"><input type="checkbox" name="enabled" {{ 'checked' if mnt.enabled }}><span class="track"></span>
+        <span class="neu-switch-text"><strong>Close the app for maintenance</strong><small>You stay signed in and can keep working</small></span></label>
+      <label class="neu-label" for="mntMsg">Message on the maintenance page</label>
+      <textarea id="mntMsg" class="neu-input mb-3" name="message" rows="3" maxlength="500">{{ mnt.message }}</textarea>
+      <button class="neu-btn neu-btn-warn">Save</button>
+    </form>
+  </section>
+
+  <section class="neu-card" aria-labelledby="regTitle">
+    <h2 class="neu-card-title" id="regTitle"><span><span class="neu-section-icon"><i class="fas fa-door-open" aria-hidden="true"></i></span>New sign-ups</span></h2>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="section" value="registrations">
+      <label class="neu-switch mb-3"><input type="checkbox" name="labs" {{ 'checked' if reg.labs }}><span class="track"></span>
+        <span class="neu-switch-text"><strong>Labs can register</strong><small>New organisations at /register</small></span></label>
+      <label class="neu-switch mb-3"><input type="checkbox" name="vendors" {{ 'checked' if reg.vendors }}><span class="track"></span>
+        <span class="neu-switch-text"><strong>Vendors can register</strong><small>New suppliers at /vendor/register</small></span></label>
+      <button class="neu-btn neu-btn-primary">Save</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

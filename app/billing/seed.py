@@ -20,7 +20,7 @@ _ALL_MODULES = 'All modules: inventory, requests, purchasing, equipment, project
 DEFAULT_PLANS: list[dict[str, Any]] = [
     {
         'code': 'free', 'tier': 'free', 'name': 'Free', 'sort_order': 0,
-        'description': 'For trying LabMate or a very small lab.',
+        'description': 'For trying LABCORE or a very small lab.',
         'price': Decimal('0.00'), 'tax_percent': GST_PERCENT, 'billing_period': 'monthly',
         'max_user': 2, 'max_items': 100, 'storage_limit': 100,
         'features': [_ALL_MODULES, 'Up to 2 users', 'Up to 100 inventory items', '100 MB file storage',

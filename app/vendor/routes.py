@@ -6,7 +6,6 @@ reached through an *accepted* lab link (services.scoped_supplier_ids).
 """
 from __future__ import annotations
 
-import json
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -25,6 +24,7 @@ from app.extensions import db
 from app.models import (LabVendorLink, PurchaseRecord, Supplier, SupplierDeliveryUpdate, SupplierInvoice,
                         SystemSettings, VendorAccount, VendorCategory, VendorDocument, VendorEvent,
                         VendorPayment, VendorSubscription, VendorUser)
+from app.services import delivery
 from app.services.storage import StorageService
 from app.vendor import billing as vbilling
 from app.vendor import forms as F
@@ -108,6 +108,9 @@ WIZARD = (
 )
 
 
+IST = timezone(timedelta(hours=5, minutes=30))   # dashboard greeting and dates
+
+
 def wizard_steps(vendor=None, user=None, *, at=None):
     """Registration progress for the stepper: [{key, label, icon, state, url}], state done|current|error|todo.
 
@@ -167,7 +170,12 @@ def _inject():
     pending = 0
     if vendor is not None:
         pending = LabVendorLink.query.filter_by(vendor_id=vendor.id, status='requested').count()
+    def supplier_price():
+        plan = vbilling.vendor_plan()
+        return plan.price if plan else Decimal('100')
+
     return {'vendor': vendor, 'vendor_user': g.get('vendor_user'), 'pending_requests': pending,
+            'supplier_price': supplier_price,
             'wizard_steps': lambda at=None: wizard_steps(vendor, g.get('vendor_user'), at=at),
             'id_type_labels': v.ID_TYPE_LABELS, 'document_kinds': v.DOCUMENT_KINDS}
 
@@ -184,6 +192,10 @@ def landing():
 def register():
     if g.get('vendor_user'):
         return redirect(url_for('vendor.dashboard'))
+    from app.services.platform_settings import registrations_open
+    if not registrations_open('vendors'):
+        flash('New supplier sign-ups are paused at the moment. Please try again later.', 'warning')
+        return redirect(url_for('vendor.login'))
     form = F.RegisterForm()
     if request.method == 'POST' and not throttle.allow('register', throttle.client_ip()):
         _too_many()
@@ -523,11 +535,14 @@ def dashboard():
     invoices_open = SupplierInvoice.query.filter(SupplierInvoice.supplier_id.in_(
         services.scoped_supplier_ids(vendor.id)), SupplierInvoice.status == 'submitted').count()
     recent = orders_q.order_by(PurchaseRecord.created_at.desc()).limit(6).all()
+    delayed = [po for po in open_orders if po.delivery_summary and po.delivery_summary.status == 'delayed']
     return render_template('vendor/dashboard.html', entitlement=services.entitlement(vendor),
                            steps=_onboarding_steps(vendor, g.vendor_user),
                            metrics={'requests': len(requests_open), 'labs': len(services.linked_labs(vendor.id)),
                                     'orders': len(open_orders), 'invoices': invoices_open},
-                           requests_open=requests_open[:5], stale_orders=stale[:5], recent_orders=recent)
+                           overview=services.dashboard_overview(vendor, open_orders),
+                           requests_open=requests_open[:5], stale_orders=stale[:5], delayed_orders=delayed[:5],
+                           recent_orders=recent, now=services.utcnow().astimezone(IST))
 
 
 @vendor_bp.route('/requests', endpoint='requests')
@@ -647,21 +662,15 @@ def orders():
     return render_template('vendor/orders.html', orders=rows, labs=labs_list, lab=lab, status=status)
 
 
-def _items(po):
-    try:
-        items = json.loads(po.items_json or '[]')
-        return items if isinstance(items, list) else []
-    except (TypeError, ValueError):
-        return []
-
-
 @vendor_bp.route('/orders/<po_id>')
 @vendor_login_required
 def order(po_id):
     po = services.vendor_order(g.vendor.id, po_id)
     if po is None:
         abort(404)
-    return render_template('vendor/order.html', po=po, items=_items(po), delivery_form=F.DeliveryUpdateForm(),
+    items = delivery.line_items(po)
+    return render_template('vendor/order.html', po=po, items=items, states=delivery.item_states(po, items),
+                           delivery_form=F.DeliveryUpdateForm(), delivery_tone=delivery.tone,
                            can_update=po.status not in ('draft', 'cancelled', 'received'))
 
 
@@ -678,13 +687,21 @@ def order_delivery(po_id):
     if not form.validate_on_submit():
         flash('Check the delivery update fields and try again.', 'danger')
         return redirect(url_for('vendor.order', po_id=po.id))
+    try:
+        chosen = delivery.select_items(delivery.line_items(po), request.form.getlist('items'))
+    except ValueError as exc:
+        flash(str(exc), 'danger')
+        return redirect(url_for('vendor.order', po_id=po.id))
     db.session.add(SupplierDeliveryUpdate(
         purchase_record_id=po.id, supplier_id=po.supplier_id, status=form.status.data,
         tracking_number=form.tracking_number.data or None, expected_date=form.expected_date.data,
-        note=form.note.data or None, vendor_user_id=g.vendor_user.id, created_at=services.utcnow()))
+        note=form.note.data or None, vendor_user_id=g.vendor_user.id, line_items=chosen,
+        created_at=services.utcnow()))
     try:
         db.session.commit()
-        flash('Delivery update sent to the lab.', 'success')
+        flash('Delivery update sent to the lab.' if chosen is None else
+              f'Delivery update for {len(chosen)} item{"s" if len(chosen) != 1 else ""} sent to the lab.',
+              'success')
     except SQLAlchemyError:
         db.session.rollback()
         current_app.logger.exception('Vendor delivery update failed')

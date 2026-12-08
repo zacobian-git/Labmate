@@ -1,0 +1,22 @@
+{% extends "superadmin/base.html" %}
+{% from "superadmin/_macros.html" import audit_table, pager %}
+{% block page_title %}Audit log{% endblock %}
+{% block subheading %}Every console action, who did it and from where.{% endblock %}
+{% block page_actions %}<a class="neu-btn neu-btn-sm" href="{{ url_for('superadmin.export', kind='audit') }}"><i class="fas fa-file-csv" aria-hidden="true"></i>Export CSV</a>{% endblock %}
+{% block console %}
+<div class="neu-card mb-4">
+  <form class="neu-form-row" method="get">
+    <div><label class="neu-label" for="actor">Super admin</label>
+      <select id="actor" class="neu-select" name="actor"><option value="">Anyone</option>
+        {% for id, p in actors.items() %}<option value="{{ id }}" {{ 'selected' if filters.actor == id|string }}>{{ p.email }}</option>{% endfor %}</select></div>
+    <div><label class="neu-label" for="action">Action</label>
+      <select id="action" class="neu-select" name="action"><option value="">Any</option>
+        {% for a in actions %}<option value="{{ a }}" {{ 'selected' if filters.action == a }}>{{ a[9:] }}</option>{% endfor %}</select></div>
+    <div><label class="neu-label" for="from">From</label><input id="from" type="date" class="neu-input" name="from" value="{{ filters['from'] }}"></div>
+    <div><label class="neu-label" for="to">To</label><input id="to" type="date" class="neu-input" name="to" value="{{ filters.to }}"></div>
+    <div class="neu-shrink"><button class="neu-btn neu-btn-primary"><i class="fas fa-filter" aria-hidden="true"></i>Filter</button></div>
+  </form>
+</div>
+{{ audit_table(pagination.items, actors, 'No entries match these filters.') }}
+{{ pager(pagination, 'superadmin.audit_log') }}
+{% endblock %}

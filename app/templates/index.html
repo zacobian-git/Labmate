@@ -213,10 +213,9 @@ a.kpi:hover { border-color: #c7d2fe; box-shadow: var(--lc-shadow); color: inheri
               <td class="text-end fw-semibold">{{ po.grand_total|currency(cur) }}</td>
               <td><span class="status-pill status-{{ st[0] }}">{{ st[1] }}</span></td>
               <td>
-                {% set latest_delivery = po.delivery_updates|first %}
+                {% set latest_delivery = po.delivery_summary %}
                 {% if latest_delivery %}
-                  {% set dtone = 'danger' if latest_delivery.status == 'delayed' else ('success' if latest_delivery.status == 'delivered' else 'info') %}
-                  <span class="status-pill status-{{ dtone }}">{{ latest_delivery.status|replace('_', ' ')|title }}</span>
+                  <span class="status-pill status-{{ latest_delivery.tone }}">{{ latest_delivery.label }}</span>
                   {% if latest_delivery.tracking_number %}<div class="small text-muted mt-1">#{{ latest_delivery.tracking_number }}</div>{% endif %}
                 {% elif po.status == 'submitted' %}
                   <span class="small text-muted">Awaiting supplier</span>

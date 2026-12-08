@@ -70,18 +70,18 @@ verify_payment_signature = verify_checkout_signature
 # ── Plans ─────────────────────────────────────────────────────────────────────
 
 def create_plan(plan) -> dict:
-    """Create the Razorpay plan for a LabMate plan. Razorpay plans are immutable."""
+    """Create the Razorpay plan for a LABCORE plan. Razorpay plans are immutable."""
     q = quote(plan)
     return _call('plan create', client().plan.create, {
         'period': 'yearly' if plan.is_yearly else 'monthly',
         'interval': 1,
         'item': {
-            'name': f'LabMate {plan.name} ({"annual" if plan.is_yearly else "monthly"})',
+            'name': f'LABCORE {plan.name} ({"annual" if plan.is_yearly else "monthly"})',
             'amount': q.total_paise,
             'currency': 'INR',
             'description': f'{plan.name}: ₹{q.base} + {q.tax_percent}% GST per {q.period[:-2]}',
         },
-        'notes': {'labmate_plan_id': str(plan.id), 'labmate_plan_code': plan.code or ''},
+        'notes': {'labcore_plan_id': str(plan.id), 'labcore_plan_code': plan.code or ''},
     })
 
 

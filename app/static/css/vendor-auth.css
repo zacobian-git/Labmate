@@ -1,0 +1,89 @@
+/* Supplier sign-in and registration: the lab sign-in card (auth.css) beside an
+   information panel. Uses auth.css variables only, so light and dark both work. */
+
+.vauth {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 540px);
+  gap: 24px;
+  width: min(100%, 1060px);
+  align-items: stretch;
+}
+.vauth.is-narrow { grid-template-columns: minmax(0, 1fr) minmax(0, 460px); }
+.vauth .auth-card { width: 100%; }
+
+.vauth-info {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 32px 30px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--primary-soft);
+}
+.vauth-kicker {
+  display: inline-flex; align-items: center; gap: 8px;
+  margin: 0; color: var(--primary);
+  font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+}
+.vauth-info h2 { margin: 6px 0 0; font-size: 1.45rem; line-height: 1.25; letter-spacing: -.03em; }
+.vauth-info p { margin: 0; color: var(--muted); font-size: .92rem; }
+
+.vauth-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.vauth-list li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: start; }
+.vauth-list strong { display: block; font-size: .92rem; }
+.vauth-list span.d { display: block; color: var(--muted); font-size: .84rem; line-height: 1.45; }
+.vauth-dot {
+  display: inline-flex; width: 30px; height: 30px; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--surface); border: 1px solid var(--border);
+  color: var(--primary); font-size: .8rem; font-weight: 700;
+}
+.vauth-dot svg { width: 15px; height: 15px; }
+.vauth-steps li.is-done .vauth-dot { background: var(--primary); border-color: var(--primary); color: var(--surface); }
+.vauth-steps li.is-current .vauth-dot { box-shadow: var(--focus-ring); border-color: var(--primary); }
+.vauth-steps li.is-current strong { color: var(--primary); }
+.vauth-steps li.is-todo strong { color: var(--muted); font-weight: 600; }
+
+.vauth-price {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  padding: 14px 16px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border);
+}
+.vauth-price b { font-size: 1.45rem; letter-spacing: -.03em; }
+.vauth-price span { color: var(--muted); font-size: .84rem; }
+.vauth-note { margin-top: auto !important; font-size: .82rem !important; }
+.vauth-note a, .vauth-info a { color: var(--primary); font-weight: 600; }
+
+.vauth-announce {
+  width: min(100%, 1060px); margin: 0 auto 16px; padding: 10px 14px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
+  font-size: .88rem; text-align: center;
+}
+.vauth-announce.level-warning { border-color: #e9c46a; background: #fff8e6; color: #6b4e00; }
+.vauth-announce.level-danger  { border-color: #f1aeb5; background: var(--error-soft); color: var(--error); }
+.vauth-announce.level-success { border-color: #b7dfc6; background: var(--success-soft); color: var(--success); }
+
+.vauth-page { flex-direction: column; }
+.field-full { grid-column: 1 / -1; }
+.field-help { margin: 6px 0 0; color: var(--muted); font-size: .8rem; }
+.pw-meter { grid-column: 1 / -1; height: 5px; margin: -2px 0 6px; border-radius: 99px; background: var(--surface-muted); overflow: hidden; }
+.pw-meter > i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--error); transition: width .2s, background-color .2s; }
+.pw-meter[data-level="2"] > i, .pw-meter[data-level="3"] > i { background: #c98a12; }
+.pw-meter[data-level="4"] > i, .pw-meter[data-level="5"] > i { background: var(--success); }
+.pw-hint { grid-column: 1 / -1; margin: 0 0 12px; color: var(--muted); font-size: .8rem; }
+
+.vauth-center { text-align: center; }
+.vauth-icon {
+  display: inline-flex; width: 64px; height: 64px; align-items: center; justify-content: center;
+  margin-bottom: 14px; border-radius: 50%; background: var(--primary-soft); color: var(--primary);
+}
+.vauth-icon.is-error { background: var(--error-soft); color: var(--error); }
+.vauth-icon svg { width: 28px; height: 28px; }
+.submit-link {
+  display: flex; align-items: center; justify-content: center; text-decoration: none;
+}
+.vauth-switch { margin: 18px 0 0; color: var(--muted); font-size: .88rem; text-align: center; }
+.vauth-switch a { color: var(--primary); font-weight: 600; }
+
+@media (max-width: 900px) {
+  .vauth, .vauth.is-narrow { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
+  .vauth-info { order: 2; padding: 24px 22px; }
+}

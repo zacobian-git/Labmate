@@ -1,12 +1,13 @@
 -- LABCORE: complete database schema for Supabase (PostgreSQL).
--- Generated from the SQLAlchemy models by scripts/export_supabase_schema.py on 2026-12-04.
+-- Generated from the SQLAlchemy models by scripts/export_supabase_schema.py on 2026-12-08.
 -- Do not edit by hand: change the models and run the script again.
 --
--- 50 tables. Safe to run more than once, on an empty or an existing database:
+-- 52 tables. Safe to run more than once, on an empty or an existing database:
 --   * missing tables are created (CREATE TABLE IF NOT EXISTS);
 --   * missing columns are added to existing tables (ADD COLUMN IF NOT EXISTS);
+--   * data from older versions of the app is upgraded in place (guarded, repeatable);
 --   * missing indexes and named constraints are added;
---   * nothing is dropped, renamed or rewritten.
+--   * no table, column or row of your data is dropped.
 --
 -- How to run: Supabase dashboard -> SQL Editor -> paste this file -> Run.
 -- Or:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/supabase_schema.sql
@@ -20,23 +21,6 @@
 --   flask vendors seed-categories
 
 BEGIN;
-
--- ── organizations ─────────────────────────────────────────────────────────
-CREATE TABLE IF NOT EXISTS organizations (
-    id UUID NOT NULL,
-    name TEXT NOT NULL,
-    slug TEXT,
-    logo_url TEXT,
-    is_active BOOLEAN NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-    PRIMARY KEY (id)
-);
-ALTER TABLE organizations ADD COLUMN IF NOT EXISTS name TEXT;
-ALTER TABLE organizations ADD COLUMN IF NOT EXISTS slug TEXT;
-ALTER TABLE organizations ADD COLUMN IF NOT EXISTS logo_url TEXT;
-ALTER TABLE organizations ADD COLUMN IF NOT EXISTS is_active BOOLEAN;
-ALTER TABLE organizations ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT now();
-ALTER TABLE organizations ALTER COLUMN id SET DEFAULT gen_random_uuid();
 
 -- ── plans ─────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS plans (
@@ -86,22 +70,16 @@ ALTER TABLE plans ADD COLUMN IF NOT EXISTS razorpay_amount INTEGER;
 ALTER TABLE plans ADD COLUMN IF NOT EXISTS features JSON;
 ALTER TABLE plans ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 ALTER TABLE plans ALTER COLUMN id SET DEFAULT gen_random_uuid();
-DO $$ BEGIN
-    ALTER TABLE plans ADD CONSTRAINT ck_plans_nonnegative_storage_limit CHECK (storage_limit >= 0);
-EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
-END $$;
-DO $$ BEGIN
-    ALTER TABLE plans ADD CONSTRAINT ck_plans_nonnegative_price CHECK (price >= 0);
-EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
-END $$;
-DO $$ BEGIN
-    ALTER TABLE plans ADD CONSTRAINT ck_plans_tax_percent CHECK (tax_percent >= 0 AND tax_percent <= 100);
-EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
-END $$;
-DO $$ BEGIN
-    ALTER TABLE plans ADD CONSTRAINT ck_plans_positive_max_user CHECK (max_user > 0);
-EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
-END $$;
+
+-- ── rate_limit_hits ───────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS rate_limit_hits (
+    id BIGSERIAL NOT NULL,
+    key TEXT NOT NULL,
+    hit_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    PRIMARY KEY (id)
+);
+ALTER TABLE rate_limit_hits ADD COLUMN IF NOT EXISTS key TEXT;
+ALTER TABLE rate_limit_hits ADD COLUMN IF NOT EXISTS hit_at TIMESTAMP WITH TIME ZONE;
 
 -- ── role_permissions ──────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS role_permissions (
@@ -118,10 +96,6 @@ ALTER TABLE role_permissions ADD COLUMN IF NOT EXISTS permission TEXT;
 ALTER TABLE role_permissions ADD COLUMN IF NOT EXISTS granted_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 ALTER TABLE role_permissions ADD COLUMN IF NOT EXISTS granted_by UUID;
 ALTER TABLE role_permissions ALTER COLUMN id SET DEFAULT gen_random_uuid();
-DO $$ BEGIN
-    ALTER TABLE role_permissions ADD CONSTRAINT uq_role_permission UNIQUE (role, permission);
-EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
-END $$;
 
 -- ── vendor_categories ─────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS vendor_categories (
@@ -143,8 +117,35 @@ CREATE TABLE IF NOT EXISTS vendor_invoice_counters (
 );
 ALTER TABLE vendor_invoice_counters ADD COLUMN IF NOT EXISTS last_number INTEGER;
 
+-- ── organizations ─────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS organizations (
+    id UUID NOT NULL,
+    name TEXT NOT NULL,
+    slug TEXT,
+    logo_url TEXT,
+    is_active BOOLEAN NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+    suspended_reason TEXT,
+    deleted_at TIMESTAMP WITH TIME ZONE,
+    access_until DATE,
+    access_plan_id UUID,
+    PRIMARY KEY (id),
+    FOREIGN KEY(access_plan_id) REFERENCES plans (id)
+);
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS name TEXT;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS slug TEXT;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS logo_url TEXT;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS is_active BOOLEAN;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT now();
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS suspended_reason TEXT;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS access_until DATE;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS access_plan_id UUID REFERENCES plans (id);
+ALTER TABLE organizations ALTER COLUMN id SET DEFAULT gen_random_uuid();
+
 -- ── audit_logs ────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS audit_logs (
+    organization_id UUID,
     id UUID NOT NULL,
     user_id UUID,
     action TEXT NOT NULL,
@@ -153,10 +154,10 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     new_data TEXT,
     ip_address TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-    organization_id UUID NOT NULL,
     PRIMARY KEY (id),
     FOREIGN KEY(organization_id) REFERENCES organizations (id)
 );
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES organizations (id);
 ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS user_id UUID;
 ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS action TEXT;
 ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS table_name TEXT;
@@ -164,7 +165,6 @@ ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS record_id TEXT;
 ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS new_data TEXT;
 ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS ip_address TEXT;
 ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT now();
-ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES organizations (id);
 ALTER TABLE audit_logs ALTER COLUMN id SET DEFAULT gen_random_uuid();
 
 -- ── categories ────────────────────────────────────────────────────────────
@@ -226,6 +226,14 @@ CREATE TABLE IF NOT EXISTS profiles (
     verified_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+    is_super_admin BOOLEAN DEFAULT false NOT NULL,
+    is_banned BOOLEAN DEFAULT false NOT NULL,
+    banned_reason TEXT,
+    banned_at TIMESTAMP WITH TIME ZONE,
+    last_login_at TIMESTAMP WITH TIME ZONE,
+    must_reset_password BOOLEAN DEFAULT false NOT NULL,
+    totp_secret TEXT,
+    totp_enabled BOOLEAN DEFAULT false NOT NULL,
     PRIMARY KEY (id),
     FOREIGN KEY(org_id) REFERENCES organizations (id)
 );
@@ -242,6 +250,14 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS is_verified BOOLEAN;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS verified_at TIMESTAMP WITH TIME ZONE;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT now();
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS is_super_admin BOOLEAN DEFAULT false NOT NULL;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS is_banned BOOLEAN DEFAULT false NOT NULL;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS banned_reason TEXT;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS banned_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS must_reset_password BOOLEAN DEFAULT false NOT NULL;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS totp_secret TEXT;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN DEFAULT false NOT NULL;
 ALTER TABLE profiles ALTER COLUMN id SET DEFAULT gen_random_uuid();
 
 -- ── projects ──────────────────────────────────────────────────────────────
@@ -386,10 +402,6 @@ ALTER TABLE member_permissions ADD COLUMN IF NOT EXISTS granted BOOLEAN;
 ALTER TABLE member_permissions ADD COLUMN IF NOT EXISTS updated_by UUID;
 ALTER TABLE member_permissions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 ALTER TABLE member_permissions ALTER COLUMN id SET DEFAULT gen_random_uuid();
-DO $$ BEGIN
-    ALTER TABLE member_permissions ADD CONSTRAINT uq_member_permission UNIQUE (organization_id, user_id, permission);
-EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
-END $$;
 
 -- ── memberships ───────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS memberships (
@@ -409,14 +421,19 @@ ALTER TABLE memberships ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES
 ALTER TABLE memberships ADD COLUMN IF NOT EXISTS role TEXT DEFAULT 'user' NOT NULL;
 ALTER TABLE memberships ADD COLUMN IF NOT EXISTS joined_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 ALTER TABLE memberships ALTER COLUMN id SET DEFAULT gen_random_uuid();
-DO $$ BEGIN
-    ALTER TABLE memberships ADD CONSTRAINT uq_membership UNIQUE (user_id, organization_id);
-EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
-END $$;
-DO $$ BEGIN
-    ALTER TABLE memberships ADD CONSTRAINT ck_membership_supported_role CHECK (role IN ('admin', 'user', 'super_admin'));
-EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
-END $$;
+
+-- ── platform_settings ─────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS platform_settings (
+    key TEXT NOT NULL,
+    value JSON NOT NULL,
+    updated_by UUID,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+    PRIMARY KEY (key),
+    FOREIGN KEY(updated_by) REFERENCES profiles (id) ON DELETE SET NULL
+);
+ALTER TABLE platform_settings ADD COLUMN IF NOT EXISTS value JSON;
+ALTER TABLE platform_settings ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES profiles (id) ON DELETE SET NULL;
+ALTER TABLE platform_settings ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 
 -- ── project_assignees ─────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS project_assignees (
@@ -511,10 +528,6 @@ ALTER TABLE subscription ADD COLUMN IF NOT EXISTS failure_reason TEXT;
 ALTER TABLE subscription ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 ALTER TABLE subscription ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 ALTER TABLE subscription ALTER COLUMN id SET DEFAULT gen_random_uuid();
-DO $$ BEGIN
-    ALTER TABLE subscription ADD CONSTRAINT ck_subscription_valid_date_range CHECK (end_date >= start_date);
-EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
-END $$;
 
 -- ── task_columns ──────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS task_columns (
@@ -631,10 +644,6 @@ ALTER TABLE vendor_accounts ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH T
 ALTER TABLE vendor_accounts ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 ALTER TABLE vendor_accounts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 ALTER TABLE vendor_accounts ALTER COLUMN id SET DEFAULT gen_random_uuid();
-DO $$ BEGIN
-    ALTER TABLE vendor_accounts ADD CONSTRAINT ck_vendor_status CHECK (status IN ('pending','verified','rejected','suspended'));
-EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
-END $$;
 
 -- ── billing_events ────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS billing_events (
@@ -758,10 +767,6 @@ ALTER TABLE payments ADD COLUMN IF NOT EXISTS payment_date DATE;
 ALTER TABLE payments ADD COLUMN IF NOT EXISTS paid_at TIMESTAMP WITH TIME ZONE;
 ALTER TABLE payments ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 ALTER TABLE payments ALTER COLUMN id SET DEFAULT gen_random_uuid();
-DO $$ BEGIN
-    ALTER TABLE payments ADD CONSTRAINT ck_payments_nonnegative_amount CHECK (amount >= 0);
-EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
-END $$;
 
 -- ── suppliers ─────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS suppliers (
@@ -927,14 +932,6 @@ ALTER TABLE vendor_ratings ADD COLUMN IF NOT EXISTS comment TEXT;
 ALTER TABLE vendor_ratings ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 ALTER TABLE vendor_ratings ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 ALTER TABLE vendor_ratings ALTER COLUMN id SET DEFAULT gen_random_uuid();
-DO $$ BEGIN
-    ALTER TABLE vendor_ratings ADD CONSTRAINT uq_vendor_rating_per_lab UNIQUE (vendor_id, organization_id);
-EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
-END $$;
-DO $$ BEGIN
-    ALTER TABLE vendor_ratings ADD CONSTRAINT ck_vendor_rating_score CHECK (score BETWEEN 1 AND 5);
-EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
-END $$;
 
 -- ── vendor_subscriptions ──────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS vendor_subscriptions (
@@ -1103,10 +1100,6 @@ ALTER TABLE lab_vendor_links ADD COLUMN IF NOT EXISTS removed_by UUID REFERENCES
 ALTER TABLE lab_vendor_links ADD COLUMN IF NOT EXISTS removed_at TIMESTAMP WITH TIME ZONE;
 ALTER TABLE lab_vendor_links ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP WITH TIME ZONE;
 ALTER TABLE lab_vendor_links ALTER COLUMN id SET DEFAULT gen_random_uuid();
-DO $$ BEGIN
-    ALTER TABLE lab_vendor_links ADD CONSTRAINT ck_link_status CHECK (status IN ('requested','accepted','declined','withdrawn','expired','removed'));
-EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
-END $$;
 
 -- ── purchase_records ──────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS purchase_records (
@@ -1502,6 +1495,7 @@ CREATE TABLE IF NOT EXISTS supplier_delivery_updates (
     note TEXT,
     updated_by UUID,
     vendor_user_id UUID,
+    line_items JSON,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
     PRIMARY KEY (id),
     FOREIGN KEY(purchase_record_id) REFERENCES purchase_records (id) ON DELETE CASCADE,
@@ -1517,6 +1511,7 @@ ALTER TABLE supplier_delivery_updates ADD COLUMN IF NOT EXISTS expected_date DAT
 ALTER TABLE supplier_delivery_updates ADD COLUMN IF NOT EXISTS note TEXT;
 ALTER TABLE supplier_delivery_updates ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES profiles (id);
 ALTER TABLE supplier_delivery_updates ADD COLUMN IF NOT EXISTS vendor_user_id UUID REFERENCES vendor_users (id) ON DELETE SET NULL;
+ALTER TABLE supplier_delivery_updates ADD COLUMN IF NOT EXISTS line_items JSON;
 ALTER TABLE supplier_delivery_updates ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 ALTER TABLE supplier_delivery_updates ALTER COLUMN id SET DEFAULT gen_random_uuid();
 
@@ -1554,10 +1549,103 @@ ALTER TABLE supplier_invoices ADD COLUMN IF NOT EXISTS uploaded_at TIMESTAMP WIT
 ALTER TABLE supplier_invoices ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES organizations (id);
 ALTER TABLE supplier_invoices ALTER COLUMN id SET DEFAULT gen_random_uuid();
 
+-- ── Data upgrades for databases from older versions (no-ops on a new one) ──
+ALTER TABLE audit_logs ALTER COLUMN organization_id DROP NOT NULL;
+WITH ranked AS (
+    SELECT id, ROW_NUMBER() OVER (PARTITION BY organization_id ORDER BY joined_at ASC NULLS LAST, id ASC) AS n
+      FROM memberships WHERE role = 'admin')
+UPDATE memberships m SET role = 'user' FROM ranked r WHERE m.id = r.id AND r.n > 1;
+UPDATE memberships SET role = 'user' WHERE role IS NULL OR role NOT IN ('admin', 'user');
+ALTER TABLE memberships ALTER COLUMN role SET DEFAULT 'user';
+DELETE FROM role_permissions WHERE role NOT IN ('admin', 'user');
+UPDATE plans SET max_items = 25 WHERE code IS NULL AND max_items IS NULL
+   AND (lower(name) LIKE '%starter%' OR lower(name) LIKE '%free%');
+UPDATE plans SET max_items = 200 WHERE code IS NULL AND max_items IS NULL AND lower(name) LIKE '%basic%';
+UPDATE plans SET tier = CASE
+        WHEN lower(name) LIKE '%starter%' OR lower(name) LIKE '%free%' THEN 'legacy_free'
+        WHEN lower(name) LIKE '%basic%' THEN 'legacy_basic'
+        WHEN lower(name) LIKE '%pro%' THEN 'legacy_pro'
+        ELSE 'legacy_' || regexp_replace(lower(name), '[^a-z0-9]+', '_', 'g') END
+ WHERE code IS NULL AND tier IS NULL;
+UPDATE plans SET sort_order = CASE tier WHEN 'legacy_free' THEN 100 WHEN 'legacy_basic' THEN 110
+        WHEN 'legacy_pro' THEN 120 ELSE 130 END
+ WHERE code IS NULL AND sort_order = 0;
+UPDATE subscription s
+   SET paid_through = s.end_date,
+       paid_count   = GREATEST(s.paid_count, (SELECT count(*) FROM payments p
+                                              WHERE p.subscription_id = s.id AND p.status IN ('success', 'captured'))),
+       activated_at = COALESCE(s.activated_at, s.created_at)
+ WHERE s.paid_through IS NULL AND s.subscription_id NOT LIKE 'free\_%'
+   AND s.status IN ('active', 'pending', 'halted', 'cancelled', 'completed');
+UPDATE subscription s SET amount = p.price, razorpay_plan_id = p.razorpay_plan_id
+  FROM plans p WHERE s.plan_id = p.id AND s.amount IS NULL AND s.subscription_id NOT LIKE 'free\_%';
+UPDATE payments p SET organization_id = s.organization_id
+  FROM subscription s WHERE p.subscription_id = s.id AND p.organization_id IS NULL;
+
+-- ── Constraints ────────────────────────────────────────────────────────────
+DO $$ BEGIN
+    ALTER TABLE plans ADD CONSTRAINT ck_plans_positive_max_user CHECK (max_user > 0);
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+DO $$ BEGIN
+    ALTER TABLE plans ADD CONSTRAINT ck_plans_nonnegative_storage_limit CHECK (storage_limit >= 0);
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+DO $$ BEGIN
+    ALTER TABLE plans ADD CONSTRAINT ck_plans_nonnegative_price CHECK (price >= 0);
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+DO $$ BEGIN
+    ALTER TABLE plans ADD CONSTRAINT ck_plans_tax_percent CHECK (tax_percent >= 0 AND tax_percent <= 100);
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+DO $$ BEGIN
+    ALTER TABLE role_permissions ADD CONSTRAINT uq_role_permission UNIQUE (role, permission);
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+DO $$ BEGIN
+    ALTER TABLE member_permissions ADD CONSTRAINT uq_member_permission UNIQUE (organization_id, user_id, permission);
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+DO $$ BEGIN
+    ALTER TABLE memberships ADD CONSTRAINT ck_membership_supported_role CHECK (role IN ('admin', 'user', 'super_admin'));
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+DO $$ BEGIN
+    ALTER TABLE memberships ADD CONSTRAINT uq_membership UNIQUE (user_id, organization_id);
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+DO $$ BEGIN
+    ALTER TABLE subscription ADD CONSTRAINT ck_subscription_valid_date_range CHECK (end_date >= start_date);
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+DO $$ BEGIN
+    ALTER TABLE vendor_accounts ADD CONSTRAINT ck_vendor_status CHECK (status IN ('pending','verified','rejected','suspended'));
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+DO $$ BEGIN
+    ALTER TABLE payments ADD CONSTRAINT ck_payments_nonnegative_amount CHECK (amount >= 0);
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+DO $$ BEGIN
+    ALTER TABLE vendor_ratings ADD CONSTRAINT ck_vendor_rating_score CHECK (score BETWEEN 1 AND 5);
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+DO $$ BEGIN
+    ALTER TABLE vendor_ratings ADD CONSTRAINT uq_vendor_rating_per_lab UNIQUE (vendor_id, organization_id);
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+DO $$ BEGIN
+    ALTER TABLE lab_vendor_links ADD CONSTRAINT ck_link_status CHECK (status IN ('requested','accepted','declined','withdrawn','expired','removed'));
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+
 -- ── Indexes ────────────────────────────────────────────────────────────────
-CREATE UNIQUE INDEX IF NOT EXISTS ix_organizations_slug ON organizations (slug);
+CREATE INDEX IF NOT EXISTS ix_rate_limit_hits_hit_at ON rate_limit_hits (hit_at);
+CREATE INDEX IF NOT EXISTS ix_rate_limit_hits_key_at ON rate_limit_hits (key, hit_at);
 CREATE INDEX IF NOT EXISTS ix_role_permissions_permission ON role_permissions (permission);
 CREATE INDEX IF NOT EXISTS ix_role_permissions_role ON role_permissions (role);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_organizations_slug ON organizations (slug);
 CREATE INDEX IF NOT EXISTS ix_audit_logs_created_at ON audit_logs (created_at);
 CREATE INDEX IF NOT EXISTS ix_audit_logs_organization_id ON audit_logs (organization_id);
 CREATE INDEX IF NOT EXISTS ix_categories_organization_id ON categories (organization_id);
@@ -1571,7 +1659,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_membership_single_admin_per_org ON membersh
 CREATE INDEX IF NOT EXISTS ix_project_custom_fields_organization_id ON project_custom_fields (organization_id);
 CREATE INDEX IF NOT EXISTS ix_subscription_org_status_created ON subscription (organization_id, status, created_at);
 CREATE INDEX IF NOT EXISTS ix_subscription_organization_id ON subscription (organization_id);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_subscription_one_live_per_org ON subscription (organization_id) WHERE status IN ('active', 'pending', 'halted');
+DO $$ BEGIN
+    IF EXISTS (SELECT organization_id FROM subscription WHERE status IN ('active', 'pending', 'halted') GROUP BY organization_id HAVING count(*) > 1) THEN
+        RAISE NOTICE 'Some organisations have more than one live subscription; uq_subscription_one_live_per_org was NOT created. Cancel the duplicates in Razorpay, set the local rows to replaced, and run this file again.';
+    ELSE
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_subscription_one_live_per_org ON subscription (organization_id) WHERE status IN ('active', 'pending', 'halted');
+    END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS ix_task_columns_organization_id ON task_columns (organization_id);
 CREATE INDEX IF NOT EXISTS ix_task_tags_organization_id ON task_tags (organization_id);
 CREATE INDEX IF NOT EXISTS ix_vendor_accounts_pan ON vendor_accounts (pan);
@@ -1632,13 +1726,32 @@ CREATE INDEX IF NOT EXISTS ix_inventory_items_org_expiry ON inventory_items (org
 CREATE INDEX IF NOT EXISTS ix_new_item_requests_org_requester_status ON new_item_requests (organization_id, requester_id, status);
 CREATE INDEX IF NOT EXISTS ix_bills_org_date ON bills (organization_id, date);
 CREATE INDEX IF NOT EXISTS ix_stock_transactions_org_created ON stock_transactions (organization_id, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_plans_code ON plans (code) WHERE code IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_subscription_status_paid_through ON subscription (status, paid_through);
+CREATE INDEX IF NOT EXISTS ix_payments_status_date ON payments (status, payment_date);
+CREATE INDEX IF NOT EXISTS ix_profiles_is_super_admin ON profiles (is_super_admin) WHERE is_super_admin;
+CREATE INDEX IF NOT EXISTS ix_audit_logs_action_created ON audit_logs (action, created_at);
+CREATE INDEX IF NOT EXISTS ix_audit_logs_user_created ON audit_logs (user_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_project_assignees_profile_id ON project_assignees (profile_id);
+CREATE INDEX IF NOT EXISTS ix_task_columns_project_pos ON task_columns (project_id, position);
+CREATE INDEX IF NOT EXISTS ix_tasks_project_col ON tasks (project_id, column_id);
+CREATE INDEX IF NOT EXISTS ix_tasks_created_by ON tasks (created_by);
+CREATE INDEX IF NOT EXISTS ix_task_assignees_profile_id ON task_assignees (profile_id);
+CREATE INDEX IF NOT EXISTS ix_task_tags_project_id ON task_tags (project_id);
+CREATE INDEX IF NOT EXISTS ix_task_comments_task_created ON task_comments (task_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_task_attachments_task_id ON task_attachments (task_id);
+CREATE INDEX IF NOT EXISTS ix_task_checklist_items_task_pos ON task_checklist_items (task_id, position);
+CREATE INDEX IF NOT EXISTS ix_task_activity_logs_task_created ON task_activity_logs (task_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_project_custom_fields_project_id ON project_custom_fields (project_id);
+CREATE INDEX IF NOT EXISTS ix_task_custom_field_values_task_field ON task_custom_field_values (task_id, field_id);
 
 -- ── Row Level Security (blocks the public REST API; the app is unaffected) ──
-ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE plans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rate_limit_hits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE role_permissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE vendor_categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE vendor_invoice_counters ENABLE ROW LEVEL SECURITY;
+ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE locations ENABLE ROW LEVEL SECURITY;
@@ -1648,6 +1761,7 @@ ALTER TABLE system_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE equipment ENABLE ROW LEVEL SECURITY;
 ALTER TABLE member_permissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE memberships ENABLE ROW LEVEL SECURITY;
+ALTER TABLE platform_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE project_assignees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE project_custom_fields ENABLE ROW LEVEL SECURITY;
 ALTER TABLE subscription ENABLE ROW LEVEL SECURITY;

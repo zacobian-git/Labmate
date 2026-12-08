@@ -1,0 +1,75 @@
+{% extends "superadmin/base.html" %}
+{% from "superadmin/_macros.html" import user_state, org_state, audit_table %}
+{% block page_title %}{{ user.email }}{% endblock %}
+{% block crumbs %}<div class="neu-crumbs"><a href="{{ url_for('superadmin.users') }}">Users</a> / {{ user.email }}</div>{% endblock %}
+{% block heading %}{{ user.name }} {{ user_state(user) }}{% endblock %}
+{% block subheading %}{{ user.email }}{% endblock %}
+{% block console %}
+<div class="neu-grid neu-grid-2 mb-4">
+  <section class="neu-card" aria-labelledby="accountTitle">
+    <h2 class="neu-card-title" id="accountTitle">Account</h2>
+    <dl class="neu-dl">
+      <dt>Joined</dt><dd>{{ user.created_at.strftime('%d %b %Y') if user.created_at else '—' }}</dd>
+      <dt>Last sign-in</dt><dd>{{ user.last_login_at.strftime('%d %b %Y %H:%M') if user.last_login_at else 'Never' }}</dd>
+      <dt>Email verified</dt><dd>{{ 'Yes' if user.is_verified else 'No' }}</dd>
+      <dt>Two-factor</dt><dd>{{ 'On' if user.totp_enabled else 'Off' }}</dd>
+      {% if user.is_banned %}<dt>Banned</dt><dd>{{ user.banned_at.strftime('%d %b %Y') if user.banned_at else '' }}{% if user.banned_reason %} — {{ user.banned_reason }}{% endif %}</dd>{% endif %}
+    </dl>
+  </section>
+  <section class="neu-card" aria-labelledby="orgsTitle">
+    <h2 class="neu-card-title" id="orgsTitle">Organisations</h2>
+    <ul class="neu-list">
+      {% for m, o in memberships %}<li><a class="fw-semibold" href="{{ url_for('superadmin.organization_detail', org_id=o.id) }}">{{ o.name }}</a><span>{{ m.role|title }} {{ org_state(o) }}</span></li>
+      {% else %}<li class="neu-empty-line">{{ 'Platform account — no organisation.' if user.is_super_admin_flag else 'No organisation.' }}</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+
+{% if user.is_super_admin_flag %}
+<div class="neu-well mb-4"><i class="fas fa-lock me-2" aria-hidden="true"></i>Super admin accounts cannot be banned, reset, impersonated or changed here. Manage them with <code>flask create-superadmin</code>.</div>
+{% else %}
+<section class="neu-card mb-4" aria-labelledby="actionsTitle">
+  <h2 class="neu-card-title" id="actionsTitle">Controls</h2>
+  <div class="d-flex flex-wrap gap-3 align-items-end">
+    {% if user.is_banned %}
+    <form method="post" action="{{ url_for('superadmin.unban_user', user_id=user.id) }}"
+          data-confirm="{{ user.email }} will be able to sign in again." data-confirm-title="Unban this user?" data-confirm-ok="Unban" data-confirm-tone="warning">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="neu-btn neu-btn-good"><i class="fas fa-unlock" aria-hidden="true"></i>Unban</button>
+    </form>
+    {% else %}
+    <form method="post" action="{{ url_for('superadmin.ban_user', user_id=user.id) }}" class="d-flex gap-2"
+          data-confirm="{{ user.email }} is signed out everywhere immediately and cannot sign in." data-confirm-title="Ban this user?" data-confirm-ok="Ban user">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input class="neu-input" style="min-width:220px" name="reason" placeholder="Reason" maxlength="500" aria-label="Ban reason">
+      <button class="neu-btn neu-btn-danger"><i class="fas fa-user-slash" aria-hidden="true"></i>Ban</button>
+    </form>
+    <form method="post" action="{{ url_for('superadmin.impersonate', user_id=user.id) }}"
+          data-confirm="You will see LABCORE exactly as {{ user.email }} does. Everything you do is recorded as this user, and the switch is in the audit log."
+          data-confirm-title="Sign in as {{ user.name }}?" data-confirm-ok="Sign in as user" data-confirm-tone="warning">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="neu-btn"><i class="fas fa-user-secret" aria-hidden="true"></i>Sign in as user</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ url_for('superadmin.force_password_reset', user_id=user.id) }}"
+          data-confirm="{{ user.email }} is signed out and must set a new password from the emailed link before signing in again."
+          data-confirm-title="Force a password reset?" data-confirm-ok="Force reset" data-confirm-tone="warning">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="neu-btn neu-btn-warn"><i class="fas fa-key" aria-hidden="true"></i>Force password reset</button>
+    </form>
+    {% if not user.is_verified %}
+    <form method="post" action="{{ url_for('superadmin.verify_email', user_id=user.id) }}"
+          data-confirm="Mark {{ user.email }} as verified without the email link." data-confirm-title="Verify this email?" data-confirm-ok="Verify" data-confirm-tone="warning">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="neu-btn neu-btn-good"><i class="fas fa-envelope-circle-check" aria-hidden="true"></i>Mark email verified</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+<section class="neu-card" aria-labelledby="userAuditTitle">
+  <h2 class="neu-card-title" id="userAuditTitle">Platform actions</h2>
+  {{ audit_table(audit) }}
+</section>
+{% endblock %}

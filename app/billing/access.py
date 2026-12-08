@@ -12,6 +12,10 @@ Policy
   the paid cycle, without grace.
 * Data is never deleted on downgrade; over-limit organisations just cannot add
   more users or items until they upgrade or tidy up.
+* A platform super admin can grant a plan without payment (trial, extension or
+  complimentary plan) through ``Organization.access_until``/``access_plan_id``.
+  The grant applies only when no paid subscription does; its state is
+  ``granted`` and there is nothing for the customer to cancel.
 
 Reading an entitlement never writes to the database.
 """
@@ -36,12 +40,16 @@ class Entitlement:
     subscription: subscription | None = None     # the paid subscription granting access, if any
     paid_through: date | None = None
     grace_until: date | None = None
-    state: str = 'free'                          # paid | grace | free
+    state: str = 'free'                          # paid | grace | granted | free
     notes: list[str] = field(default_factory=list)
 
     @property
     def is_paid(self) -> bool:
         return self.state in ('paid', 'grace')
+
+    @property
+    def is_granted(self) -> bool:
+        return self.state == 'granted'
 
     @property
     def payment_issue(self) -> bool:
@@ -107,6 +115,9 @@ def entitlement(org_id=None, today: date | None = None) -> Entitlement | None:
             break
 
     if ent is None:
+        ent = _granted(org, today)
+
+    if ent is None:
         legacy_free = (subscription.query
                        .filter(subscription.organization_id == org, subscription.status == 'active',
                                subscription.subscription_id.like('free_%'))
@@ -115,6 +126,17 @@ def entitlement(org_id=None, today: date | None = None) -> Entitlement | None:
         ent = Entitlement(plan=free_plan() or (legacy_free.plan if legacy_free else None), state='free')
     cache[org] = ent
     return ent
+
+
+def _granted(org_id, today: date) -> Entitlement | None:
+    """Access granted by a super admin, if it covers ``today``."""
+    from app.extensions import db
+    from app.models import Organization
+    org = db.session.get(Organization, org_id)
+    if not org or not org.access_until or not org.access_plan or today > org.access_until:
+        return None
+    return Entitlement(plan=org.access_plan, paid_through=org.access_until, state='granted',
+                       notes=['Granted by the platform administrator'])
 
 
 def invalidate_cache() -> None:

@@ -1,140 +1,152 @@
-# Deploy LabCore to Vercel with Supabase
+# Deploy LABCORE to Vercel with Supabase
 
-This repository is a Flask application deployed as one Vercel Python Function.
-Vercel loads `wsgi:app` (also declared in `pyproject.toml`); Python 3.12 is
-selected by `.python-version`. No Gunicorn start command or custom build
-command is needed.
+LABCORE runs on Vercel as one Python Function (`wsgi:app`, declared in
+`pyproject.toml`; Python 3.12 from `.python-version`). Data lives in Supabase
+Postgres, files in Supabase Storage. Work through the steps in order; each one
+says how to check it.
 
-## 1. Create the Supabase project and database
+## 1. Supabase: database
 
-1. Create a Supabase project and save its database password somewhere secure.
-2. In the project dashboard, open **Connect** and choose **Transaction pooler**.
-   Copy the connection string shown there. Vercel Functions are serverless, so
-   use the transaction pooler (normally port `6543`), not a direct connection.
-3. Replace the password placeholder with your database password. URL-encode
-   reserved characters in the password. Keep the Supabase-provided pooler host
-   and username exactly as shown; the username differs from a direct connection.
-4. Ensure the URL uses `postgresql://` and TLS, for example by retaining or
-   adding `?sslmode=require` as appropriate for the copied URL. The app maps
-   this scheme to its installed `psycopg2` driver. Do not commit the URL.
+1. Create a Supabase project and keep its database password safe.
+2. **Connect → Transaction pooler**: copy the connection string (port `6543`).
+   Serverless functions must use the pooler, not a direct connection. Put your
+   password in it (URL-encode special characters) and keep `?sslmode=require`.
+   This is `DATABASE_URL`.
+3. **SQL Editor**: paste and run `migrations/supabase_schema.sql`.
+   It creates every table, column and index, turns on Row Level Security (which
+   blocks Supabase's public REST API; the app is not affected), and is safe to run
+   again. Check: **Table Editor** lists 52 tables.
 
-Supabase's SQL editor is where you can run SQL steps below. The application
-stores its own users and data in PostgreSQL; Supabase Auth is not used for
-application login.
+> The schema file is generated from the models. After changing a model, run
+> `python scripts/export_supabase_schema.py` and commit the result.
 
-## 2. Create Supabase Storage buckets
+## 2. Supabase: storage buckets
 
-In **Storage**, create these buckets with the exact names:
+**Storage → New bucket**, with these exact names:
 
-| Bucket | Visibility |
-| --- | --- |
-| `avatars` | Public |
-| `logos` | Public |
-| `msds` | Private |
-| `bills` | Private |
-| `task_attachments` | Private |
+| Bucket | Visibility | Holds |
+|---|---|---|
+| `avatars` | Public | profile pictures |
+| `logos` | Public | organisation and supplier logos |
+| `msds` | Private | safety data sheets |
+| `bills` | Private | bills, supplier invoices, supplier verification documents |
+| `task_attachments` | Private | task files |
 
-The app's server uses the service-role credential for storage operations. Never
-put that credential in browser JavaScript or a variable prefixed with
-`NEXT_PUBLIC_`. Private files are served using signed URLs. Public visibility
-is needed only for avatars and logos.
+Private files are only ever served through the app (signed URLs or streamed),
+using the server-side service-role key.
 
-## 3. Import the repository into Vercel
+## 3. Vercel: project and environment variables
 
-1. Push the project to GitHub if it is not already there.
-2. In Vercel, choose **Add New → Project**, import the repository, and leave the
-   **Root Directory** at the repository root.
-3. Keep the detected Python settings. Do not set a Node.js build command,
-   Gunicorn start command, or `build.sh` as Vercel's Build Command.
-4. Add the environment variables below in **Project → Settings → Environment
-   Variables**. Start with **Production**; add **Preview** separately if
-   previews should use a separate database and storage project.
+Import the repository in Vercel (**Add New → Project**), keep the root
+directory and the detected Python settings, no build command. Then add these in
+**Settings → Environment Variables** (Production):
+
+**Required**
 
 | Variable | Value |
-| --- | --- |
+|---|---|
 | `FLASK_ENV` | `production` |
-| `SECRET_KEY` | A new, long random secret; generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` and do not reuse a local or Render value. |
-| `DATABASE_URL` | Supabase **Transaction pooler** PostgreSQL URL from Step 1, with TLS enabled. |
-| `SESSION_COOKIE_SECURE` | `true` |
+| `SECRET_KEY` | 48+ random characters: `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Never reuse a local one. |
+| `DATABASE_URL` | the pooler URL from step 1 |
 | `STORAGE_BACKEND` | `supabase` |
-| `SUPABASE_URL` | Project URL from **Project Settings → API**. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-only service-role key from **Project Settings → API**. |
-| `AUTO_INIT_DB` | `true` for the first deployment only; change it to `false` after the initial schema is created. |
+| `SUPABASE_URL` | **Project Settings → API → Project URL** |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Project Settings → API → service_role** (server only, never in browser code) |
+| `APP_BASE_URL` | your public address, e.g. `https://app.labcore.in`. Every email links here. |
+| `CRON_SECRET` | another long random string. Vercel sends it to the daily job (step 6). |
+| `AUTO_INIT_DB` | `false`. The schema comes from step 1, never from app startup. |
 
-Add these only if using the corresponding features:
+**Email** (sign-up verification, password resets, supplier notices):
+`MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USE_SSL`, `MAIL_USERNAME`,
+`MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER`.
 
-| Feature | Variables |
-| --- | --- |
-| Email | `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USE_SSL`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER` |
-| Razorpay billing | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` |
+**Payments** (Razorpay **live** keys for production):
+`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`.
 
-Vercel's environment variables are applied to new deployments. Redeploy after
-adding or changing them. Do not add a `VERCEL_` prefix to the names above.
+**Supplier GST invoices**: `PLATFORM_LEGAL_NAME`, `PLATFORM_GSTIN`,
+`PLATFORM_ADDRESS`. Optional: `VENDOR_GRACE_DAYS` (3),
+`VENDOR_PLAN_GST_PERCENT` (18), `VENDOR_INVOICE_PREFIX` (LCV).
 
-## 4. Initialize the database once
+Set automatically on Vercel, no action needed: secure cookies, HTTPS links,
+`RATE_LIMIT_STORE=database` (sign-in limits shared by all instances).
 
-The app currently bootstraps its initial tables, compatibility columns, and
-seed data through `AUTO_INIT_DB`. Keep `AUTO_INIT_DB=true` only while creating
-the initial schema:
+The app refuses to start in production with a missing or weak `SECRET_KEY`, a
+non-Postgres `DATABASE_URL`, or local file storage, so a misconfiguration fails
+loudly in **Deployments → Function logs** instead of losing data.
 
-1. Deploy once with all required variables set.
-2. Open `https://<your-deployment-domain>/health`. It must return HTTP 200 with
-   `"status":"healthy"` and `"database":"connected"`.
-3. In Vercel Project Settings, change `AUTO_INIT_DB` to `false` and redeploy.
+Deploy. Check: `https://<your-domain>/health` returns `"status":"healthy"` and
+`"database":"connected"`.
 
-Do not leave schema bootstrap enabled for normal production traffic: Vercel
-instances start independently, and schema changes should be applied as a
-controlled deployment operation. Back up an existing database before deploying
-schema changes. For an existing installation, review and apply the applicable
-SQL migrations rather than assuming `db.create_all()` updates existing tables.
+## 4. One-time setup from your computer
 
-Before enabling Razorpay subscriptions, run
-`migrations/20260803_razorpay_billing.sql` in the Supabase SQL editor after the
-base application tables exist. Review/backfill its subscription organization
-ownership before validating the optional constraint described in that file.
+Run these locally with the **production** values in your shell (not in `.env`
+files you commit). In PowerShell: `$env:DATABASE_URL = "<pooler URL>"`, plus
+`$env:RAZORPAY_KEY_ID` and `$env:RAZORPAY_KEY_SECRET` (live keys).
 
-Before deploying the two-role organization access model, back up the database
-and run `migrations/20261201_organization_admin_user_roles.sql` in the Supabase
-SQL editor. It keeps the oldest current Admin in each organization and converts
-other legacy roles and duplicate Admin memberships to User.
-
-For supplier portal accounts and invoices on an existing database, run
-`migrations/20261202_supplier_portal.sql` in the Supabase SQL editor after the
-base application tables exist. Supplier invoice files use the existing private
-`bills` Storage bucket.
-
-## 5. Deploy and verify
-
-You can deploy from the Vercel dashboard on each push, or install/use the CLI
-from the repository root:
-
-```powershell
-npx vercel
-npx vercel --prod
+```bash
+flask billing seed-plans          # lab plans + the ₹100 supplier plan
+flask billing sync-plans          # creates the matching plans in Razorpay (live)
+flask vendors seed-categories     # supplier categories
+flask create-superadmin you@yourdomain.com   # prompts for a password (12+ characters)
 ```
 
-Verify `/health`, then test registration/login, a database write, and a file
-upload plus retrieval. If a deployment fails, inspect **Vercel → Deployments →
-Function Logs** and verify the environment variables and Supabase pooler URL.
-If logs report `No module named 'psycopg'`, redeploy the latest code: it selects
-the declared `psycopg2-binary` driver explicitly.
+`create-superadmin` is the only way to create the platform owner; there is no
+web form for it. After signing in at `/login` you land on `/superadmin`. Turn on
+two-factor sign-in under **Security** right away.
 
-## Production and serverless notes
+## 5. Razorpay webhook
 
-- Production startup rejects a missing/default secret, a non-PostgreSQL
-  database URL, or missing Supabase Storage credentials on Vercel. This avoids
-  silently deploying with the development secret or ephemeral local storage.
-- The database engine uses a small per-instance connection pool. Supabase's
-  transaction pooler is still required to handle connections across serverless
-  instances.
-- Vercel instances and their local files are temporary. Uploads use Supabase
-  Storage; `/tmp` and the deployment filesystem are not durable storage.
-  Existing `app/static` assets remain bundled with the Flask app, but user
-  uploads and profile pictures are excluded from the function bundle.
-- The in-memory notification broker and endless Server-Sent Events stream
-  cannot work reliably across independent Vercel instances. The SSE connection
-  is disabled on Vercel; the notifications list still loads when opened.
-- A Vercel Function handles requests, not a persistent Flask server. Background
-  jobs and scheduled work need an external worker/queue or a Vercel Cron Job.
-- `vercel.json` caps the function at 60 seconds and excludes tests, logs,
-  uploads, bytecode, and environment files from the function bundle.
+Razorpay Dashboard (live mode) → **Settings → Webhooks → Add**:
+
+- URL: `https://<your-domain>/billing/webhooks/razorpay` (lab and supplier payments share it)
+- Secret: the same value as `RAZORPAY_WEBHOOK_SECRET`
+- Events: `subscription.authenticated`, `subscription.activated`,
+  `subscription.charged`, `subscription.pending`, `subscription.halted`,
+  `subscription.cancelled`, `subscription.completed`, `subscription.updated`,
+  `subscription.paused`, `subscription.resumed`, `payment.failed`,
+  `refund.processed`
+
+A paid plan is granted only after Razorpay confirms the payment (signed webhook
+or server-side fetch), never from the browser.
+
+## 6. Daily job (Vercel Cron)
+
+`vercel.json` calls `GET /internal/cron/daily` every day at 00:30 UTC (06:00
+IST). With `CRON_SECRET` set, Vercel sends it as a bearer token; without it the
+endpoint does not exist. One run:
+
+- repairs billing from Razorpay (abandoned checkouts, missed webhooks, pending cancellations);
+- sends supplier renewal reminders and lapse notices, expires old lab requests;
+- deletes rate-limit records older than a day.
+
+Check: **Settings → Cron Jobs** lists it; after a run, the function log shows
+`Daily cron: {...}`. You can trigger it by hand with
+`curl -H "Authorization: Bearer $CRON_SECRET" https://<your-domain>/internal/cron/daily`.
+
+## 7. Smoke test
+
+1. Register a lab at `/login` → Register; verify the email; add an inventory item.
+2. Upload a file (item MSDS or a bill) and open it again.
+3. Register a supplier at `/vendor/register`, verify, submit the business details;
+   approve it in `/superadmin` → **Vendor approvals**.
+4. Pay once in live mode with a small plan, then refund it with
+   `flask billing refund <payment_id>` from your computer.
+5. Open `/superadmin`: the payment and the audit entries are there.
+
+## Updating an existing database
+
+Back up first (**Database → Backups**). Then run `migrations/supabase_schema.sql`
+again: it adds what is missing, upgrades data from older versions in place
+(legacy roles, plans and subscriptions), and never drops a table, column or row.
+If it prints a NOTICE about organisations with more than one live subscription,
+cancel the duplicates in Razorpay, mark the local rows `replaced`, and run it again.
+
+## How it behaves on serverless
+
+- Instances start and stop on demand; nothing is kept on local disk. Uploads go to
+  Supabase Storage, sessions are signed cookies, rate limits are in the database.
+- Live notifications (Server-Sent Events) are off on Vercel; the notification
+  list still loads when opened.
+- Requests time out after 60 seconds (`vercel.json`). The daily job processes at
+  most 50 subscriptions per pass (`CRON_BATCH_LIMIT`), so it stays inside that.
+- Maintenance mode (super admin → **Settings**) keeps `/health`, sign-in, the
+  Razorpay webhook and the daily job working.

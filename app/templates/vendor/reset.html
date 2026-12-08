@@ -1,14 +1,25 @@
-{% extends "vendor/base.html" %}
-{% from "vendor/_macros.html" import field %}
+{% extends "vendor/_auth_base.html" %}
+{% from "vendor/_auth_macros.html" import afield, submit, icon %}
+{% block layout_class %} is-narrow{% endblock %}
 {% block title %}Choose a new password{% endblock %}
-{% block content %}
-<div class="vp-auth"><div class="vp-card"><div class="vp-card-body p-4">
-  <h1 class="vp-title mb-4">Choose a new password</h1>
-  <form method="post" novalidate>
-    {{ form.hidden_tag() }}
-    {{ field(form.password, help='At least 10 characters.', attrs={'autocomplete': 'new-password'}) }}
-    {{ field(form.confirm_password, attrs={'autocomplete': 'new-password'}) }}
-    <button class="btn btn-teal w-100" type="submit">Set new password</button>
-  </form>
-</div></div></div>
+{% block heading %}Choose a new password{% endblock %}
+{% block subheading %}You'll be signed out on every other device{% endblock %}
+{% block card %}
+<div class="auth-stage" style="min-height:0">
+  <section class="auth-panel is-current" data-panel="vendor-reset">
+    <form method="post" novalidate>
+      {{ form.hidden_tag() }}
+      {{ afield(form.password, type='password', autocomplete='new-password', placeholder='At least 10 characters', toggle=True, help='At least 10 characters.', attrs={'minlength': 10, 'autofocus': true}) }}
+      {{ afield(form.confirm_password, type='password', autocomplete='new-password', placeholder='Enter it again', validate='confirm', toggle=True, attrs={'data-match': form.password.id}) }}
+      {{ submit('Set new password') }}
+    </form>
+  </section>
+</div>
+{% endblock %}
+{% block info %}
+<div><p class="vauth-kicker">Account help</p><h2>A strong password</h2></div>
+<ul class="vauth-list">
+  <li><span class="vauth-dot">{{ icon('key') }}</span><span><strong>Make it long</strong><span class="d">A short phrase of a few words beats a complex short password.</span></span></li>
+  <li><span class="vauth-dot">{{ icon('shield') }}</span><span><strong>Use it only here</strong><span class="d">Don't reuse your email or banking password.</span></span></li>
+</ul>
 {% endblock %}

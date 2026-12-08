@@ -1,15 +1,26 @@
-{% extends "vendor/base.html" %}
-{% from "vendor/_macros.html" import field %}
+{% extends "vendor/_auth_base.html" %}
+{% from "vendor/_auth_macros.html" import afield, submit, icon %}
+{% block layout_class %} is-narrow{% endblock %}
 {% block title %}Reset password{% endblock %}
-{% block content %}
-<div class="vp-auth"><div class="vp-card"><div class="vp-card-body p-4">
-  <h1 class="vp-title mb-1">Reset your password</h1>
-  <p class="vp-sub mb-4">Enter your account email and we'll send a reset link.</p>
-  <form method="post" novalidate>
-    {{ form.hidden_tag() }}
-    {{ field(form.email, attrs={'autocomplete': 'email', 'type': 'email'}) }}
-    <button class="btn btn-teal w-100" type="submit">Send reset link</button>
-  </form>
-  <p class="text-center small mt-3 mb-0"><a href="{{ url_for('vendor.login') }}">Back to sign in</a></p>
-</div></div></div>
+{% block heading %}Reset your password{% endblock %}
+{% block subheading %}Enter your account email and we'll send a reset link{% endblock %}
+{% block card %}
+<div class="auth-stage" style="min-height:0">
+  <section class="auth-panel is-current" data-panel="vendor-forgot">
+    <form method="post" novalidate>
+      {{ form.hidden_tag() }}
+      {{ afield(form.email, type='email', autocomplete='email', placeholder='you@business.com', validate='email', attrs={'autofocus': true}) }}
+      {{ submit('Send reset link') }}
+    </form>
+  </section>
+</div>
+<p class="vauth-switch"><a href="{{ url_for('vendor.login') }}">Back to sign in</a></p>
+{% endblock %}
+{% block info %}
+<div><p class="vauth-kicker">Account help</p><h2>What happens next</h2></div>
+<ul class="vauth-list">
+  <li><span class="vauth-dot">{{ icon('mail') }}</span><span><strong>Check your inbox</strong><span class="d">If the email has a supplier account, a link arrives within a few minutes. Look in spam too.</span></span></li>
+  <li><span class="vauth-dot">{{ icon('key') }}</span><span><strong>Choose a new password</strong><span class="d">The link works once. Choosing a new password signs you out everywhere else.</span></span></li>
+  <li><span class="vauth-dot">{{ icon('shield') }}</span><span><strong>Still stuck?</strong><span class="d">Ask the lab you work with to contact LABCORE support.</span></span></li>
+</ul>
 {% endblock %}

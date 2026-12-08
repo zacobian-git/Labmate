@@ -1,45 +1,50 @@
-{% extends "vendor/base.html" %}
-{% from "vendor/_macros.html" import field, stepper %}
+{% extends "vendor/_auth_base.html" %}
+{% from "vendor/_auth_macros.html" import afield, acheck, submit, steps_panel %}
 {% block title %}Register your business{% endblock %}
-{% block content %}
-<div class="vp-auth" style="max-width:720px">
-  {{ stepper(wizard_steps('account')) }}
-  <div class="vp-card mx-auto" style="max-width:560px"><div class="vp-card-body p-4">
-    <h1 class="vp-title mb-1">Register your business</h1>
-    <p class="vp-sub mb-4">Start with your contact details. You'll add your GSTIN, PAN or Udyam number after verifying your email.</p>
+{% block heading %}Register your business{% endblock %}
+{% block subheading %}Step 1 of 6 · Takes about 2 minutes{% endblock %}
+{% block card %}
+<div class="auth-stage" style="min-height:0">
+  <section class="auth-panel is-current" data-panel="vendor-register">
     <form method="post" novalidate>
       {{ form.hidden_tag() }}
-      {{ field(form.business_name, attrs={'autocomplete': 'organization'}) }}
-      <div class="row g-3">
-        <div class="col-md-6">{{ field(form.contact_person, attrs={'autocomplete': 'name'}) }}</div>
-        <div class="col-md-6">{{ field(form.phone, attrs={'autocomplete': 'tel', 'inputmode': 'tel', 'placeholder': '98765 43210'}) }}</div>
-      </div>
-      {{ field(form.email, help='You will sign in with this email.', attrs={'autocomplete': 'email', 'type': 'email'}) }}
-      <div class="row g-3">
-        <div class="col-md-6">{{ field(form.password, attrs={'autocomplete': 'new-password', 'minlength': 10}) }}</div>
-        <div class="col-md-6">{{ field(form.confirm_password, attrs={'autocomplete': 'new-password'}) }}</div>
-      </div>
-      <div class="progress mb-1" style="height:5px"><div id="pwMeter" class="progress-bar" style="width:0"></div></div>
-      <div class="form-text mb-3" id="pwHint">At least 10 characters.</div>
-      {{ field(form.accept_terms) }}
-      <button class="btn btn-teal w-100 py-2 fw-semibold" type="submit">Create supplier account</button>
+      {{ afield(form.business_name, autocomplete='organization', placeholder='As your customers know it', cls='field-business-name') }}
+      {{ afield(form.contact_person, autocomplete='name', placeholder='Full name') }}
+      {{ afield(form.phone, type='tel', autocomplete='tel', placeholder='98765 43210', attrs={'inputmode': 'tel'}) }}
+      {{ afield(form.email, type='email', autocomplete='email', placeholder='you@business.com', validate='email', help='You will sign in with this email.', cls='field-full') }}
+      {{ afield(form.password, type='password', autocomplete='new-password', placeholder='10+ characters', toggle=True, attrs={'minlength': 10}) }}
+      {{ afield(form.confirm_password, type='password', autocomplete='new-password', placeholder='Enter it again', validate='confirm', toggle=True, attrs={'data-match': form.password.id}) }}
+      <div class="pw-meter" data-level="0" aria-hidden="true"><i></i></div>
+      <p class="pw-hint" id="pwHint" aria-live="polite">Use at least 10 characters. A short phrase is easy to remember and hard to guess.</p>
+      {{ acheck(form.accept_terms) }}
+      {{ submit('Create supplier account') }}
     </form>
-    <p class="text-center small text-muted mt-3 mb-0">Already registered? <a href="{{ url_for('vendor.login') }}">Sign in</a></p>
-  </div></div>
+  </section>
 </div>
+<p class="vauth-switch">Already registered? <a href="{{ url_for('vendor.login') }}">Sign in</a></p>
+{% endblock %}
+{% block info %}
+<div>
+  <p class="vauth-kicker">How it works</p>
+  <h2>From sign-up to your first lab order</h2>
+</div>
+{{ steps_panel(wizard_steps('account')) }}
+<div class="vauth-price"><b>₹{{ '{:,.0f}'.format(supplier_price()|float) }}</b><span>per month incl. GST, charged only after your business is verified. Keep your GSTIN, PAN or Udyam certificate handy.</span></div>
 {% endblock %}
 {% block scripts %}
 <script>
 (function () {
-  var pw = document.getElementById('password'), bar = document.getElementById('pwMeter'), hint = document.getElementById('pwHint');
-  if (!pw) return;
+  var pw = document.getElementById('{{ form.password.id }}'), meter = document.querySelector('.pw-meter'),
+      bar = meter && meter.firstElementChild, hint = document.getElementById('pwHint');
+  if (!pw || !bar) return;
   pw.addEventListener('input', function () {
     var v = pw.value, s = 0;
     if (v.length >= 10) s++; if (v.length >= 14) s++;
     if (/[A-Z]/.test(v) && /[a-z]/.test(v)) s++; if (/\d/.test(v)) s++; if (/[^A-Za-z0-9]/.test(v)) s++;
-    var pct = Math.min(100, s * 20), tone = s < 2 ? 'bg-danger' : (s < 4 ? 'bg-warning' : 'bg-success');
-    bar.className = 'progress-bar ' + tone; bar.style.width = pct + '%';
-    hint.textContent = v.length < 10 ? (10 - v.length) + ' more character(s) needed.' : (s < 4 ? 'OK. Longer is stronger.' : 'Strong password.');
+    meter.dataset.level = v.length < 10 ? Math.min(s, 1) : s;
+    bar.style.width = (v ? Math.max(8, Math.min(100, s * 20)) : 0) + '%';
+    hint.textContent = !v ? 'Use at least 10 characters.' : (v.length < 10 ? (10 - v.length) + ' more character' + (10 - v.length === 1 ? '' : 's') + ' needed.'
+      : (s < 4 ? 'Good. Longer is stronger.' : 'Strong password.'));
   });
 })();
 </script>

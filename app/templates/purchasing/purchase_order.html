@@ -79,7 +79,8 @@
           <td>{{ ui.po_status(po.status) }}</td>
           <td class="d-none d-xl-table-cell small">
             {% if latest %}
-              <span class="status-pill status-{{ 'danger' if latest.status == 'delayed' else ('success' if latest.status == 'delivered' else 'info') }}">{{ latest.status|replace('_', ' ')|capitalize }}</span>
+              {% set ds = po.delivery_summary %}
+              <span class="status-pill status-{{ ds.tone }}">{{ ds.label }}</span>
               {% if latest.tracking_number %}<div class="text-muted mt-1">Tracking {{ latest.tracking_number }}</div>{% endif %}
               {% if latest.expected_date %}<div class="text-muted">Expected {{ latest.expected_date.strftime('%d %b') }}</div>{% endif %}
             {% elif po.status == 'submitted' %}<span class="text-muted">Awaiting supplier</span>

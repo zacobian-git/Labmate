@@ -48,6 +48,14 @@ class Config:
         }
 
     VERCEL = os.getenv("VERCEL") == "1"
+    # Rate-limit counts: 'database' is shared by every instance (needed on Vercel);
+    # 'memory' is per process (fine for one server).
+    RATE_LIMIT_STORE = os.getenv("RATE_LIMIT_STORE", "database" if VERCEL else "memory")
+    # Public address used in email links, e.g. https://app.labcore.in. When set, every
+    # email links here (not to a *.vercel.app host or localhost from a background job).
+    APP_BASE_URL = os.getenv("APP_BASE_URL", "").rstrip("/")
+    CRON_SECRET = os.getenv("CRON_SECRET", "")
+    CRON_BATCH_LIMIT = _positive_int_env("CRON_BATCH_LIMIT", 50)   # subscriptions per daily pass          # Vercel Cron bearer token (/internal/cron/daily)
     # Off unless explicitly enabled: schema changes go through reviewed SQL
     # migrations in migrations/, never through startup bootstrap.
     AUTO_INIT_DB = os.getenv("AUTO_INIT_DB", "false").lower() in {"1", "true", "yes", "on"}
@@ -99,7 +107,10 @@ class Config:
     BILLING_GRACE_DAYS = _positive_int_env("BILLING_GRACE_DAYS", 5)
     # How long a started checkout can be paid before Razorpay expires it.
     BILLING_CHECKOUT_TTL_HOURS = _positive_int_env("BILLING_CHECKOUT_TTL_HOURS", 24)
-    BILLING_ASYNC_SIDE_EFFECTS = os.getenv("BILLING_ASYNC_SIDE_EFFECTS", "true").lower() in {"1", "true", "yes", "on"}
+    # After a webhook, send billing emails / Razorpay cancellations in a background thread.
+    # Off on Vercel: a serverless function may be frozen once the response is sent.
+    BILLING_ASYNC_SIDE_EFFECTS = os.getenv("BILLING_ASYNC_SIDE_EFFECTS",
+                                           "false" if VERCEL else "true").lower() in {"1", "true", "yes", "on"}
     # Vendor portal (/vendor): ₹100/month listing, GST included in the price.
     VENDOR_GRACE_DAYS = _positive_int_env("VENDOR_GRACE_DAYS", 3)
     VENDOR_PLAN_GST_PERCENT = _positive_int_env("VENDOR_PLAN_GST_PERCENT", 18)

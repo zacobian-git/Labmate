@@ -1,9 +1,9 @@
-{% extends "base.html" %}
+{% extends "superadmin/base.html" %}
 {% from "vendor/_macros.html" import status_badge, link_badge %}
 {% block title %}{{ v.business_name }} — Vendors{% endblock %}
-{% block content %}
-{% set heading = v.business_name %}{% set subheading = 'Registered ' ~ (v.created_at.strftime('%d %b %Y') if v.created_at else '') %}
-{% include 'vendor_admin/_nav.html' %}
+{% block heading %}{{ v.business_name }}{% endblock %}
+{% block subheading %}{{ 'Registered ' ~ (v.created_at.strftime('%d %b %Y') if v.created_at else '') }}{% endblock %}
+{% block console %}
 <div class="row g-4">
   <div class="col-lg-7">
     <div class="card border-0 shadow-sm mb-4"><div class="card-header bg-white fw-bold d-flex justify-content-between">Business identity {{ status_badge(v.status) }}</div><div class="card-body">

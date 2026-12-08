@@ -1,17 +1,32 @@
-{% extends "vendor/base.html" %}
-{% from "vendor/_macros.html" import field %}
+{% extends "vendor/_auth_base.html" %}
+{% from "vendor/_auth_macros.html" import afield, submit, benefits %}
 {% block title %}Supplier sign in{% endblock %}
-{% block content %}
-<div class="vp-auth"><div class="vp-card"><div class="vp-card-body p-4">
-  <h1 class="vp-title mb-1">Supplier sign in</h1>
-  <p class="vp-sub mb-4">For suppliers and distributors. Lab staff sign in <a href="{{ url_for('auth.login') }}">here</a>.</p>
-  <form method="post" novalidate>
-    {{ form.hidden_tag() }}
-    {{ field(form.email, attrs={'autocomplete': 'username', 'type': 'email', 'autofocus': true}) }}
-    {{ field(form.password, attrs={'autocomplete': 'current-password'}) }}
-    <div class="d-flex justify-content-end mb-3"><a class="small" href="{{ url_for('vendor.forgot_password') }}">Forgot password?</a></div>
-    <button class="btn btn-teal w-100 py-2 fw-semibold" type="submit">Sign in</button>
-  </form>
-  <p class="text-center small text-muted mt-3 mb-0">New supplier? <a href="{{ url_for('vendor.register') }}">Register your business</a></p>
-</div></div></div>
+{% block heading %}Supplier sign in{% endblock %}
+{% block subheading %}For suppliers and distributors working with LABCORE labs{% endblock %}
+{% block card %}
+<div class="auth-stage" style="min-height:0">
+  <section class="auth-panel is-current" data-panel="vendor-login">
+    <form method="post" novalidate>
+      {{ form.hidden_tag() }}
+      {{ afield(form.email, type='email', autocomplete='username', placeholder='you@business.com', validate='email', attrs={'autofocus': true}) }}
+      {% call afield(form.password, type='password', autocomplete='current-password', placeholder='Enter your password', toggle=True) %}<a class="text-link" href="{{ url_for('vendor.forgot_password') }}">Forgot password?</a>{% endcall %}
+      {{ submit('Sign in') }}
+    </form>
+  </section>
+</div>
+<p class="vauth-switch">New supplier? <a href="{{ url_for('vendor.register') }}">Register your business</a></p>
+<footer class="card-footer">
+  <div class="vendor-section">
+    <p class="vendor-divider"><span>Work in a lab?</span></p>
+    <div class="vendor-actions" style="grid-template-columns:1fr"><a class="vendor-button" href="{{ url_for('auth.login') }}">Lab staff sign in</a></div>
+  </div>
+</footer>
+{% endblock %}
+{% block info %}
+<div>
+  <p class="vauth-kicker">Supplier portal</p>
+  <h2>Everything your lab customers need from you, in one place</h2>
+</div>
+{{ benefits() }}
+<div class="vauth-price"><b>₹{{ '{:,.0f}'.format(supplier_price()|float) }}</b><span>per month incl. GST, only to be listed in the marketplace. Working with labs that already added you is free.</span></div>
 {% endblock %}

@@ -1,0 +1,50 @@
+{% extends "superadmin/base.html" %}
+{% from "superadmin/_macros.html" import sub_badge, org_state, pager, bulk_bar %}
+{% block page_title %}Organisations{% endblock %}
+{% block subheading %}Every lab on the platform: plan, subscription and state.{% endblock %}
+{% block page_actions %}
+<a class="neu-btn neu-btn-sm" href="{{ url_for('superadmin.export', kind='organizations') }}"><i class="fas fa-file-csv" aria-hidden="true"></i>Export CSV</a>
+{% endblock %}
+{% block console %}
+<div class="neu-card mb-4">
+  <form class="neu-form-row" method="get">
+    <div style="flex:2 1 240px"><label class="neu-label" for="q">Search</label>
+      <input id="q" class="neu-input" name="q" value="{{ q }}" placeholder="Name or slug"></div>
+    <div><label class="neu-label" for="state">State</label>
+      <select id="state" class="neu-select" name="state">
+        {% for s in ['all', 'active', 'suspended', 'deleted'] %}<option value="{{ s }}" {{ 'selected' if state == s }}>{{ 'All (not deleted)' if s == 'all' else s|title }}</option>{% endfor %}
+      </select></div>
+    <div><label class="neu-label" for="sub">Subscription</label>
+      <select id="sub" class="neu-select" name="sub">
+        <option value="">Any</option>
+        {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if sub_status == s }}>{{ s|replace('_', ' ')|title }}</option>{% endfor %}
+      </select></div>
+    <div class="neu-shrink"><button class="neu-btn neu-btn-primary"><i class="fas fa-filter" aria-hidden="true"></i>Filter</button></div>
+  </form>
+  {% if sub_status %}<p class="small neu-muted mt-2 mb-0">The subscription filter applies to the organisations on this page.</p>{% endif %}
+</div>
+
+{{ bulk_bar('orgBulk', url_for('superadmin.bulk_orgs'), {'suspend': 'Suspend (sign members out)', 'reactivate': 'Reactivate'}, 'organisation') }}
+
+<div class="neu-table-wrap"><table class="neu-table">
+  <thead><tr>
+    <th scope="col"><input type="checkbox" class="neu-check" data-bulk-all="orgBulk" aria-label="Select all on this page"></th>
+    <th scope="col">Organisation</th><th scope="col" class="num">Users</th><th scope="col">Plan</th><th scope="col">Subscription</th>
+    <th scope="col">Ends</th><th scope="col">State</th><th scope="col">Created</th><th scope="col"><span class="visually-hidden">Open</span></th>
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}{% set o = r.org %}<tr>
+    <td><input type="checkbox" class="neu-check" name="ids" value="{{ o.id }}" form="orgBulk" aria-label="Select {{ o.name }}"></td>
+    <td><a class="neu-cell-title" href="{{ url_for('superadmin.organization_detail', org_id=o.id) }}">{{ o.name }}</a><div class="neu-cell-sub">{{ o.slug or '' }}</div></td>
+    <td class="num">{{ r.users }}</td>
+    <td>{{ r.sub.plan_name }}</td>
+    <td>{{ sub_badge(r.sub) }}</td>
+    <td class="small">{{ r.sub.ends_at.strftime('%d %b %Y') if r.sub.ends_at else '—' }}</td>
+    <td>{{ org_state(o) }}</td>
+    <td class="small">{{ o.created_at.strftime('%d %b %Y') if o.created_at else '' }}</td>
+    <td class="text-end"><a class="neu-btn neu-btn-sm" href="{{ url_for('superadmin.organization_detail', org_id=o.id) }}">Manage</a></td>
+  </tr>{% else %}<tr class="neu-empty"><td colspan="9">No organisations match these filters.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{{ pager(pagination, 'superadmin.organizations') }}
+{% endblock %}

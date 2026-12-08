@@ -78,6 +78,11 @@ def register():
     if current_user.is_authenticated:
         return redirect(url_for('main.index'))
 
+    from app.services.platform_settings import registrations_open
+    if not registrations_open('labs'):
+        flash('New organisation sign-ups are paused at the moment. Please try again later.', 'warning')
+        return redirect(url_for('auth.login'))
+
     form = RegistrationForm()
     if form.validate_on_submit():
         email = form.admin_email.data.strip().lower()

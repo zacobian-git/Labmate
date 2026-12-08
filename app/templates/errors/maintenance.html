@@ -1,0 +1,8 @@
+{% extends "errors/base_error.html" %}
+{% block code %}Maintenance{% endblock %}
+{% block icon %}<i class="fas fa-screwdriver-wrench" style="color:#a78bfa;"></i>{% endblock %}
+{% block code_text %}503{% endblock %}
+{% block code_gradient %}linear-gradient(135deg, #8b5cf6, #0ea5e9){% endblock %}
+{% block title_text %}Down for maintenance{% endblock %}
+{% block message %}{{ message }}{% endblock %}
+{% block tip %}Please try again in a few minutes.{% endblock %}

@@ -3,7 +3,10 @@
   "functions": {
     "wsgi.py": {
       "maxDuration": 60,
-      "excludeFiles": "{tests/**,logs/**,uploads/**,app/static/uploads/**,app/static/profile_pics/**,**/__pycache__/**,**/*.pyc,**/.env*}"
+      "excludeFiles": "{tests/**,logs/**,uploads/**,instance/**,docs/**,scripts/**,migrations/**,app/static/uploads/**,app/static/profile_pics/**,**/__pycache__/**,**/*.pyc,**/.env*}"
     }
-  }
+  },
+  "crons": [
+    { "path": "/internal/cron/daily", "schedule": "30 0 * * *" }
+  ]
 }

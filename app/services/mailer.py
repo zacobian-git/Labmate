@@ -668,7 +668,10 @@ def _mail_configured() -> bool:
 
 
 def _app_url() -> str:
-    """Best-effort base URL for links in emails."""
+    """Base URL for links in emails: APP_BASE_URL when set, else the current request's host."""
+    configured = (current_app.config.get('APP_BASE_URL') or '').rstrip('/')
+    if configured:
+        return configured
     from flask import request as flask_request
     try:
         if flask_request and flask_request.host_url:

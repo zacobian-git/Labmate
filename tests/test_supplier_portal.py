@@ -919,5 +919,143 @@ class SupplierPortalTests(unittest.TestCase):
         self.assertEqual(other_invoice.status_code, 404)
 
 
+class PerItemDeliveryTests(unittest.TestCase):
+    """A supplier can post a delivery status for some line items of a PO."""
+
+    # Same fixtures as SupplierPortalTests, without re-running its tests.
+    tearDown = SupplierPortalTests.tearDown
+    _vendor_login = SupplierPortalTests._vendor_login
+
+    ITEMS = [{'item_name': 'Ethanol 99%', 'quantity': 2, 'unit_price': 10, 'total': 20},
+             {'item_name': 'Pipette tips', 'quantity': 5, 'unit_price': 15, 'total': 75},
+             {'item_name': 'Nitrile gloves', 'quantity': 1, 'unit_price': 30.5, 'total': 30.5}]
+
+    def setUp(self):
+        from app.vendor import throttle
+        SupplierPortalTests.setUp(self)
+        throttle.reset()
+        self.visible_po.items_json = json.dumps(self.ITEMS)
+        db.session.commit()
+
+    def _post(self, items, status='shipped', **extra):
+        return self.client.post(f'/vendor/orders/{self.visible_po.id}/delivery',
+                                data={'status': status, 'items': [str(i) for i in items], **extra})
+
+    def _lab_login(self):
+        user = Profile(id=uuid.uuid4(), full_name='Lab User', email='lab-user@example.com',
+                       password_hash='unused', org_id=self.org.id)
+        db.session.add(user)
+        db.session.flush()
+        db.session.add(Membership(user_id=user.id, organization_id=self.org.id, role='user'))
+        db.session.commit()
+        with self.client.session_transaction() as session:
+            session['user_id'] = str(user.id)
+            session['organization_id'] = str(self.org.id)
+
+    def test_update_for_selected_items_records_which_items(self):
+        self._vendor_login()
+        r = self._post([0, 2], tracking_number='AWB-1')
+        self.assertEqual(r.status_code, 302)
+        update = SupplierDeliveryUpdate.query.one()
+        self.assertEqual(update.line_items, [{'i': 0, 'name': 'Ethanol 99%'}, {'i': 2, 'name': 'Nitrile gloves'}])
+        self.assertEqual(update.item_indexes, {0, 2})
+
+        page = self.client.get(f'/vendor/orders/{self.visible_po.id}').data.decode()
+        self.assertIn('For: Ethanol 99%, Nitrile gloves', page)
+        self.assertIn('Partly shipped · 2 of 3', page)
+        self.assertIn('name="items" value="1"', page)
+
+    def test_ticking_every_item_is_a_whole_order_update(self):
+        self._vendor_login()
+        self._post([0, 1, 2])
+        self.assertIsNone(SupplierDeliveryUpdate.query.one().line_items)
+
+    def test_no_valid_item_ticked_is_refused(self):
+        self._vendor_login()
+        for items in ([], ['7', 'x', '-1']):
+            r = self.client.post(f'/vendor/orders/{self.visible_po.id}/delivery',
+                                 data={'status': 'shipped', 'items': items}, follow_redirects=True)
+            self.assertIn(b'Tick at least one item', r.data)
+        self.assertEqual(SupplierDeliveryUpdate.query.count(), 0)
+
+    def test_out_of_range_positions_are_ignored(self):
+        self._vendor_login()
+        self.client.post(f'/vendor/orders/{self.visible_po.id}/delivery',
+                         data={'status': 'delayed', 'items': ['1', '99']})
+        self.assertEqual(SupplierDeliveryUpdate.query.one().line_items, [{'i': 1, 'name': 'Pipette tips'}])
+
+    def test_single_item_order_needs_no_selection(self):
+        self.visible_po.items_json = json.dumps(self.ITEMS[:1])
+        db.session.commit()
+        self._vendor_login()
+        self.assertNotIn(b'name="items"', self.client.get(f'/vendor/orders/{self.visible_po.id}').data)
+        self.assertEqual(self._post([]).status_code, 302)
+        self.assertIsNone(SupplierDeliveryUpdate.query.one().line_items)
+
+    def test_item_status_is_latest_update_covering_it(self):
+        from app.services import delivery
+        self._vendor_login()
+        self._post([], status='processing')               # rejected: nothing ticked
+        self._post([0, 1, 2], status='processing')         # whole order
+        self._post([0], status='delivered')
+        self._post([1], status='delayed')
+        db.session.expire_all()
+        po = db.session.get(PurchaseRecord, self.visible_po.id)
+        self.assertEqual([u.status for u in delivery.item_states(po)], ['delivered', 'delayed', 'processing'])
+        self.assertEqual(po.delivery_summary.label, 'Delayed · 1 of 3')
+        self._post([1, 2], status='delivered')
+        db.session.expire_all()
+        po = db.session.get(PurchaseRecord, self.visible_po.id)
+        self.assertEqual(po.delivery_summary.label, 'Delivered')
+
+    def test_lab_sees_status_per_item_and_partial_summary(self):
+        self._vendor_login()
+        self._post([1], status='delayed', note='Out of stock')
+        self.client.get('/vendor/logout')
+        self._lab_login()
+        detail = self.client.get(f'/purchasing/purchase-orders/view/{self.visible_po.id}').data.decode()
+        self.assertIn('The supplier reported a delay for Pipette tips', detail)
+        self.assertIn('For: Pipette tips', detail)
+        self.assertEqual(detail.count('No update</span>'), 2)
+        listing = self.client.get('/purchasing/purchase-orders').data.decode()
+        self.assertIn('Delayed · 1 of 3', listing)
+
+    def test_dashboard_shows_order_value_pipeline_and_delays(self):
+        self.visible_po.total = 125.50
+        db.session.commit()
+        self._vendor_login()
+        self._post([1], status='delayed')
+        page = self.client.get('/vendor/dashboard').data.decode()
+        self.assertIn('This month', page)
+        self.assertIn('₹125.5', page)                         # this month's order value
+        self.assertIn('Open orders by delivery', page)
+        self.assertIn('Delayed · 1 of 3', page)               # listed under Needs action
+        self.assertIn('Order value per month', page)
+        self.assertIn('Profile complete', page)
+
+    def test_auth_pages_show_errors_in_the_lab_sign_in_style(self):
+        r = self.client.post('/vendor/login', data={'email': 'supplier@example.com', 'password': 'wrong'})
+        self.assertEqual(r.status_code, 401)
+        html = r.data.decode()
+        self.assertIn('auth.css', html)
+        self.assertIn('Email or password is incorrect.', html)
+        self.assertIn('Lab staff sign in', html)
+        r = self.client.post('/vendor/register', data={'business_name': 'Acme', 'contact_person': 'A B',
+                                                        'email': 'new@acme.example.com', 'phone': '9876543210',
+                                                        'password': 'longenough123', 'confirm_password': 'different123'})
+        html = r.data.decode()
+        self.assertIn('id="confirm_password-error" aria-live="polite">The passwords do not match.', html)
+        self.assertIn('id="accept_terms-error" aria-live="polite">Accept the terms to continue.', html)
+
+    def test_vendor_page_shows_most_recent_item_supplied(self):
+        self._lab_login()
+        page = self.client.get(f'/purchasing/vendors/view/{self.supplier.id}').data.decode()
+        self.assertNotIn('built-in method', page)
+        self.assertIn('Recent item supplied', page)
+        self.assertIn('Ethanol 99% +2 more', page)
+        self.assertIn('PO-SENT-1', page)
+        self.assertNotIn('Items from this vendor', page)      # no inventory items linked yet
+
+
 if __name__ == '__main__':
     unittest.main()

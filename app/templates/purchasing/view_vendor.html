@@ -32,7 +32,12 @@
   <div class="col-6 col-xl-3">{{ ui.metric('Total ordered', stats.spend|currency, 'fa-coins', 'brand', ('last order ' ~ (stats.last_order|timeago)) if stats.last_order else 'no orders yet') }}</div>
   <div class="col-6 col-xl-3">{{ ui.metric('Orders', stats.orders, 'fa-file-invoice', '', stats.open ~ ' open') }}</div>
   <div class="col-6 col-xl-3">{{ ui.metric('Owed', stats.outstanding|currency, 'fa-hourglass-half', 'warning' if stats.outstanding else '', stats.unpaid ~ ' unpaid bill' ~ ('s' if stats.unpaid != 1)) }}</div>
-  <div class="col-6 col-xl-3">{{ ui.metric('Items supplied', stats.items, 'fa-boxes-stacked', '', 'in inventory') }}</div>
+  {% set ri = stats.recent_item %}
+  <div class="col-6 col-xl-3">{{ ui.metric('Recent item supplied',
+      (ri.name|truncate(40, True, '…') ~ (' +' ~ ri.more ~ ' more' if ri.more else '')) if ri else '—',
+      'fa-boxes-stacked', '',
+      ((ri.po.po_number or 'Latest order') ~ (' · ' ~ (ri.po.created_at|timeago) if ri.po.created_at else '') ~ ' · ' ~ stats.inventory_count ~ ' in inventory') if ri
+      else ('No orders yet · ' ~ stats.inventory_count ~ ' in inventory')) }}</div>
 </div>
 
 <div class="row g-4">
@@ -126,7 +131,7 @@
           <div><dt>GST number</dt><dd>{{ v.gst_no or '' }}{% if not v.gst_no %}<span class="muted">Not set</span>{% endif %}</dd></div>
           <div><dt>Added</dt><dd>{{ v.created_at.strftime('%d %b %Y') if v.created_at else '—' }}</dd></div>
         </dl>
-        {% if stats.items and can(P.INVENTORY_VIEW) %}<a href="{{ url_for('purchasing.view_vendor_items', vendor_id=v.id) }}" class="btn btn-sm btn-outline-secondary mt-3 w-100"><i class="fas fa-boxes-stacked"></i>Items from this vendor</a>{% endif %}
+        {% if stats.inventory_count and can(P.INVENTORY_VIEW) %}<a href="{{ url_for('purchasing.view_vendor_items', vendor_id=v.id) }}" class="btn btn-sm btn-outline-secondary mt-3 w-100"><i class="fas fa-boxes-stacked"></i>Items from this vendor</a>{% endif %}
       </div>
     </div>
 

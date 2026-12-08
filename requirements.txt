@@ -28,11 +28,12 @@ xlrd>=2.0.2
 # Environment & utilities
 python-dotenv>=1.0.0
 
+# Two-factor sign-in (TOTP) for super admins
+pyotp>=2.9.0
+qrcode>=7.4   # super admin two-factor QR code (SVG, no Pillow needed)
+
 # Rate limiting (login brute-force protection)
 Flask-Limiter>=3.5.0
-
-# Production server
-gunicorn>=23.0.0
 
 # Caching
 Flask-Caching>=2.3.1

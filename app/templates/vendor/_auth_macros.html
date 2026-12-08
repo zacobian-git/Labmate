@@ -1,0 +1,72 @@
+{# Form pieces for the supplier sign-in pages, in the lab sign-in markup (auth.css / auth.js). #}
+
+{% macro afield(f, type='text', autocomplete=None, placeholder='', validate='required', help=None, toggle=False, cls='', attrs={}) -%}
+<div class="field {{ cls }}">
+  {% if caller is defined %}<div class="label-row">{{ f.label }}{{ caller() }}</div>{% else %}{{ f.label }}{% endif %}
+  {%- set kw = {'type': type, 'placeholder': placeholder, 'data-validate': validate,
+                'aria-invalid': 'true' if f.errors else 'false',
+                'aria-describedby': f.id ~ '-error' ~ (' ' ~ f.id ~ '-help' if help else '')} -%}
+  {%- if autocomplete %}{% set _ = kw.update({'autocomplete': autocomplete}) %}{% endif -%}
+  {%- set _ = kw.update(attrs) -%}
+  {% if toggle %}<div class="password-control">{{ f(**kw) }}
+    <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" data-password-toggle="{{ f.id }}">Show</button></div>
+  {% else %}{{ f(**kw) }}{% endif %}
+  {% if help %}<p class="field-help" id="{{ f.id }}-help">{{ help }}</p>{% endif %}
+  <p class="field-error" id="{{ f.id }}-error" aria-live="polite">{{ f.errors|first if f.errors else '' }}</p>
+</div>
+{%- endmacro %}
+
+{% macro acheck(f) -%}
+<label class="check-row terms-row" for="{{ f.id }}">
+  {{ f(**{'data-validate': 'checked', 'aria-invalid': 'true' if f.errors else 'false', 'aria-describedby': f.id ~ '-error'}) }}
+  <span>{{ f.label.text }}</span>
+</label>
+<p class="field-error check-error" id="{{ f.id }}-error" aria-live="polite">{{ f.errors|first if f.errors else '' }}</p>
+{%- endmacro %}
+
+{% macro submit(label) -%}
+<button class="submit-button" type="submit">{{ label }}<span class="button-spinner" aria-hidden="true"></span></button>
+{%- endmacro %}
+
+{# Small stroke icons (no icon font on these pages). #}
+{% macro icon(name) -%}
+{%- set paths = {
+  'check': '<path d="M4 10.5l4 4 8-9"/>',
+  'inbox': '<path d="M3 11l2.5-6h9L17 11v5H3z"/><path d="M3 11h4l1 2h4l1-2h4"/>',
+  'truck': '<path d="M2 5h10v8H2z"/><path d="M12 8h3l3 3v2h-6"/><circle cx="5.5" cy="14.5" r="1.5"/><circle cx="14.5" cy="14.5" r="1.5"/>',
+  'receipt': '<path d="M5 2h10v16l-2.5-1.5L10 18l-2.5-1.5L5 18z"/><path d="M8 7h4M8 10h4"/>',
+  'store': '<path d="M3 8l1.5-5h11L17 8"/><path d="M3 8h14v9H3z"/><path d="M8 17v-5h4v5"/>',
+  'shield': '<path d="M10 2l6 2.5v5c0 4-2.7 6.8-6 8.5-3.3-1.7-6-4.5-6-8.5v-5z"/><path d="M7 10l2 2 4-4"/>',
+  'mail': '<path d="M3 5h14v10H3z"/><path d="M3 6l7 5 7-5"/>',
+  'unlink': '<path d="M8 12l-2 2a3 3 0 01-4-4l2-2M12 8l2-2a3 3 0 014 4l-2 2"/><path d="M3 3l14 14"/>',
+  'key': '<circle cx="7" cy="12" r="3.5"/><path d="M9.5 9.5L17 2M14 5l2 2"/>',
+} -%}
+<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ paths.get(name, '')|safe }}</svg>
+{%- endmacro %}
+
+{% macro benefits() -%}
+<ul class="vauth-list">
+  <li><span class="vauth-dot">{{ icon('inbox') }}</span><span><strong>Receive purchase orders</strong><span class="d">Labs that add you send POs straight to your portal, with PDFs to download.</span></span></li>
+  <li><span class="vauth-dot">{{ icon('truck') }}</span><span><strong>Update delivery item by item</strong><span class="d">Mark items processing, shipped, delayed or delivered. Labs see it immediately.</span></span></li>
+  <li><span class="vauth-dot">{{ icon('receipt') }}</span><span><strong>Send invoices</strong><span class="d">Upload invoice PDFs against an order and track when the lab accepts them.</span></span></li>
+  <li><span class="vauth-dot">{{ icon('store') }}</span><span><strong>Get found by new labs</strong><span class="d">Verified suppliers are listed in the LABCORE marketplace by category and state.</span></span></li>
+</ul>
+{%- endmacro %}
+
+{% macro steps_panel(steps) -%}
+<ol class="vauth-list vauth-steps">
+  {% set descriptions = {
+    'account': 'Your business name, contact and password.',
+    'email': 'Open the link we email you.',
+    'details': 'GSTIN, PAN or Udyam number, address and what you supply.',
+    'documents': 'Upload the certificate for your business ID.',
+    'review': 'We verify your business, usually within 2 working days.',
+    'live': 'Subscribe to appear in the marketplace.'} %}
+  {% for s in steps %}
+  <li class="is-{{ s.state }}"{% if s.state == 'current' %} aria-current="step"{% endif %}>
+    <span class="vauth-dot">{% if s.state == 'done' %}{{ icon('check') }}{% else %}{{ loop.index }}{% endif %}</span>
+    <span><strong>{{ s.label }}</strong><span class="d">{{ descriptions.get(s.key, '') }}</span></span>
+  </li>
+  {% endfor %}
+</ol>
+{%- endmacro %}

@@ -1,0 +1,124 @@
+{% extends "superadmin/base.html" %}
+{% from "superadmin/_macros.html" import kpi, sub_badge, org_state, user_state, gateway_status, audit_table %}
+{% block page_title %}{{ org.name }}{% endblock %}
+{% block crumbs %}<div class="neu-crumbs"><a href="{{ url_for('superadmin.organizations') }}">Organisations</a> / {{ org.name }}</div>{% endblock %}
+{% block heading %}{{ org.name }} {{ org_state(org) }}{% endblock %}
+{% block subheading %}{{ org.slug or '' }} · created {{ org.created_at.strftime('%d %b %Y') if org.created_at else '—' }}{% if org.suspended_reason %} · suspended: {{ org.suspended_reason }}{% endif %}{% endblock %}
+{% block page_actions %}
+{% if org.is_active and not org.deleted_at %}
+<form method="post" action="{{ url_for('superadmin.suspend_org', org_id=org.id) }}" class="d-flex gap-2"
+      data-confirm="All members of {{ org.name }} are signed out immediately and cannot sign in until you reactivate it."
+      data-confirm-title="Suspend {{ org.name }}?" data-confirm-ok="Suspend" data-confirm-tone="warning">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input class="neu-input" style="min-width:220px" name="reason" placeholder="Reason (audit log)" aria-label="Suspension reason" maxlength="500">
+  <button class="neu-btn neu-btn-warn"><i class="fas fa-pause" aria-hidden="true"></i>Suspend</button>
+</form>
+{% else %}
+<form method="post" action="{{ url_for('superadmin.reactivate_org', org_id=org.id) }}"
+      data-confirm="Members of {{ org.name }} can sign in again." data-confirm-title="{{ 'Restore' if org.deleted_at else 'Reactivate' }} {{ org.name }}?"
+      data-confirm-ok="{{ 'Restore' if org.deleted_at else 'Reactivate' }}" data-confirm-tone="warning">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="neu-btn neu-btn-good"><i class="fas fa-play" aria-hidden="true"></i>{{ 'Restore' if org.deleted_at else 'Reactivate' }}</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block console %}
+<section class="neu-grid neu-grid-kpi mb-4" aria-label="Organisation figures">
+  {{ kpi('Members', members|length, 'fa-users') }}
+  {% for label, n in counts.items() %}{{ kpi(label, n if n is not none else '—', {'Inventory items': 'fa-flask', 'Low stock items': 'fa-arrow-down-wide-short', 'Categories': 'fa-tags', 'Locations': 'fa-location-dot', 'Equipment': 'fa-microscope'}.get(label, 'fa-box'), tone='warn' if label == 'Low stock items' and n else '') }}{% endfor %}
+</section>
+
+<div class="neu-grid neu-grid-3-2 mb-4">
+  <section class="neu-card" aria-labelledby="membersTitle">
+    <h2 class="neu-card-title" id="membersTitle">Members <span class="neu-sub">{{ members|length }}</span></h2>
+    <div class="neu-table-wrap"><table class="neu-table">
+      <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last sign-in</th></tr></thead>
+      <tbody>{% for m, p in members %}<tr>
+        <td><a class="neu-cell-title" href="{{ url_for('superadmin.user_detail', user_id=p.id) }}">{{ p.name }}</a><div class="neu-cell-sub">{{ p.email }}</div></td>
+        <td>{{ m.role|title }}</td><td>{{ user_state(p) }}</td>
+        <td class="small">{{ p.last_login_at|timeago if p.last_login_at else 'Never' }}</td>
+      </tr>{% else %}<tr class="neu-empty"><td colspan="4">No members.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+
+  <section class="neu-card" aria-labelledby="subTitle">
+    <h2 class="neu-card-title" id="subTitle">Subscription {{ sub_badge(sub) }}</h2>
+    <dl class="neu-dl mb-4">
+      <dt>Plan</dt><dd>{{ sub.plan_name }}</dd>
+      <dt>Ends / renews</dt><dd>{{ sub.ends_at.strftime('%d %b %Y') if sub.ends_at else '—' }}</dd>
+      {% if sub.gateway_id %}<dt>Razorpay</dt><dd><code>{{ sub.gateway_id }}</code></dd>{% endif %}
+      {% if org.access_until %}<dt>Granted</dt><dd>{{ org.access_plan.name if org.access_plan else '' }} until {{ org.access_until.strftime('%d %b %Y') }}{% if org.access_until < today %} (expired){% endif %}</dd>{% endif %}
+    </dl>
+
+    <form method="post" action="{{ url_for('superadmin.extend_access', org_id=org.id) }}" class="neu-well mb-3"
+          data-confirm="Access continues without payment for the extra days." data-confirm-title="Extend {{ org.name }}?"
+          data-confirm-ok="Extend" data-confirm-tone="warning">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="fw-bold mb-2"><i class="fas fa-calendar-plus me-1" aria-hidden="true"></i>Enable · extend subscription or trial</div>
+      <div class="neu-form-row">
+        <div style="flex:0 1 110px"><label class="neu-label" for="days">Days</label>
+          <input id="days" type="number" class="neu-input" name="days" min="1" max="366" value="14"></div>
+        <div><label class="neu-label" for="extendPlan">Plan</label>
+          <select id="extendPlan" class="neu-select" name="plan_id"><option value="">Keep current plan</option>
+            {% for p in plans if not p.is_free %}<option value="{{ p.id }}">{{ p.name }} ({{ p.billing_period }})</option>{% endfor %}</select></div>
+        <div class="neu-shrink"><button class="neu-btn neu-btn-primary">Extend</button></div>
+      </div>
+    </form>
+
+    <form method="post" action="{{ url_for('superadmin.change_plan', org_id=org.id) }}" class="neu-well mb-3"
+          data-confirm="The organisation gets this plan without payment until the date you chose. Paying customers change plan from their billing page."
+          data-confirm-title="Change plan for {{ org.name }}?" data-confirm-ok="Change plan" data-confirm-tone="warning">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="fw-bold mb-2"><i class="fas fa-layer-group me-1" aria-hidden="true"></i>Change plan (complimentary)</div>
+      <div class="neu-form-row">
+        <div><label class="neu-label" for="changePlan">Plan</label>
+          <select id="changePlan" class="neu-select" name="plan_id" required>
+            {% for p in plans %}<option value="{{ p.id }}">{{ p.name }}{{ ' (' ~ p.billing_period ~ ')' if not p.is_free }}</option>{% endfor %}</select></div>
+        <div><label class="neu-label" for="until">Until</label>
+          <input id="until" type="date" class="neu-input" name="until" min="{{ today.isoformat() }}"></div>
+        <div class="neu-shrink"><button class="neu-btn">Apply</button></div>
+      </div>
+    </form>
+
+    <form method="post" action="{{ url_for('superadmin.cancel_subscription', org_id=org.id) }}"
+          data-confirm="Renewal is cancelled at Razorpay and any granted access ends now. Time already paid for is honoured; then the organisation moves to the free plan."
+          data-confirm-title="Disable the subscription?" data-confirm-ok="Cancel subscription">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="neu-btn neu-btn-danger neu-btn-block"><i class="fas fa-ban" aria-hidden="true"></i>Disable · cancel subscription</button>
+    </form>
+  </section>
+</div>
+
+{% if subscriptions %}
+<section class="neu-card mb-4" aria-labelledby="historyTitle">
+  <h2 class="neu-card-title" id="historyTitle">Billing history</h2>
+  <div class="neu-table-wrap"><table class="neu-table">
+    <thead><tr><th scope="col">Created</th><th scope="col">Plan</th><th scope="col">Status</th><th scope="col">Paid through</th><th scope="col">Razorpay id</th></tr></thead>
+    <tbody>{% for s in subscriptions %}<tr>
+      <td class="small">{{ s.created_at.strftime('%d %b %Y') if s.created_at else '' }}</td><td>{{ s.plan.name if s.plan else '' }}</td>
+      <td>{{ gateway_status(s.status, s.cancel_at_period_end) }}</td>
+      <td class="small">{{ s.paid_through.strftime('%d %b %Y') if s.paid_through else '—' }}</td><td><code>{{ s.subscription_id }}</code></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="neu-card mb-4" aria-labelledby="orgAuditTitle">
+  <h2 class="neu-card-title" id="orgAuditTitle">Platform actions on this organisation</h2>
+  {{ audit_table(audit) }}
+</section>
+
+{% if not org.deleted_at %}
+<section class="neu-danger-zone d-flex flex-wrap justify-content-between align-items-center gap-3" aria-labelledby="dangerTitle">
+  <div><div class="fw-bold" id="dangerTitle" style="color:var(--bad)">Delete organisation</div>
+    <div class="small neu-muted">Soft delete: members lose access and renewal is cancelled. No data is removed; you can restore it.</div></div>
+  <form method="post" action="{{ url_for('superadmin.delete_org', org_id=org.id) }}"
+        data-confirm="Members lose access immediately and renewal is cancelled at Razorpay." data-confirm-title="Delete {{ org.name }}?"
+        data-confirm-ok="Delete organisation" data-confirm-match="{{ org.name }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="confirm_name" value="{{ org.name }}">
+    <button class="neu-btn neu-btn-danger"><i class="fas fa-trash" aria-hidden="true"></i>Delete</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

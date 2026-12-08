@@ -38,7 +38,7 @@ organizations 1─* billing_events *─0..1 subscription  (event_id unique)
 | `billing_events` (new) | Webhook idempotency ledger (`x-razorpay-event-id`) and audit log of user/system billing actions, with the raw payload |
 
 Razorpay customers: Razorpay's create-subscription API does not take a
-customer id; it attaches the customer when the mandate is authorised. LabMate
+customer id; it attaches the customer when the mandate is authorised. LABCORE
 stores that `customer_id` from the subscription entity, so no separate
 customer-creation call is needed.
 

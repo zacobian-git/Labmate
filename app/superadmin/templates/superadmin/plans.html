@@ -1,0 +1,34 @@
+{% extends "superadmin/base.html" %}
+{% block page_title %}Plans{% endblock %}
+{% block subheading %}What labs can buy. Hiding or retiring a plan never changes existing subscribers.{% endblock %}
+{% block console %}
+<div class="neu-table-wrap"><table class="neu-table">
+  <thead><tr><th scope="col">Plan</th><th scope="col" class="num">Price</th><th scope="col">Limits</th><th scope="col" class="num">Subscribers</th>
+    <th scope="col">Pricing page</th><th scope="col">On sale</th><th scope="col">Razorpay</th></tr></thead>
+  <tbody>{% for r in rows %}{% set p = r.plan %}<tr>
+    <td><div class="neu-cell-title">{{ p.name }}</div><div class="neu-cell-sub">{{ p.code or 'legacy' }} · {{ p.billing_period }}</div></td>
+    <td class="num">{{ 'Free' if p.is_free else '₹' ~ '{:,.0f}'.format(p.price) }}{% if p.tax_percent and not p.is_free %}<div class="neu-cell-sub">+{{ p.tax_percent|round|int }}% GST</div>{% endif %}</td>
+    <td class="small">{{ p.max_user }} users · {{ p.max_items if p.max_items is not none else 'unlimited' }} items · {{ p.storage_limit }} MB</td>
+    <td class="num">{{ r.live }}{% if r.granted %}<div class="neu-cell-sub">+{{ r.granted }} granted</div>{% endif %}</td>
+    <td>
+      <form method="post" action="{{ url_for('superadmin.toggle_plan', plan_id=p.id) }}"
+            data-confirm="{{ 'Hide ' ~ p.name ~ ' from the pricing page? Existing subscribers are not affected.' if p.is_public else 'Show ' ~ p.name ~ ' on the pricing page?' }}"
+            data-confirm-title="{{ 'Hide' if p.is_public else 'Show' }} plan?" data-confirm-ok="{{ 'Hide' if p.is_public else 'Show' }}" data-confirm-tone="warning">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="field" value="is_public">
+        <button class="neu-btn neu-btn-sm">{% if p.is_public %}<i class="fas fa-eye" aria-hidden="true"></i>Shown{% else %}<i class="fas fa-eye-slash" aria-hidden="true"></i>Hidden{% endif %}</button>
+      </form>
+    </td>
+    <td>
+      <form method="post" action="{{ url_for('superadmin.toggle_plan', plan_id=p.id) }}"
+            data-confirm="{{ 'Retire ' ~ p.name ~ '? Nobody new can buy it; current subscribers keep it and keep renewing.' if p.is_active else 'Put ' ~ p.name ~ ' on sale again?' }}"
+            data-confirm-title="{{ 'Retire' if p.is_active else 'Restore' }} plan?" data-confirm-ok="{{ 'Retire' if p.is_active else 'Restore' }}" data-confirm-tone="warning">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="field" value="is_active">
+        <button class="neu-btn neu-btn-sm {{ 'neu-btn-good' if p.is_active else 'neu-btn-warn' }}"{% if p.is_free and p.is_active %} disabled title="The free plan cannot be retired"{% endif %}>
+          {% if p.is_active %}<i class="fas fa-circle-check" aria-hidden="true"></i>On sale{% else %}<i class="fas fa-box-archive" aria-hidden="true"></i>Retired{% endif %}</button>
+      </form>
+    </td>
+    <td class="small">{% if p.is_free %}<span class="neu-muted">—</span>{% elif p.razorpay_plan_id %}<code>{{ p.razorpay_plan_id }}</code>{% else %}<span class="status-pill status-warning">Not synced</span>{% endif %}</td>
+  </tr>{% else %}<tr class="neu-empty"><td colspan="7">No plans yet. Run <code>flask billing seed-plans</code>.</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="small neu-muted mt-3"><i class="fas fa-circle-info me-1" aria-hidden="true"></i>Prices are set in the database and at Razorpay (<code>flask billing sync-plans</code>); they are not edited here, so a price shown never differs from what Razorpay charges.</p>
+{% endblock %}

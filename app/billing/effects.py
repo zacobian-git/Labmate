@@ -100,7 +100,7 @@ def _email(kind: str, sub_id) -> None:
     recipient = local.purchaser.email if local.purchaser else None
     if not recipient:
         return
-    plan = local.plan.name if local.plan else 'LabMate'
+    plan = local.plan.name if local.plan else 'LABCORE'
     period = 'billed annually' if local.plan and local.plan.is_yearly else 'billed monthly'
     body = f'<p>{_BODIES[kind].format(plan=plan, period=period)}</p>'
     if local.paid_through and kind in ('activated', 'recovered', 'cancelled'):

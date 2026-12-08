@@ -1,4 +1,4 @@
-# Billing — configuration, migration and Render deployment
+# Billing — configuration, migration and deployment
 
 ## Environment variables
 
@@ -12,8 +12,8 @@
 | `BILLING_CHECKOUT_TTL_HOURS` | no | `24` | How long a started checkout can be paid before it expires. |
 | `RAZORPAY_SUBSCRIPTION_TOTAL_COUNT` | no | `60` | Monthly cycles per subscription (max 100). |
 | `RAZORPAY_SUBSCRIPTION_YEARLY_TOTAL_COUNT` | no | `10` | Annual cycles per subscription (max 10). |
-| `BILLING_ASYNC_SIDE_EFFECTS` | no | `true` | Run post-webhook emails and Razorpay cancellations in a background thread. |
-| `AUTO_INIT_DB` | no | `false` | Leave off. Schema changes go through `migrations/`. |
+| `BILLING_ASYNC_SIDE_EFFECTS` | no | `true` (`false` on Vercel) | Run post-webhook emails and Razorpay cancellations in a background thread. Keep it off on serverless hosts. |
+| `AUTO_INIT_DB` | no | `false` | Leave off. Schema changes go through `migrations/supabase_schema.sql`. |
 | `MAIL_*` | no | — | Billing emails (activated, payment failed, past due, cancelled) are sent only if mail is configured. |
 
 Test and live keys belong to separate Razorpay modes with separate plans,
@@ -21,17 +21,17 @@ subscriptions and webhooks. Never mix a test key with live plan ids.
 
 ## First deployment of this billing version
 
-1. **Back up the database** (Render dashboard → PostgreSQL → Backups, or `pg_dump`).
-2. **Apply the migration** from your machine or a Render shell:
+1. **Back up the database** (`pg_dump`; see VERCEL_DEPLOY.md).
+2. **Apply the schema** from your machine:
    ```bash
-   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/20261204_subscription_lifecycle.sql
+   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/supabase_schema.sql
    ```
    It is additive and idempotent, and it deletes nothing. If it prints a NOTICE about
-   organisations with more than one live subscription, review the listed rows
+   organisations with more than one live subscription, review those rows
    (cancel duplicates in the Razorpay dashboard and set the local row to
    `replaced`), then run the file again to add the index.
 3. **Deploy the code.**
-4. **Create the plans** (Render shell, or locally with the production `DATABASE_URL`):
+4. **Create the plans** (locally, with the production `DATABASE_URL`):
    ```bash
    flask billing seed-plans                 # adds Free / Lab / Pro; never edits existing rows
    flask billing seed-plans --retire-legacy # optional: stop selling the old plans
@@ -39,7 +39,7 @@ subscriptions and webhooks. Never mix a test key with live plan ids.
    ```
    Existing subscribers on retired plans keep them and keep renewing.
 5. **Configure the Razorpay webhook** (Dashboard → Account & Settings → Webhooks):
-   - URL: `https://<your-service>.onrender.com/billing/webhooks/razorpay`
+   - URL: `https://<your-domain>/billing/webhooks/razorpay`
    - Secret: the value of `RAZORPAY_WEBHOOK_SECRET`
    - Events: `subscription.authenticated`, `subscription.activated`, `subscription.charged`,
      `subscription.pending`, `subscription.halted`, `subscription.cancelled`, `subscription.completed`,
@@ -57,16 +57,9 @@ whose renewal is due or overdue (repairing any missed webhook), and retries
 failed cancellations of replaced subscriptions. Entitlements are date-based,
 so access is correct without it; it repairs status and payment history.
 
-On Render, add a **Cron Job** service with the same repository, environment
-variables and build command:
-
-```text
-Schedule: 30 0 * * *          (daily, 06:00 IST)
-Command:  flask --app wsgi billing reconcile
-```
-
-Render cron jobs are a paid service type. Without one, run the command
-manually after any webhook outage.
+On Vercel it runs every day at 06:00 IST through the cron job in `vercel.json`
+(`/internal/cron/daily`, see VERCEL_DEPLOY.md step 6). Run it by hand after any
+webhook outage.
 
 ## Refunds
 
