@@ -8,6 +8,7 @@ only parse the request and report the result. A refusal raises
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -726,6 +727,234 @@ def toggle_plan(actor, plan: plans, field: str) -> bool:
     audit(actor, f'plan.{field}', 'Plan', plan.id, {'plan': plan.name, 'code': plan.code, field: new})
     db.session.commit()
     return new
+
+
+# What a customer is charged. Razorpay plans are immutable, so changing any of
+# these on a plan that already has a Razorpay plan or subscribers creates a new
+# plan row instead (see ``save_plan``).
+PLAN_PRICE_FIELDS = ('price', 'tax_percent', 'billing_period')
+PLAN_DETAIL_FIELDS = ('name', 'description', 'tier', 'features', 'max_user', 'max_items', 'storage_limit',
+                      'sort_order')
+BILLING_PERIODS = ('monthly', 'yearly')
+_PLAN_CODE_RE = re.compile(r'^[a-z][a-z0-9_]{1,39}$')
+
+
+def parse_plan_form(form, creating: bool) -> dict:
+    """Validate the plan editor's fields. Raises ``SuperAdminError`` with the first problem."""
+    from decimal import Decimal, InvalidOperation
+
+    def text(name, label, limit, required=False):
+        value = (form.get(name) or '').strip()
+        if required and not value:
+            raise SuperAdminError(f'{label} is required.')
+        if len(value) > limit:
+            raise SuperAdminError(f'{label} must be at most {limit} characters.')
+        return value or None
+
+    def integer(name, label, low, high, blank=False):
+        raw = (form.get(name) or '').strip()
+        if not raw and blank:
+            return None
+        try:
+            value = int(raw)
+        except ValueError:
+            raise SuperAdminError(f'{label} must be a whole number.') from None
+        if not low <= value <= high:
+            raise SuperAdminError(f'{label} must be between {low:,} and {high:,}.')
+        return value
+
+    def money(name, label, high):
+        try:
+            value = Decimal((form.get(name) or '').strip().replace(',', ''))
+        except InvalidOperation:
+            raise SuperAdminError(f'{label} must be a number.') from None
+        if not value.is_finite() or not 0 <= value <= high:
+            raise SuperAdminError(f'{label} must be between 0 and {high:,}.')
+        return value.quantize(Decimal('0.01'))
+
+    features = [line.strip() for line in (form.get('features') or '').splitlines() if line.strip()]
+    if len(features) > 12 or any(len(f) > 200 for f in features):
+        raise SuperAdminError('Use at most 12 feature lines of up to 200 characters each.')
+    period = (form.get('billing_period') or '').strip().lower()
+    if period not in BILLING_PERIODS:
+        raise SuperAdminError('Choose monthly or yearly billing.')
+    values = {
+        'name': text('name', 'Name', 80, required=True),
+        'description': text('description', 'Description', 300),
+        'tier': text('tier', 'Tier', 40, required=True).lower(),
+        'features': features,
+        'max_user': integer('max_user', 'Users', 1, 100_000),
+        'max_items': integer('max_items', 'Inventory items', 0, 100_000_000, blank=True),
+        'storage_limit': integer('storage_limit', 'Storage', 0, 10_000_000),
+        'sort_order': integer('sort_order', 'Sort order', -10_000, 10_000),
+        'price': money('price', 'Price', Decimal('10000000')),
+        'tax_percent': money('tax_percent', 'GST', Decimal('100')),
+        'billing_period': period,
+    }
+    if creating:
+        code = (form.get('code') or '').strip().lower()
+        if not _PLAN_CODE_RE.match(code):
+            raise SuperAdminError('Code must start with a letter and use 2–40 lowercase letters, digits or _.')
+        values['code'] = code
+        values['is_public'] = form.get('is_public') == 'on'
+    return values
+
+
+def plan_has_history(plan: plans) -> bool:
+    """True once the plan can no longer be repriced in place."""
+    return bool(plan.razorpay_plan_id) or db.session.query(
+        subscription.query.filter(subscription.plan_id == plan.id).exists()).scalar()
+
+
+def _price_changed(plan: plans, values: dict) -> bool:
+    from decimal import Decimal
+    return (Decimal(str(plan.price)) != values['price']
+            or Decimal(str(plan.tax_percent or 0)) != values['tax_percent']
+            or (plan.billing_period or '').lower() != values['billing_period'])
+
+
+def _create_gateway_plan(plan: plans) -> bool:
+    """Create the Razorpay plan for a paid, unsynced plan. Returns False when
+    Razorpay is not configured (the plan stays 'Not synced'). A Razorpay
+    failure rolls back the whole change."""
+    from app.billing import razorpay_service
+    if plan.is_free or plan.razorpay_plan_id or not plan.is_active:
+        return True
+    if not razorpay_service.is_configured():
+        return False
+    try:
+        remote = razorpay_service.create_plan(plan)
+    except (razorpay_service.GatewayError, razorpay_service.RazorpayConfigurationError) as exc:
+        db.session.rollback()
+        current_app.logger.warning('Razorpay plan create failed for %s: %s', plan.code or plan.name, exc)
+        raise SuperAdminError('Razorpay could not create the plan, so nothing was changed. Try again later.') \
+            from exc
+    plan.razorpay_plan_id = remote['id']
+    plan.razorpay_amount = int((remote.get('item') or {}).get('amount') or 0)
+    return True
+
+
+def save_plan(actor, plan: plans | None, values: dict) -> tuple[plans, list[str]]:
+    """Create a lab plan (``plan`` is None) or edit one.
+
+    Name, features and limits are edited in place: limits apply at once to
+    everyone on the plan. Price, GST and billing period are edited in place only
+    while nobody has bought the plan and it has no Razorpay plan. After that the
+    current row is retired (renamed code, hidden, off sale; its subscribers keep
+    it and keep renewing at their price) and a new row with the new price takes
+    its code, place and visibility. Returns the plan now on sale and notes for
+    the super admin.
+    """
+    from decimal import Decimal
+    notes: list[str] = []
+    if plan is not None and (plan.audience or 'lab') != 'lab':
+        raise SuperAdminError('Only lab plans are edited here.')
+
+    if plan is None:
+        if values['price'] <= 0:
+            raise SuperAdminError('A new plan must have a price. There is one free plan.')
+        if plans.query.filter_by(code=values['code']).first():
+            raise SuperAdminError(f'A plan with code "{values["code"]}" already exists.')
+        target = plans(id=uuid.uuid4(), audience='lab', is_active=True, **values)
+        db.session.add(target)
+        action, details = 'plan.create', {k: values[k] for k in ('code', 'name', 'price', 'billing_period')}
+    else:
+        if plan.is_free:          # the free plan stays free; its pricing fields are not editable
+            for k in PLAN_PRICE_FIELDS:
+                values[k] = getattr(plan, k) if k != 'tax_percent' else Decimal(str(plan.tax_percent or 0))
+        elif values['price'] <= 0:
+            raise SuperAdminError('A paid plan cannot be made free. Retire it instead.')
+        changes = {k: {'from': getattr(plan, k), 'to': values[k]} for k in PLAN_DETAIL_FIELDS + PLAN_PRICE_FIELDS
+                   if (Decimal(str(getattr(plan, k) or 0)) != values[k] if k in ('price', 'tax_percent')
+                       else getattr(plan, k) != values[k])}
+        if not changes:
+            raise SuperAdminError('Nothing was changed.')
+        if _price_changed(plan, values) and plan_has_history(plan):
+            code = plan.code
+            plan.code = f'{code}@{utcnow():%Y%m%d%H%M%S}' if code else None
+            db.session.flush()             # free the unique code before the new row takes it
+            target = plans(id=uuid.uuid4(), code=code, audience=plan.audience, is_active=plan.is_active,
+                           is_public=plan.is_public, **values)
+            plan.is_active = plan.is_public = False
+            db.session.add(target)
+            action = 'plan.reprice'
+            details = {'code': code, 'old_plan': str(plan.id), 'new_plan': str(target.id), 'changes': changes}
+            notes.append('Existing subscribers stay on the old price; the old version is listed as retired.')
+        else:
+            for k, v in values.items():
+                setattr(plan, k, v)
+            if _price_changed(plan, values):
+                plan.razorpay_amount = None
+            target = plan
+            action, details = 'plan.update', {'code': plan.code, 'changes': changes}
+            if any(k in changes for k in ('max_user', 'max_items', 'storage_limit')):
+                notes.append('The new limits apply now to every organisation on this plan.')
+
+    db.session.flush()
+    if not _create_gateway_plan(target):
+        notes.append('Razorpay is not configured, so the plan cannot be bought yet (shown as Not synced).')
+    audit(actor, action, 'Plan', target.id, details)
+    db.session.commit()
+    return target, notes
+
+
+_GATEWAY_PLAN_RE = re.compile(r'^plan_[A-Za-z0-9]{6,40}$')
+
+
+def link_gateway_plan(actor, plan: plans, razorpay_plan_id: str) -> None:
+    """Attach a Razorpay plan made in the Razorpay dashboard to a plan that has none.
+
+    Razorpay is asked for the plan first; it must charge exactly what LABCORE
+    shows (price + GST, in INR) on the same cycle, or checkout would bill the
+    customer a different amount.
+    """
+    from app.billing import razorpay_service
+    from app.billing.pricing import quote
+    rp_id = (razorpay_plan_id or '').strip()
+    if plan.is_free:
+        raise SuperAdminError('The free plan has no Razorpay plan.')
+    if plan.razorpay_plan_id:
+        raise SuperAdminError('This plan already has a Razorpay plan. Razorpay plans cannot be swapped once set.')
+    if not _GATEWAY_PLAN_RE.match(rp_id):
+        raise SuperAdminError('Enter the Razorpay plan id, which looks like plan_XXXXXXXXXXXXXX.')
+    other = plans.query.filter_by(razorpay_plan_id=rp_id).first()
+    if other:
+        raise SuperAdminError(f'That Razorpay plan is already linked to {other.name} ({other.billing_period}).')
+    try:
+        remote = razorpay_service.fetch_plan(rp_id)
+    except razorpay_service.RazorpayConfigurationError:
+        raise SuperAdminError('Razorpay is not configured on this server.') from None
+    except razorpay_service.GatewayError:
+        raise SuperAdminError('Razorpay could not find that plan. Check the id and that the server uses the same '
+                              'Razorpay account and mode (test or live).') from None
+    item = remote.get('item') or {}
+    amount = int(item.get('amount') or 0)
+    expected = quote(plan).total_paise
+    period = 'yearly' if plan.is_yearly else 'monthly'
+    problems = []
+    if amount != expected:
+        problems.append(f'it charges ₹{amount / 100:,.2f} but this plan costs ₹{expected / 100:,.2f} including GST')
+    if (item.get('currency') or 'INR') != 'INR':
+        problems.append(f'its currency is {item.get("currency")}')
+    if remote.get('period') != period or int(remote.get('interval') or 1) != 1:
+        problems.append(f'it bills every {remote.get("interval")} {remote.get("period")}, not {period}')
+    if problems:
+        raise SuperAdminError('That Razorpay plan does not match: ' + '; '.join(problems) + '.')
+    plan.razorpay_plan_id, plan.razorpay_amount = rp_id, amount
+    audit(actor, 'plan.link', 'Plan', plan.id, {'code': plan.code, 'razorpay_plan_id': rp_id, 'amount': amount})
+    db.session.commit()
+
+
+def sync_plan(actor, plan: plans) -> None:
+    """Create the missing Razorpay plan for a paid plan that is on sale."""
+    if plan.is_free or not plan.is_active:
+        raise SuperAdminError('Only paid plans that are on sale are synced with Razorpay.')
+    if plan.razorpay_plan_id:
+        raise SuperAdminError('This plan already has a Razorpay plan.')
+    if not _create_gateway_plan(plan):
+        raise SuperAdminError('Razorpay is not configured on this server.')
+    audit(actor, 'plan.sync', 'Plan', plan.id, {'code': plan.code, 'razorpay_plan_id': plan.razorpay_plan_id})
+    db.session.commit()
 
 
 # ── Global search ─────────────────────────────────────────────────────────────

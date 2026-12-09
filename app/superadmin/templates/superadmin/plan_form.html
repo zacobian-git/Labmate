@@ -1,0 +1,105 @@
+{% extends "superadmin/base.html" %}
+{% set creating = plan is none %}
+{% macro val(name, default='') -%}
+{%- if form is not none -%}{{ form.get(name, '') }}
+{%- elif plan is not none and plan[name] is not none -%}{{ plan[name] }}
+{%- else -%}{{ default }}{%- endif -%}
+{%- endmacro %}
+{% block page_title %}{{ 'New plan' if creating else 'Edit ' ~ plan.name ~ ' (' ~ plan.billing_period ~ ')' }}{% endblock %}
+{% block crumbs %}<div class="neu-crumbs"><a href="{{ url_for('superadmin.plans_page') }}">Plans</a> / {{ 'New' if creating else plan.code or plan.name }}</div>{% endblock %}
+{% block subheading %}{% if creating %}A new lab plan. Its Razorpay plan is created when you save.{% else %}Every change is recorded in the audit log.{% endif %}{% endblock %}
+{% block console %}
+{% set free = plan is not none and plan.is_free %}
+{% set feature_text = form.get('features', '') if form is not none else ((plan.features or [])|join('\n') if plan is not none else '') %}
+<form method="post"
+      {% if not creating and has_history and not free %}data-confirm="If you changed the price, GST or billing period, a new version of this plan goes on sale and the current one is retired. Existing subscribers keep paying the old price. Name, features and limit changes apply to everyone on the plan now."
+      data-confirm-title="Save plan?" data-confirm-ok="Save" data-confirm-tone="warning"{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="neu-grid neu-grid-2">
+    <section class="neu-card" aria-labelledby="detailsTitle">
+      <h2 class="neu-card-title" id="detailsTitle"><span><span class="neu-section-icon"><i class="fas fa-tag" aria-hidden="true"></i></span>Details</span></h2>
+      {% if creating %}
+      <label class="neu-label" for="planCode">Code</label>
+      <input id="planCode" class="neu-input mb-1" name="code" required maxlength="40" pattern="[a-z][a-z0-9_]{1,39}" value="{{ val('code') }}" placeholder="team_monthly">
+      <p class="small neu-muted mb-3">Permanent identifier: lowercase letters, digits and _.</p>
+      {% endif %}
+      <div class="neu-form-row mb-3">
+        <div><label class="neu-label" for="planName">Name</label>
+          <input id="planName" class="neu-input" name="name" required maxlength="80" value="{{ val('name') }}" placeholder="Team"></div>
+        <div><label class="neu-label" for="planTier">Tier</label>
+          <input id="planTier" class="neu-input" name="tier" required maxlength="40" value="{{ val('tier') }}" placeholder="team"></div>
+      </div>
+      <p class="small neu-muted mb-3">The pricing page shows plans with the same tier as one card with a monthly / yearly switch.</p>
+      <label class="neu-label" for="planDesc">Description</label>
+      <input id="planDesc" class="neu-input mb-3" name="description" maxlength="300" value="{{ val('description') }}" placeholder="For larger lab groups.">
+      <label class="neu-label" for="planFeatures">Features on the pricing page <span class="neu-muted">(one per line)</span></label>
+      <textarea id="planFeatures" class="neu-input mb-3" name="features" rows="6">{{ feature_text }}</textarea>
+      <div class="neu-form-row">
+        <div><label class="neu-label" for="planSort">Sort order</label>
+          <input id="planSort" class="neu-input" type="number" name="sort_order" required value="{{ val('sort_order', 50) }}"></div>
+        {% if creating %}<div><label class="neu-switch"><input type="checkbox" name="is_public" {{ 'checked' if form is none or form.get('is_public') }}><span class="track"></span>
+          <span class="neu-switch-text"><strong>Show on pricing page</strong></span></label></div>{% endif %}
+      </div>
+    </section>
+
+    <div>
+      <section class="neu-card mb-3" aria-labelledby="priceTitle">
+        <h2 class="neu-card-title" id="priceTitle"><span><span class="neu-section-icon"><i class="fas fa-indian-rupee-sign" aria-hidden="true"></i></span>Price</span></h2>
+        {% if free %}
+        <p class="small neu-muted mb-0">The free plan stays free. Organisations whose paid plan ends fall back to it.</p>
+        <input type="hidden" name="price" value="0"><input type="hidden" name="tax_percent" value="{{ plan.tax_percent or 0 }}">
+        <input type="hidden" name="billing_period" value="{{ plan.billing_period }}">
+        {% else %}
+        <div class="neu-form-row mb-3">
+          <div><label class="neu-label" for="planPrice">Price per cycle, before GST (₹)</label>
+            <input id="planPrice" class="neu-input" type="number" name="price" required min="1" step="0.01" value="{{ val('price') }}"></div>
+          <div><label class="neu-label" for="planTax">GST %</label>
+            <input id="planTax" class="neu-input" type="number" name="tax_percent" required min="0" max="100" step="0.01" value="{{ val('tax_percent', '18.00') }}"></div>
+          <div><label class="neu-label" for="planPeriod">Billing</label>
+            {% set cur = val('billing_period', 'monthly') %}
+            <select id="planPeriod" class="neu-select" name="billing_period">{% for p in periods %}<option value="{{ p }}" {{ 'selected' if cur == p }}>{{ p|capitalize }}</option>{% endfor %}</select></div>
+        </div>
+        {% if not creating and has_history %}
+        <p class="small mb-0"><span class="status-pill status-warning">Note</span> This plan already has a Razorpay plan or subscribers, and Razorpay plans cannot be edited. Changing the price, GST or billing creates a new version of the plan; the current one is retired and its subscribers keep paying the old price.</p>
+        {% endif %}
+        {% endif %}
+      </section>
+
+      <section class="neu-card" aria-labelledby="limitsTitle">
+        <h2 class="neu-card-title" id="limitsTitle"><span><span class="neu-section-icon"><i class="fas fa-gauge" aria-hidden="true"></i></span>Limits</span></h2>
+        <div class="neu-form-row mb-2">
+          <div><label class="neu-label" for="planUsers">Users</label>
+            <input id="planUsers" class="neu-input" type="number" name="max_user" required min="1" value="{{ val('max_user', 5) }}"></div>
+          <div><label class="neu-label" for="planItems">Inventory items</label>
+            <input id="planItems" class="neu-input" type="number" name="max_items" min="0" value="{{ val('max_items') }}" placeholder="Unlimited"></div>
+          <div><label class="neu-label" for="planStorage">Storage (MB)</label>
+            <input id="planStorage" class="neu-input" type="number" name="storage_limit" required min="0" value="{{ val('storage_limit', 1024) }}"></div>
+        </div>
+        <p class="small neu-muted mb-0">Leave inventory items empty for unlimited.{% if not creating %} Limit changes apply straight away to every organisation on this plan.{% endif %}</p>
+      </section>
+    </div>
+  </div>
+  <div class="d-flex gap-2 mt-3">
+    <button class="neu-btn neu-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i>{{ 'Create plan' if creating else 'Save' }}</button>
+    <a class="neu-btn" href="{{ url_for('superadmin.plans_page') }}">Cancel</a>
+  </div>
+</form>
+
+{% if not creating and not free %}
+<section class="neu-card mt-4" aria-labelledby="rpTitle">
+  <h2 class="neu-card-title" id="rpTitle"><span><span class="neu-section-icon"><i class="fas fa-link" aria-hidden="true"></i></span>Razorpay plan</span>
+    {% if plan.razorpay_plan_id %}<span class="status-pill status-success">Linked</span>{% else %}<span class="status-pill status-warning">Not synced</span>{% endif %}</h2>
+  {% if plan.razorpay_plan_id %}
+  <p class="mb-0"><code>{{ plan.razorpay_plan_id }}</code>{% if plan.razorpay_amount %} · charges ₹{{ '{:,.2f}'.format(plan.razorpay_amount / 100) }} per {{ 'year' if plan.is_yearly else 'month' }}{% endif %}</p>
+  {% else %}
+  <p class="small neu-muted">Created a plan in the Razorpay dashboard (Subscriptions → Plans)? Paste its id. It must charge exactly the price plus GST, on the same billing cycle. Or use <strong>Sync</strong> on the Plans page to have it created for you.</p>
+  <form method="post" action="{{ url_for('superadmin.link_razorpay_plan', plan_id=plan.id) }}" class="neu-form-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div><label class="neu-label" for="rpId">Razorpay plan id</label>
+      <input id="rpId" class="neu-input" name="razorpay_plan_id" required pattern="plan_[A-Za-z0-9]{6,40}" placeholder="plan_XXXXXXXXXXXXXX"></div>
+    <div class="neu-shrink"><button class="neu-btn neu-btn-primary"><i class="fas fa-link" aria-hidden="true"></i>Link</button></div>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
