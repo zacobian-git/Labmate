@@ -392,6 +392,60 @@ def toggle_plan(plan_id):
     return redirect(url_for('superadmin.plans_page'))
 
 
+def _lab_plan_or_404(plan_id) -> plans:
+    plan = _plan(plan_id)
+    if plan is None or (plan.audience or 'lab') != 'lab':
+        abort(404)
+    return plan
+
+
+@superadmin_bp.route('/plans/new', methods=['GET', 'POST'])
+@super_admin_required
+def new_plan():
+    return _plan_editor(None)
+
+
+@superadmin_bp.route('/plans/<uuid:plan_id>/edit', methods=['GET', 'POST'])
+@super_admin_required
+def edit_plan(plan_id):
+    return _plan_editor(_lab_plan_or_404(plan_id))
+
+
+def _plan_editor(plan):
+    form = request.form if request.method == 'POST' else None
+    if form is not None:
+        try:
+            saved, notes = services.save_plan(_actor(), plan, services.parse_plan_form(form, creating=plan is None))
+        except SuperAdminError as e:
+            flash(e.message, 'danger')
+        else:
+            verb = 'created' if plan is None else ('repriced' if saved is not plan else 'saved')
+            flash(f'{saved.name} ({saved.billing_period}) {verb}.', 'success')
+            for note in notes:
+                flash(note, 'info')
+            return redirect(url_for('superadmin.plans_page'))
+    return render_template('superadmin/plan_form.html', plan=plan, form=form,
+                           has_history=bool(plan) and services.plan_has_history(plan),
+                           periods=services.BILLING_PERIODS)
+
+
+@superadmin_bp.route('/plans/<uuid:plan_id>/link-razorpay', methods=['POST'])
+@super_admin_required
+def link_razorpay_plan(plan_id):
+    plan = _lab_plan_or_404(plan_id)
+    _, ok = _run(lambda: services.link_gateway_plan(_actor(), plan, request.form.get('razorpay_plan_id')),
+                 f'{plan.name} ({plan.billing_period}) is linked to its Razorpay plan.')
+    return redirect(url_for('superadmin.plans_page') if ok else url_for('superadmin.edit_plan', plan_id=plan.id))
+
+
+@superadmin_bp.route('/plans/<uuid:plan_id>/sync', methods=['POST'])
+@super_admin_required
+def sync_plan(plan_id):
+    plan = _lab_plan_or_404(plan_id)
+    _run(lambda: services.sync_plan(_actor(), plan), f'{plan.name} ({plan.billing_period}) is synced with Razorpay.')
+    return redirect(url_for('superadmin.plans_page'))
+
+
 # ── Platform settings ─────────────────────────────────────────────────────────
 
 @superadmin_bp.route('/settings', methods=['GET', 'POST'])

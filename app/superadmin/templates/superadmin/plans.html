@@ -1,10 +1,11 @@
 {% extends "superadmin/base.html" %}
 {% block page_title %}Plans{% endblock %}
 {% block subheading %}What labs can buy. Hiding or retiring a plan never changes existing subscribers.{% endblock %}
+{% block page_actions %}<a class="neu-btn neu-btn-primary" href="{{ url_for('superadmin.new_plan') }}"><i class="fas fa-plus" aria-hidden="true"></i>New plan</a>{% endblock %}
 {% block console %}
 <div class="neu-table-wrap"><table class="neu-table">
   <thead><tr><th scope="col">Plan</th><th scope="col" class="num">Price</th><th scope="col">Limits</th><th scope="col" class="num">Subscribers</th>
-    <th scope="col">Pricing page</th><th scope="col">On sale</th><th scope="col">Razorpay</th></tr></thead>
+    <th scope="col">Pricing page</th><th scope="col">On sale</th><th scope="col">Razorpay</th><th scope="col"><span class="visually-hidden">Edit</span></th></tr></thead>
   <tbody>{% for r in rows %}{% set p = r.plan %}<tr>
     <td><div class="neu-cell-title">{{ p.name }}</div><div class="neu-cell-sub">{{ p.code or 'legacy' }} · {{ p.billing_period }}</div></td>
     <td class="num">{{ 'Free' if p.is_free else '₹' ~ '{:,.0f}'.format(p.price) }}{% if p.tax_percent and not p.is_free %}<div class="neu-cell-sub">+{{ p.tax_percent|round|int }}% GST</div>{% endif %}</td>
@@ -27,8 +28,14 @@
           {% if p.is_active %}<i class="fas fa-circle-check" aria-hidden="true"></i>On sale{% else %}<i class="fas fa-box-archive" aria-hidden="true"></i>Retired{% endif %}</button>
       </form>
     </td>
-    <td class="small">{% if p.is_free %}<span class="neu-muted">—</span>{% elif p.razorpay_plan_id %}<code>{{ p.razorpay_plan_id }}</code>{% else %}<span class="status-pill status-warning">Not synced</span>{% endif %}</td>
-  </tr>{% else %}<tr class="neu-empty"><td colspan="7">No plans yet. Run <code>flask billing seed-plans</code>.</td></tr>{% endfor %}</tbody>
+    <td class="small">{% if p.is_free %}<span class="neu-muted">—</span>{% elif p.razorpay_plan_id %}<code>{{ p.razorpay_plan_id }}</code>{% elif p.is_active %}<form method="post" action="{{ url_for('superadmin.sync_plan', plan_id=p.id) }}"
+            data-confirm="Create the Razorpay plan for {{ p.name }} ({{ p.billing_period }})? Razorpay plans cannot be changed afterwards."
+            data-confirm-title="Sync with Razorpay?" data-confirm-ok="Sync">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="neu-btn neu-btn-sm neu-btn-warn"><i class="fas fa-rotate" aria-hidden="true"></i>Sync</button></form>
+      {% else %}<span class="status-pill status-warning">Not synced</span>{% endif %}</td>
+    <td><a class="neu-btn neu-btn-sm" href="{{ url_for('superadmin.edit_plan', plan_id=p.id) }}"><i class="fas fa-pen" aria-hidden="true"></i>Edit</a></td>
+  </tr>{% else %}<tr class="neu-empty"><td colspan="8">No plans yet. Run <code>flask billing seed-plans</code>.</td></tr>{% endfor %}</tbody>
 </table></div>
-<p class="small neu-muted mt-3"><i class="fas fa-circle-info me-1" aria-hidden="true"></i>Prices are set in the database and at Razorpay (<code>flask billing sync-plans</code>); they are not edited here, so a price shown never differs from what Razorpay charges.</p>
+<p class="small neu-muted mt-3"><i class="fas fa-circle-info me-1" aria-hidden="true"></i>Razorpay plans cannot be edited. Changing the price of a plan that already has a Razorpay plan or subscribers puts a new version on sale and retires the old one; existing subscribers keep paying their price.</p>
 {% endblock %}

@@ -558,6 +558,145 @@ class ConsoleToolsTests(SuperAdminTestCase):
         self.assertTrue(db.session.get(plans, free.id).is_active)
         self.assertEqual(self.actions().count('platform.plan.is_public'), 1)
 
+    def _plan_form(self, plan=None, **changes):
+        base = {'name': 'Team', 'tier': 'team', 'description': 'Bigger labs', 'features': 'Ten users\n\nSupport',
+                'max_user': '10', 'max_items': '', 'storage_limit': '5120', 'sort_order': '15',
+                'price': '499', 'tax_percent': '18', 'billing_period': 'monthly'}
+        if plan is not None:
+            base.update({'name': plan.name, 'tier': plan.tier, 'description': plan.description or '',
+                         'features': '\n'.join(plan.features or []), 'max_user': str(plan.max_user),
+                         'max_items': '' if plan.max_items is None else str(plan.max_items),
+                         'storage_limit': str(plan.storage_limit), 'sort_order': str(plan.sort_order),
+                         'price': str(plan.price), 'tax_percent': str(plan.tax_percent),
+                         'billing_period': plan.billing_period})
+        base.update(changes)
+        return base
+
+    def test_plan_editor_pages_render_and_are_404_for_others(self):
+        pro = plans.query.filter_by(code='pro_monthly').one()
+        vendor = plans.query.filter_by(code='vendor_monthly').one()
+        c = self.client_for(self.root)
+        self.assertEqual(c.get('/superadmin/plans/new').status_code, 200)
+        self.assertIn(b'Pro', c.get(f'/superadmin/plans/{pro.id}/edit').data)
+        self.assertEqual(c.get(f'/superadmin/plans/{vendor.id}/edit').status_code, 404)
+        self.assertEqual(self.client_for(self.admin).get(f'/superadmin/plans/{pro.id}/edit').status_code, 404)
+        self.assertEqual(self.client_for(self.admin).post('/superadmin/plans/new',
+                                                          data=self._plan_form(code='x_plan')).status_code, 404)
+
+    def test_create_plan_creates_razorpay_plan(self):
+        remote = {'id': 'plan_new123', 'item': {'amount': 58882}}
+        with patch('app.billing.razorpay_service.is_configured', return_value=True), \
+                patch('app.billing.razorpay_service.create_plan', return_value=remote) as create:
+            r = self.client_for(self.root).post('/superadmin/plans/new', data=self._plan_form(code='team_monthly',
+                                                                                               is_public='on'))
+        self.assertEqual(r.status_code, 302)
+        create.assert_called_once()
+        plan = plans.query.filter_by(code='team_monthly').one()
+        self.assertEqual((plan.razorpay_plan_id, plan.razorpay_amount), ('plan_new123', 58882))
+        self.assertEqual(plan.features, ['Ten users', 'Support'])
+        self.assertIsNone(plan.max_items)
+        self.assertTrue(plan.is_active and plan.is_public and plan.audience == 'lab')
+        self.assertIn('platform.plan.create', self.actions())
+
+    def test_create_plan_validation(self):
+        c = self.client_for(self.root)
+        for bad in ({'code': 'lab_monthly'}, {'code': 'Bad Code'}, {'code': 'ok_code', 'price': '0'},
+                    {'code': 'ok_code', 'max_user': '0'}, {'code': 'ok_code', 'billing_period': 'weekly'},
+                    {'code': 'ok_code', 'name': ''}, {'code': 'ok_code', 'tax_percent': '150'}):
+            r = c.post('/superadmin/plans/new', data=self._plan_form(**bad))
+            self.assertEqual(r.status_code, 200, bad)          # form shown again with the error
+        self.assertIsNone(plans.query.filter_by(code='ok_code').first())
+        self.assertNotIn('platform.plan.create', self.actions())
+
+    def test_razorpay_failure_creates_nothing(self):
+        from app.billing.razorpay_service import GatewayError
+        with patch('app.billing.razorpay_service.is_configured', return_value=True), \
+                patch('app.billing.razorpay_service.create_plan', side_effect=GatewayError('down')):
+            r = self.client_for(self.root).post('/superadmin/plans/new', data=self._plan_form(code='team_monthly'))
+        self.assertIn(b'nothing was changed', r.data)
+        self.assertIsNone(plans.query.filter_by(code='team_monthly').first())
+
+    def test_edit_details_and_limits_in_place(self):
+        sub = self.paid_subscription(self.org)
+        lab = db.session.get(plans, sub.plan_id)
+        self.client_for(self.root).post(f'/superadmin/plans/{lab.id}/edit',
+                                        data=self._plan_form(lab, name='Lab Plus', max_user='8'))
+        db.session.expire_all()
+        lab = db.session.get(plans, lab.id)
+        self.assertEqual((lab.name, lab.max_user, lab.code), ('Lab Plus', 8, 'lab_monthly'))
+        self.assertEqual(entitlement(self.org.id).plan.max_user, 8)
+        self.assertEqual(plans.query.filter_by(tier='lab', billing_period='monthly').count(), 1)
+        self.assertIn('platform.plan.update', self.actions())
+
+    def test_reprice_with_subscribers_creates_a_new_version(self):
+        sub = self.paid_subscription(self.org)
+        lab = db.session.get(plans, sub.plan_id)
+        lab.razorpay_plan_id, lab.razorpay_amount = 'plan_old', 35282
+        db.session.commit()
+        remote = {'id': 'plan_v2', 'item': {'amount': 41182}}
+        with patch('app.billing.razorpay_service.is_configured', return_value=True), \
+                patch('app.billing.razorpay_service.create_plan', return_value=remote):
+            self.client_for(self.root).post(f'/superadmin/plans/{lab.id}/edit', data=self._plan_form(lab, price='349'))
+        db.session.expire_all()
+        old = db.session.get(plans, lab.id)
+        new = plans.query.filter_by(code='lab_monthly').one()
+        self.assertNotEqual(old.id, new.id)
+        self.assertTrue(old.code.startswith('lab_monthly@'))
+        self.assertFalse(old.is_active or old.is_public)
+        self.assertEqual(old.razorpay_plan_id, 'plan_old')            # webhooks still find the subscriber's plan
+        self.assertEqual(db.session.get(subscription, sub.id).plan_id, old.id)
+        self.assertEqual((float(new.price), new.razorpay_plan_id, new.is_active, new.is_public),
+                         (349.0, 'plan_v2', True, True))
+        self.assertIn('platform.plan.reprice', self.actions())
+
+    def test_reprice_unsold_plan_edits_in_place_and_free_plan_stays_free(self):
+        pro = plans.query.filter_by(code='pro_yearly').one()
+        free = plans.query.filter_by(code='free').one()
+        c = self.client_for(self.root)
+        c.post(f'/superadmin/plans/{pro.id}/edit', data=self._plan_form(pro, price='8990'))
+        c.post(f'/superadmin/plans/{free.id}/edit', data=self._plan_form(free, price='99', max_user='3'))
+        db.session.expire_all()
+        self.assertEqual(float(db.session.get(plans, pro.id).price), 8990.0)
+        self.assertEqual(plans.query.filter_by(tier='pro', billing_period='yearly').count(), 1)
+        free = db.session.get(plans, free.id)
+        self.assertTrue(free.is_free)
+        self.assertEqual(free.max_user, 3)
+
+    def test_sync_button(self):
+        pro = plans.query.filter_by(code='pro_monthly').one()
+        with patch('app.billing.razorpay_service.is_configured', return_value=True), \
+                patch('app.billing.razorpay_service.create_plan', return_value={'id': 'plan_p', 'item': {'amount': 94282}}):
+            self.client_for(self.root).post(f'/superadmin/plans/{pro.id}/sync')
+        db.session.expire_all()
+        self.assertEqual(db.session.get(plans, pro.id).razorpay_plan_id, 'plan_p')
+        self.assertIn('platform.plan.sync', self.actions())
+
+    def test_link_existing_razorpay_plan_checks_amount_and_period(self):
+        pro = plans.query.filter_by(code='pro_monthly').one()           # ₹799 + 18% = ₹942.82
+        c = self.client_for(self.root)
+        url = f'/superadmin/plans/{pro.id}/link-razorpay'
+        wrong = {'id': 'plan_Abc123456', 'period': 'monthly', 'interval': 1,
+                 'item': {'amount': 79900, 'currency': 'INR'}}
+        with patch('app.billing.razorpay_service.fetch_plan', return_value=wrong):
+            r = c.post(url, data={'razorpay_plan_id': 'plan_Abc123456'}, follow_redirects=True)
+        self.assertIn('does not match', r.get_data(as_text=True))
+        r = c.post(url, data={'razorpay_plan_id': 'not-a-plan'}, follow_redirects=True)
+        self.assertIn(b'looks like plan_', r.data)
+        db.session.expire_all()
+        self.assertIsNone(db.session.get(plans, pro.id).razorpay_plan_id)
+
+        good = dict(wrong, item={'amount': 94282, 'currency': 'INR'})
+        with patch('app.billing.razorpay_service.fetch_plan', return_value=good):
+            c.post(url, data={'razorpay_plan_id': 'plan_Abc123456'})
+        db.session.expire_all()
+        pro = db.session.get(plans, pro.id)
+        self.assertEqual((pro.razorpay_plan_id, pro.razorpay_amount), ('plan_Abc123456', 94282))
+        self.assertIn('platform.plan.link', self.actions())
+        lab = plans.query.filter_by(code='lab_monthly').one()          # same id cannot be linked twice
+        r = c.post(f'/superadmin/plans/{lab.id}/link-razorpay', data={'razorpay_plan_id': 'plan_Abc123456'},
+                   follow_redirects=True)
+        self.assertIn(b'already linked', r.data)
+
     def test_dashboard_revenue_figures(self):
         from app.models import payments
         sub = self.paid_subscription(self.org)
