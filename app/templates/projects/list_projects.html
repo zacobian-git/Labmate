@@ -9,17 +9,27 @@
 <div class="page-header">
   <div>
     <h1>Projects</h1>
-    <p class="page-subtitle">{{ 'Every project in your organisation.' if is_admin else 'Projects you are a member of.' }} Each has its own task board, requests and orders.</p>
+    <p class="page-subtitle">{{ 'Every project in your organisation.' if is_admin else 'Projects you are a member of.' }} {{ 'Each has its own task board, requests and orders.' if tasks_enabled else 'Group requests and orders by project and track what each one spends.' }}</p>
   </div>
   <div class="page-actions">
     <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createProjectModal"><i class="fas fa-plus"></i>New project</button>
   </div>
 </div>
 
+{% if not tasks_enabled %}
+{{ ui.upgrade_banner('Task boards are part of Pro', 'Plan work with Kanban boards, task lists, assignees and due dates inside every project.', feature_plan('tasks'), 'fa-table-columns') }}
+{% endif %}
+
 <div class="row g-3 mb-4">
   <div class="col-6 col-xl-3">{% set subs = projects|map(attribute='sub_projects')|map('length')|sum %}{{ ui.metric('Projects', projects|length, 'fa-folder-open', 'brand', subs ~ ' sub-project' ~ ('s' if subs != 1)) }}</div>
+  {% if tasks_enabled %}
   <div class="col-6 col-xl-3">{{ ui.metric('Open tasks', total_tasks - done_tasks, 'fa-list-check', '', done_tasks ~ ' done') }}</div>
   <div class="col-6 col-xl-3">{{ ui.metric('Overdue tasks', overdue, 'fa-calendar-xmark', 'danger' if overdue else '', 'past their due date') }}</div>
+  {% else %}
+  {% set open_reqs = stats.values()|sum(attribute='requests') %}
+  <div class="col-6 col-xl-3">{{ ui.metric('Open requests', open_reqs, 'fa-clipboard-list', '', 'new, approved or ordered') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Members on projects', projects|map(attribute='assignees')|sum(start=[])|unique(attribute='id')|list|length, 'fa-users', '', 'across your projects') }}</div>
+  {% endif %}
   <div class="col-6 col-xl-3">{{ ui.metric('Ordered for projects', stats.values()|sum(attribute='spend')|currency, 'fa-coins', '', 'purchase orders, excl. cancelled') }}</div>
 </div>
 
@@ -43,7 +53,7 @@
         <div class="tile-head">
           <span class="tile-icon"><i class="fas fa-folder-open"></i></span>
           <div class="d-flex align-items-center gap-1">
-            {% if st.overdue %}<span class="status-pill status-danger" title="Overdue tasks">{{ st.overdue }} overdue</span>{% endif %}
+            {% if tasks_enabled and st.overdue %}<span class="status-pill status-danger" title="Overdue tasks">{{ st.overdue }} overdue</span>{% endif %}
             {% if editable %}
             <div class="dropdown">
               <button class="btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Project actions for {{ project.name }}"><i class="fas fa-ellipsis-vertical"></i></button>
@@ -60,11 +70,13 @@
             {% endif %}
           </div>
         </div>
-        <h2 class="tile-title"><a href="{{ url_for('tasks.board_view', project_id=project.id) }}">{{ project.name }}</a></h2>
+        <h2 class="tile-title">{% if tasks_enabled %}<a href="{{ url_for('tasks.board_view', project_id=project.id) }}">{{ project.name }}</a>{% else %}{{ project.name }}{% endif %}</h2>
         <p class="tile-sub mb-3">{{ project.description|truncate(140) if project.description else 'No description.' }}</p>
 
+        {% if tasks_enabled %}
         <div class="d-flex justify-content-between small mb-1"><span class="text-muted">{{ st.done }} of {{ st.tasks }} task{{ 's' if st.tasks != 1 }} done</span><span class="fw-semibold">{{ pct }}%</span></div>
         <div class="progress-thin {{ 'success' if st.tasks and pct == 100 }}" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Task progress"><span style="width: {{ pct }}%"></span></div>
+        {% endif %}
 
         <div class="d-flex flex-wrap gap-2 mt-3 small">
           {% if project.sub_projects %}<span class="tag"><i class="fas fa-sitemap"></i>{{ project.sub_projects|length }} sub-project{{ 's' if project.sub_projects|length != 1 }}</span>{% endif %}
@@ -78,7 +90,11 @@
             {% if project.assignees|length > 5 %}<span class="ms-1">+{{ project.assignees|length - 5 }}</span>{% endif %}
             {% if not project.assignees %}<span>No members</span>{% endif %}
           </div>
+          {% if tasks_enabled %}
           <a href="{{ url_for('tasks.board_view', project_id=project.id) }}" class="btn btn-sm btn-outline-secondary">Open board <i class="fas fa-arrow-right ms-1"></i></a>
+          {% else %}
+          <a href="{{ url_for('billing.pricing') }}" class="btn btn-sm btn-outline-secondary" title="Task boards are available on the {{ feature_plan('tasks') }} plan"><i class="fas fa-lock"></i>Task board {{ ui.plan_badge(feature_plan('tasks')) }}</a>
+          {% endif %}
         </div>
       </div>
     </div>

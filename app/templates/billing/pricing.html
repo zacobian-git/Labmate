@@ -43,7 +43,7 @@
   <div class="page-header">
     <div>
       <h1>Plans and pricing</h1>
-      <p class="page-subtitle">Every plan includes every module. Plans differ in users, items, storage and support.{% if gst %} Prices are shown before {{ gst }}% GST; the total you pay is under each price.{% endif %}</p>
+      <p class="page-subtitle">Start free with inventory, requests, purchase orders, equipment and projects. Paid plans add the marketplace, task boards, reports, email alerts and compliance tools.{% if gst %} Prices are shown before {{ gst }}% GST; the total you pay is under each price.{% endif %}</p>
     </div>
     {% set best = tiers|selectattr('saving')|map(attribute='saving')|map('last')|max if tiers|selectattr('saving')|list else None %}
     <div class="page-actions">
@@ -69,8 +69,8 @@
     {% set plan = tier[period] or (tier.monthly if tier.free else None) %}
     {% set q = tier[period ~ '_quote'] or (tier.monthly_quote if tier.free else None) %}
     {% set is_current = plan and current_plan and current_plan.id == plan.id %}
-    <div class="tile plan-card{{ ' is-current' if is_current else (' is-featured' if tier.key == 'pro') }}" data-period="{{ period }}">
-      {% if is_current %}<span class="plan-flag">Your plan</span>{% elif tier.key == 'pro' %}<span class="plan-flag">Most capacity</span>{% endif %}
+    <div class="tile plan-card{{ ' is-current' if is_current else (' is-featured' if tier.level == 2) }}" data-period="{{ period }}">
+      {% if is_current %}<span class="plan-flag">Your plan</span>{% elif tier.level == 2 %}<span class="plan-flag">Most popular</span>{% endif %}
       <h2 class="tile-title">{{ tier.name }}</h2>
       <p class="tile-sub mb-0">{{ tier.description or '' }}</p>
       {% if plan %}
@@ -89,9 +89,31 @@
           <li><i class="fas fa-boxes-stacked"></i>{{ 'Unlimited inventory items' if plan.max_items is none else 'Up to ' ~ '{:,}'.format(plan.max_items) ~ ' inventory items' }}</li>
           <li><i class="fas fa-hard-drive"></i>{{ (plan.storage_limit / 1024)|round(1)|string|replace('.0', '') ~ ' GB' if plan.storage_limit >= 1024 else plan.storage_limit ~ ' MB' }} file storage</li>
         </ul>
-        <ul class="plan-features">
-          {% for f in tier.features if 'user' not in f|lower and 'item' not in f|lower and 'storage' not in f|lower %}<li><i class="fas fa-check"></i>{{ f }}</li>{% endfor %}
+        {% set inc = tier.included|map(attribute='key')|list %}
+        <ul class="plan-limits plan-usage">
+          <li><i class="fas fa-clipboard-list"></i>{{ 'Unlimited item requests' if 'unlimited_requests' in inc else monthly_limits.requests ~ ' item requests a month' }}</li>
+          <li><i class="fas fa-file-invoice"></i>{{ 'Unlimited purchase orders' if 'unlimited_purchase_orders' in inc else monthly_limits.purchase_orders ~ ' purchase orders a month' }}</li>
         </ul>
+        <ul class="plan-features">
+          {% if tier.builds_on %}<li class="plan-features-lead">Everything in {{ tier.builds_on }}, plus:</li>{% else %}<li class="plan-features-lead">Includes:</li>{% endif %}
+          {% for f in tier.unlocks if f.kind != 'limit' %}
+          <li{% if highlight == f.key %} class="is-highlight"{% endif %}><i class="fas {{ 'fa-envelope' if f.kind == 'email' else 'fa-check' }}"></i>
+            <span><span class="plan-feature-name">{{ f.label }}</span><span class="plan-feature-desc">{{ f.description }}</span></span></li>
+          {% endfor %}
+          {% for f in tier.features %}<li><i class="fas fa-check"></i>{{ f }}</li>{% endfor %}
+        </ul>
+        <details class="plan-all"{% if highlight and highlight not in tier.unlocks|map(attribute='key')|list %} open{% endif %}>
+          <summary>All features · {{ tier.included|length }} of {{ tier.states|length }} included</summary>
+          {% for kind, heading in kind_labels.items() %}
+          <div class="plan-all-group">{{ heading }}</div>
+          <ul class="plan-all-list">
+            {% for f, on, switched in tier.states if f.kind == kind %}
+            <li class="{{ 'is-on' if on else 'is-off' }}{{ ' is-highlight' if highlight == f.key }}" title="{{ f.description }}">
+              <i class="fas {{ 'fa-check' if on else 'fa-minus' }}" aria-hidden="true"></i><span class="visually-hidden">{{ 'Included: ' if on else 'Not included: ' }}</span>{{ f.label }}</li>
+            {% endfor %}
+          </ul>
+          {% endfor %}
+        </details>
         <div class="tile-foot">{{ action(plan, tier) }}</div>
       {% else %}
         <p class="small text-muted mt-3">Not offered with {{ 'annual' if period == 'yearly' else 'monthly' }} billing.</p>
@@ -103,6 +125,31 @@
   {% else %}
   <div class="card">{{ ui.empty('No plans are on sale yet', 'An administrator needs to run "flask billing seed-plans".', 'fa-tags') }}</div>
   {% endif %}
+
+  <div class="card mb-4" id="compare">
+    <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-table-list"></i>Compare plans</h2></div>
+    <div class="table-responsive">
+      <table class="table mb-0 compare-table">
+        <thead>
+          <tr><th scope="col">Feature</th>{% for lvl, name in level_names.items() %}<th scope="col" class="text-center{{ ' is-current' if current_level == lvl }}">{{ name }}</th>{% endfor %}</tr>
+        </thead>
+        <tbody>
+          {% for kind, heading in kind_labels.items() %}
+          <tr class="compare-group"><th colspan="{{ level_names|length + 1 }}" scope="rowgroup">{{ heading }}</th></tr>
+          {% if kind == 'email' %}
+          <tr><th scope="row"><span class="fw-semibold">Account emails</span><small class="d-block text-muted">Sign-up, password reset, invitations and billing receipts.</small></th>{% for lvl in level_names %}<td class="text-center"><i class="fas fa-check text-success" aria-label="Included"></i></td>{% endfor %}</tr>
+          {% endif %}
+          {% for f in features if f.kind == kind %}
+          <tr{% if highlight == f.key %} class="is-highlight"{% endif %}>
+            <th scope="row"><span class="fw-semibold"><i class="fas {{ f.icon }} fa-fw text-muted me-1"></i>{{ f.label }}</span><small class="d-block text-muted">{{ f.description }}</small></th>
+            {% for lvl in level_names %}<td class="text-center{{ ' is-current' if current_level == lvl }}">{% if lvl >= f.level %}<i class="fas fa-check text-success" aria-label="Included"></i>{% else %}<span class="text-muted" aria-label="Not included">—</span>{% endif %}</td>{% endfor %}
+          </tr>
+          {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
 
   <div class="row g-4">
     <div class="col-lg-8">

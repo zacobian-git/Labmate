@@ -85,10 +85,10 @@
                             <li><a class="dropdown-item{{ active_if(ep.startswith('inventory.') and 'categor' in ep) }}" href="{{ url_for('inventory.categories') }}"><i class="fas fa-tags fa-fw"></i>Categories</a></li>
                             {% endif %}
                             {% if can(P.INVENTORY_IMPORT) %}
-                            <li><a class="dropdown-item{{ active_if(ep == 'inventory.import_inventory') }}" href="{{ url_for('inventory.import_inventory') }}"><i class="fas fa-file-import fa-fw"></i>Import from Excel / CSV</a></li>
+                            <li><a class="dropdown-item{{ active_if(ep == 'inventory.import_inventory') }}" href="{{ url_for('inventory.import_inventory') }}"><i class="fas fa-file-import fa-fw"></i>Import from Excel / CSV{% if not has_feature('bulk_import') %}<span class="plan-badge">{{ feature_plan('bulk_import') }}</span>{% endif %}</a></li>
                             {% endif %}
                             {% if can(P.INVENTORY_EXPORT) %}
-                            <li><a class="dropdown-item" href="{{ url_for('inventory.export_inventory') }}" data-no-loader><i class="fas fa-file-export fa-fw"></i>Export to Excel</a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('inventory.export_inventory') }}" data-no-loader><i class="fas fa-file-export fa-fw"></i>Export to Excel{% if not has_feature('excel_export') %}<span class="plan-badge">{{ feature_plan('excel_export') }}</span>{% endif %}</a></li>
                             {% endif %}
                             {% endif %}
                         </ul>
@@ -118,14 +118,19 @@
                             {% if can(P.PO_VIEW) %}
                             <li><h6 class="dropdown-header">Orders</h6></li>
                             <li><a class="dropdown-item{{ active_if(ep == 'purchasing.purchase_orders') }}" href="{{ url_for('purchasing.purchase_orders') }}"><i class="fas fa-file-invoice fa-fw"></i>Purchase orders</a></li>
-                            {% if can(P.PO_CREATE) %}
+                            {% if current_user.is_admin %}
                             <li><a class="dropdown-item{{ active_if(ep == 'purchasing.create_purchase_order') }}" href="{{ url_for('purchasing.create_purchase_order') }}"><i class="fas fa-plus fa-fw"></i>New purchase order</a></li>
+                            {% elif can(P.REQUEST_CREATE) %}
+                            <li><a class="dropdown-item{{ active_if(ep == 'requests.create_request') }}" href="{{ url_for('requests.create_request') }}"><i class="fas fa-clipboard-list fa-fw"></i>Request an order</a></li>
                             {% endif %}
                             {% endif %}
                             {% if can(P.VENDOR_VIEW) %}
                             <li><hr class="dropdown-divider"></li>
                             <li><h6 class="dropdown-header">Vendors</h6></li>
                             <li><a class="dropdown-item{{ active_if(ep == 'purchasing.vendors') }}" href="{{ url_for('purchasing.vendors') }}"><i class="fas fa-truck fa-fw"></i>Vendor directory</a></li>
+                            {% if can(P.VENDOR_MARKETPLACE) %}
+                            <li><a class="dropdown-item{{ active_if(ep.startswith('purchasing.marketplace')) }}" href="{{ url_for('purchasing.marketplace') }}"><i class="fas fa-store fa-fw"></i>Vendor marketplace{% if not has_feature('marketplace') %}<span class="plan-badge">{{ feature_plan('marketplace') }}</span>{% endif %}</a></li>
+                            {% endif %}
                             {% if can(P.VENDOR_CREATE) %}
                             <li><a class="dropdown-item{{ active_if(ep == 'purchasing.add_vendor') }}" href="{{ url_for('purchasing.add_vendor') }}"><i class="fas fa-plus fa-fw"></i>Add vendor</a></li>
                             {% endif %}
@@ -133,9 +138,9 @@
                             {% if can(P.BILL_VIEW) %}
                             <li><hr class="dropdown-divider"></li>
                             <li><h6 class="dropdown-header">Finance</h6></li>
-                            <li><a class="dropdown-item{{ active_if(ep == 'purchasing.bills') }}" href="{{ url_for('purchasing.bills') }}"><i class="fas fa-receipt fa-fw"></i>Bills &amp; payments</a></li>
+                            <li><a class="dropdown-item{{ active_if(ep == 'purchasing.bills') }}" href="{{ url_for('purchasing.bills') }}"><i class="fas fa-receipt fa-fw"></i>Bills &amp; payments{% if not has_feature('bills') %}<span class="plan-badge">{{ feature_plan('bills') }}</span>{% endif %}</a></li>
                             {% if can(P.BILL_CREATE) %}
-                            <li><a class="dropdown-item{{ active_if(ep == 'purchasing.add_bill') }}" href="{{ url_for('purchasing.add_bill') }}"><i class="fas fa-plus fa-fw"></i>Record a bill</a></li>
+                            <li><a class="dropdown-item{{ active_if(ep == 'purchasing.add_bill') }}" href="{{ url_for('purchasing.add_bill') }}"><i class="fas fa-plus fa-fw"></i>Record a bill{% if not has_feature('bills') %}<span class="plan-badge">{{ feature_plan('bills') }}</span>{% endif %}</a></li>
                             {% endif %}
                             {% endif %}
                         </ul>
@@ -151,7 +156,7 @@
                     {% if can(P.EQUIPMENT_VIEW) %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle{{ active_if(bp == 'equipment') }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="fas fa-microscope fa-fw"></i>Equipment
+                            <i class="fas fa-microscope fa-fw"></i>Equipment{% if not has_feature('equipment') %}<span class="plan-badge">{{ feature_plan('equipment') }}</span>{% endif %}
                         </a>
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item{{ active_if(ep == 'equipment.index') }}" href="{{ url_for('equipment.index') }}"><i class="fas fa-list fa-fw"></i>Equipment &amp; bookings</a></li>
@@ -170,17 +175,17 @@
                         </a>
                         <ul class="dropdown-menu">
                             {% if can(P.REPORT_FINANCIAL) %}
-                            <li><a class="dropdown-item{{ active_if(ep == 'purchasing.financial_dashboard') }}" href="{{ url_for('purchasing.financial_dashboard') }}"><i class="fas fa-indian-rupee-sign fa-fw"></i>Financial overview</a></li>
+                            <li><a class="dropdown-item{{ active_if(ep == 'purchasing.financial_dashboard') }}" href="{{ url_for('purchasing.financial_dashboard') }}"><i class="fas fa-indian-rupee-sign fa-fw"></i>Financial overview{% if not has_feature('financial_reports') %}<span class="plan-badge">{{ feature_plan('financial_reports') }}</span>{% endif %}</a></li>
                             {% endif %}
                             {% if can(P.REPORT_INVENTORY) %}
                             <li><a class="dropdown-item{{ active_if(ep == 'inventory.inventory_report') }}" href="{{ url_for('inventory.inventory_report') }}"><i class="fas fa-warehouse fa-fw"></i>Inventory valuation</a></li>
                             {% endif %}
                             {% if can(P.REPORT_USAGE) %}
-                            <li><a class="dropdown-item{{ active_if(ep == 'inventory.usage_report') }}" href="{{ url_for('inventory.usage_report') }}"><i class="fas fa-chart-column fa-fw"></i>Usage &amp; consumption</a></li>
+                            <li><a class="dropdown-item{{ active_if(ep == 'inventory.usage_report') }}" href="{{ url_for('inventory.usage_report') }}"><i class="fas fa-chart-column fa-fw"></i>Usage &amp; consumption{% if not has_feature('usage_report') %}<span class="plan-badge">{{ feature_plan('usage_report') }}</span>{% endif %}</a></li>
                             {% endif %}
                             {% if can(P.AUDIT_LOG_VIEW) %}
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item{{ active_if(ep == 'admin.audit_logs') }}" href="{{ url_for('admin.audit_logs') }}"><i class="fas fa-shield-halved fa-fw"></i>Audit trail (GxP)</a></li>
+                            <li><a class="dropdown-item{{ active_if(ep == 'admin.audit_logs') }}" href="{{ url_for('admin.audit_logs') }}"><i class="fas fa-shield-halved fa-fw"></i>Audit trail (GxP){% if not has_feature('audit_trail') %}<span class="plan-badge">{{ feature_plan('audit_trail') }}</span>{% endif %}</a></li>
                             {% endif %}
                         </ul>
                     </li>

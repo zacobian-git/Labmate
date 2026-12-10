@@ -52,6 +52,8 @@ class InventoryPagesTests(unittest.TestCase):
         self.expired = self._item('Old buffer', 3, 1, 50, today - timedelta(days=4))
         stock_svc.record_movement(self.ok, 'out', 4, user_id=self.user.id, reason='Used in experiment', lock=False)
         db.session.commit()
+        from tests.plan_helpers import grant_plan
+        grant_plan(self.org)            # import and usage report are paid-plan features
 
     def tearDown(self):
         db.session.remove()

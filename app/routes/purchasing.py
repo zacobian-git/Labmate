@@ -17,6 +17,7 @@ from sqlalchemy.orm import selectinload
 from app.auth import current_user, login_required
 
 from app.services.org_settings import next_po_number
+from app.billing.features import feature_required
 from app.decorators import permission_required, roles_required
 from app.extensions import db
 from app.forms import (BillForm, InventoryForm, PurchaseOrderForm,
@@ -241,6 +242,27 @@ def purchase_orders():
                            vendors=vendors, summary=summary)
 
 
+DIRECT_PO_DENIED = ('Only admins can create a purchase order directly. Raise an item request instead: '
+                    'once an admin approves it, you can turn it into a purchase order.')
+
+
+def _orderable_requests(org_id, request_ids) -> bool:
+    """True if every id is an approved request of this organisation without a purchase order."""
+    from app.models import NewItemRequest
+    if not request_ids:
+        return False
+    rows = NewItemRequest.for_org(org_id).filter(NewItemRequest.id.in_(request_ids)).all()
+    return (len(rows) == len(set(request_ids))
+            and all(r.status == 'approved' and not r.purchase_record_id for r in rows))
+
+
+def _direct_po_denied():
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.is_json:
+        return jsonify({'error': DIRECT_PO_DENIED}), 403
+    flash(DIRECT_PO_DENIED, 'warning')
+    return redirect(url_for('requests.view_requests'))
+
+
 @purchasing_bp.route('/purchase-orders/create', defaults={'vendor_id': None}, methods=['GET', 'POST'])
 @purchasing_bp.route('/purchase-orders/create/<uuid:vendor_id>', methods=['GET', 'POST'])
 @login_required
@@ -271,7 +293,19 @@ def create_purchase_order(vendor_id=None):
             request_ids = [uuid.UUID(r.strip()) for r in request_ids_str.split(',') if r.strip()]
         except Exception:
             pass
-    
+
+    # Only admins raise a purchase order directly. Everyone else orders through
+    # an item request: once an admin approves it, they turn it into a PO.
+    if not current_user.is_admin and (vendor_id or not _orderable_requests(org_id, request_ids)):
+        return _direct_po_denied()
+    from app.billing.features import quota_allows, quota_message
+    if not quota_allows('purchase_orders'):
+        message = quota_message('purchase_orders')
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.is_json:
+            return jsonify({'error': message}), 402
+        flash(message, 'warning')
+        return redirect(url_for('purchasing.purchase_orders'))
+
     if form.validate_on_submit():
         items_data, subtotal, tax = _parse_po_items(request.form)
 
@@ -341,7 +375,7 @@ def create_purchase_order(vendor_id=None):
             db.session.commit()
         
         # If user clicked "Send PO", mark as sent and email admins
-        if request.form.get('action') == 'send':
+        if request.form.get('action') == 'send' or 'save_send' in request.form:
             po.status = 'submitted'
             db.session.commit()
             
@@ -954,6 +988,7 @@ def get_purchase_orders_api():
 @purchasing_bp.route('/bills')
 @login_required
 @permission_required(P.BILL_VIEW)
+@feature_required('bills')
 def bills():
     org_id = _oid()
     all_bills = (Bill.for_org(org_id)
@@ -1000,6 +1035,7 @@ def bill_balance(bill):
 @purchasing_bp.route('/bills/<uuid:bill_id>/mark-paid', methods=['POST'])
 @login_required
 @permission_required(P.BILL_EDIT)
+@feature_required('bills')
 def mark_bill_paid(bill_id):
     bill = Bill.for_org(_oid()).filter_by(id=bill_id).first_or_404()
     if bill.payment_status == 'paid':
@@ -1022,6 +1058,7 @@ def mark_bill_paid(bill_id):
 @purchasing_bp.route('/bills/add', methods=['GET', 'POST'])
 @login_required
 @permission_required(P.BILL_CREATE)
+@feature_required('bills')
 def add_bill():
     org_id = _oid()
     form    = BillForm()
@@ -1063,6 +1100,7 @@ def add_bill():
 @purchasing_bp.route('/bills/view/<uuid:bill_id>')
 @login_required
 @permission_required(P.BILL_VIEW)
+@feature_required('bills')
 def view_bill(bill_id):
     bill = Bill.for_org(_oid()).filter_by(id=bill_id).first_or_404()
     paid, due = bill_balance(bill)
@@ -1077,6 +1115,7 @@ def view_bill(bill_id):
 @purchasing_bp.route('/bills/edit/<uuid:bill_id>', methods=['GET', 'POST'])
 @login_required
 @permission_required(P.BILL_EDIT)
+@feature_required('bills')
 def edit_bill(bill_id):
     org_id = _oid()
     bill = Bill.for_org(org_id).filter_by(id=bill_id).first_or_404()
@@ -1118,6 +1157,7 @@ def edit_bill(bill_id):
 @purchasing_bp.route('/bills/delete/<uuid:bill_id>', methods=['POST'])
 @login_required
 @permission_required(P.BILL_DELETE)
+@feature_required('bills')
 def delete_bill(bill_id):
     bill = Bill.for_org(_oid()).filter_by(id=bill_id).first_or_404()
     if bill.file_path and '/' in bill.file_path:
@@ -1131,6 +1171,7 @@ def delete_bill(bill_id):
 @purchasing_bp.route('/bills/download/<uuid:bill_id>')
 @login_required
 @permission_required(P.BILL_VIEW)
+@feature_required('bills')
 def download_bill_file(bill_id):
     bill = Bill.for_org(_oid()).filter_by(id=bill_id).first_or_404()
     if not bill.file_path:
@@ -1157,6 +1198,7 @@ def download_bill_file(bill_id):
 @purchasing_bp.route('/reports/financial')
 @login_required
 @permission_required(P.REPORT_FINANCIAL)
+@feature_required('financial_reports')
 def financial_dashboard():
     """Spend, payments, what is owed and what is committed, over a chosen period."""
     org_id = _oid()

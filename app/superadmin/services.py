@@ -215,6 +215,7 @@ def organization_detail(org: Organization) -> dict:
         'subscriptions': (subscription.query.filter_by(organization_id=org.id)
                           .order_by(subscription.created_at.desc()).limit(10).all()),
         'plans': lab_plans(),
+        'feature_rows': org_feature_rows(org),
         'audit': (AuditLog.query.filter(AuditLog.organization_id == org.id, AuditLog.action.like('platform.%'))
                   .order_by(AuditLog.created_at.desc()).limit(15).all()),
     }
@@ -734,7 +735,7 @@ def toggle_plan(actor, plan: plans, field: str) -> bool:
 # plan row instead (see ``save_plan``).
 PLAN_PRICE_FIELDS = ('price', 'tax_percent', 'billing_period')
 PLAN_DETAIL_FIELDS = ('name', 'description', 'tier', 'features', 'max_user', 'max_items', 'storage_limit',
-                      'sort_order')
+                      'sort_order', 'feature_overrides')
 BILLING_PERIODS = ('monthly', 'yearly')
 _PLAN_CODE_RE = re.compile(r'^[a-z][a-z0-9_]{1,39}$')
 
@@ -791,6 +792,8 @@ def parse_plan_form(form, creating: bool) -> dict:
         'tax_percent': money('tax_percent', 'GST', Decimal('100')),
         'billing_period': period,
     }
+    if form.get('feature_controls') == '1':
+        values['feature_overrides'] = parse_feature_switches(form)
     if creating:
         code = (form.get('code') or '').strip().lower()
         if not _PLAN_CODE_RE.match(code):
@@ -798,6 +801,58 @@ def parse_plan_form(form, creating: bool) -> dict:
         values['code'] = code
         values['is_public'] = form.get('is_public') == 'on'
     return values
+
+
+def parse_feature_switches(form) -> dict | None:
+    """``feat_<key>`` = on | off | (anything else: follow the default). None when nothing is switched."""
+    from app.billing.features import FEATURES
+    switches = {}
+    for f in FEATURES:
+        choice = (form.get(f'feat_{f.key}') or '').strip().lower()
+        if choice in ('on', 'off'):
+            switches[f.key] = choice == 'on'
+    return switches or None
+
+
+def org_feature_rows(org: Organization) -> list[dict]:
+    """Each feature for one organisation: what applies now, and why."""
+    from app.billing.access import entitlement
+    from app.billing.features import FEATURES, LEVEL_NAMES, clean_overrides, feature_enabled, plan_level
+    ent = entitlement(org.id)
+    plan = ent.plan if ent else None
+    org_switches = clean_overrides(org.feature_overrides)
+    plan_switches = clean_overrides(getattr(plan, 'feature_overrides', None))
+    rows = []
+    for f in FEATURES:
+        if f.key in org_switches:
+            source = 'Organisation switch'
+        elif f.key in plan_switches:
+            source = f'Plan switch ({plan.name})'
+        else:
+            source = f'{LEVEL_NAMES[f.level]} and above · plan is {LEVEL_NAMES[plan_level(plan)]}'
+        rows.append({'feature': f, 'enabled': feature_enabled(f.key, plan, org),
+                     'plan_default': feature_enabled(f.key, plan), 'override': org_switches.get(f.key),
+                     'source': source})
+    return rows
+
+
+def set_org_features(actor, org: Organization, form) -> int:
+    """Save the organisation's feature switches. Returns how many features changed."""
+    from app.billing.features import clean_overrides
+    if org.deleted_at:
+        raise SuperAdminError('This organisation has been deleted.')
+    before = clean_overrides(org.feature_overrides)
+    after = parse_feature_switches(form) or {}
+    changed = {k: {'from': before.get(k), 'to': after.get(k)}
+               for k in set(before) | set(after) if before.get(k) != after.get(k)}
+    if not changed:
+        raise SuperAdminError('Nothing was changed.')
+    org.feature_overrides = after or None
+    audit(actor, 'org.features', 'Organization', org.id, {'name': org.name, 'changes': changed}, org_id=org.id)
+    db.session.commit()
+    from app.billing.access import invalidate_cache
+    invalidate_cache()
+    return len(changed)
 
 
 def plan_has_history(plan: plans) -> bool:
@@ -859,6 +914,7 @@ def save_plan(actor, plan: plans | None, values: dict) -> tuple[plans, list[str]
         db.session.add(target)
         action, details = 'plan.create', {k: values[k] for k in ('code', 'name', 'price', 'billing_period')}
     else:
+        values.setdefault('feature_overrides', plan.feature_overrides)
         if plan.is_free:          # the free plan stays free; its pricing fields are not editable
             for k in PLAN_PRICE_FIELDS:
                 values[k] = getattr(plan, k) if k != 'tax_percent' else Decimal(str(plan.tax_percent or 0))
@@ -889,6 +945,8 @@ def save_plan(actor, plan: plans | None, values: dict) -> tuple[plans, list[str]
             action, details = 'plan.update', {'code': plan.code, 'changes': changes}
             if any(k in changes for k in ('max_user', 'max_items', 'storage_limit')):
                 notes.append('The new limits apply now to every organisation on this plan.')
+            if 'feature_overrides' in changes:
+                notes.append('Feature changes apply now to every organisation on this plan.')
 
     db.session.flush()
     if not _create_gateway_plan(target):

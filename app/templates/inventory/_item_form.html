@@ -31,7 +31,7 @@
           <div class="row g-3">
             {% call field(form.name, 'Item name', required=True) %}{{ form.name(class='form-control' ~ (' is-invalid' if form.name.errors else ''), placeholder='e.g. Sodium chloride, ACS grade', autofocus=not editing) }}{% endcall %}
             {% call field(form.catalog_number, 'Catalog number') %}{{ form.catalog_number(class='form-control', placeholder='e.g. S7653') }}{% endcall %}
-            {% call field(form.category_id, 'Category', required=True) %}{{ quick_add(form.category_id, 'addCategoryModal', 'Add a category', can(P.CATEGORY_CREATE)) }}{% endcall %}
+            {% call field(form.category_id, 'Category', required=True) %}{{ quick_add(form.category_id, 'addCategoryModal', 'Add a category', (can(P.CATEGORY_CREATE) and has_feature('manage_categories'))) }}{% endcall %}
             {% call field(form.supplier_id, 'Supplier', required=True) %}{{ quick_add(form.supplier_id, 'addSupplierModal', 'Add a supplier', can(P.VENDOR_CREATE)) }}{% endcall %}
             {% call field(form.company, 'Manufacturer') %}{{ form.company(class='form-control', placeholder='e.g. Sigma-Aldrich') }}{% endcall %}
             {% call field(form.barcode, 'Barcode / QR', help='Scan with a reader or type it. Leave empty to use the item ID on labels.') %}{{ form.barcode(class='form-control', placeholder='Scan or enter') }}{% endcall %}
@@ -46,7 +46,7 @@
             {% call field(form.quantity, 'Quantity on hand' if editing else 'Opening quantity', col='col-md-4', required=True) %}{{ form.quantity(class='form-control' ~ (' is-invalid' if form.quantity.errors else ''), type='number', step='any', min='0', placeholder='0') }}{% endcall %}
             {% call field(form.pack_size, 'Pack size', col='col-md-4') %}{{ form.pack_size(class='form-control', placeholder='e.g. 500 mL bottle') }}{% endcall %}
             {% call field(form.min_stock_level, 'Reorder level', col='col-md-4', help='Flag as low stock at or below this.') %}{{ form.min_stock_level(class='form-control' ~ (' is-invalid' if form.min_stock_level.errors else ''), type='number', step='any', min='0') }}{% endcall %}
-            {% call field(form.location_id, 'Storage location', col='col-md-4') %}{{ quick_add(form.location_id, 'addLocationModal', 'Add a storage location', can(P.CATEGORY_CREATE)) }}{% endcall %}
+            {% call field(form.location_id, 'Storage location', col='col-md-4') %}{{ quick_add(form.location_id, 'addLocationModal', 'Add a storage location', (can(P.CATEGORY_CREATE) and has_feature('manage_categories'))) }}{% endcall %}
             {% call field(form.unit_price, 'Unit price', col='col-md-4') %}
               <div class="input-group"><span class="input-group-text">{{ currency_symbol }}</span>{{ form.unit_price(class='form-control' ~ (' is-invalid' if form.unit_price.errors else ''), type='number', step='0.01', min='0', placeholder='0.00') }}</div>
             {% endcall %}
@@ -144,7 +144,7 @@
   </div>
 </div>
 {% endmacro %}
-{% if can(P.CATEGORY_CREATE) %}
+{% if (can(P.CATEGORY_CREATE) and has_feature('manage_categories')) %}
 {{ quick_modal('addCategoryModal', 'fa-tags', 'New category', url_for('inventory.api_add_category'), form.category_id.id, 'category',
                [('name', 'Name', 'text', True), ('description', 'Description', 'textarea', False)]) }}
 {{ quick_modal('addLocationModal', 'fa-location-dot', 'New storage location', url_for('inventory.api_add_location'), form.location_id.id, 'location',

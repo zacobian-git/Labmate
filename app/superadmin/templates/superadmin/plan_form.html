@@ -29,7 +29,7 @@
         <div><label class="neu-label" for="planTier">Tier</label>
           <input id="planTier" class="neu-input" name="tier" required maxlength="40" value="{{ val('tier') }}" placeholder="team"></div>
       </div>
-      <p class="small neu-muted mb-3">The pricing page shows plans with the same tier as one card with a monthly / yearly switch.</p>
+      <p class="small neu-muted mb-3">The pricing page shows plans with the same tier as one card with a monthly / yearly switch. The tier also decides which features the plan unlocks: use <strong>free</strong>, <strong>basic</strong>, <strong>pro</strong> or <strong>enterprise</strong> (a <code>legacy_</code> prefix is fine; <code>lab</code> counts as basic). An unrecognised paid tier gets Basic features.</p>
       <label class="neu-label" for="planDesc">Description</label>
       <input id="planDesc" class="neu-input mb-3" name="description" maxlength="300" value="{{ val('description') }}" placeholder="For larger lab groups.">
       <label class="neu-label" for="planFeatures">Features on the pricing page <span class="neu-muted">(one per line)</span></label>
@@ -79,6 +79,32 @@
       </section>
     </div>
   </div>
+  <section class="neu-card mt-3" aria-labelledby="featuresTitle">
+    <input type="hidden" name="feature_controls" value="1">
+    <h2 class="neu-card-title" id="featuresTitle"><span><span class="neu-section-icon"><i class="fas fa-toggle-on" aria-hidden="true"></i></span>Features</span></h2>
+    <p class="small neu-muted">By default a feature follows the tier{% if tier_level is not none %} (this plan's tier counts as <strong>{{ level_names[tier_level] }}</strong>){% endif %}. Switch one on or off to make an exception for everyone on this plan. A switch on an organisation's own page wins over this one.</p>
+    <div class="neu-table-wrap"><table class="neu-table">
+      <thead><tr><th scope="col">Feature</th><th scope="col">Default</th><th scope="col" style="width:190px">On this plan</th></tr></thead>
+      <tbody>
+      {% for kind, heading in kind_labels.items() %}
+        <tr><th colspan="3" scope="rowgroup" class="neu-muted small text-uppercase">{{ heading }}</th></tr>
+        {% for f in all_features if f.kind == kind %}
+        {% set chosen = form.get('feat_' ~ f.key, 'default') if form is not none else ('on' if plan_switches.get(f.key) == true else ('off' if plan_switches.get(f.key) == false else 'default')) %}
+        <tr>
+          <td><span class="neu-cell-title"><i class="fas {{ f.icon }} fa-fw me-1" aria-hidden="true"></i>{{ f.label }}</span><div class="neu-cell-sub">{{ f.description }}</div></td>
+          <td class="small">{{ level_names[f.level] }}{{ ' and above' if f.level < 3 }}{% if tier_level is not none %}<div class="neu-cell-sub">{{ 'Included' if tier_level >= f.level else 'Not included' }} by tier</div>{% endif %}</td>
+          <td><label class="visually-hidden" for="feat_{{ f.key }}">{{ f.label }} on this plan</label>
+            <select id="feat_{{ f.key }}" name="feat_{{ f.key }}" class="neu-select">
+              <option value="default" {{ 'selected' if chosen == 'default' }}>Follow tier</option>
+              <option value="on" {{ 'selected' if chosen == 'on' }}>Always on</option>
+              <option value="off" {{ 'selected' if chosen == 'off' }}>Always off</option>
+            </select></td>
+        </tr>
+        {% endfor %}
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
   <div class="d-flex gap-2 mt-3">
     <button class="neu-btn neu-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i>{{ 'Create plan' if creating else 'Save' }}</button>
     <a class="neu-btn" href="{{ url_for('superadmin.plans_page') }}">Cancel</a>

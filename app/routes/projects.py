@@ -1,5 +1,5 @@
 """Blueprint for Projects management."""
-from flask import Blueprint, render_template, request, jsonify, g, redirect, url_for
+from flask import Blueprint, flash, render_template, request, jsonify, g, redirect, url_for
 from app.auth import login_required, current_user
 from app.decorators import ACCESS_DENIED_MESSAGE
 from app.extensions import db
@@ -91,8 +91,9 @@ def list_projects():
             m.profile.role = m.role
             users.append(m.profile)
     users.sort(key=lambda u: (u.full_name or u.email or '').lower())
+    from app.billing.features import has_feature
     return render_template('projects/list_projects.html', projects=projects, users=users,
-                           stats=stats, is_admin=_is_admin())
+                           stats=stats, is_admin=_is_admin(), tasks_enabled=has_feature('tasks'))
 
 
 @projects_bp.route('/create', methods=['POST'])
@@ -171,6 +172,10 @@ def create_project():
             'message': 'Project created successfully.'
         }), 201
 
+    from app.billing.features import has_feature
+    if not has_feature('tasks'):
+        flash(f'Project “{new_project.name}” created.', 'success')
+        return redirect(url_for('projects.list_projects'))
     return redirect(url_for('tasks.board_view', project_id=new_project.id))
 
 @projects_bp.route('/<uuid:project_id>', methods=['PUT', 'POST', 'PATCH'])

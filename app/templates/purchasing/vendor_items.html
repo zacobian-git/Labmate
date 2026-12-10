@@ -10,7 +10,7 @@
     <p class="page-subtitle">{{ items|length }} inventory item{{ 's' if items|length != 1 }} list this vendor as their supplier.</p>
   </div>
   <div class="page-actions">
-    {% if can(P.PO_CREATE) %}<a href="{{ url_for('purchasing.create_purchase_order', vendor_id=vendor.id) }}" class="btn btn-primary"><i class="fas fa-file-invoice"></i>New purchase order</a>{% endif %}
+    {% if current_user.is_admin %}<a href="{{ url_for('purchasing.create_purchase_order', vendor_id=vendor.id) }}" class="btn btn-primary"><i class="fas fa-file-invoice"></i>New purchase order</a>{% endif %}
   </div>
 </div>
 

@@ -344,11 +344,11 @@ PERMISSION_META: dict[str, dict[str, Any]] = {
         "depends_on": [],
     },
     P.PO_CREATE: {
-        "label": "Create Purchase Orders",
+        "label": "Create Purchase Orders from requests",
         "category": "Purchase Orders",
         "type": "create",
         "risk": "medium",
-        "description": "Draft new procurement orders for reagents, consumables, and lab supplies.",
+        "description": "Turn approved item requests into purchase orders. Creating a purchase order directly, without a request, is reserved for admins.",
         "depends_on": [P.PO_VIEW],
     },
     P.PO_EDIT: {

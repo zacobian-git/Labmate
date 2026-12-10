@@ -6,11 +6,11 @@ Handles:
      - Email verification link
      - Password reset link
      - User invitation with temporary credentials / setup link
-  2. Business Notifications:
-     - New item request submitted (notifies admins)
-     - Request status changed (notifies requester)
-     - Purchase order sent for review (notifies admins)
-     - Low stock inventory alert (notifies admins)
+  2. Business Notifications, by plan (see app/billing/features.py):
+     - Basic+:      new item request (admins), request status changed (requester)
+     - Pro+:        purchase order sent (admins), low stock alert (admins)
+     - Enterprise:  weekly expiry digest (admins)
+     Account emails (section 1) and billing emails are sent on every plan.
   3. Diagnostic / Test Emails
 """
 from __future__ import annotations
@@ -26,6 +26,19 @@ from flask_mail import Message
 from app.extensions import mail
 
 logger = logging.getLogger(__name__)
+
+
+def _plan_allows(org_id, feature_key: str) -> bool:
+    """Business emails depend on the organisation's plan; account emails never do."""
+    from app.billing.features import has_feature
+    try:
+        allowed = has_feature(feature_key, org_id)
+    except Exception:                       # never let a plan lookup break the caller
+        logger.exception('Plan lookup failed for %s; not sending %s', org_id, feature_key)
+        return False
+    if not allowed:
+        logger.info('Skipping %s email: not included in the plan of org %s', feature_key, org_id)
+    return allowed
 
 
 # ── Base HTML Template ────────────────────────────────────────────────────────
@@ -356,6 +369,8 @@ def notify_new_request(item_request) -> bool:
     item_requests = item_request if isinstance(item_request, list) else [item_request]
     first_req = item_requests[0]
     org_id = first_req.organization_id
+    if not _plan_allows(org_id, 'email_requests'):
+        return False
 
     # Check org notification setting
     settings = SystemSettings.query.filter_by(organization_id=org_id).first()
@@ -427,6 +442,8 @@ def notify_status_change(item_request, old_status: str) -> bool:
 
     from app.models import SystemSettings
     org_id = item_request.organization_id
+    if not _plan_allows(org_id, 'email_requests'):
+        return False
     settings = SystemSettings.query.filter_by(organization_id=org_id).first()
 
     if settings and not settings.notify_requesters_on_status_change:
@@ -500,6 +517,8 @@ def notify_po_sent(po) -> bool:
 
     from app.models import Membership, Profile, SystemSettings
     org_id = po.organization_id
+    if not _plan_allows(org_id, 'email_purchase_orders'):
+        return False
 
     admins = (
         Profile.query
@@ -581,6 +600,8 @@ def notify_low_stock(item) -> bool:
 
     from app.models import Membership, Profile, SystemSettings
     org_id = item.organization_id
+    if not _plan_allows(org_id, 'email_low_stock'):
+        return False
 
     admins = (
         Profile.query
@@ -626,6 +647,81 @@ def notify_low_stock(item) -> bool:
         recipients=recipients,
         html=html,
     )
+
+
+def send_expiry_digest(org_id, today=None) -> bool:
+    """Enterprise: email admins the items that have expired or expire within the warning window."""
+    from datetime import date, timedelta
+    from decimal import Decimal
+    from app.models import InventoryItem, Membership, Profile, SystemSettings
+    from app.services.org_settings import expiry_days
+
+    if not _plan_allows(org_id, 'email_expiry_digest'):
+        return False
+    today = today or date.today()
+    settings = SystemSettings.query.filter_by(organization_id=org_id).first()
+    window = expiry_days(settings)
+    items = (InventoryItem.for_org(org_id)
+             .filter(InventoryItem.expiry_date.isnot(None),
+                     InventoryItem.expiry_date <= today + timedelta(days=window))
+             .order_by(InventoryItem.expiry_date, InventoryItem.name).all())
+    # Expired stock that is already used up needs no action.
+    items = [i for i in items if i.expiry_date > today or Decimal(i.quantity or 0) > 0]
+    if not items:
+        return False
+    recipients = [p.email for p in (Profile.query.join(Membership, Membership.user_id == Profile.id)
+                                    .filter(Membership.organization_id == org_id,
+                                            Membership.role.in_(('admin', 'super_admin'))).all()) if p.email]
+    if not recipients:
+        return False
+
+    org_name = settings.organization_name if (settings and settings.organization_name) else 'LABCORE'
+    app_url = _app_url()
+    expired = sum(1 for i in items if i.expiry_date <= today)
+    rows = ''.join(
+        f'<tr><td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;">{escape(i.name or "")}</td>'
+        f'<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;">{escape(i.catalog_number or "—")}</td>'
+        f'<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;white-space:nowrap;'
+        f'{"color:#e11d48;font-weight:700;" if i.expiry_date <= today else ""}">{i.expiry_date.strftime("%d %b %Y")}</td>'
+        f'<td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">{i.quantity or 0}</td></tr>'
+        for i in items[:50])
+    more = f'<p style="font-size:13px;color:#64748b;">…and {len(items) - 50} more.</p>' if len(items) > 50 else ''
+    body = f"""
+    <p>{expired} item{'s' if expired != 1 else ''} expired and {len(items) - expired} expiring in the next {window} days.</p>
+    <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:12px;">
+      <thead><tr style="background:#f1f5f9;text-align:left;">
+        <th style="padding:6px 8px;">Item</th><th style="padding:6px 8px;">Catalog no.</th>
+        <th style="padding:6px 8px;">Expires</th><th style="padding:6px 8px;text-align:right;">Qty</th></tr></thead>
+      <tbody>{rows}</tbody>
+    </table>{more}
+    <div class="btn-wrapper"><a href="{app_url}/inventory/expiry-report" class="btn">Open expiry tracking</a></div>
+    """
+    html = _render(title='Weekly expiry digest', subtitle=f'{org_name} · week of {today.strftime("%d %b %Y")}',
+                   body=body)
+    return _send(subject=f'[{org_name}] Expiry digest: {len(items)} item{"s" if len(items) != 1 else ""} need attention',
+                 recipients=recipients, html=html)
+
+
+def send_expiry_digests(today=None, limit: int = 200) -> dict:
+    """Run on Mondays from the daily cron: one digest per Enterprise organisation with expiring stock."""
+    from datetime import date, timedelta
+    from app.models import InventoryItem
+    from app.extensions import db
+
+    today = today or date.today()
+    if today.weekday() != 0:
+        return {'skipped': 'not Monday'}
+    org_ids = [r[0] for r in (db.session.query(InventoryItem.organization_id)
+                              .filter(InventoryItem.expiry_date.isnot(None),
+                                      InventoryItem.expiry_date <= today + timedelta(days=365))
+                              .distinct().limit(limit).all())]
+    sent = 0
+    for org_id in org_ids:
+        try:
+            sent += bool(send_expiry_digest(org_id, today))
+        except Exception:
+            logger.exception('Expiry digest failed for org %s', org_id)
+    return {'orgs_checked': len(org_ids), 'sent': sent}
 
 
 def send_test_email(recipient: str) -> bool:

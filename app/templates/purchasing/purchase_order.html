@@ -10,9 +10,11 @@
   </div>
   <div class="page-actions">
     {% if can(P.BILL_VIEW) %}<a href="{{ url_for('purchasing.bills') }}" class="btn btn-outline-secondary"><i class="fas fa-receipt"></i>Bills</a>{% endif %}
-    {% if can(P.PO_CREATE) %}<a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-primary"><i class="fas fa-plus"></i>New purchase order</a>{% endif %}
+    {% if current_user.is_admin %}<a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-primary"><i class="fas fa-plus"></i>New purchase order</a>
+    {% elif can(P.REQUEST_CREATE) %}<a href="{{ url_for('requests.create_request') }}" class="btn btn-primary" title="Members order through item requests; an admin approves them first"><i class="fas fa-clipboard-list"></i>Request an order</a>{% endif %}
   </div>
 </div>
+{{ ui.quota_note(plan_quota('purchase_orders'), 'purchase orders') }}
 
 <div class="row g-3 mb-4">
   <div class="col-6 col-xl-3">{{ ui.metric('Open orders', summary.open, 'fa-truck', 'brand', (summary.open_value|currency) ~ ' outstanding') }}</div>
@@ -119,10 +121,10 @@
   </div>
   <div data-list-empty hidden>{{ ui.empty('No orders match', 'Try another tab, vendor or search term.', 'fa-magnifying-glass') }}</div>
   {% else %}
-  {% call ui.empty('No purchase orders yet', 'Create one from scratch, or turn approved item requests into an order.', 'fa-file-invoice') %}
+  {% call ui.empty('No purchase orders yet', 'Create one from scratch, or turn approved item requests into an order.' if current_user.is_admin else 'Raise an item request; once an admin approves it, you can turn it into an order.', 'fa-file-invoice') %}
     <div class="d-flex gap-2 justify-content-center">
       {% if can(P.REQUEST_VIEW) %}<a href="{{ url_for('requests.view_requests', status='approved') }}" class="btn btn-outline-secondary">Approved requests</a>{% endif %}
-      {% if can(P.PO_CREATE) %}<a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-primary"><i class="fas fa-plus"></i>New purchase order</a>{% endif %}
+      {% if current_user.is_admin %}<a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-primary"><i class="fas fa-plus"></i>New purchase order</a>{% endif %}
     </div>
   {% endcall %}
   {% endif %}

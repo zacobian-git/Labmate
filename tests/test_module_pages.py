@@ -49,6 +49,8 @@ class ModulePagesBase(unittest.TestCase):
         self.sup2 = Supplier(organization_id=self.org.id, name='Beta Labs')
         db.session.add_all([self.cat, self.sup, self.sup2])
         db.session.commit()
+        from tests.plan_helpers import grant_plan
+        grant_plan(self.org)            # task boards and financial reports are paid-plan features
 
     def tearDown(self):
         db.session.remove()

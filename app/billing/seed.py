@@ -15,7 +15,8 @@ from typing import Any
 
 GST_PERCENT = Decimal('18.00')
 
-_ALL_MODULES = 'All modules: inventory, requests, purchasing, equipment, projects and reports'
+# Which modules each tier unlocks is defined in app/billing/features.py and shown
+# on the pricing page from there; these lines are only extras such as support.
 
 DEFAULT_PLANS: list[dict[str, Any]] = [
     {
@@ -23,7 +24,7 @@ DEFAULT_PLANS: list[dict[str, Any]] = [
         'description': 'For trying LABCORE or a very small lab.',
         'price': Decimal('0.00'), 'tax_percent': GST_PERCENT, 'billing_period': 'monthly',
         'max_user': 2, 'max_items': 100, 'storage_limit': 100,
-        'features': [_ALL_MODULES, 'Up to 2 users', 'Up to 100 inventory items', '100 MB file storage',
+        'features': ['Up to 2 users', 'Up to 100 inventory items', '100 MB file storage',
                      'Help centre support'],
     },
     {
@@ -31,7 +32,7 @@ DEFAULT_PLANS: list[dict[str, Any]] = [
         'description': 'For a working lab group.',
         'price': Decimal('299.00'), 'tax_percent': GST_PERCENT, 'billing_period': 'monthly',
         'max_user': 5, 'max_items': 1000, 'storage_limit': 1024,
-        'features': [_ALL_MODULES, 'Up to 5 users', 'Up to 1,000 inventory items', '1 GB file storage',
+        'features': ['Up to 5 users', 'Up to 1,000 inventory items', '1 GB file storage',
                      'Email support'],
     },
     {
@@ -39,7 +40,7 @@ DEFAULT_PLANS: list[dict[str, Any]] = [
         'description': 'For a working lab group.',
         'price': Decimal('2990.00'), 'tax_percent': GST_PERCENT, 'billing_period': 'yearly',
         'max_user': 5, 'max_items': 1000, 'storage_limit': 1024,
-        'features': [_ALL_MODULES, 'Up to 5 users', 'Up to 1,000 inventory items', '1 GB file storage',
+        'features': ['Up to 5 users', 'Up to 1,000 inventory items', '1 GB file storage',
                      'Email support'],
     },
     {
@@ -47,7 +48,7 @@ DEFAULT_PLANS: list[dict[str, Any]] = [
         'description': 'For a department or core facility.',
         'price': Decimal('799.00'), 'tax_percent': GST_PERCENT, 'billing_period': 'monthly',
         'max_user': 15, 'max_items': None, 'storage_limit': 10240,
-        'features': [_ALL_MODULES, 'Up to 15 users', 'Unlimited inventory items', '10 GB file storage',
+        'features': ['Up to 15 users', 'Unlimited inventory items', '10 GB file storage',
                      'Priority email support'],
     },
     {
@@ -55,7 +56,7 @@ DEFAULT_PLANS: list[dict[str, Any]] = [
         'description': 'For a department or core facility.',
         'price': Decimal('7990.00'), 'tax_percent': GST_PERCENT, 'billing_period': 'yearly',
         'max_user': 15, 'max_items': None, 'storage_limit': 10240,
-        'features': [_ALL_MODULES, 'Up to 15 users', 'Unlimited inventory items', '10 GB file storage',
+        'features': ['Up to 15 users', 'Unlimited inventory items', '10 GB file storage',
                      'Priority email support'],
     },
     # Vendor marketplace listing. ₹100 including GST (decision D1): tax_percent is

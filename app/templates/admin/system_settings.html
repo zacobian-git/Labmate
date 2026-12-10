@@ -183,7 +183,7 @@
               {{ err('default_reorder_level') }}
             </div>
           </div>
-          {{ toggle('low_stock_alerts', 'Low-stock alerts', 'Notify by email and in the app when an item falls to or below its reorder level.') }}
+          {{ toggle('low_stock_alerts', 'Low-stock alerts', 'Notify in the app when an item falls to or below its reorder level' ~ (', and by email.' if has_feature('email_low_stock') else '. Email alerts need the ' ~ feature_plan('email_low_stock') ~ ' plan.')) }}
         </div>
       </section>
 
@@ -192,8 +192,9 @@
         <div class="card-header"><h2><i class="fas fa-clipboard-check"></i>Requests &amp; approvals</h2><p>How item requests from your team are handled.</p></div>
         <div class="card-body">
           {{ toggle('require_new_item_approval', 'Require approval for item requests', 'When on, new requests wait for someone with the Approve requests permission. When off, they are approved as soon as they are submitted.') }}
-          {{ toggle('notify_admins_on_new_request', 'Email admins about new requests', 'Admins receive an email for each batch of new requests.') }}
-          {{ toggle('notify_requesters_on_status_change', 'Email requesters when status changes', 'The person who asked is told when their request is approved, denied, ordered or received.') }}
+          {% set req_mail_note = '' if has_feature('email_requests') else ' Request emails need the ' ~ feature_plan('email_requests') ~ ' plan.' %}
+          {{ toggle('notify_admins_on_new_request', 'Email admins about new requests', 'Admins receive an email for each batch of new requests.' ~ req_mail_note) }}
+          {{ toggle('notify_requesters_on_status_change', 'Email requesters when status changes', 'The person who asked is told when their request is approved, denied, ordered or received.' ~ req_mail_note) }}
         </div>
       </section>
 
@@ -202,6 +203,18 @@
         <div class="card-header"><h2><i class="fas fa-bell"></i>Notifications</h2><p>In-app alerts and email delivery.</p></div>
         <div class="card-body">
           {{ toggle('enable_push_notifications', 'In-app notifications', 'Show alerts in the bell menu for low stock, expiring items and request updates.') }}
+          <div class="set-row">
+            <div class="set-label"><span class="fw-semibold">Email notifications on your plan</span><div class="set-help">Account emails (sign-up, password reset, invitations, billing) are sent on every plan. <a href="{{ url_for('billing.pricing') }}#compare">Compare plans</a></div></div>
+            <div class="set-control">
+              <ul class="list-unstyled small mb-0">
+                {% for key in ('email_requests', 'email_purchase_orders', 'email_low_stock', 'email_expiry_digest') %}
+                <li class="py-1">{% if has_feature(key) %}<i class="fas fa-check text-success fa-fw"></i>{% else %}<i class="fas fa-lock text-muted fa-fw"></i>{% endif %}
+                  {{ {'email_requests': 'Request emails', 'email_purchase_orders': 'Purchase order emails', 'email_low_stock': 'Low-stock alert emails', 'email_expiry_digest': 'Weekly expiry digest'}[key] }}
+                  {% if not has_feature(key) %}<span class="plan-badge">{{ feature_plan(key) }}</span>{% endif %}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
           {% if current_user.is_admin %}
           <div class="set-row">
             <div class="set-label"><label for="test_email_recipient" class="fw-semibold">Test email delivery</label><div class="set-help">Send a test message to check that emails from LABCORE arrive.</div></div>

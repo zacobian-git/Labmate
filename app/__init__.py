@@ -185,6 +185,8 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     app.cli.add_command(billing_cli)
     from app.superadmin.cli import create_superadmin_command
     app.cli.add_command(create_superadmin_command)
+    from app.services.org_defaults import seed_org_defaults_command
+    app.cli.add_command(seed_org_defaults_command)
     app.register_blueprint(tasks_bp)
     app.register_blueprint(projects_bp)
     app.register_blueprint(supplier_portal_bp)
@@ -313,7 +315,22 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
                 return False
             return True if perms is None else perm in perms
 
+        from app.billing import features as _features
+
+        def _has_feature(key):
+            return bool(g.get('org')) and _features.has_feature(key)
+
+        def _plan_quota(kind):
+            return _features.quota(kind) if g.get('org') else None
+
+        def _org_plan_level():
+            return _features.org_level() if g.get('org') else _features.FREE
+
         return {
+            'has_feature': _has_feature,
+            'feature_plan': _features.required_plan_name,
+            'org_plan_level': _org_plan_level,
+            'plan_quota': _plan_quota,
             'now':        datetime.now(timezone.utc),
             'g_org':      g.get('org'),
             'g_settings': g.get('settings'),
@@ -475,7 +492,7 @@ def _ensure_upload_dirs(app: Flask) -> None:
 
 def _init_db(app: Flask) -> None:
     """Create tables and seed defaults if the DB is empty."""
-    from app.models import Category, Organization, SystemSettings
+    from app.models import Organization, SystemSettings
     try:
         db.create_all()
         _ensure_schema_compat_columns(app)
@@ -496,19 +513,8 @@ def _init_db(app: Flask) -> None:
             db.session.add(SystemSettings(organization_id=org.id,
                                           organization_slug=org.slug))
 
-        if Category.for_org(org.id).count() == 0:
-            db.session.add_all([
-                Category(organization_id=org.id, name='Chemicals',
-                         description='Laboratory chemicals and reagents'),
-                Category(organization_id=org.id, name='Glassware',
-                         description='Laboratory glassware'),
-                Category(organization_id=org.id, name='Instruments',
-                         description='Laboratory instruments and equipment'),
-                Category(organization_id=org.id, name='Consumables',
-                         description='Consumable laboratory supplies'),
-                Category(organization_id=org.id, name='Safety',
-                         description='Safety equipment and supplies'),
-            ])
+        from app.services.org_defaults import seed_org_defaults
+        seed_org_defaults(org.id, commit=False)
 
         db.session.commit()
     except Exception as e:
@@ -603,6 +609,7 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
             'deleted_at':       {'postgresql': 'TIMESTAMPTZ', 'default': 'DATETIME'},
             'access_until':     {'postgresql': 'DATE', 'default': 'DATE'},
             'access_plan_id':   {'postgresql': 'UUID REFERENCES plans(id)', 'default': 'TEXT'},
+            'feature_overrides': {'postgresql': 'JSONB', 'default': 'TEXT'},
         },
         'inventory_items': {
             'unit_price': {
@@ -626,6 +633,7 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
             },
         },
         'purchase_records': {
+            'recorded_at': {'postgresql': 'TIMESTAMPTZ', 'default': 'DATETIME'},
             'total_amount': {
                 'postgresql': "NUMERIC DEFAULT 0",
                 'default': "NUMERIC DEFAULT 0",
@@ -704,6 +712,7 @@ def _ensure_schema_compat_columns(app: Flask) -> None:
         'plans': {
             'razorpay_plan_id': {'postgresql': 'TEXT', 'default': 'TEXT'},
             'features': {'postgresql': 'JSONB', 'default': 'TEXT'},
+            'feature_overrides': {'postgresql': 'JSONB', 'default': 'TEXT'},
             'audience': {'postgresql': "TEXT NOT NULL DEFAULT 'lab'", 'default': "TEXT NOT NULL DEFAULT 'lab'"},
         },
         'subscription': {

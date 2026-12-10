@@ -20,6 +20,10 @@ def require_project_access():
     Admins can access any project in their org.
     Everyone else must be in the project's assignee list.
     """
+    from app.billing.features import blocked_response, has_feature
+    if not has_feature('tasks'):
+        return blocked_response('tasks')
+
     # Getting project_id from view_args
     project_id = request.view_args.get('project_id')
     if not project_id:

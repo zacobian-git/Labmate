@@ -11,6 +11,7 @@ from flask import abort, current_app, flash, g, jsonify, redirect, render_templa
 from sqlalchemy.exc import IntegrityError
 
 from app.auth import current_user, login_required
+from app.billing.features import feature_required
 from app.decorators import permission_required
 from app.extensions import db
 from app.models import LabVendorLink, Supplier, VendorAccount, VendorCategory, VendorRating
@@ -72,6 +73,7 @@ def _cards(rows):
 @purchasing_bp.route('/marketplace')
 @login_required
 @permission_required(P.VENDOR_MARKETPLACE)
+@feature_required('marketplace')
 def marketplace():
     args = _search_args()
     rows, total = services.search_marketplace(**args)
@@ -86,6 +88,7 @@ def marketplace():
 @purchasing_bp.route('/marketplace/search')
 @login_required
 @permission_required(P.VENDOR_MARKETPLACE)
+@feature_required('marketplace')
 def marketplace_search():
     args = _search_args()
     rows, total = services.search_marketplace(**args)
@@ -97,6 +100,7 @@ def marketplace_search():
 @purchasing_bp.route('/marketplace/<slug>')
 @login_required
 @permission_required(P.VENDOR_MARKETPLACE)
+@feature_required('marketplace')
 def marketplace_profile(slug):
     vendor = _listed_vendor_or_404(slug)
     link = services.lab_link_map(_oid(), [vendor.id]).get(vendor.id)
@@ -111,6 +115,7 @@ def marketplace_profile(slug):
 @purchasing_bp.route('/marketplace/<slug>/request', methods=['POST'])
 @login_required
 @permission_required(P.VENDOR_REQUEST)
+@feature_required('marketplace')
 def marketplace_request(slug):
     vendor = services.listed_vendors().filter(VendorAccount.slug == slug).first()
     if vendor is None:

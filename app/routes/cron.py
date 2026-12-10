@@ -5,6 +5,7 @@ sends ``Authorization: Bearer <CRON_SECRET>``. Without ``CRON_SECRET`` the
 endpoint does not exist (404), so it can never run unauthenticated.
 
 To run the same jobs by hand: ``flask billing reconcile`` and ``flask vendors sweep``.
+The Enterprise expiry digest (app.services.mailer.send_expiry_digests) only sends on Mondays.
 """
 from __future__ import annotations
 
@@ -32,12 +33,14 @@ def daily():
     from app.billing.cli import reconcile_all
     from app.vendor.billing import sweep
     from app.vendor.throttle import purge
+    from app.services.mailer import send_expiry_digests
 
     limit = int(current_app.config.get('CRON_BATCH_LIMIT', 50))   # stays inside the function time limit
     results, failed = {}, False
     for name, job in (('billing_reconcile', lambda: reconcile_all(limit, report=current_app.logger.warning)),
                       ('vendor_sweep', sweep),
-                      ('rate_limit_purge', purge)):
+                      ('rate_limit_purge', purge),
+                      ('expiry_digest', send_expiry_digests)):        # Mondays only, Enterprise plans
         try:
             results[name] = job()
         except Exception:                      # one failing job must not stop the other

@@ -108,6 +108,8 @@ class HardeningTests(unittest.TestCase):
                 self.assertEqual(client.get(path).status_code, 302)
 
     def test_admin_can_reach_bills_and_equipment(self):
+        from tests.plan_helpers import grant_plan
+        grant_plan(self.org)            # bills (Basic) and equipment (Pro) are paid-plan features
         client = self._client(self.admin)
         for path in ('/purchasing/bills', '/purchasing/bills/add', '/equipment/add'):
             with self.subTest(path=path):
