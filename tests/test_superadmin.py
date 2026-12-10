@@ -722,3 +722,57 @@ class ConsoleToolsTests(SuperAdminTestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FeatureSwitchTests(SuperAdminTestCase):
+    def test_plan_editor_saves_feature_switches(self):
+        from app.billing.features import feature_enabled
+        pro = plans.query.filter_by(code='pro_monthly').one()
+        c = self.client_for(self.root)
+        self.assertIn(b'Always off', c.get(f'/superadmin/plans/{pro.id}/edit').data)
+        form = self._plan_form(pro, feature_controls='1', feat_tasks='off', feat_audit_trail='on', feat_inventory='default')
+        r = c.post(f'/superadmin/plans/{pro.id}/edit', data=form)
+        self.assertEqual(r.status_code, 302)
+        db.session.refresh(pro)
+        self.assertEqual(pro.feature_overrides, {'tasks': False, 'audit_trail': True})
+        self.assertFalse(feature_enabled('tasks', pro))
+        self.assertTrue(feature_enabled('audit_trail', pro))
+        # A form without the feature section (older clients) keeps the switches.
+        c.post(f'/superadmin/plans/{pro.id}/edit', data=self._plan_form(pro, name='Pro plus'))
+        db.session.refresh(pro)
+        self.assertEqual(pro.feature_overrides, {'tasks': False, 'audit_trail': True})
+
+    def _plan_form(self, plan, **changes):
+        base = {'name': plan.name, 'tier': plan.tier, 'description': plan.description or '',
+                'features': '\n'.join(plan.features or []), 'max_user': str(plan.max_user),
+                'max_items': '' if plan.max_items is None else str(plan.max_items),
+                'storage_limit': str(plan.storage_limit), 'sort_order': str(plan.sort_order),
+                'price': str(plan.price), 'tax_percent': str(plan.tax_percent), 'billing_period': plan.billing_period}
+        base.update(changes)
+        return base
+
+    def test_org_feature_switches(self):
+        from app.billing.features import has_feature
+        c = self.client_for(self.root)
+        page = c.get(f'/superadmin/organizations/{self.org.id}').get_data(as_text=True)
+        self.assertIn('Feature access', page)
+        self.assertFalse(has_feature('tasks', self.org.id))
+        r = c.post(f'/superadmin/organizations/{self.org.id}/features',
+                   data={'feat_tasks': 'on', 'feat_inventory': 'off', 'feat_marketplace': 'default'})
+        self.assertEqual(r.status_code, 302)
+        db.session.refresh(self.org)
+        self.assertEqual(self.org.feature_overrides, {'tasks': True, 'inventory': False})
+        from app.billing.access import invalidate_cache
+        invalidate_cache()
+        self.assertTrue(has_feature('tasks', self.org.id))
+        self.assertIn('platform.org.features', self.actions())
+        # The lab's own admin sees the change.
+        project_page = self.client_for(self.admin).get('/projects/').get_data(as_text=True)
+        self.assertNotIn('Task boards are part of Pro', project_page)
+        # Nothing changed: refused, no new audit row.
+        n = len(self.actions())
+        c.post(f'/superadmin/organizations/{self.org.id}/features', data={'feat_tasks': 'on', 'feat_inventory': 'off'})
+        self.assertEqual(len(self.actions()), n)
+        # Not reachable for lab admins.
+        self.assertEqual(self.client_for(self.admin).post(f'/superadmin/organizations/{self.org.id}/features',
+                                                          data={'feat_tasks': 'off'}).status_code, 404)

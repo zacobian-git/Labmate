@@ -165,6 +165,16 @@ def extend_access(org_id):
     return _back_to_org(org)
 
 
+@superadmin_bp.route('/organizations/<uuid:org_id>/features', methods=['POST'])
+@super_admin_required
+def org_features(org_id):
+    org = _org_or_404(org_id)
+    n, ok = _run(lambda: services.set_org_features(_actor(), org, request.form))
+    if ok:
+        flash(f'Feature access for "{org.name}" updated ({n} change{"s" if n != 1 else ""}).', 'success')
+    return redirect(url_for('superadmin.organization_detail', org_id=org.id) + '#featuresTitle')
+
+
 # ── Users ─────────────────────────────────────────────────────────────────────
 
 @superadmin_bp.route('/users')
@@ -424,7 +434,11 @@ def _plan_editor(plan):
             for note in notes:
                 flash(note, 'info')
             return redirect(url_for('superadmin.plans_page'))
+    from app.billing.features import FEATURES, KIND_LABELS, LEVEL_NAMES, clean_overrides, plan_level
     return render_template('superadmin/plan_form.html', plan=plan, form=form,
+                           all_features=FEATURES, kind_labels=KIND_LABELS, level_names=LEVEL_NAMES,
+                           plan_switches=clean_overrides(plan.feature_overrides) if plan else {},
+                           tier_level=plan_level(plan) if plan else None,
                            has_history=bool(plan) and services.plan_has_history(plan),
                            periods=services.BILLING_PERIODS)
 

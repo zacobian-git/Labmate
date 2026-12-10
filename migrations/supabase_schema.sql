@@ -1136,6 +1136,11 @@ ALTER TABLE purchase_records ADD COLUMN IF NOT EXISTS supplier_id UUID REFERENCE
 ALTER TABLE purchase_records ADD COLUMN IF NOT EXISTS total_amount NUMERIC;
 ALTER TABLE purchase_records ADD COLUMN IF NOT EXISTS notes TEXT;
 ALTER TABLE purchase_records ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT now();
+ALTER TABLE purchase_records ADD COLUMN IF NOT EXISTS recorded_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE purchase_records ALTER COLUMN recorded_at SET DEFAULT now();
+-- Super admin feature switches (migrations/20261213_plan_feature_controls.sql)
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS feature_overrides JSONB;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS feature_overrides JSONB;
 ALTER TABLE purchase_records ADD COLUMN IF NOT EXISTS po_number TEXT;
 ALTER TABLE purchase_records ADD COLUMN IF NOT EXISTS project_id UUID REFERENCES projects (id);
 ALTER TABLE purchase_records ADD COLUMN IF NOT EXISTS project_name TEXT;

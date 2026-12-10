@@ -12,6 +12,14 @@ from app.rbac import P
 
 equipment_bp = Blueprint('equipment', __name__)
 
+
+@equipment_bp.before_request
+def _require_plan():
+    """Equipment and bookings are a Pro feature. Signed-out visitors go on to the login check."""
+    from app.billing.features import blocked_response, has_feature
+    if current_user.is_authenticated and g.get('org') and not has_feature('equipment'):
+        return blocked_response('equipment')
+
 MAINT_SOON_DAYS = 14          # "due soon" window for calibration / service
 MAX_BOOKING = timedelta(hours=24)
 

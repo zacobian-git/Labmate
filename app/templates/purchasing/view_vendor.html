@@ -24,7 +24,7 @@
     </form>
     {% endif %}
     {% if can(P.VENDOR_EDIT) and not v.vendor_id %}<a href="{{ url_for('purchasing.edit_vendor', vendor_id=v.id) }}" class="btn btn-outline-secondary"><i class="fas fa-pen"></i>Edit</a>{% endif %}
-    {% if can(P.PO_CREATE) and v.is_active %}<a href="{{ url_for('purchasing.create_purchase_order', vendor_id=v.id) }}" class="btn btn-primary"><i class="fas fa-file-invoice"></i>New purchase order</a>{% endif %}
+    {% if current_user.is_admin and v.is_active %}<a href="{{ url_for('purchasing.create_purchase_order', vendor_id=v.id) }}" class="btn btn-primary"><i class="fas fa-file-invoice"></i>New purchase order</a>{% endif %}
   </div>
 </div>
 

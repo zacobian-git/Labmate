@@ -20,6 +20,7 @@ from app.models import (LabVendorLink, Membership, Profile, PurchaseRecord, Supp
 from app.vendor import services, throttle
 from app.vendor.cli import seed_categories
 from test_billing_system import KEY_SECRET, BillingTestBase
+from tests.plan_helpers import grant_plan
 
 GSTIN = '27AAPFU0939F1ZV'          # valid check digit, Maharashtra (27)
 GSTIN_2 = '33AAACH7409R1Z8'        # valid, Tamil Nadu (33)
@@ -37,6 +38,8 @@ class VendorTestBase(BillingTestBase):
         self.vendor_plan = plans.query.filter_by(code='vendor_monthly').one()
         self.outbox = self.app.extensions.setdefault('vendor_outbox', [])
         self.outbox.clear()
+        from tests.plan_helpers import grant_plan
+        grant_plan(self.org)            # the marketplace is a paid-plan feature
 
     def tearDown(self):
         super().tearDown()
@@ -482,6 +485,7 @@ class MarketplaceTests(VendorTestBase):
             {'paid_through': date.today() - timedelta(days=30)})
         db.session.commit()
         org2, admin2 = self._org('Second Lab', 'second-lab')
+        grant_plan(org2)
         # Not listed any more, so a new lab cannot even request.
         self.assertEqual(self.request_link(self.vendor, self.client_for(admin2, org2)).status_code, 404)
         # A request created before the lapse cannot be accepted.

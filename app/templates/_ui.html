@@ -84,3 +84,29 @@
 {%- set tone, label = map.get(status, ('neutral', (status or '')|capitalize)) -%}
 <span class="status-pill status-{{ tone }}">{{ label }}</span>
 {%- endmacro %}
+
+{# A notice for a feature the organisation's plan does not include. #}
+{% macro upgrade_banner(title, text, plan_name, icon='fa-lock') -%}
+<div class="upgrade-banner" role="note">
+  <span class="upgrade-banner-icon"><i class="fas {{ icon }}"></i></span>
+  <div class="flex-grow-1">
+    <div class="upgrade-banner-title">{{ title }} <span class="plan-badge">{{ plan_name }}</span></div>
+    <div class="upgrade-banner-text">{{ text }}</div>
+  </div>
+  <a href="{{ url_for('billing.pricing') }}" class="btn btn-sm btn-primary"><i class="fas fa-arrow-up-right-dots"></i>Upgrade</a>
+</div>
+{%- endmacro %}
+
+{# Free-plan monthly allowance, e.g. quota_note(plan_quota('requests'), 'item requests'). #}
+{% macro quota_note(q, noun) -%}
+{%- if q -%}
+<div class="quota-note{{ ' is-out' if not q.remaining }}" role="note">
+  <i class="fas {{ 'fa-circle-exclamation' if not q.remaining else 'fa-gauge-simple' }}"></i>
+  <span>{{ q.used }} of {{ q.limit }} {{ noun }} used this month on the free plan{{ '. You have reached the limit.' if not q.remaining else '.' }}</span>
+  <a href="{{ url_for('billing.pricing') }}">Upgrade for unlimited</a>
+</div>
+{%- endif -%}
+{%- endmacro %}
+
+{# Small "Pro" / "Basic" marker next to a locked menu entry. #}
+{% macro plan_badge(plan_name) -%}<span class="plan-badge" title="Available on the {{ plan_name }} plan">{{ plan_name }}</span>{%- endmacro %}

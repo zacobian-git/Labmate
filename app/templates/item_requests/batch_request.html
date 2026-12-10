@@ -92,11 +92,12 @@
     <p class="page-subtitle">Ask for one or more items. {{ 'Approvers are notified and you can follow progress on the requests page.' if approval_required else 'Requests are approved automatically in this organisation.' }}</p>
   </div>
 </div>
+{{ ui.quota_note(plan_quota('requests'), 'item requests') }}
 
 {% if form.category_id.choices|length == 0 or form.supplier_id.choices|length == 0 %}
 <div class="notice warning mb-4"><i class="fas fa-triangle-exclamation"></i><div><strong>Set up {{ 'categories' if not form.category_id.choices }}{{ ' and ' if not form.category_id.choices and not form.supplier_id.choices }}{{ 'vendors' if not form.supplier_id.choices }} first</strong>
   Every request needs a category and a vendor.
-  {% if not form.category_id.choices and can(P.CATEGORY_CREATE) %}<a href="{{ url_for('inventory.add_category') }}">Add a category</a>{% endif %}
+  {% if not form.category_id.choices and can(P.CATEGORY_CREATE) and has_feature('manage_categories') %}<a href="{{ url_for('inventory.add_category') }}">Add a category</a>{% endif %}
   {% if not form.supplier_id.choices and can(P.VENDOR_CREATE) %}<a href="{{ url_for('purchasing.add_vendor') }}" class="ms-2">Add a vendor</a>{% endif %}</div></div>
 {% endif %}
 

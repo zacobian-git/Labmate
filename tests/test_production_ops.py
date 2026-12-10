@@ -38,7 +38,7 @@ class CronEndpointTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.get_json())
         body = r.get_json()
         self.assertTrue(body['ok'])
-        self.assertEqual(set(body['results']), {'billing_reconcile', 'vendor_sweep', 'rate_limit_purge'})
+        self.assertEqual(set(body['results']), {'billing_reconcile', 'vendor_sweep', 'rate_limit_purge', 'expiry_digest'})
         self.assertEqual(body['results']['rate_limit_purge'], 1)
 
     def test_absent_without_a_configured_secret(self):

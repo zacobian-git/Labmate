@@ -13,6 +13,7 @@ from flask import (Blueprint, current_app, flash, g, jsonify,
 from app.auth import current_user, login_required
 from werkzeug.utils import secure_filename
 
+from app.billing.features import feature_required
 from app.decorators import permission_required
 from app.extensions import db
 from sqlalchemy import case, func
@@ -456,6 +457,8 @@ def _movement_context(item, form, can_count):
 @permission_required(P.CATEGORY_VIEW)
 def categories():
     org_id = _oid()
+    from app.services.org_defaults import seed_if_brand_new
+    seed_if_brand_new(org_id)
     qty = func.coalesce(InventoryItem.quantity, 0)
     rows = dict(
         (cid, (n, value, low))
@@ -484,6 +487,7 @@ def _unique_category_name(org_id, name, exclude_id=None):
 @inventory_bp.route('/categories/add', methods=['GET', 'POST'])
 @login_required
 @permission_required(P.CATEGORY_CREATE)
+@feature_required('manage_categories')
 def add_category():
     form = CategoryForm()
     if form.validate_on_submit():
@@ -587,6 +591,7 @@ USAGE_PERIODS = (30, 90, 365)
 @inventory_bp.route('/usage-report')
 @login_required
 @permission_required(P.REPORT_USAGE)
+@feature_required('usage_report')
 def usage_report():
     """What was used, by item, over a chosen period (stock out movements only)."""
     from app.models import Profile
@@ -702,6 +707,10 @@ def request_low_stock_item(item_id):
     if not item_name or not reason or quantity is None:
         flash('Enter the item name, a quantity above zero and a reason.', 'danger')
         return redirect(url_for('inventory.low_stock'))
+    from app.billing.features import quota_allows, quota_message
+    if not quota_allows('requests'):
+        flash(quota_message('requests'), 'warning')
+        return redirect(url_for('inventory.low_stock'))
     try:
         project_id = uuid.UUID(request.form['project_id']) if request.form.get('project_id') else None
         if project_id and not Project.for_org(org_id).filter_by(id=project_id).first():
@@ -752,6 +761,7 @@ def search_items():
 @inventory_bp.route('/import', methods=['GET', 'POST'])
 @login_required
 @permission_required(P.INVENTORY_IMPORT)
+@feature_required('bulk_import')
 def import_inventory():
     if request.method == 'POST':
         file = request.files.get('file')
@@ -995,6 +1005,7 @@ def import_template():
 @inventory_bp.route('/export')
 @login_required
 @permission_required(P.INVENTORY_EXPORT)
+@feature_required('excel_export')
 def export_inventory():
     items  = InventoryItem.for_org(_oid()).all()
     output = BytesIO()
@@ -1015,6 +1026,7 @@ def export_inventory():
 @inventory_bp.route('/api/categories/add', methods=['POST'])
 @login_required
 @permission_required(P.CATEGORY_CREATE)
+@feature_required('manage_categories')
 def api_add_category():
     data = request.get_json()
     name = (data.get('name') or '').strip()
@@ -1038,6 +1050,7 @@ def api_add_category():
 @inventory_bp.route('/api/locations/add', methods=['POST'])
 @login_required
 @permission_required(P.CATEGORY_CREATE)
+@feature_required('manage_categories')
 def api_add_location():
     data = request.get_json() or {}
     name = (data.get('name') or '').strip()
@@ -1087,6 +1100,8 @@ def api_add_location():
 
 def _inventory_form(**kwargs):
     org_id = _oid()
+    from app.services.org_defaults import seed_if_brand_new
+    seed_if_brand_new(org_id)
     form = InventoryForm(**kwargs)
     form.category_id.choices = [(str(c.id), c.name)
                                 for c in Category.for_org(org_id).all()]

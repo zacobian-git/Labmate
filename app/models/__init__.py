@@ -48,6 +48,10 @@ class Organization(db.Model):
     access_until     = db.Column(db.Date)
     access_plan_id   = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('plans.id'))
 
+    # Super admin feature switches for this organisation only: {feature_key: true|false}.
+    # They win over the plan (see app/billing/features.py).
+    feature_overrides = db.Column(db.JSON)
+
     access_plan = db.relationship('plans', foreign_keys=[access_plan_id])
 
     @property
@@ -590,6 +594,10 @@ class PurchaseRecord(OrgScoped, db.Model):
     total_amount     = db.Column(db.Numeric, default=0)
     notes            = db.Column(db.Text)
     created_at       = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), index=True)
+    # When the row was saved. ``created_at`` is the PO date the user chose, so the
+    # free plan's monthly purchase order limit counts this instead. Null on rows
+    # saved before the column existed.
+    recorded_at      = db.Column(db.DateTime(timezone=True), default=db.func.now(), index=True)
 
     # Extended PO lifecycle fields (webtool-specific)
     po_number        = db.Column(db.Text, index=True)
@@ -1224,6 +1232,9 @@ class plans(db.Model):
     razorpay_amount = db.Column(db.Integer)              # paise the Razorpay plan charges per cycle
     # A database-configured list of feature descriptions shown on the pricing page.
     features = db.Column(db.JSON)
+    # Super admin feature switches for everyone on this plan: {feature_key: true|false}.
+    # Features not listed follow the plan's tier (see app/billing/features.py).
+    feature_overrides = db.Column(db.JSON)
     created_at  = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
     __table_args__ = (

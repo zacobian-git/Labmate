@@ -203,6 +203,12 @@ def create_request():
                                    rows=rows or [{'index': '1', 'errors': {}}],
                                    **_batch_context(org_id)), 400
 
+        from app.billing.features import quota_allows, quota_message
+        if not quota_allows('requests', len(parsed)):
+            flash(quota_message('requests'), 'warning')
+            return render_template('item_requests/batch_request.html', form=form, rows=rows,
+                                   **_batch_context(org_id)), 402
+
         from app.services.org_settings import approval_required
         auto_approve = not approval_required()
         created_requests = []
@@ -355,6 +361,10 @@ def create_po_from_request(request_id):
         # A second click (or two tabs) must not create a duplicate PO.
         flash('This request already has a purchase order.', 'info')
         return redirect(url_for('purchasing.view_purchase_order', po_id=req.purchase_record_id))
+    from app.billing.features import quota_allows, quota_message
+    if not quota_allows('purchase_orders'):
+        flash(quota_message('purchase_orders'), 'warning')
+        return redirect(url_for('requests.view_request', request_id=request_id))
     try:
         unit_price = float(req.unit_price or 0)
         qty = float(req.quantity or 0)
@@ -436,6 +446,10 @@ def purchase_order_request():
     if not item_requests:
         if not skipped:
             flash('No valid item requests found.', 'warning')
+        return redirect(url_for('requests.view_requests'))
+    from app.billing.features import quota_allows, quota_message
+    if not quota_allows('purchase_orders'):
+        flash(quota_message('purchase_orders'), 'warning')
         return redirect(url_for('requests.view_requests'))
     form = PurchaseOrderForm()
     form.supplier_id.choices  = [(str(v.id), v.name) for v in Supplier.selectable_for(org_id).all()]

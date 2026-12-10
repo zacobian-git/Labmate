@@ -169,6 +169,10 @@ def register():
             except Exception as sub_err:
                 current_app.logger.warning(f"Failed to auto-assign starter plan on registration: {sub_err}")
 
+            # 5.6 Predefined categories and storage locations (every plan)
+            from app.services.org_defaults import seed_org_defaults
+            seed_org_defaults(org.id, commit=False)
+
             db.session.commit()
 
             # 6. Send Email Verification

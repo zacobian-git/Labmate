@@ -38,6 +38,9 @@ class MemberPermissionTests(unittest.TestCase):
         self.user = self._member('u@example.com', 'user', self.org)
         self.outsider_admin = self._member('x@example.com', 'admin', self.other_org)
         db.session.commit()
+        from tests.plan_helpers import grant_plan
+        grant_plan(self.org)            # per-member permissions are an Enterprise feature
+        grant_plan(self.other_org)
 
     def tearDown(self):
         db.session.remove()

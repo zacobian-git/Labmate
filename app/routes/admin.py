@@ -9,6 +9,7 @@ from flask import (Blueprint, abort, current_app, flash, g,
                    redirect, render_template, request, url_for)
 from app.auth import current_user, login_required, create_user_via_admin
 
+from app.billing.features import feature_required
 from app.decorators import admin_required, permission_required
 from app.extensions import db
 from app.forms import UserForm
@@ -72,6 +73,7 @@ def _member_or_404(user_id):
 @admin_bp.route('/users/<uuid:user_id>/permissions', methods=['GET', 'POST'])
 @login_required
 @admin_required
+@feature_required('custom_permissions')
 def member_permissions(user_id):
     """Admin sets exactly what one member may do in this organisation."""
     from app.rbac import (ADMIN_ONLY_PERMISSIONS, FULL_ACCESS_ROLES, MEMBER_PRESETS, PERMISSION_GROUPS,
@@ -581,6 +583,7 @@ def _settings_checklist(settings, osvc):
 @admin_bp.route('/audit-logs')
 @login_required
 @permission_required(P.AUDIT_LOG_VIEW)
+@feature_required('audit_trail')
 def audit_logs():
     from app.models import AuditLog
     logs = AuditLog.query.filter_by(organization_id=g.org.id).order_by(

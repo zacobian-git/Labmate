@@ -70,6 +70,9 @@ a.kpi:hover { border-color: #c7d2fe; box-shadow: var(--lc-shadow); color: inheri
     <p class="page-subtitle">{{ g_org.name }} &middot; {{ now.strftime('%A, %d %B %Y') }}</p>
   </div>
   <div class="page-actions">
+    {% if org_plan_level() == 0 %}
+    <a href="{{ url_for('billing.pricing') }}" class="btn btn-upgrade" title="{{ 'See paid plans and upgrade' if current_user.is_admin else 'See what paid plans include; your admin can upgrade' }}"><i class="fas fa-crown"></i>Upgrade plan</a>
+    {% endif %}
     {% if can(P.REQUEST_CREATE) %}
     <a href="{{ url_for('requests.create_request') }}" class="btn btn-outline-secondary"><i class="fas fa-clipboard-list"></i>New request</a>
     {% endif %}
@@ -192,7 +195,7 @@ a.kpi:hover { border-color: #c7d2fe; box-shadow: var(--lc-shadow); color: inheri
       <div class="card-header d-flex align-items-center justify-content-between">
         <h2 class="panel-title">Recent purchase orders</h2>
         <div class="d-flex gap-2">
-          {% if can(P.PO_CREATE) %}<a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-plus"></i>New PO</a>{% endif %}
+          {% if current_user.is_admin %}<a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-plus"></i>New PO</a>{% endif %}
           <a href="{{ url_for('purchasing.purchase_orders') }}" class="btn btn-sm btn-light">View all</a>
         </div>
       </div>
@@ -229,7 +232,7 @@ a.kpi:hover { border-color: #c7d2fe; box-shadow: var(--lc-shadow); color: inheri
       {% else %}
       <div class="card-body">
         <div class="empty-state"><div class="empty-icon"><i class="fas fa-file-invoice"></i></div><div class="empty-title">No purchase orders yet</div>
-          {% if can(P.PO_CREATE) %}<a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-sm btn-primary mt-2">Create your first PO</a>{% endif %}
+          {% if current_user.is_admin %}<a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-sm btn-primary mt-2">Create your first PO</a>{% endif %}
         </div>
       </div>
       {% endif %}
@@ -276,12 +279,12 @@ a.kpi:hover { border-color: #c7d2fe; box-shadow: var(--lc-shadow); color: inheri
         <div class="quick-grid">
           {% if can(P.INVENTORY_CREATE) %}<a href="{{ url_for('inventory.add_inventory') }}"><i class="fas fa-plus"></i>Add item</a>{% endif %}
           {% if can(P.REQUEST_CREATE) %}<a href="{{ url_for('requests.create_request') }}"><i class="fas fa-clipboard-list"></i>New request</a>{% endif %}
-          {% if can(P.PO_CREATE) %}<a href="{{ url_for('purchasing.create_purchase_order') }}"><i class="fas fa-file-invoice"></i>New PO</a>{% endif %}
-          {% if can(P.BILL_CREATE) %}<a href="{{ url_for('purchasing.add_bill') }}"><i class="fas fa-receipt"></i>Record bill</a>{% endif %}
+          {% if current_user.is_admin %}<a href="{{ url_for('purchasing.create_purchase_order') }}"><i class="fas fa-file-invoice"></i>New PO</a>{% endif %}
+          {% if can(P.BILL_CREATE) %}<a href="{{ url_for('purchasing.add_bill') }}"><i class="fas fa-receipt"></i>Record bill{% if not has_feature('bills') %}<span class="plan-badge">{{ feature_plan('bills') }}</span>{% endif %}</a>{% endif %}
           {% if can(P.VENDOR_CREATE) %}<a href="{{ url_for('purchasing.add_vendor') }}"><i class="fas fa-truck"></i>Add vendor</a>{% endif %}
           {% if can(P.INVENTORY_IMPORT) %}<a href="{{ url_for('inventory.import_inventory') }}"><i class="fas fa-file-import"></i>Import stock</a>{% endif %}
-          {% if can(P.INVENTORY_EXPORT) %}<a href="{{ url_for('inventory.export_inventory') }}" data-no-loader><i class="fas fa-file-export"></i>Export stock</a>{% endif %}
-          {% if can(P.EQUIPMENT_BOOK) %}<a href="{{ url_for('equipment.index') }}"><i class="fas fa-microscope"></i>Book equipment</a>{% endif %}
+          {% if can(P.INVENTORY_EXPORT) %}<a href="{{ url_for('inventory.export_inventory') }}" data-no-loader><i class="fas fa-file-export"></i>Export stock{% if not has_feature('excel_export') %}<span class="plan-badge">{{ feature_plan('excel_export') }}</span>{% endif %}</a>{% endif %}
+          {% if can(P.EQUIPMENT_BOOK) %}<a href="{{ url_for('equipment.index') }}"><i class="fas fa-microscope"></i>Book equipment{% if not has_feature('equipment') %}<span class="plan-badge">{{ feature_plan('equipment') }}</span>{% endif %}</a>{% endif %}
           <a href="{{ url_for('projects.list_projects') }}"><i class="fas fa-diagram-project"></i>Projects</a>
           {% if can(P.REPORT_USAGE) %}<a href="{{ url_for('inventory.usage_report') }}"><i class="fas fa-chart-column"></i>Usage report</a>{% endif %}
         </div>

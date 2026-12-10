@@ -14,7 +14,7 @@
       <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="fas fa-arrow-right-arrow-left"></i>Import / export</button>
       <ul class="dropdown-menu dropdown-menu-end">
         {% if can(P.INVENTORY_IMPORT) %}<li><a class="dropdown-item" href="{{ url_for('inventory.import_inventory') }}"><i class="fas fa-file-import fa-fw"></i>Import from Excel</a></li>{% endif %}
-        {% if can(P.INVENTORY_EXPORT) %}<li><a class="dropdown-item" href="{{ url_for('inventory.export_inventory') }}" data-no-loader><i class="fas fa-file-export fa-fw"></i>Export to Excel</a></li>{% endif %}
+        {% if can(P.INVENTORY_EXPORT) %}<li><a class="dropdown-item" href="{{ url_for('inventory.export_inventory') }}" data-no-loader><i class="fas fa-file-export fa-fw"></i>Export to Excel{% if not has_feature('excel_export') %}<span class="plan-badge">{{ feature_plan('excel_export') }}</span>{% endif %}</a></li>{% endif %}
       </ul>
     </div>
     {% endif %}

@@ -92,7 +92,7 @@
           <td class="d-none d-xl-table-cell small text-muted">{{ last_order.get(v.id)|timeago if last_order.get(v.id) else '—' }}</td>
           <td class="text-end">
             <div class="row-actions">
-              {% if can(P.PO_CREATE) and v.is_active %}<a href="{{ url_for('purchasing.create_purchase_order', vendor_id=v.id) }}" class="btn-icon" title="New purchase order" aria-label="New purchase order for {{ v.name }}"><i class="fas fa-file-invoice"></i></a>{% endif %}
+              {% if current_user.is_admin and v.is_active %}<a href="{{ url_for('purchasing.create_purchase_order', vendor_id=v.id) }}" class="btn-icon" title="New purchase order" aria-label="New purchase order for {{ v.name }}"><i class="fas fa-file-invoice"></i></a>{% endif %}
               {% if can(P.VENDOR_EDIT) and not v.vendor_id %}<a href="{{ url_for('purchasing.edit_vendor', vendor_id=v.id) }}" class="btn-icon" title="Edit" aria-label="Edit {{ v.name }}"><i class="fas fa-pen"></i></a>{% endif %}
               {% if can(P.VENDOR_DELETE) and not items_n and not pos_n %}
               <form method="POST" action="{{ url_for('purchasing.delete_vendor', vendor_id=v.id) }}" class="d-inline"

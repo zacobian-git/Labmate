@@ -14,7 +14,7 @@
     <p class="page-subtitle">Stock on hand and its value, by category, as of {{ today.strftime('%d %b %Y') }}.</p>
   </div>
   <div class="page-actions d-print-none">
-    {% if can(P.INVENTORY_EXPORT) %}<a href="{{ url_for('inventory.export_inventory') }}" class="btn btn-outline-secondary" data-no-loader><i class="fas fa-file-excel"></i>Export to Excel</a>{% endif %}
+    {% if can(P.INVENTORY_EXPORT) %}<a href="{{ url_for('inventory.export_inventory') }}" class="btn btn-outline-secondary" data-no-loader><i class="fas fa-file-excel"></i>Export to Excel{% if not has_feature('excel_export') %}<span class="plan-badge">{{ feature_plan('excel_export') }}</span>{% endif %}</a>{% endif %}
     <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="fas fa-print"></i>Print</button>
   </div>
 </div>

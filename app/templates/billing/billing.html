@@ -118,11 +118,40 @@
           <div class="d-flex justify-content-between small mb-1"><span>Inventory items</span><span class="fw-semibold">{{ '{:,}'.format(quotas.current_items) }} / {{ 'unlimited' if quotas.max_items is none else '{:,}'.format(quotas.max_items) }}</span></div>
           {{ bar(quotas.current_items, quotas.max_items) }}
         </div>
+        {% for kind, label in (('requests', 'Item requests this month'), ('purchase_orders', 'Purchase orders this month')) %}
+        {% set q = usage_quotas[kind] %}
+        <div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1"><span>{{ label }}</span><span class="fw-semibold">{{ (q.used ~ ' / ' ~ q.limit) if q else 'Unlimited' }}</span></div>
+          {% if q %}{{ bar(q.used, q.limit) }}{% endif %}
+        </div>
+        {% endfor %}
         <div class="d-flex justify-content-between small"><span>File storage</span><span class="fw-semibold">{{ (quotas.storage_limit_mb / 1024)|round(1) ~ ' GB' if quotas.storage_limit_mb >= 1024 else quotas.storage_limit_mb ~ ' MB' }}</span></div>
         {% if not quotas.can_add_user or not quotas.can_add_item %}
         <p class="small text-danger mt-3 mb-0">You have reached a limit of your plan. Nothing is deleted, but you cannot add more until you upgrade.</p>
         {% endif %}
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-4" id="planFeatures">
+  <div class="card-header panel-head d-flex justify-content-between align-items-center">
+    <h2 class="panel-title"><i class="fas fa-list-check"></i>What your plan includes</h2>
+    <a href="{{ url_for('billing.pricing') }}#compare" class="small">Compare plans</a>
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      {% for kind, heading in kind_labels.items() %}
+      <div class="col-md-4">
+        <div class="plan-all-group mt-0">{{ heading }}</div>
+        <ul class="plan-all-list small">
+          {% for f, on in org_features if f.kind == kind %}
+          <li class="{{ 'is-on' if on else 'is-off' }}" title="{{ f.description }}"><i class="fas {{ 'fa-check' if on else 'fa-lock' }}" aria-hidden="true"></i>
+            <span>{{ f.label }}{% if not on %} <span class="plan-badge">{{ feature_plan(f.key) }}</span>{% endif %}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
     </div>
   </div>
 </div>

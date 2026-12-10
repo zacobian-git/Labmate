@@ -14,7 +14,7 @@
     <p class="page-subtitle">Items at or below their reorder level. Request more before work stops.</p>
   </div>
   <div class="page-actions">
-    {% if rows and can(P.PO_CREATE) %}<a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-outline-secondary"><i class="fas fa-file-invoice"></i>New purchase order</a>{% endif %}
+    {% if rows and current_user.is_admin %}<a href="{{ url_for('purchasing.create_purchase_order') }}" class="btn btn-outline-secondary"><i class="fas fa-file-invoice"></i>New purchase order</a>{% endif %}
   </div>
 </div>
 
