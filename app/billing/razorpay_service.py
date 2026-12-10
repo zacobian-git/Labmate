@@ -36,7 +36,17 @@ def client():
         import razorpay
     except ImportError as exc:
         raise RazorpayConfigurationError('Razorpay SDK is not installed.') from exc
-    return razorpay.Client(auth=(key_id, secret))
+    proxy = current_app.config.get('RAZORPAY_PROXY_URL')
+    if not proxy:
+        return razorpay.Client(auth=(key_id, secret))
+    # Razorpay accepts live-key API calls only from allow-listed IPs. Serverless
+    # hosts have no fixed outbound IP, so these calls (and only these) can be
+    # sent through a static-IP proxy whose IP is allow-listed in Razorpay.
+    import requests
+    session = requests.Session()
+    session.trust_env = False
+    session.proxies = {'http': proxy, 'https': proxy}
+    return razorpay.Client(session=session, auth=(key_id, secret))
 
 
 def _call(label: str, fn, *args):

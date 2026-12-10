@@ -65,6 +65,11 @@ directory and the detected Python settings, no build command. Then add these in
 
 **Payments** (Razorpay **live** keys for production):
 `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`.
+Optional: `RAZORPAY_PROXY_URL` (`http://user:pass@host:port`). Razorpay accepts
+live-key API calls only from allow-listed IPs, and Vercel functions have no
+fixed outbound IP. Point this at a static-IP proxy (for example QuotaGuard
+Static or Fixie) and allow-list the proxy's IPs in Razorpay. Only Razorpay API
+calls use it; Checkout in the browser and incoming webhooks are not affected.
 
 **Supplier GST invoices**: `PLATFORM_LEGAL_NAME`, `PLATFORM_GSTIN`,
 `PLATFORM_ADDRESS`. Optional: `VENDOR_GRACE_DAYS` (3),

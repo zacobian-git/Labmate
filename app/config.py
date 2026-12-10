@@ -96,6 +96,9 @@ class Config:
     RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "")
     RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "")
     RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET", "")
+    # Optional static-IP proxy (http://user:pass@host:port) for Razorpay API
+    # calls, for when live keys are IP-restricted and the host has no fixed IP.
+    RAZORPAY_PROXY_URL = os.getenv("RAZORPAY_PROXY_URL", "")
     RAZORPAY_SUBSCRIPTION_TOTAL_COUNT = _positive_int_env(
         "RAZORPAY_SUBSCRIPTION_TOTAL_COUNT", 60
     )
