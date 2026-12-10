@@ -227,6 +227,75 @@ _PROFILE_LIMITS = {'name': 120, 'phone': 30, 'department': 120,
                    'designation': 120, 'bio': 1000}
 
 
+# Image signatures accepted for profile photos (the avatars bucket takes PNG, JPG and GIF).
+_AVATAR_SIGNATURES = (b'\x89PNG\r\n\x1a\n', b'\xff\xd8\xff', b'GIF87a', b'GIF89a')
+
+
+def photo_rules() -> dict:
+    """What the profile photo picker accepts; the page checks the same before uploading."""
+    from app.services.storage import BUCKET_MIME_TYPES, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL
+    return {'max_bytes': MAX_UPLOAD_BYTES, 'max_label': MAX_UPLOAD_LABEL,
+            'types': sorted(BUCKET_MIME_TYPES['avatars']), 'extensions': ['gif', 'jpeg', 'jpg', 'png'],
+            'type_label': 'PNG, JPG or GIF'}
+
+
+def _avatar_src(user) -> str | None:
+    pic = user.profile_picture
+    if not pic:
+        return None
+    return pic if pic.startswith(('http', '/')) else url_for('static', filename='uploads/' + pic)
+
+
+def _store_avatar(file) -> str | None:
+    """Save ``file`` as the current user's photo. Returns a problem for the user, or None."""
+    from app.services.storage import StorageService
+    problem = StorageService.upload_problem(file, 'avatars')
+    if problem:
+        return problem
+    head = file.stream.read(8)
+    file.stream.seek(0)
+    if not head.startswith(_AVATAR_SIGNATURES):
+        return f'This file is not a valid {photo_rules()["type_label"]} image.'
+    path = StorageService.upload_file(file, 'avatars', str(current_user.id))
+    if not path:
+        return 'The photo could not be uploaded. Please try again.'
+    old = current_user.avatar_url
+    current_user.avatar_url = path
+    db.session.commit()
+    # Remove the old photo only once the new one is stored.
+    if old and '/' in old:
+        StorageService.delete_file('avatars', old)
+    return None
+
+
+@main_bp.route('/profile/photo', methods=['POST'])
+@login_required
+def profile_photo():
+    file = request.files.get('photo')
+    if not file or not file.filename:
+        return jsonify(ok=False, error='Choose a photo to upload.'), 400
+    problem = _store_avatar(file)
+    if problem:
+        return jsonify(ok=False, error=problem), 400
+    return jsonify(ok=True, url=_avatar_src(current_user), message='Profile photo updated.')
+
+
+@main_bp.route('/profile/photo/remove', methods=['POST'])
+@login_required
+def remove_profile_photo():
+    from app.services.storage import StorageService
+    old = current_user.avatar_url
+    if old:
+        current_user.avatar_url = None
+        db.session.commit()
+        if '/' in old:
+            StorageService.delete_file('avatars', old)
+    if request.accept_mimetypes.accept_json and not request.accept_mimetypes.accept_html:
+        return jsonify(ok=True, message='Profile photo removed.')
+    flash('Profile photo removed.', 'success')
+    return redirect(url_for('main.profile'))
+
+
 @main_bp.route('/profile', methods=['GET', 'POST'])
 @login_required
 def profile():
@@ -251,19 +320,16 @@ def profile():
         if errors:
             for msg in errors:
                 flash(msg, 'danger')
-            return render_template('profile.html', user=current_user), 400
+            return render_template('profile.html', user=current_user, photo=photo_rules(),
+                                   avatar_src=_avatar_src(current_user)), 400
 
+        # The page uploads the photo on its own (profile_photo); this keeps a
+        # plain form post with a file working too.
         file = request.files.get('profile_picture')
         if file and file.filename:
-            from app.services.storage import StorageService
-            path = StorageService.upload_file(file, 'avatars', str(current_user.id))
-            if path:
-                # Remove the old avatar only once the new one is stored.
-                if current_user.avatar_url and '/' in current_user.avatar_url:
-                    StorageService.delete_file('avatars', current_user.avatar_url)
-                current_user.avatar_url = path
-            else:
-                flash('The profile picture could not be uploaded. Use a PNG, JPG or WebP image.', 'warning')
+            problem = _store_avatar(file)
+            if problem:
+                flash(f'Your profile photo was not changed. {problem}', 'upload_error')
 
         current_user.full_name   = form['name']
         current_user.phone       = form['phone'] or None
@@ -293,7 +359,8 @@ def profile():
         else:
             flash('Profile updated successfully.', 'success')
         return redirect(url_for('main.profile'))
-    return render_template('profile.html', user=current_user)
+    return render_template('profile.html', user=current_user, photo=photo_rules(),
+                           avatar_src=_avatar_src(current_user))
 
 
 def _notif(template: str, *args, url: str, when, kind: str) -> dict:

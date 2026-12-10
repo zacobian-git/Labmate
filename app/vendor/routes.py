@@ -462,12 +462,14 @@ def upload_document():
     if not data:
         return _document_response(False, 'The file is empty.', 400)
     if len(data) > v.MAX_DOCUMENT_BYTES:
-        return _document_response(False, 'Files can be at most 5 MB.', 400)
+        return _document_response(False, f'Files can be at most {v.MAX_UPLOAD_LABEL}.', 400)
     sniffed = v.sniff_upload(data)
     if not sniffed:
         return _document_response(False, 'Upload a PDF, JPG or PNG file.', 400)
     ext, ctype = sniffed
     data = v.strip_image_metadata(data, ext)
+    if len(data) > v.MAX_DOCUMENT_BYTES:          # re-encoding an image can make it larger
+        return _document_response(False, f'Files can be at most {v.MAX_UPLOAD_LABEL}. Try a smaller scan.', 400)
     digest = v.sha256(data)
     if any(d.sha256 == digest for d in vendor.documents):
         return _document_response(False, 'You already uploaded this file.', 409)
@@ -761,9 +763,9 @@ def invoices():
         except (InvalidOperation, ValueError):
             error = error or 'Invoice total must be greater than zero.'
         upload = form.invoice_file.data
-        data = upload.stream.read(10 * 1024 * 1024 + 1) if upload else b''
-        if not error and (not data or len(data) > 10 * 1024 * 1024 or not data.startswith(b'%PDF-')):
-            error = 'Attach the invoice as a PDF of at most 10 MB.'
+        data = upload.stream.read(v.MAX_DOCUMENT_BYTES + 1) if upload else b''
+        if not error and (not data or len(data) > v.MAX_DOCUMENT_BYTES or not data.startswith(b'%PDF-')):
+            error = f'Attach the invoice as a PDF of at most {v.MAX_UPLOAD_LABEL}.'
         if error:
             flash(error, 'danger')
         else:
@@ -830,12 +832,13 @@ def profile():
         logo = form.logo.data
         logo_path = None
         if logo and getattr(logo, 'filename', ''):
-            data = logo.stream.read(1024 * 1024 + 1)
+            data = logo.stream.read(v.MAX_DOCUMENT_BYTES + 1)
             sniffed = v.sniff_upload(data) if data else None
-            if not sniffed or sniffed[0] not in ('png', 'jpg') or len(data) > 1024 * 1024:
-                form.logo.errors.append('Upload a PNG or JPG logo of at most 1 MB.')
+            if not sniffed or sniffed[0] not in ('png', 'jpg') or len(data) > v.MAX_DOCUMENT_BYTES:
+                form.logo.errors.append(f'Upload a PNG or JPG logo of at most {v.MAX_UPLOAD_LABEL}.')
+            elif len(data := v.strip_image_metadata(data, sniffed[0])) > v.MAX_DOCUMENT_BYTES:
+                form.logo.errors.append(f'Upload a PNG or JPG logo of at most {v.MAX_UPLOAD_LABEL}.')
             else:
-                data = v.strip_image_metadata(data, sniffed[0])
                 logo_path = StorageService.upload_file(
                     FileStorage(BytesIO(data), filename=f'logo.{sniffed[0]}', content_type=sniffed[1]),
                     'logos', f'vendor-{vendor.id}')

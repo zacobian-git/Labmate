@@ -41,7 +41,7 @@
   </div>
   <div class="col-lg-5">
     <div class="vp-card mb-4" id="documents"><div class="vp-card-head">2. Documents <span class="small text-muted fw-normal">{{ vendor.documents|length }}/{{ max_docs }}</span></div><div class="vp-card-body">
-      {% if required_doc %}<p class="small text-muted">Upload your <strong>{{ document_kinds[required_doc] }}</strong>. PDF, JPG or PNG, up to 5 MB.</p>{% endif %}
+      {% if required_doc %}<p class="small text-muted">Upload your <strong>{{ document_kinds[required_doc] }}</strong>. PDF, JPG or PNG, up to 500 KB.</p>{% endif %}
       {% for doc in vendor.documents %}
       <div class="d-flex justify-content-between align-items-center border rounded-3 px-3 py-2 mb-2">
         <div class="small"><i class="fas fa-file-lines me-2 text-teal"></i><a href="{{ url_for('vendor.view_document', doc_id=doc.id) }}" target="_blank" rel="noopener">{{ document_kinds.get(doc.kind, doc.kind) }}</a>

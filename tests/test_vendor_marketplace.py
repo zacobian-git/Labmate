@@ -239,7 +239,7 @@ class VendorOnboardingTests(VendorTestBase):
         self.assertIn('#documents', r.location)
         self.assertEqual(self.upload(b'MZ\x90\x00 not a pdf', name='gst.pdf').status_code, 400)
         self.assertEqual(self.upload(b'').status_code, 400)
-        self.assertEqual(self.upload(b'%PDF-' + b'0' * (5 * 1024 * 1024)).status_code, 400)
+        self.assertEqual(self.upload(b'%PDF-' + b'0' * (500 * 1024)).status_code, 400)
         r = self.upload()
         self.assertEqual(r.status_code, 201)
         self.assertEqual(self.upload().status_code, 409)                 # same file twice

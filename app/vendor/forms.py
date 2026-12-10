@@ -112,7 +112,7 @@ class ProfileForm(FlaskForm):
     service_states = SelectMultipleField('States you deliver to (leave empty for all of India)',
                                          choices=v.STATE_CHOICES, validators=[Optional()])
     listed = BooleanField('Show my business in the marketplace')
-    logo = FileField('Logo (PNG or JPG, max 1 MB)')
+    logo = FileField('Logo (PNG or JPG, max 500 KB)')
     submit = SubmitField('Save profile')
 
     def validate_email(self, field):

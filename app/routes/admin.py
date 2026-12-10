@@ -428,7 +428,11 @@ def system_settings():
 
 
 _LOGO_TYPES = {'png', 'jpg', 'jpeg', 'webp', 'gif'}
-_LOGO_MAX_BYTES = 2 * 1024 * 1024
+def _upload_limit():
+    from app.services.storage import MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL
+    return MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL
+
+
 _TEXT_LIMITS = {
     'shipping_name': 200, 'shipping_contact': 120, 'shipping_phone': 40, 'shipping_gst': 30,
     'shipping_address': 1000, 'billing_name': 200, 'billing_address': 1000, 'billing_gst': 30,
@@ -551,8 +555,8 @@ def _apply_settings(settings, form, files, osvc):
         logo.seek(0, 2); size = logo.tell(); logo.seek(0)
         if ext not in _LOGO_TYPES:
             errors['organization_logo'] = 'Upload a PNG, JPG, WEBP or GIF image.'
-        elif size > _LOGO_MAX_BYTES:
-            errors['organization_logo'] = 'The logo must be 2 MB or smaller.'
+        elif size > _upload_limit()[0]:
+            errors['organization_logo'] = f'The logo must be {_upload_limit()[1]} or smaller.'
         elif not errors:
             from app.services.storage import StorageService
             path = StorageService.upload_file(logo, 'logos', str(settings.organization_id))

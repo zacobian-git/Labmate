@@ -1,84 +1,418 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 
-{% block title %}Profile - LABCORE{% endblock %}
+{% block title %}Profile — LABCORE{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ---- Header card ---------------------------------------------------- */
+.profile-hero { overflow: hidden; }
+.profile-cover {
+  height: 132px;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(255,255,255,.18) 0, rgba(255,255,255,0) 40%),
+    radial-gradient(circle at 10% 110%, rgba(255,255,255,.12) 0, rgba(255,255,255,0) 45%),
+    linear-gradient(120deg, var(--lc-brand-deep) 0%, var(--lc-brand) 100%);
+}
+.profile-hero-body {
+  display: flex; align-items: flex-end; gap: 1.5rem; flex-wrap: wrap;
+  padding: 0 1.75rem 1.5rem; margin-top: -56px;
+}
+.profile-identity { flex: 1 1 260px; min-width: 0; padding-bottom: .25rem; }
+.profile-name { font-size: 1.5rem; font-weight: 700; color: var(--lc-ink); margin: 0; letter-spacing: -.01em; }
+.profile-title { color: var(--lc-body); font-size: .95rem; margin-top: .15rem; }
+.profile-tags { display: flex; flex-wrap: wrap; gap: .4rem .9rem; margin-top: .6rem; font-size: .84rem; color: var(--lc-muted); }
+.profile-tags i { color: var(--lc-faint); margin-right: .35rem; }
+.profile-photo-actions { display: flex; flex-direction: column; align-items: flex-end; gap: .35rem; padding-bottom: .25rem; }
+.profile-photo-actions .hint { font-size: .78rem; color: var(--lc-muted); }
+
+/* ---- Avatar picker -------------------------------------------------- */
+.avatar-wrap { position: relative; width: 128px; flex: 0 0 auto; }
+.avatar-picker {
+  position: relative; width: 128px; height: 128px; padding: 0;
+  border: 4px solid var(--lc-surface); border-radius: 50%; background: var(--lc-brand-soft);
+  box-shadow: var(--lc-shadow-lg); cursor: pointer; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; transition: box-shadow .15s, transform .15s;
+}
+.avatar-picker:hover, .avatar-picker:focus-visible { box-shadow: 0 0 0 3px var(--lc-brand), var(--lc-shadow-lg); outline: none; }
+.avatar-picker img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar-initials { font-size: 2.6rem; font-weight: 700; color: var(--lc-brand-strong); letter-spacing: .02em; }
+.avatar-overlay {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem;
+  background: rgba(15, 23, 42, .55); color: #fff; font-size: .78rem; font-weight: 600; opacity: 0; transition: opacity .15s;
+}
+.avatar-overlay i { font-size: 1.2rem; }
+.avatar-picker:hover .avatar-overlay, .avatar-picker:focus-visible .avatar-overlay, .avatar-picker.is-busy .avatar-overlay { opacity: 1; }
+.avatar-picker.is-busy { cursor: progress; }
+.avatar-badge {
+  position: absolute; right: 2px; bottom: 6px; width: 34px; height: 34px; border-radius: 50%; pointer-events: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--lc-brand); color: #fff; border: 3px solid var(--lc-surface); font-size: .78rem; box-shadow: var(--lc-shadow);
+}
+.photo-status { min-height: 1.1rem; font-size: .8rem; font-weight: 600; color: var(--lc-success); }
+
+/* ---- Account summary ------------------------------------------------ */
+.account-list { list-style: none; margin: 0; padding: 0; }
+.account-list li { display: flex; align-items: center; gap: .85rem; padding: .85rem 0; border-bottom: 1px solid var(--lc-hairline); }
+.account-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.account-list li:first-child { padding-top: 0; }
+.account-icon {
+  width: 36px; height: 36px; border-radius: var(--lc-radius); flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--lc-subtle); color: var(--lc-muted); border: 1px solid var(--lc-hairline);
+}
+.account-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--lc-faint); font-weight: 600; }
+.account-value { font-size: .9rem; color: var(--lc-text); font-weight: 500; word-break: break-word; }
+
+/* ---- Details form --------------------------------------------------- */
+.form-section + .form-section { border-top: 1px solid var(--lc-hairline); margin-top: 1.5rem; padding-top: 1.5rem; }
+.form-section-head { margin-bottom: 1rem; }
+.form-section-head h3 { font-size: .95rem; font-weight: 600; color: var(--lc-ink); margin: 0; }
+.form-section-head p { font-size: .82rem; color: var(--lc-muted); margin: .15rem 0 0; }
+.input-icon { position: relative; }
+.input-icon > i { position: absolute; left: .8rem; top: 50%; transform: translateY(-50%); color: var(--lc-faint); font-size: .85rem; pointer-events: none; }
+.input-icon > .form-control { padding-left: 2.25rem; }
+.char-count { font-size: .75rem; color: var(--lc-faint); }
+.char-count.is-near { color: var(--lc-warning); }
+.form-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  margin: 1.5rem -1.5rem -1.5rem; padding: 1rem 1.5rem; background: var(--lc-subtle);
+  border-top: 1px solid var(--lc-hairline); border-radius: 0 0 var(--lc-radius-lg) var(--lc-radius-lg);
+}
+.form-footer .note { font-size: .8rem; color: var(--lc-muted); }
+
+@media (max-width: 767.98px) {
+  .profile-hero-body { flex-direction: column; align-items: center; text-align: center; padding: 0 1.25rem 1.25rem; }
+  .profile-tags { justify-content: center; }
+  .profile-photo-actions { align-items: center; }
+  .form-footer { margin: 1.25rem -1rem -1rem; padding: 1rem; }
+}
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="row mb-4">
-        <div class="col-12">
-            <h2 class="mb-2">User Profile</h2>
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb small">
-                    <li class="breadcrumb-item"><a href="{{ url_for('main.index') }}">Dashboard</a></li>
-                    <li class="breadcrumb-item active">Profile</li>
-                </ol>
-            </nav>
-        </div>
-    </div>
-    <div class="row justify-content-center">
-        <div class="col-12 col-md-8 col-lg-6">
-            <div class="card shadow-lg border-0">
-                <div class="card-body p-4">
-                    <div class="d-flex flex-column align-items-center mb-4">
-                        <div class="position-relative" style="width: 120px; height: 120px;">
-                            {% if user.profile_picture %}
-                                {% if user.profile_picture.startswith('http') or user.profile_picture.startswith('/') %}
-                                <img src="{{ user.profile_picture }}" class="rounded-circle border border-3 border-primary shadow" style="width: 120px; height: 120px; object-fit: cover;" alt="Profile Picture">
-                                {% else %}
-                                <img src="{{ url_for('static', filename='uploads/' + user.profile_picture) }}" class="rounded-circle border border-3 border-primary shadow" style="width: 120px; height: 120px; object-fit: cover;" alt="Profile Picture">
-                                {% endif %}
-                            {% else %}
-                            <img src="{{ url_for('static', filename='default_profile.png') }}" class="rounded-circle border border-3 border-secondary shadow" style="width: 120px; height: 120px; object-fit: cover;" alt="Default Profile">
-                            {% endif %}
-                        </div>
-                        <form method="POST" action="{{ url_for('main.profile') }}" enctype="multipart/form-data" class="w-100 mt-3">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <div class="mb-3 text-center">
-                                <label for="profile_picture" class="form-label fw-semibold">Change Profile Picture</label>
-                                <input type="file" class="form-control" name="profile_picture" id="profile_picture" accept="image/*">
-                            </div>
-                            <div class="row g-3 mb-3">
-                                <div class="col-12 col-md-6">
-                                    <label class="form-label">Name</label>
-                                    <input type="text" class="form-control" name="name" value="{{ user.name }}" required>
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <label class="form-label">Email</label>
-                                    <input type="email" class="form-control" name="email" value="{{ user.email }}" required>
-                                </div>
-                            </div>
-                            <div class="row g-3 mb-3">
-                                <div class="col-12 col-md-6">
-                                    <label class="form-label">Phone Number</label>
-                                    <input type="text" class="form-control" name="phone" value="{{ user.phone if user.phone else '' }}" placeholder="Enter phone number">
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <label class="form-label">Department</label>
-                                    <input type="text" class="form-control" name="department" value="{{ user.department if user.department else '' }}" placeholder="Department/Team">
-                                </div>
-                            </div>
-                            <div class="row g-3 mb-3">
-                                <div class="col-12 col-md-6">
-                                    <label class="form-label">Designation</label>
-                                    <input type="text" class="form-control" name="designation" value="{{ user.designation if user.designation else '' }}" placeholder="Job title (e.g. Lab Director)">
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">About / Bio</label>
-                                <textarea class="form-control" name="bio" rows="3" placeholder="Tell us something about yourself...">{{ user.bio if user.bio else '' }}</textarea>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Role</label>
-                                <input type="text" class="form-control" value="{{ user.role|capitalize }}" readonly>
-                            </div>
-                            <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
-                                <button type="submit" class="btn btn-primary px-4">Update Profile</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+{% set initials = ((user.name or user.email or '?').split()|map('first')|join)[:2]|upper %}
+<div class="page-header">
+  <div>
+    {{ ui.breadcrumb([('Dashboard', url_for('main.index')), ('My profile', None)]) }}
+    <h1>My profile</h1>
+    <p class="page-subtitle">Manage your photo and the details your team sees.</p>
+  </div>
 </div>
+
+{# ---- Header: cover, photo, identity ---------------------------------- #}
+<div class="card profile-hero mb-4">
+  <div class="profile-cover" aria-hidden="true"></div>
+  <div class="profile-hero-body">
+    <div class="avatar-wrap">
+      <button type="button" class="avatar-picker" id="avatarPicker"
+              aria-label="Change profile photo ({{ photo.type_label }}, up to {{ photo.max_label }})"
+              title="Click to change your photo">
+        <img id="avatarImg" src="{{ avatar_src or '' }}" alt="Your profile photo" {% if not avatar_src %}hidden{% endif %}>
+        <span class="avatar-initials" id="avatarInitials" {% if avatar_src %}hidden{% endif %} aria-hidden="true">{{ initials }}</span>
+        <span class="avatar-overlay" aria-hidden="true">
+          <i class="fas fa-camera" id="avatarOverlayIcon"></i><span id="avatarOverlayText">Change photo</span>
+        </span>
+      </button>
+      <span class="avatar-badge" aria-hidden="true"><i class="fas fa-camera"></i></span>
+    </div>
+    <input type="file" id="photoInput" class="visually-hidden" tabindex="-1" aria-hidden="true"
+           accept="{{ photo.types|join(',') }},.{{ photo.extensions|join(',.') }}">
+
+    <div class="profile-identity">
+      <h2 class="profile-name">{{ user.name or user.email }}</h2>
+      <div class="profile-title">
+        {{ user.designation or user.role_label }}{% if user.department %} <span class="text-muted">·</span> {{ user.department }}{% endif %}
+      </div>
+      <div class="profile-tags">
+        <span class="status-pill status-primary">{{ user.role_label }}</span>
+        {% if g_org %}<span><i class="fas fa-building"></i>{{ g_org.name }}</span>{% endif %}
+        <span><i class="fas fa-envelope"></i>{{ user.email }}</span>
+        {% if user.phone %}<span><i class="fas fa-phone"></i>{{ user.phone }}</span>{% endif %}
+      </div>
+    </div>
+
+    <div class="profile-photo-actions">
+      <div class="photo-status" id="photoStatus" role="status" aria-live="polite"></div>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('avatarPicker').click()">
+          <i class="fas fa-upload"></i>Upload photo
+        </button>
+        <form method="POST" action="{{ url_for('main.remove_profile_photo') }}" id="removePhotoForm" {% if not avatar_src %}hidden{% endif %}
+              data-confirm="Your photo is deleted and your initials are shown instead." data-confirm-title="Remove your photo?"
+              data-confirm-ok="Remove photo">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-outline-danger btn-sm"><i class="fas fa-trash-can"></i>Remove</button>
+        </form>
+      </div>
+      <div class="hint">Click the photo to change it · {{ photo.type_label }}, up to {{ photo.max_label }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  {# ---- Details form ------------------------------------------------- #}
+  <div class="col-xl-8 order-2 order-xl-1">
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-id-card"></i>Profile details</h2></div>
+      <div class="card-body p-4">
+        <form method="POST" action="{{ url_for('main.profile') }}" id="profileForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <section class="form-section">
+            <div class="form-section-head">
+              <h3>Personal information</h3>
+              <p>How you appear across LABCORE and how your team can reach you.</p>
+            </div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label" for="pfName">Full name <span class="text-danger">*</span></label>
+                <div class="input-icon"><i class="fas fa-user"></i>
+                  <input type="text" class="form-control" id="pfName" name="name" value="{{ user.name or '' }}" maxlength="120" required autocomplete="name">
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="pfPhone">Phone number</label>
+                <div class="input-icon"><i class="fas fa-phone"></i>
+                  <input type="tel" class="form-control" id="pfPhone" name="phone" value="{{ user.phone or '' }}" maxlength="30" placeholder="+91 98765 43210" autocomplete="tel">
+                </div>
+              </div>
+              <div class="col-12">
+                <label class="form-label" for="pfEmail">Email address <span class="text-danger">*</span></label>
+                <div class="input-icon"><i class="fas fa-envelope"></i>
+                  <input type="email" class="form-control" id="pfEmail" name="email" value="{{ user.email or '' }}" required autocomplete="email">
+                </div>
+                <div class="form-text"><i class="fas fa-circle-info me-1"></i>If you change it, we'll ask you to verify the new address.</div>
+              </div>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="form-section-head">
+              <h3>Work</h3>
+              <p>Your position in the lab. Your role is set by an organisation admin.</p>
+            </div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label" for="pfDesig">Designation</label>
+                <div class="input-icon"><i class="fas fa-briefcase"></i>
+                  <input type="text" class="form-control" id="pfDesig" name="designation" value="{{ user.designation or '' }}" maxlength="120" placeholder="e.g. Lab Director" autocomplete="organization-title">
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="pfDept">Department</label>
+                <div class="input-icon"><i class="fas fa-sitemap"></i>
+                  <input type="text" class="form-control" id="pfDept" name="department" value="{{ user.department or '' }}" maxlength="120" placeholder="e.g. Molecular Biology">
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="pfRole">Role</label>
+                <div class="input-icon"><i class="fas fa-user-shield"></i>
+                  <input type="text" class="form-control" id="pfRole" value="{{ user.role_label }}" readonly disabled>
+                </div>
+              </div>
+              {% if g_org %}
+              <div class="col-md-6">
+                <label class="form-label" for="pfOrg">Organisation</label>
+                <div class="input-icon"><i class="fas fa-building"></i>
+                  <input type="text" class="form-control" id="pfOrg" value="{{ g_org.name }}" readonly disabled>
+                </div>
+              </div>
+              {% endif %}
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="form-section-head">
+              <h3>About</h3>
+              <p>A short introduction: your research area, what you work on, or how you like to be contacted.</p>
+            </div>
+            <label class="form-label visually-hidden" for="pfBio">About</label>
+            <textarea class="form-control" id="pfBio" name="bio" rows="4" maxlength="1000"
+                      placeholder="Tell your team something about yourself">{{ user.bio or '' }}</textarea>
+            <div class="d-flex justify-content-end mt-1"><span class="char-count" id="bioCount"></span></div>
+          </section>
+
+          <div class="form-footer">
+            <span class="note"><span class="text-danger">*</span> Required</span>
+            <div class="d-flex gap-2">
+              <button type="reset" class="btn btn-light" id="profileReset" disabled>Discard changes</button>
+              <button type="submit" class="btn btn-primary px-4"><i class="fas fa-floppy-disk"></i>Save changes</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  {# ---- Account summary ---------------------------------------------- #}
+  <div class="col-xl-4 order-1 order-xl-2">
+    <div class="card">
+      <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-shield-halved"></i>Account</h2></div>
+      <div class="card-body p-4">
+        <ul class="account-list">
+          <li>
+            <span class="account-icon"><i class="fas fa-envelope-circle-check"></i></span>
+            <div class="flex-grow-1 min-w-0">
+              <div class="account-label">Email</div>
+              <div class="account-value text-truncate">{{ user.email }}</div>
+            </div>
+            {% if user.is_verified %}
+              <span class="status-pill status-success">Verified</span>
+            {% else %}
+              <span class="status-pill status-warning">Not verified</span>
+            {% endif %}
+          </li>
+          <li>
+            <span class="account-icon"><i class="fas fa-user-shield"></i></span>
+            <div class="flex-grow-1">
+              <div class="account-label">Role</div>
+              <div class="account-value">{{ user.role_label }}</div>
+            </div>
+          </li>
+          {% if g_org %}
+          <li>
+            <span class="account-icon"><i class="fas fa-building"></i></span>
+            <div class="flex-grow-1 min-w-0">
+              <div class="account-label">Organisation</div>
+              <div class="account-value">{{ g_org.name }}</div>
+            </div>
+          </li>
+          {% endif %}
+          <li>
+            <span class="account-icon"><i class="fas fa-lock"></i></span>
+            <div class="flex-grow-1">
+              <div class="account-label">Two-step verification</div>
+              <div class="account-value">{{ 'On' if user.totp_enabled else 'Off' }}</div>
+            </div>
+            <span class="status-pill {{ 'status-success' if user.totp_enabled else 'status-neutral' }}">{{ 'Enabled' if user.totp_enabled else 'Disabled' }}</span>
+          </li>
+          {% if user.created_at %}
+          <li>
+            <span class="account-icon"><i class="fas fa-calendar-check"></i></span>
+            <div class="flex-grow-1">
+              <div class="account-label">Member since</div>
+              <div class="account-value">{{ user.created_at.strftime('%d %b %Y') }}</div>
+            </div>
+          </li>
+          {% endif %}
+          {% if user.last_login_at %}
+          <li>
+            <span class="account-icon"><i class="fas fa-clock-rotate-left"></i></span>
+            <div class="flex-grow-1">
+              <div class="account-label">Last sign-in</div>
+              <div class="account-value">{{ user.last_login_at.strftime('%d %b %Y, %H:%M') }}</div>
+            </div>
+          </li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const rules = {{ photo|tojson }};
+  const picker = document.getElementById('avatarPicker');
+  const input = document.getElementById('photoInput');
+  const img = document.getElementById('avatarImg');
+  const initials = document.getElementById('avatarInitials');
+  const overlayIcon = document.getElementById('avatarOverlayIcon');
+  const overlayText = document.getElementById('avatarOverlayText');
+  const status = document.getElementById('photoStatus');
+  const removeForm = document.getElementById('removePhotoForm');
+  const uploadUrl = {{ url_for('main.profile_photo')|tojson }};
+  let busy = false;
+
+  function popup(message) {
+    status.textContent = '';
+    if (window.showAppNotice) window.showAppNotice(message, 'Photo not uploaded', 'fa-file-circle-exclamation');
+    else alert(message);
+  }
+
+  function setBusy(on) {
+    busy = on;
+    picker.classList.toggle('is-busy', on);
+    picker.setAttribute('aria-busy', on ? 'true' : 'false');
+    overlayIcon.className = on ? 'fas fa-circle-notch fa-spin' : 'fas fa-camera';
+    overlayText.textContent = on ? 'Uploading…' : 'Change photo';
+  }
+
+  function showPhoto(src) {
+    img.src = src; img.hidden = false; initials.hidden = true; removeForm.hidden = false;
+    // Keep the photo in the top bar in step, if it shows one.
+    document.querySelectorAll('.navbar .avatar img').forEach(function (el) { el.src = src; });
+  }
+
+  function showInitials() {
+    img.hidden = true; img.removeAttribute('src'); initials.hidden = false; removeForm.hidden = true;
+  }
+
+  // What is wrong with the chosen file, or null. The server checks the same again.
+  function problemWith(file) {
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    const typeOk = rules.types.indexOf((file.type || '').toLowerCase()) !== -1 || rules.extensions.indexOf(ext) !== -1;
+    if (!typeOk) return '“' + file.name + '” is not a supported image. Choose a ' + rules.type_label + ' file.';
+    if (file.size === 0) return 'The file is empty.';
+    if (file.size > rules.max_bytes) {
+      return '“' + file.name + '” is ' + Math.round(file.size / 1024).toLocaleString() + ' KB. Photos can be at most '
+             + rules.max_label + '. Choose a smaller image or resize this one.';
+    }
+    return null;
+  }
+
+  // ---- Details form: character count and unsaved-changes state ----------
+  const form = document.getElementById('profileForm');
+  const bio = document.getElementById('pfBio');
+  const bioCount = document.getElementById('bioCount');
+  const resetBtn = document.getElementById('profileReset');
+  function updateCount() {
+    const max = parseInt(bio.getAttribute('maxlength'), 10) || 1000;
+    bioCount.textContent = bio.value.length.toLocaleString() + ' / ' + max.toLocaleString();
+    bioCount.classList.toggle('is-near', bio.value.length > max * 0.9);
+  }
+  function isDirty() {
+    return Array.prototype.some.call(form.elements, function (el) {
+      return (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.type !== 'hidden' && !el.readOnly && el.value !== el.defaultValue;
+    });
+  }
+  form.addEventListener('input', function () { updateCount(); resetBtn.disabled = !isDirty(); });
+  form.addEventListener('reset', function () { setTimeout(function () { updateCount(); resetBtn.disabled = true; }, 0); });
+  updateCount();
+
+  picker.addEventListener('click', function () { if (!busy) input.click(); });
+
+  input.addEventListener('change', async function () {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    input.value = '';                         // so choosing the same file again still works
+    const problem = problemWith(file);
+    if (problem) { popup(problem); return; }
+
+    const previous = img.hidden ? null : img.getAttribute('src');
+    const preview = URL.createObjectURL(file);
+    showPhoto(preview);                       // show it straight away
+    status.textContent = '';
+    setBusy(true);
+    const body = new FormData();
+    body.append('photo', file);
+    try {
+      const res = await fetch(uploadUrl, { method: 'POST', body: body, headers: { 'Accept': 'application/json' } });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok || !data.ok) throw new Error(data.error || 'The photo could not be uploaded. Please try again.');
+      if (data.url) showPhoto(data.url);
+      status.textContent = data.message || 'Profile photo updated.';
+    } catch (err) {
+      if (previous) showPhoto(previous); else showInitials();
+      popup(err.message || 'The photo could not be uploaded. Please try again.');
+    } finally {
+      URL.revokeObjectURL(preview);
+      setBusy(false);
+    }
+  });
+})();
+</script>
 {% endblock %}
