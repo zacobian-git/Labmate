@@ -21,6 +21,47 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+# Upload rules. These mirror the Supabase bucket settings (file size limit and
+# allowed MIME types); keep the two in step, or Supabase rejects files the app
+# accepted. The same rules apply with the local backend.
+MAX_UPLOAD_BYTES = 500 * 1024
+MAX_UPLOAD_LABEL = '500 KB'
+
+_DOCUMENT_TYPES = frozenset({
+    'application/pdf', 'image/jpeg', 'image/png', 'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+})
+# Supabase bucket → allowed MIME types (None = any).
+BUCKET_MIME_TYPES = {
+    'avatars': frozenset({'image/jpeg', 'image/png', 'image/gif'}),
+    'logos': frozenset({'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml'}),
+    'msds': _DOCUMENT_TYPES,
+    'bills': _DOCUMENT_TYPES,
+    'task_attachments': None,
+}
+_EXTENSION_TYPES = {
+    'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png', 'gif': 'image/gif', 'webp': 'image/webp',
+    'svg': 'image/svg+xml', 'pdf': 'application/pdf', 'doc': 'application/msword',
+    'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+}
+_TYPE_NAMES = {
+    'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/gif': 'GIF', 'image/webp': 'WEBP', 'image/svg+xml': 'SVG',
+    'application/pdf': 'PDF', 'application/msword': 'Word',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word',
+}
+
+
+def _content_type(filename: str, given: str | None = None) -> str:
+    """MIME type from the extension first (browsers often send octet-stream for Word files)."""
+    ext = os.path.splitext(filename or '')[1].lower().lstrip('.')
+    return (_EXTENSION_TYPES.get(ext) or (given or '').split(';')[0].strip().lower()
+            or mimetypes.guess_type(filename or '')[0] or 'application/octet-stream')
+
+
+def _type_list(types) -> str:
+    names = list(dict.fromkeys(_TYPE_NAMES.get(t, t) for t in sorted(types, key=lambda t: _TYPE_NAMES.get(t, t))))
+    return ', '.join(names[:-1]) + ' or ' + names[-1] if len(names) > 1 else names[0]
+
 
 class StorageService:
     """Manage uploads using local filesystem or Supabase Storage."""
@@ -46,6 +87,23 @@ class StorageService:
     }
 
     PRIVATE = {'supplier_invoices', 'vendor_documents'}
+
+    @staticmethod
+    def upload_problem(file: FileStorage, bucket_type: str) -> Optional[str]:
+        """Why ``file`` cannot go to ``bucket_type``'s bucket, as a sentence for the user; None if it can."""
+        if not file or not file.filename:
+            return 'Choose a file to upload.'
+        file.seek(0, os.SEEK_END)
+        size = file.tell()
+        file.seek(0)
+        if size == 0:
+            return 'The file is empty.'
+        if size > MAX_UPLOAD_BYTES:
+            return f'Files can be at most {MAX_UPLOAD_LABEL}. This one is {size / 1024:,.0f} KB.'
+        allowed = BUCKET_MIME_TYPES.get(StorageService.BUCKETS.get(bucket_type, ''))
+        if allowed is not None and _content_type(file.filename, file.content_type) not in allowed:
+            return f'Upload a {_type_list(allowed)} file.'
+        return None
 
     @staticmethod
     def _is_supabase() -> bool:
@@ -124,6 +182,11 @@ class StorageService:
             logger.warning(f'secure_filename produced empty result from: {file.filename}')
             return None
 
+        problem = StorageService.upload_problem(file, bucket_type)
+        if problem:
+            logger.warning(f'Upload refused for [{bucket_type}] {filename}: {problem}')
+            return None
+
         file.seek(0)
         file_content = file.read()
         file.seek(0)
@@ -141,11 +204,7 @@ class StorageService:
                 return None
 
             supabase_path = StorageService._to_supabase_path(bucket_type, relative_path)
-            content_type = (
-                file.content_type
-                or mimetypes.guess_type(filename)[0]
-                or 'application/octet-stream'
-            )
+            content_type = _content_type(filename, file.content_type)
             try:
                 client.storage.from_(StorageService.BUCKETS[bucket_type]).upload(
                     path=supabase_path,
@@ -314,7 +373,7 @@ class StorageService:
             return False
 
     @staticmethod
-    def validate_file(file: FileStorage, allowed_extensions: set, max_size_mb: int = 5) -> bool:
+    def validate_file(file: FileStorage, allowed_extensions: set, max_size_mb: float = MAX_UPLOAD_BYTES / 1024 / 1024) -> bool:
         """Validate file type and size."""
         if not file or not file.filename:
             return False

@@ -43,19 +43,20 @@ def upload_file():
         if current_user.role != 'admin':
             return jsonify({'error': 'Unauthorized'}), 403
         target_id = str(g.org.id)
-        allowed_exts = {'png', 'jpg', 'jpeg', 'svg'}
+        allowed_exts = {'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'}   # = the logos bucket MIME types
     elif bucket_type in ['msds', 'bills']:
         # Must belong to an org
         if not g.org:
             return jsonify({'error': 'No organization context'}), 400
         target_id = str(g.org.id)
-        allowed_exts = {'pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'}
+        allowed_exts = {'pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'}   # = the msds / bills bucket MIME types
     else:
         return jsonify({'error': 'Unknown bucket type'}), 400
 
     # Validation
     if not StorageService.validate_file(file, allowed_exts):
-        return jsonify({'error': 'Invalid file type or size'}), 400
+        return jsonify({'error': StorageService.upload_problem(file, bucket_type)
+                                 or 'This file type is not accepted here.'}), 400
 
     # Upload
     path = StorageService.upload_file(file, bucket_type, target_id)

@@ -4,7 +4,9 @@ WTForms form definitions.
 from datetime import date
 
 from flask_wtf import FlaskForm
-from flask_wtf.file import FileField, FileAllowed
+from flask_wtf.file import FileField, FileAllowed, FileSize
+
+from app.services.storage import MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL
 from wtforms import (
     BooleanField, DateField, FloatField, PasswordField,
     SelectField, StringField, SubmitField, TextAreaField,
@@ -82,7 +84,9 @@ class InventoryForm(FlaskForm):
         ('-80°C', 'Store at -80°C'),
         ('Dark Place', 'Store in Dark')
     ], validators=[Optional()])
-    msds_file        = FileField('Upload MSDS (PDF)', validators=[FileAllowed(['pdf'], 'PDF only')])
+    msds_file        = FileField('Upload MSDS (PDF)', validators=[
+        FileAllowed(['pdf'], 'PDF only'),
+        FileSize(MAX_UPLOAD_BYTES, message=f'The file can be at most {MAX_UPLOAD_LABEL}.')])
 
     submit           = SubmitField('Save Item')
 
@@ -202,7 +206,9 @@ class BillForm(FlaskForm):
     payment_method = StringField('Payment Method')
     payment_date   = DateField('Payment Date', format='%Y-%m-%d', validators=[Optional()])
     notes          = TextAreaField('Notes')
-    bill_file      = FileField('Upload Bill', validators=[FileAllowed(['pdf', 'jpg', 'png'], 'PDF, JPG or PNG only')])
+    bill_file      = FileField('Upload Bill', validators=[
+        FileAllowed(['pdf', 'jpg', 'jpeg', 'png'], 'PDF, JPG or PNG only'),
+        FileSize(MAX_UPLOAD_BYTES, message=f'The file can be at most {MAX_UPLOAD_LABEL}.')])
     submit         = SubmitField('Save Bill')
 
 

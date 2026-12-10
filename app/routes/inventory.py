@@ -84,12 +84,16 @@ def add_inventory():
         if 'msds_file' in request.files and request.files['msds_file'].filename:
             from app.services.storage import StorageService
             file = request.files['msds_file']
-            # Using org_id for structured pathing as requested: msds/{org_id}/filename
-            msds_path = StorageService.upload_file(file, 'msds', str(_oid()))
-            if msds_path:
-                flash('MSDS document uploaded successfully.', 'info')
+            problem = StorageService.upload_problem(file, 'msds')
+            if problem:
+                flash(f'The MSDS document was not attached: {problem}', 'warning')
             else:
-                flash('Failed to upload MSDS document. Please try again.', 'warning')
+                # Using org_id for structured pathing: msds/{org_id}/filename
+                msds_path = StorageService.upload_file(file, 'msds', str(_oid()))
+                if msds_path:
+                    flash('MSDS document uploaded successfully.', 'info')
+                else:
+                    flash('Failed to upload MSDS document. Please try again.', 'warning')
 
         new_item = InventoryItem(
             id=uuid.uuid4(),
@@ -180,18 +184,17 @@ def edit_inventory(item_id):
         if 'msds_file' in request.files and request.files['msds_file'].filename:
             from app.services.storage import StorageService
             file = request.files['msds_file']
-            
-            # Delete the old MSDS file if it exists
-            if item.msds_file_path and '/' in item.msds_file_path:
-                StorageService.delete_file('msds', item.msds_file_path)
-            
-            # Upload new MSDS
-            msds_path = StorageService.upload_file(file, 'msds', str(_oid()))
+            problem = StorageService.upload_problem(file, 'msds')
+            msds_path = None if problem else StorageService.upload_file(file, 'msds', str(_oid()))
             if msds_path:
+                # Remove the old MSDS only once the new one is stored.
+                if item.msds_file_path and '/' in item.msds_file_path:
+                    StorageService.delete_file('msds', item.msds_file_path)
                 item.msds_file_path = msds_path
                 flash('MSDS document updated successfully.', 'info')
             else:
-                flash('Failed to update MSDS document. Please try again.', 'warning')
+                flash(f'The MSDS document was not replaced: {problem or "the upload failed. Please try again."}',
+                      'warning')
 
         db.session.commit()
         stock_svc.notify_if_low(result, item)

@@ -24,13 +24,17 @@ says how to check it.
 
 **Storage → New bucket**, with these exact names:
 
-| Bucket | Visibility | Holds |
-|---|---|---|
-| `avatars` | Public | profile pictures |
-| `logos` | Public | organisation and supplier logos |
-| `msds` | Private | safety data sheets |
-| `bills` | Private | bills, supplier invoices, supplier verification documents |
-| `task_attachments` | Private | task files |
+| Bucket | Visibility | File size limit | Allowed MIME types | Holds |
+|---|---|---|---|---|
+| `avatars` | Public | 500 KB | `image/jpeg, image/png, image/gif` | profile pictures |
+| `logos` | Public | 500 KB | `image/jpeg, image/png, image/webp, image/gif, image/svg+xml` | organisation and supplier logos |
+| `msds` | Private | 500 KB | `application/pdf, image/jpeg, image/png, application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document` | safety data sheets |
+| `bills` | Private | 500 KB | same as `msds` | bills, supplier invoices, supplier verification documents |
+| `task_attachments` | Private | 500 KB | any | task files |
+
+The app enforces the same limits before uploading (`MAX_UPLOAD_BYTES` and
+`BUCKET_MIME_TYPES` in `app/services/storage.py`). If you change a bucket's
+settings, change those too, or users get an unexplained failed upload.
 
 Private files are only ever served through the app (signed URLs or streamed),
 using the server-side service-role key.

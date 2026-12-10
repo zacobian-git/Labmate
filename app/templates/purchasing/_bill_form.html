@@ -73,7 +73,7 @@
       <section class="card form-section">
         <div class="card-header"><h2 class="panel-title"><i class="fas fa-paperclip"></i>Invoice file &amp; notes</h2></div>
         <div class="card-body"><div class="row g-3">
-          {{ field(form.bill_file, 'col-12', help=('A file is attached; upload another to replace it.' if editing and bill.file_path else 'PDF, JPG or PNG.')) }}
+          {{ field(form.bill_file, 'col-12', help=('A file is attached; upload another to replace it.' if editing and bill.file_path else 'PDF, JPG or PNG, up to 500 KB.')) }}
           {{ field(form.notes, 'col-12', rows=3, placeholder='Anything the next person should know') }}
         </div></div>
       </section>

@@ -89,7 +89,7 @@
             {% endif %}
             {{ form.msds_file(class='form-control' ~ (' is-invalid' if form.msds_file.errors else ''), accept='application/pdf') }}
             {% for e in form.msds_file.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
-            <div class="form-text">{{ 'Upload a new PDF to replace it. ' if editing and item.msds_file_path }}PDF, up to 10 MB.</div>
+            <div class="form-text">{{ 'Upload a new PDF to replace it. ' if editing and item.msds_file_path }}PDF, up to 500 KB.</div>
           </div>
         </div>
       </section>

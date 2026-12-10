@@ -375,3 +375,89 @@ class OverrideResolutionTests(ModulePagesBase):
         self.assertIn('Unlimited item requests', page)
         billing = self._client(self.admin).get('/billing/').get_data(as_text=True)
         self.assertIn('What your plan includes', billing)
+
+
+class UploadRuleTests(ModulePagesBase):
+    """Uploads follow the Supabase bucket settings: 500 KB and each bucket's MIME types."""
+
+    def _file(self, name, size, content_type=None):
+        from io import BytesIO
+        from werkzeug.datastructures import FileStorage
+        return FileStorage(BytesIO(b'x' * size), filename=name, content_type=content_type)
+
+    def test_size_and_type_rules_per_bucket(self):
+        from app.services.storage import MAX_UPLOAD_BYTES, StorageService
+        ok = [('a.pdf', 'msds'), ('a.docx', 'bills'), ('a.png', 'avatars'), ('a.svg', 'logos'),
+              ('a.zip', 'task_attachments'), ('a.pdf', 'supplier_invoices'), ('a.jpg', 'vendor_documents')]
+        for name, bucket in ok:
+            self.assertIsNone(StorageService.upload_problem(self._file(name, 100), bucket), (name, bucket))
+        refused = [('a.webp', 'avatars'), ('a.exe', 'bills'), ('a.txt', 'msds'), ('a.pdf', 'logos')]
+        for name, bucket in refused:
+            self.assertIn('Upload a', StorageService.upload_problem(self._file(name, 100), bucket), (name, bucket))
+        self.assertIn('500 KB', StorageService.upload_problem(self._file('a.pdf', MAX_UPLOAD_BYTES + 1), 'msds'))
+        self.assertIsNone(StorageService.upload_problem(self._file('a.pdf', MAX_UPLOAD_BYTES), 'msds'))
+        # Word files often arrive as octet-stream; the extension decides.
+        self.assertIsNone(StorageService.upload_problem(
+            self._file('a.docx', 100, 'application/octet-stream'), 'bills'))
+
+    def test_upload_file_refuses_oversized_files(self):
+        from app.services.storage import MAX_UPLOAD_BYTES, StorageService
+        self.assertIsNone(StorageService.upload_file(self._file('big.pdf', MAX_UPLOAD_BYTES + 1), 'bills', 'x'))
+
+    def test_profile_picture_too_large_keeps_the_old_one(self):
+        from io import BytesIO
+        from app.services.storage import MAX_UPLOAD_BYTES
+        self.admin.avatar_url = 'avatars/old.png'
+        db.session.commit()
+        r = self._client(self.admin).post('/profile', data={
+            'name': 'Ada Admin', 'email': 'a@lab.org',
+            'profile_picture': (BytesIO(b'x' * (MAX_UPLOAD_BYTES + 10)), 'me.png')},
+            content_type='multipart/form-data', follow_redirects=True)
+        db.session.refresh(self.admin)
+        self.assertEqual(self.admin.avatar_url, 'avatars/old.png')
+        self.assertIn('500 KB', r.get_data(as_text=True))
+
+
+class ProfilePhotoTests(ModulePagesBase):
+    PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 64
+
+    def _upload(self, data, name='me.png'):
+        from io import BytesIO
+        return self._client(self.admin).post('/profile/photo', data={'photo': (BytesIO(data), name)},
+                                             content_type='multipart/form-data',
+                                             headers={'Accept': 'application/json'})
+
+    def test_page_has_clickable_photo_and_rules(self):
+        page = self._client(self.admin).get('/profile').get_data(as_text=True)
+        self.assertIn('id="avatarPicker"', page)
+        self.assertIn('Click the photo to change it', page)
+        self.assertIn('"max_bytes": 512000', page)
+
+    def test_upload_replaces_photo(self):
+        r = self._upload(self.PNG)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertTrue(r.get_json()['ok'])
+        db.session.refresh(self.admin)
+        self.assertTrue(self.admin.avatar_url.startswith('avatars/'))
+
+    def test_wrong_size_type_or_content_is_refused_with_a_message(self):
+        from app.services.storage import MAX_UPLOAD_BYTES
+        cases = [
+            (self.PNG + b'\x00' * MAX_UPLOAD_BYTES, 'me.png', '500 KB'),
+            (b'GIF89a...', 'me.webp', 'Upload a'),
+            (b'<html>not an image</html>', 'me.png', 'not a valid'),
+            (b'', 'me.png', 'empty'),
+        ]
+        for data, name, expected in cases:
+            r = self._upload(data, name)
+            self.assertEqual(r.status_code, 400, name)
+            self.assertIn(expected, r.get_json()['error'], name)
+        db.session.refresh(self.admin)
+        self.assertIsNone(self.admin.avatar_url)
+
+    def test_remove_photo(self):
+        self._upload(self.PNG)
+        r = self._client(self.admin).post('/profile/photo/remove')
+        self.assertEqual(r.status_code, 302)
+        db.session.refresh(self.admin)
+        self.assertIsNone(self.admin.avatar_url)

@@ -46,7 +46,7 @@ PAN_HOLDER_TYPES = {'C': 'Company', 'P': 'Individual', 'H': 'HUF', 'F': 'Firm', 
                     'T': 'Trust', 'B': 'Body of individuals', 'L': 'Local authority',
                     'J': 'Artificial juridical person', 'G': 'Government'}
 
-MAX_DOCUMENT_BYTES = 5 * 1024 * 1024
+from app.services.storage import MAX_UPLOAD_BYTES as MAX_DOCUMENT_BYTES, MAX_UPLOAD_LABEL  # noqa: E402  (bucket limit)
 MAX_DOCUMENTS = 4
 _SIGNATURES = (
     (b'%PDF-', 'pdf', 'application/pdf'),

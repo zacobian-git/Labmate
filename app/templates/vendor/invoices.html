@@ -17,7 +17,7 @@
           <div class="col-sm-6">{{ field(form.invoice_date, attrs={'type': 'date'}) }}</div>
         </div>
         {{ field(form.amount, attrs={'step': '0.01', 'min': '0.01', 'type': 'number'}) }}
-        {{ field(form.invoice_file, help='PDF, up to 10 MB.', attrs={'accept': 'application/pdf,.pdf'}) }}
+        {{ field(form.invoice_file, help='PDF, up to 500 KB.', attrs={'accept': 'application/pdf,.pdf'}) }}
         <button class="btn btn-teal w-100" type="submit">Send invoice</button>
       </form>
       {% else %}{{ empty('No linked labs', 'Accept a lab request first; then you can invoice that lab.', 'fa-flask') }}{% endif %}
