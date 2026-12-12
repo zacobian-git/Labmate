@@ -14,6 +14,7 @@
     <p class="page-subtitle">{{ [('S/N ' ~ eq.serial_num) if eq.serial_num, eq.location_name or 'No location']|select|join(' · ') }}</p>
   </div>
   <div class="page-actions">
+    <a href="{{ url_for('scan.labels', equipment=eq.id) }}" class="btn btn-light"><i class="fas fa-qrcode"></i>Print label{% if not has_feature('scanning') %}<span class="plan-badge">{{ feature_plan('scanning') }}</span>{% endif %}</a>
     {% if can_manage_equipment %}
     <form method="POST" action="{{ url_for('equipment.delete', id=eq.id) }}" class="d-inline"
           data-confirm-title="Delete {{ eq.name }}?" data-confirm="The instrument, its bookings and its maintenance log are permanently deleted."

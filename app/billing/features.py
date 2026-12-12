@@ -56,7 +56,7 @@ class Feature:
 FEATURES: tuple[Feature, ...] = (
     # ── Free ─────────────────────────────────────────────────────────────────
     Feature('inventory', FREE, 'Inventory & stock tracking',
-            'Items, stock levels, lot details and every stock movement.', 'fa-boxes-stacked'),
+            'Items, stock levels, expiry dates and every stock movement.', 'fa-boxes-stacked'),
     Feature('starter_catalog', FREE, 'Ready-made categories & locations',
             'Start with common lab categories and storage locations already set up.', 'fa-tags'),
     Feature('requests', FREE, 'Item requests & approvals',
@@ -83,6 +83,9 @@ FEATURES: tuple[Feature, ...] = (
             'Bring an existing inventory spreadsheet in, in one step.', 'fa-file-import'),
     Feature('usage_report', BASIC, 'Usage & consumption reports',
             'See what is consumed, by whom and how fast.', 'fa-chart-column'),
+    Feature('scanning', BASIC, 'QR labels & phone scanning',
+            'Print QR labels for items, lots, samples, boxes and instruments; scan them with a phone camera '
+            'or barcode reader to open the record or record use.', 'fa-qrcode'),
     # ── Pro ──────────────────────────────────────────────────────────────────
     Feature('equipment', PRO, 'Equipment & bookings',
             'An instrument register with service and calibration dates and a shared booking calendar.',
@@ -93,6 +96,12 @@ FEATURES: tuple[Feature, ...] = (
             'Kanban boards, task lists, assignees, due dates and sub-tasks inside every project.', 'fa-table-columns'),
     Feature('financial_reports', PRO, 'Financial overview',
             'Spend by month, vendor and project, with outstanding bills.', 'fa-indian-rupee-sign'),
+    Feature('lots', PRO, 'Lot & batch tracking',
+            'Stock per lot with its own expiry and certificate of analysis; the lot that expires first is used first.',
+            'fa-layer-group'),
+    Feature('samples', PRO, 'Sample & freezer storage',
+            'Freezers, racks and box grids showing where every tube is, with thaw counts and sample history.',
+            'fa-vials'),
     # ── Enterprise ───────────────────────────────────────────────────────────
     Feature('audit_trail', ENTERPRISE, 'Audit trail (GxP)',
             'A tamper-evident record of who changed what, and when.', 'fa-shield-halved'),

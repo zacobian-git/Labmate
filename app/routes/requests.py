@@ -582,20 +582,28 @@ def add_to_inventory_prompt(request_id):
         # Stock goes onto the existing item; the new-item fields are not shown or needed.
         for f in ('category_id', 'supplier_id', 'location_id'):
             del form[f]
+    tracked = bool(existing and existing.track_lots)
     if form.validate_on_submit():
         qty = Decimal(str(form.quantity.data or 0))
         if qty <= 0:
             form.quantity.errors.append('Enter the quantity received.')
+        elif tracked and not (form.lot_number.data or '').strip():
+            form.lot_number.errors.append('This item is tracked by lot. Enter the lot number on the label.')
         else:
             reason = f'Received from supplier — request by {item_request.requester.name if item_request.requester else "unknown"}'
             try:
+                lot = None
                 if existing:
                     item = existing
                     if form.unit_price.data is not None:
                         item.unit_price = form.unit_price.data
-                    if form.expiry_date.data:
+                    if tracked:
+                        lot = stock_svc.open_lot(item, form.lot_number.data, expiry_date=form.expiry_date.data,
+                                                 user_id=current_user.id)
+                    elif form.expiry_date.data:
                         item.expiry_date = form.expiry_date.data
-                    msg = f'{stock_svc._fmt(qty)} added to "{item.name}".'
+                    msg = (f'{stock_svc._fmt(qty)} added to "{item.name}"'
+                           + (f', lot {lot.lot_number}.' if lot is not None else '.'))
                 else:
                     item = InventoryItem(
                         organization_id=org_id, name=form.name.data.strip(),
@@ -612,7 +620,7 @@ def add_to_inventory_prompt(request_id):
                     msg = f'"{item.name}" added to inventory.'
                 # Through the ledger, so the receipt shows in the item history.
                 result = stock_svc.record_movement(item, 'in', qty, user_id=current_user.id,
-                                                   reason=reason, lock=bool(existing))
+                                                   reason=reason, lock=bool(existing), lot=lot)
                 item_request.status = 'completed'
                 db.session.commit()
                 stock_svc.notify_if_low(result, item)
@@ -622,10 +630,10 @@ def add_to_inventory_prompt(request_id):
                                 else url_for('requests.view_requests'))
             except stock_svc.StockError as e:
                 db.session.rollback()
-                form.quantity.errors.append(str(e))
+                (form.lot_number if tracked and 'lot' in str(e).lower() else form.quantity).errors.append(str(e))
 
     return render_template('item_requests/add_to_inventory.html',
-                           form=form, item_request=item_request, existing=existing)
+                           form=form, item_request=item_request, existing=existing, tracked=tracked)
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────

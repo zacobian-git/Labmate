@@ -738,6 +738,10 @@ def add_received_po_items(po_id):
             if form.unit_price.data is not None and form.unit_price.data < 0:
                 form.unit_price.errors.append('Unit price cannot be negative.')
                 valid = False
+            if (entry['inventory_item'] is not None and entry['inventory_item'].track_lots
+                    and not (form.lot_number.data or '').strip()):
+                form.lot_number.errors.append('This item is tracked by lot. Enter the lot number on the label.')
+                valid = False
         if valid:
             quotas = get_plan_quotas(org_id)
             new_item_count = len({
@@ -783,11 +787,15 @@ def add_received_po_items(po_id):
                             ] = item
 
                     qty = Decimal(str(form.quantity.data))
+                    lot = None
+                    if item.track_lots:
+                        lot = stock_svc.open_lot(item, form.lot_number.data, expiry_date=form.expiry_date.data,
+                                                 user_id=current_user.id)
                     # Ledger first: it locks and re-reads existing rows, so field edits come after.
                     stock_svc.record_movement(
                         item, 'in', qty, user_id=current_user.id,
                         reason=f'Received from supplier — {po.po_number}',
-                        lock=entry['inventory_item'] is not None and item.id not in locked)
+                        lock=entry['inventory_item'] is not None and item.id not in locked, lot=lot)
                     locked.add(item.id)
                     item.name = item_name
                     item.catalog_number = catalog_number
@@ -798,7 +806,8 @@ def add_received_po_items(po_id):
                         uuid.UUID(form.location_id.data) if form.location_id.data else None
                     )
                     item.unit_price = form.unit_price.data
-                    item.expiry_date = form.expiry_date.data
+                    if not item.track_lots:   # a tracked item's expiry comes from its lots
+                        item.expiry_date = form.expiry_date.data
                     item.min_stock_level = form.min_stock_level.data
                     item.company = form.company.data or None
                     item.barcode = form.barcode.data or None
@@ -807,6 +816,12 @@ def add_received_po_items(po_id):
                     item.storage_reqs = form.storage_reqs.data or None
                 _complete_po_receipt(po, org_id)
                 db.session.commit()
+            except stock_svc.StockError as e:
+                db.session.rollback()
+                flash(str(e), 'danger')
+                return render_template(
+                    'purchasing/receive_inventory.html', po=po, entries=entries
+                )
             except Exception:
                 db.session.rollback()
                 current_app.logger.exception(
@@ -911,7 +926,9 @@ def _po_inventory_entries(po, org_id, form_data=None):
                 str(inventory_item.location_id)
                 if inventory_item and inventory_item.location_id else ''
             )
-            form.expiry_date.data = inventory_item.expiry_date if inventory_item else None
+            # A tracked item's expiry is its earliest lot's, not the new lot's.
+            form.expiry_date.data = (inventory_item.expiry_date
+                                     if inventory_item and not inventory_item.track_lots else None)
             form.min_stock_level.data = (
                 float(inventory_item.min_stock_level)
                 if inventory_item and inventory_item.min_stock_level is not None

@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Samples & freezers — LABCORE{% endblock %}
+
+{% block extra_css %}
+<style>
+.unit-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:.75rem; }
+.unit-card { display:flex; flex-direction:column; gap:.55rem; padding:1rem 1.1rem; border:1px solid var(--lc-border);
+  border-radius:var(--lc-radius-lg); background:#fff; color:inherit; text-decoration:none;
+  transition:border-color .15s, box-shadow .15s, transform .15s; }
+.unit-card:hover { border-color:var(--lc-brand); box-shadow:0 8px 22px rgba(15,23,42,.07); transform:translateY(-2px); color:inherit; }
+.unit-card .u-head { display:flex; align-items:center; gap:.65rem; }
+.unit-card .u-ico { width:38px; height:38px; flex-shrink:0; border-radius:10px; display:inline-flex; align-items:center;
+  justify-content:center; background:#e0f2fe; color:#0369a1; }
+.unit-card .u-ico.k-freezer_20, .unit-card .u-ico.k-fridge { background:#ecfeff; color:#0e7490; }
+.unit-card .u-ico.k-ln2 { background:#ede9fe; color:#6d28d9; }
+.unit-card .u-ico.k-room, .unit-card .u-ico.k-other { background:#f1f5f9; color:#475569; }
+.unit-card .u-name { font-weight:700; color:var(--lc-ink); line-height:1.2; }
+.unit-card .u-sub { font-size:.78rem; color:var(--lc-muted); }
+.fill { height:6px; border-radius:99px; background:var(--lc-subtle); overflow:hidden; }
+.fill > span { display:block; height:100%; background:var(--lc-brand); border-radius:99px; }
+.fill.high > span { background:#d97706; } .fill.full > span { background:#dc2626; }
+.unit-card .u-foot { display:flex; justify-content:space-between; font-size:.78rem; color:var(--lc-muted); }
+.type-dot { display:inline-block; width:.6rem; height:.6rem; border-radius:50%; margin-right:.35rem; vertical-align:middle; }
+</style>
+{% endblock %}
+
+{% block content %}
+{%- set can_edit = can(P.SAMPLE_EDIT) -%}
+{%- set can_storage = can(P.SAMPLE_STORAGE) -%}
+<div class="page-header">
+  <div>
+    <h1>Samples &amp; freezers</h1>
+    <p class="page-subtitle">Where every tube is: freezer, rack, box and position, with its history.</p>
+  </div>
+  <div class="page-actions">
+    {% if can_storage %}<a href="{{ url_for('samples.unit_form') }}" class="btn btn-outline-secondary"><i class="fas fa-plus"></i>Add freezer</a>{% endif %}
+    {% if can_edit and units %}<a href="{{ url_for('samples.new_sample') }}" class="btn btn-primary"><i class="fas fa-vial"></i>Store samples</a>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">{{ ui.metric('In storage', summary.stored, 'fa-vials', 'brand', summary.mine ~ ' of them yours') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Taken out', summary.out, 'fa-arrow-up-from-bracket', 'warning' if summary.out else '', 'position kept for them') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Free positions', summary.free, 'fa-table-cells', '', 'across all boxes') }}</div>
+  <div class="col-6 col-xl-3">{{ ui.metric('Freezers', summary.units, 'fa-snowflake', '', 'and other storage units') }}</div>
+</div>
+
+<!-- ── Freezers ──────────────────────────────────────────────────────────── -->
+<div class="card mb-4">
+  <div class="card-header panel-head"><h2 class="panel-title"><i class="fas fa-snowflake"></i>Freezers &amp; storage</h2></div>
+  <div class="card-body">
+    {% if units %}
+    <div class="unit-grid">
+      {% for u in units %}
+      {% set st = unit_stats[u.id] %}
+      {% set pct = (st.used / st.capacity * 100) if st.capacity else 0 %}
+      <a class="unit-card" href="{{ url_for('samples.view_unit', unit_id=u.id) }}">
+        <div class="u-head">
+          <span class="u-ico k-{{ u.kind }}"><i class="fas {{ 'fa-temperature-low' if u.kind == 'ln2' else ('fa-box-archive' if u.kind in ('room', 'other') else 'fa-snowflake') }}"></i></span>
+          <div class="min-w-0">
+            <div class="u-name text-truncate">{{ u.name }}</div>
+            <div class="u-sub text-truncate">{{ unit_kinds.get(u.kind, 'Storage') }}{% if u.temperature %} · {{ u.temperature }}{% endif %}{% if u.location %} · {{ u.location.name }}{% endif %}</div>
+          </div>
+        </div>
+        <div class="fill {{ 'full' if pct >= 100 else ('high' if pct >= 85) }}" title="{{ st.used }} of {{ st.capacity }} positions used"><span style="width:{{ [pct, 100]|min|round(1) }}%"></span></div>
+        <div class="u-foot"><span>{{ st.boxes }} box{{ 'es' if st.boxes != 1 }}</span><span>{{ st.used }} / {{ st.capacity }} used</span></div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    {% call ui.empty('No freezers set up yet', 'Add a freezer (or fridge, or nitrogen tank), then its racks and boxes. Samples are stored in box positions like A1.', 'fa-snowflake') %}
+      {% if can_storage %}<a href="{{ url_for('samples.unit_form') }}" class="btn btn-primary"><i class="fas fa-plus"></i>Add a freezer</a>
+      {% else %}<span class="small text-muted">Ask an admin to set up the lab’s freezers.</span>{% endif %}
+    {% endcall %}
+    {% endif %}
+  </div>
+</div>
+
+<!-- ── Samples ───────────────────────────────────────────────────────────── -->
+{% if samples %}
+<div class="card" data-list>
+  <div class="filter-tabs" role="tablist" aria-label="Filter samples">
+    <button type="button" class="filter-tab active" data-filter="all" role="tab">All <span class="count">{{ samples|length }}</span></button>
+    <button type="button" class="filter-tab" data-filter="active" role="tab">In storage <span class="count">{{ summary.stored + summary.out }}</span></button>
+    <button type="button" class="filter-tab" data-filter="mine" role="tab">Mine <span class="count">{{ summary.mine }}</span></button>
+    <button type="button" class="filter-tab" data-filter="out" role="tab">Taken out <span class="count">{{ summary.out }}</span></button>
+    <button type="button" class="filter-tab" data-filter="finished" role="tab">Used up / discarded <span class="count">{{ summary.finished }}</span></button>
+  </div>
+  <div class="toolbar">
+    <div class="search-field"><i class="fas fa-search"></i><input type="search" class="form-control" data-list-search placeholder="Search name, source, box, position…" aria-label="Search samples"></div>
+    <select class="form-select" data-list-field="type" aria-label="Sample type">
+      <option value="">All types</option>
+      {% for key, (label, colour) in sample_types.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+    </select>
+    {% if projects %}
+    <select class="form-select" data-list-field="project" aria-label="Project">
+      <option value="">All projects</option>
+      {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <span class="small text-muted ms-auto" data-list-count data-noun="sample"></span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Sample</th><th>Where</th><th class="d-none d-md-table-cell">Owner</th><th class="d-none d-lg-table-cell">Project</th><th class="d-none d-md-table-cell text-center">Thaws</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for s in samples %}
+        {% set st = status_labels.get(s.status, (s.status, 'neutral')) %}
+        <tr data-status="{{ ' '.join([s.status, 'active' if s.is_active else 'finished', 'mine' if s.is_active and s.owner_id == current_user.id]|select) }}"
+            data-type="{{ s.sample_type }}" data-project="{{ s.project_id or '' }}"
+            data-search="{{ [s.name, s.source, type_label(s.sample_type), s.box.path if s.box, s.position, s.owner.full_name if s.owner, s.project.name if s.project]|select|join(' ')|lower }}">
+          <td class="min-w-0">
+            <div class="item-cell">
+              <a class="item-name" href="{{ url_for('samples.view_sample', sample_id=s.id) }}">{{ s.name }}</a>
+              <span class="item-sub"><span class="type-dot" style="background:{{ type_colour(s.sample_type) }}"></span>{{ type_label(s.sample_type) }}{% if s.source %} · {{ s.source }}{% endif %}</span>
+            </div>
+          </td>
+          <td class="small">{% if s.box %}<a href="{{ url_for('samples.view_box', box_id=s.box.id) }}">{{ s.box.path }}</a> · <strong>{{ s.position }}</strong>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td class="d-none d-md-table-cell small">{{ s.owner.full_name if s.owner else '—' }}</td>
+          <td class="d-none d-lg-table-cell small">{{ s.project.name if s.project else '—' }}</td>
+          <td class="d-none d-md-table-cell text-center small {{ 'text-warning-emphasis fw-semibold' if s.thaw_count >= 3 }}">{{ s.thaw_count }}</td>
+          <td><span class="status-pill status-{{ st[1] }}">{{ st[0] }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div data-list-empty hidden>{{ ui.empty('No samples match', 'Try another tab, filter or search term.', 'fa-magnifying-glass') }}</div>
+</div>
+{% elif units %}
+<div class="card">{% call ui.empty('No samples stored yet', 'Open a box and pick an empty position, or store several tubes at once.', 'fa-vial') %}
+  {% if can_edit %}<a href="{{ url_for('samples.new_sample') }}" class="btn btn-primary"><i class="fas fa-vial"></i>Store samples</a>{% endif %}
+{% endcall %}</div>
+{% endif %}
+{% endblock %}

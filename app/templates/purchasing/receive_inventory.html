@@ -68,8 +68,16 @@
             {{ form.location_id.label(class="form-label") }}
             {{ form.location_id(class="form-select") }}
           </div>
+          {% set tracked = entry.inventory_item and entry.inventory_item.track_lots %}
+          {% if tracked %}
           <div class="col-md-4">
-            {{ form.expiry_date.label(class="form-label") }}
+            <label class="form-label required" for="{{ form.lot_number.id }}"><i class="fas fa-layer-group text-muted me-1"></i>Lot number</label>
+            {{ form.lot_number(class="form-control" ~ (" is-invalid" if form.lot_number.errors else ""), placeholder="As printed on the label") }}
+            {% for e in form.lot_number.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+          </div>
+          {% endif %}
+          <div class="col-md-4">
+            <label class="form-label" for="{{ form.expiry_date.id }}">{{ 'Lot expiry date' if tracked else 'Expiry date' }}</label>
             {{ form.expiry_date(class="form-control", type="date") }}
           </div>
           <div class="col-md-6">

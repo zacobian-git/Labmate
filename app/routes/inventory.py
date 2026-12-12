@@ -13,13 +13,13 @@ from flask import (Blueprint, current_app, flash, g, jsonify,
 from app.auth import current_user, login_required
 from werkzeug.utils import secure_filename
 
-from app.billing.features import feature_required
+from app.billing.features import feature_required, has_feature
 from app.decorators import permission_required
 from app.extensions import db
 from sqlalchemy import case, func
 from sqlalchemy.orm import selectinload
 from app.forms import CategoryForm, InventoryForm, StockMovementForm
-from app.models import (Category, InventoryItem, NewItemRequest,
+from app.models import (Category, InventoryItem, InventoryLot, NewItemRequest,
                          Project, StockTransaction, Location, Supplier)
 from app.rbac import P
 from app.services import stock as stock_svc
@@ -43,7 +43,7 @@ def inventory():
     org_id = _oid()
     items = (InventoryItem.for_org(org_id)
              .options(selectinload(InventoryItem.category), selectinload(InventoryItem.supplier),
-                      selectinload(InventoryItem.location))
+                      selectinload(InventoryItem.location), selectinload(InventoryItem.lots))
              .order_by(InventoryItem.name).all())
     categories = Category.for_org(org_id).order_by(Category.name).all()
     today = date.today()
@@ -75,7 +75,10 @@ def add_inventory():
     if request.method == 'GET':
         level = default_reorder_level()
         form.min_stock_level.data = int(level) if level == level.to_integral_value() else float(level)
-    if form.validate_on_submit():
+    track_lots = bool(form.track_lots.data) and has_feature('lots')
+    opening = form.quantity.data or 0
+    if (form.validate_on_submit()
+            and _lot_number_given(form, track_lots and opening > 0, 'Enter the lot number of the opening stock.')):
         if not user_can_add_inventory_item(_oid()):
             flash('Your organization has reached the inventory limit for your current plan. Please upgrade your subscription to add more items.', 'warning')
             return redirect(url_for('billing.pricing'))
@@ -108,20 +111,24 @@ def add_inventory():
             unit_price=form.unit_price.data,
             expiry_date=form.expiry_date.data, 
             min_stock_level=form.min_stock_level.data,
-            company=form.company.data, 
+            company=form.company.data,
             barcode=form.barcode.data,
-            is_chemical=form.is_chemical.data, 
+            is_chemical=form.is_chemical.data,
             hazard_flags=form.hazard_flags.data,
-            storage_reqs=form.storage_reqs.data, 
+            storage_reqs=form.storage_reqs.data,
             msds_file_path=msds_path,
             notes=(form.notes.data or '').strip() or None,
+            track_lots=track_lots,
         )
         db.session.add(new_item)
-        opening = form.quantity.data or 0
         if opening and opening > 0:
             # Opening stock goes through the ledger so history starts complete.
+            lot = None
+            if track_lots:
+                lot = stock_svc.open_lot(new_item, form.lot_number.data, expiry_date=form.expiry_date.data,
+                                         user_id=current_user.id)
             stock_svc.record_movement(new_item, 'in', opening, user_id=current_user.id,
-                                      reason='Opening balance', lock=False)
+                                      reason='Opening balance', lock=False, lot=lot)
         db.session.commit()
         flash('Item added successfully.', 'success')
         return redirect(url_for('inventory.view_inventory', item_id=new_item.id))
@@ -153,17 +160,35 @@ def edit_inventory(item_id):
         form.hazard_flags.data = item.hazard_flags or ''
         form.storage_reqs.data = item.storage_reqs or ''
         form.notes.data = item.notes or ''
+        form.track_lots.data = bool(item.track_lots)
 
     if form.validate_on_submit():
+        was_tracked = bool(item.track_lots)
+        # Turning tracking on needs the plan; turning it off never does.
+        wants_lots = bool(form.track_lots.data) and (was_tracked or has_feature('lots'))
+        result = None
         # Apply any quantity change first, through the ledger: the row lock
         # re-reads the item, which would discard field edits made before it.
+        # A tracked item's quantity is the sum of its lots, so it is not edited here.
+        if not was_tracked:
+            try:
+                result = stock_svc.record_movement(
+                    item, 'count', form.quantity.data if form.quantity.data is not None else 0,
+                    user_id=current_user.id, reason='Quantity changed on the edit item form',
+                    allow_noop=True)
+            except StockError as e:
+                form.quantity.errors.append(str(e))
+                return render_template('inventory/edit_inventory.html', form=form, item=item)
+            # Set before tracking starts: stock on hand becomes a lot with this expiry.
+            item.expiry_date = form.expiry_date.data
         try:
-            result = stock_svc.record_movement(
-                item, 'count', form.quantity.data if form.quantity.data is not None else 0,
-                user_id=current_user.id, reason='Quantity changed on the edit item form',
-                allow_noop=True)
+            if wants_lots and not was_tracked:
+                stock_svc.enable_lot_tracking(item, form.lot_number.data, user_id=current_user.id)
+            elif was_tracked and not wants_lots:
+                stock_svc.disable_lot_tracking(item)
         except StockError as e:
-            form.quantity.errors.append(str(e))
+            db.session.rollback()
+            form.lot_number.errors.append(str(e))
             return render_template('inventory/edit_inventory.html', form=form, item=item)
         item.name = form.name.data
         item.catalog_number = form.catalog_number.data
@@ -172,7 +197,6 @@ def edit_inventory(item_id):
         item.pack_size = form.pack_size.data
         item.location_id = uuid.UUID(form.location_id.data) if form.location_id.data else None
         item.unit_price = form.unit_price.data
-        item.expiry_date = form.expiry_date.data
         item.min_stock_level = form.min_stock_level.data
         item.company = form.company.data
         item.barcode = form.barcode.data
@@ -197,7 +221,12 @@ def edit_inventory(item_id):
                       'warning')
 
         db.session.commit()
-        stock_svc.notify_if_low(result, item)
+        if result is not None:
+            stock_svc.notify_if_low(result, item)
+        if wants_lots and not was_tracked:
+            flash('Lot tracking is on. ' + ('The stock already on hand is in one lot; open it from the Lots panel to '
+                                            'set its real lot number and certificate. ' if item.quantity else '')
+                  + 'Name the lot each time stock comes in.', 'info')
         flash('Item updated successfully.', 'success')
         return redirect(url_for('inventory.view_inventory', item_id=item.id))
     return render_template('inventory/edit_inventory.html', form=form, item=item)
@@ -211,8 +240,9 @@ def view_inventory(item_id):
     item = InventoryItem.for_org(org_id).filter_by(id=item_id).first_or_404()
     base = StockTransaction.for_org(org_id).filter_by(inventory_item_id=item_id)
     history_limit = 100
-    movements = base.order_by(StockTransaction.created_at.desc(),
-                              StockTransaction.id.desc()).limit(history_limit).all()
+    movements = (base.options(selectinload(StockTransaction.lot))
+                 .order_by(StockTransaction.created_at.desc(), StockTransaction.id.desc())
+                 .limit(history_limit).all())
     # One query for everyone named in the history, instead of one per row.
     people = {m.performed_by for m in movements if m.performed_by}
     if people:
@@ -222,6 +252,9 @@ def view_inventory(item_id):
     stats = stock_svc.usage_stats(item)
     msds_preview_url = (url_for('inventory.msds_preview', item_id=item.id)
                         if item.msds_file_path else None)
+    # Any lots are listed, even if tracking was turned off: they are the record
+    # of which lot each past movement used.
+    lots = stock_svc.all_lots(item)
 
     return render_template('inventory/view_inventory.html',
                            item=item,
@@ -230,6 +263,8 @@ def view_inventory(item_id):
                            history_limit=history_limit,
                            stats=stats,
                            msds_preview_url=msds_preview_url,
+                           lots=lots,
+                           lots_feature=has_feature('lots'),
                            today=date.today())
 
 
@@ -298,7 +333,8 @@ def msds_download(item_id):
 def inventory_qr(item_id):
     """Generate a local QR code for the inventory item detail link."""
     item = InventoryItem.for_org(_oid()).filter_by(id=item_id).first_or_404()
-    qr_data = url_for('inventory.view_inventory', item_id=item.id, _external=True)
+    from app.services.labels import link_for
+    qr_data = link_for(item)     # short /q/ link: a smaller code that the scan page also reads
 
     try:
         from reportlab.graphics import renderSVG
@@ -340,6 +376,7 @@ def delete_inventory(item_id):
     from app.models import PurchaseOrderItem
     item = InventoryItem.for_org(_oid()).filter_by(id=item_id).first_or_404()
     name, msds_path = item.name, item.msds_file_path
+    coa_paths = [lot.coa_file_path for lot in item.lots if lot.coa_file_path]
     try:
         # Purchase-order lines reference the item; keep them (with the name
         # copied onto the line) instead of failing on the foreign key.
@@ -356,12 +393,13 @@ def delete_inventory(item_id):
         current_app.logger.exception('Failed to delete inventory item %s', item_id)
         flash(f'{name} could not be deleted because other records still use it.', 'danger')
         return redirect(url_for('inventory.view_inventory', item_id=item_id))
-    if msds_path and '/' in msds_path:
-        from app.services.storage import StorageService
-        try:
-            StorageService.delete_file('msds', msds_path)
-        except Exception:
-            current_app.logger.warning('Could not remove MSDS file for deleted item %s', item_id)
+    from app.services.storage import StorageService
+    for bucket, path in [('msds', msds_path)] + [('coa', p) for p in coa_paths]:
+        if path and '/' in path:
+            try:
+                StorageService.delete_file(bucket, path)
+            except Exception:
+                current_app.logger.warning('Could not remove %s file for deleted item %s', bucket, item_id)
     flash('Item and its stock transaction history permanently deleted.', 'success')
     return redirect(url_for('inventory.inventory'))
 
@@ -388,10 +426,13 @@ def stock_movement(item_id):
                     form.quantity.data = stock_svc._fmt(amount)
             except StockError:
                 pass
+        # Links from a lot's page pre-select that lot.
+        form.lot_id.data = request.args.get('lot') or ''
 
     if form.validate_on_submit():
         kind = form.movement_type.data
         error = None
+        lot = None
         if kind == 'count' and not can_count:
             error = 'Only users who can approve stock changes may record a stock count.'
         label = stock_svc.reason_label(kind, form.reason_code.data)
@@ -400,12 +441,18 @@ def stock_movement(item_id):
             error = 'Choose a reason for this movement.'
         elif not error and form.reason_code.data == 'other' and not note:
             error = 'Add a note describing the reason.'
+        if not error and item.track_lots:
+            try:
+                lot = _movement_lot(item, kind, form)
+            except StockError as e:
+                error = str(e)
         if not error:
             reason = label if not note else (note if form.reason_code.data == 'other'
                                              else f'{label} — {note}')
             try:
                 result = stock_svc.record_movement(item, kind, form.quantity.data,
-                                                   user_id=current_user.id, reason=reason)
+                                                   user_id=current_user.id, reason=reason, lot=lot)
+                lot_number = lot.lot_number if lot is not None else None
                 db.session.commit()
             except StockError as e:
                 db.session.rollback()
@@ -421,14 +468,45 @@ def stock_movement(item_id):
         stock_svc.notify_if_low(result, item)
         verb = {'in': 'Added', 'out': 'Removed'}.get(kind)
         moved = stock_svc._fmt(abs(result.delta))
-        msg = (f'{verb} {moved} — stock is now {stock_svc._fmt(result.after)}.' if verb else
-               f'Stock count recorded ({"+" if result.delta > 0 else "−"}{moved}) — stock is now {stock_svc._fmt(result.after)}.')
+        where = {'in': ' to lot ', 'out': ' from lot '}.get(kind, ' in lot ') + lot_number if lot_number else ''
+        msg = (f'{verb} {moved}{where} — stock is now {stock_svc._fmt(result.after)}.' if verb else
+               f'Stock count recorded{where} ({"+" if result.delta > 0 else "−"}{moved}) — '
+               f'stock is now {stock_svc._fmt(result.after)}.')
         flash(msg, 'success')
         if request.form.get('next') == 'again':
             return redirect(url_for('inventory.stock_movement', item_id=item_id, type=kind))
         return redirect(url_for('inventory.view_inventory', item_id=item_id))
 
     return render_template('inventory/stock_movement.html', **_movement_context(item, form, can_count))
+
+
+def _lot_number_given(form, required: bool, message: str) -> bool:
+    """Flag a missing lot number on ``form`` when one is ``required``."""
+    if required and not (form.lot_number.data or '').strip():
+        form.lot_number.errors.append(message)
+        return False
+    return True
+
+
+def _movement_lot(item, kind, form):
+    """The lot a movement on a lot-tracked item applies to: one of its lots, or
+    for stock in, a new lot named on the form."""
+    choice = (form.lot_id.data or '').strip()
+    if choice == 'new':
+        if kind != 'in':
+            raise StockError('A new lot can only be added when stock comes in.')
+        if not (form.lot_number.data or '').strip():
+            raise StockError('Enter the lot number of the stock you received.')
+        return stock_svc.open_lot(item, form.lot_number.data, expiry_date=form.lot_expiry.data,
+                                  user_id=current_user.id)
+    try:
+        lot_id = uuid.UUID(choice)
+    except ValueError:
+        raise StockError('Choose the lot this movement is for.')
+    lot = InventoryLot.for_org(item.organization_id).filter_by(id=lot_id, inventory_item_id=item.id).first()
+    if lot is None:
+        raise StockError('That lot was not found. Choose another.')
+    return lot
 
 
 def _movement_formdata():
@@ -448,9 +526,14 @@ def _movement_context(item, form, can_count):
     recent = StockTransaction.for_org(item.organization_id).filter_by(
         inventory_item_id=item.id).order_by(StockTransaction.created_at.desc(),
                                             StockTransaction.id.desc()).limit(8).all()
+    lots = stock_svc.all_lots(item) if item.track_lots else []
+    in_stock = [lot for lot in lots if lot.in_stock]
     return {'item': item, 'form': form, 'can_count': can_count,
             'reasons': stock_svc.REASONS,
-            'recent': stock_svc.with_running_balance(item, recent)}
+            'recent': stock_svc.with_running_balance(item, recent),
+            'lots': lots,
+            # First expired, first out: the lot to suggest when stock is used.
+            'use_first': in_stock[0] if in_stock else None}
 
 
 # ── Categories ────────────────────────────────────────────────────────────────
@@ -928,13 +1011,16 @@ def import_inventory():
                     existing.supplier_id       = supplier.id if supplier else existing.supplier_id
                     existing.location_id       = location.id if location else existing.location_id
                     imported_qty = Decimal(str(quantity or 0))
-                    if imported_qty >= 0 and imported_qty != Decimal(str(existing.quantity or 0)):
+                    # A lot-tracked item's quantity and expiry come from its lots.
+                    if (not existing.track_lots and imported_qty >= 0
+                            and imported_qty != Decimal(str(existing.quantity or 0))):
                         stock_svc.record_movement(existing, 'count', imported_qty,
                                                   user_id=current_user.id, lock=False,
                                                   reason='Quantity set by spreadsheet import')
                     existing.unit_price        = unit_price
                     existing.pack_size         = get_val(row, 'pack_size', default=existing.pack_size)
-                    existing.expiry_date       = expiry_date
+                    if not existing.track_lots:
+                        existing.expiry_date   = expiry_date
                     existing.min_stock_level   = min_stock_level
                     existing.company           = company if company is not None else existing.company
                     existing.barcode           = get_val(row, 'barcode', 'qr', 'qr_code', default=existing.barcode)
@@ -943,7 +1029,9 @@ def import_inventory():
                     existing.storage_reqs      = get_val(row, 'storage_reqs', 'storage_requirements', default=existing.storage_reqs)
                     existing.notes             = clean_text(get_val(row, 'notes', 'note', default=None)) or existing.notes
                     overwritten += 1
-                    details.append({'row': idx+2, 'name': name, 'action': 'Overwritten', 'reason': ''})
+                    details.append({'row': idx+2, 'name': name, 'action': 'Overwritten',
+                                    'reason': ('Quantity and expiry kept: this item is tracked by lot'
+                                               if existing.track_lots else '')})
                 else:
                     skipped += 1
                     details.append({'row': idx+2, 'name': name, 'action': 'Skipped',

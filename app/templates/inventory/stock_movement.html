@@ -36,6 +36,8 @@
 .side-dl dt { color:var(--lc-muted); font-weight:500; }
 .side-dl dd { margin:0; font-weight:600; color:var(--lc-text); text-align:right; }
 .recent td { font-size:.82rem; padding:.5rem .75rem; }
+.lot-pick { padding:.9rem 1rem; border:1px solid var(--lc-border); border-radius:var(--lc-radius); background:var(--lc-subtle); }
+.lot-pick .form-text.warn { color:#b45309; font-weight:500; }
 .delta-pos { color:#15803d; font-weight:600; }
 .delta-neg { color:#b91c1c; font-weight:600; }
 @media (max-width: 575.98px) {
@@ -90,6 +92,36 @@
             </div>
           </fieldset>
 
+          {% if item.track_lots %}
+          <div class="lot-pick mb-4" id="lotPick">
+            <label for="lot_id" class="form-label required"><i class="fas fa-layer-group text-muted me-1"></i>Lot</label>
+            <select class="form-select" id="lot_id" name="lot_id" data-selected="{{ form.lot_id.data or '' }}"
+                    data-use-first="{{ use_first.id if use_first else '' }}">
+              <option value="new" data-qty="0">New lot (just received)</option>
+              {% for lot in lots %}
+              <option value="{{ lot.id }}" data-qty="{{ lot.quantity|qty }}" data-number="{{ lot.lot_number }}"
+                      data-in-stock="{{ '1' if lot.in_stock else '' }}">
+                {{ lot.lot_number }} · {{ lot.quantity|qty }} in stock · {{ ('expires ' ~ lot.expiry_date.strftime('%d %b %Y')) if lot.expiry_date else 'no expiry' }}
+              </option>
+              {% endfor %}
+            </select>
+            <div class="form-text" id="lotHint"></div>
+            <div class="row g-3 mt-0" id="newLot" hidden>
+              <div class="col-md-6">
+                <label for="lot_number" class="form-label required">Lot number</label>
+                <input type="text" class="form-control" id="lot_number" name="lot_number" maxlength="80"
+                       value="{{ form.lot_number.data or '' }}" placeholder="As printed on the label" autocomplete="off">
+              </div>
+              <div class="col-md-6">
+                <label for="lot_expiry" class="form-label">Lot expiry date</label>
+                <input type="date" class="form-control" id="lot_expiry" name="lot_expiry"
+                       value="{{ form.lot_expiry.data.isoformat() if form.lot_expiry.data else '' }}">
+              </div>
+              <div class="col-12 form-text mt-1">If this lot number is already recorded, the stock is added to it. Attach the certificate of analysis on the lot’s page.</div>
+            </div>
+          </div>
+          {% endif %}
+
           <div class="row g-3">
             <div class="col-md-5">
               <label for="quantity" class="form-label required" id="qtyLabel">Quantity received</label>
@@ -113,11 +145,11 @@
           </div>
 
           <div class="preview mt-4" id="preview" aria-live="polite">
-            <div><div class="lbl">Current stock</div><div class="val">{{ item.quantity|qty }}</div></div>
+            <div><div class="lbl" id="pvNowLbl">Current stock</div><div class="val" id="pvNow">{{ item.quantity|qty }}</div></div>
             <div class="op" id="pvOp"><i class="fas fa-plus"></i></div>
             <div><div class="lbl" id="pvMidLbl">Change</div><div class="val" id="pvDelta">0</div></div>
             <div class="op"><i class="fas fa-equals"></i></div>
-            <div><div class="lbl">After this movement</div><div class="val after" id="pvAfter">{{ item.quantity|qty }}</div></div>
+            <div><div class="lbl" id="pvAfterLbl">After this movement</div><div class="val after" id="pvAfter">{{ item.quantity|qty }}</div></div>
           </div>
           <div class="small mt-2" id="pvMsg"></div>
 
@@ -191,9 +223,46 @@
   var saveBtn = document.getElementById('saveBtn');
   var preview = document.getElementById('preview');
   var msg = document.getElementById('pvMsg');
+  var lotSel = document.getElementById('lot_id');   // only for lot-tracked items
 
   function kind() { var r = form.querySelector('input[name="movement_type"]:checked'); return r ? r.value : 'in'; }
   function fmt(n) { return (Math.round(n * 1e6) / 1e6).toLocaleString('en-IN', { maximumFractionDigits: 6 }); }
+
+  // Lots: which ones fit the movement, and which to pre-select (earliest expiry first).
+  function lotOpt() { return lotSel ? lotSel.options[lotSel.selectedIndex] : null; }
+  function fillLots() {
+    if (!lotSel) return;
+    var k = kind(), keep = lotSel.dataset.selected || lotSel.value, useFirst = lotSel.dataset.useFirst;
+    Array.prototype.forEach.call(lotSel.options, function (o) {
+      var ok = o.value === 'new' ? k === 'in' : (k !== 'out' || !!o.dataset.inStock);
+      o.hidden = !ok; o.disabled = !ok;
+    });
+    var pick = function (v) { var o = v && lotSel.querySelector('option[value="' + v + '"]'); return o && !o.disabled ? v : null; };
+    lotSel.value = pick(keep) || (k === 'in' ? 'new' : pick(useFirst)) ||
+      (Array.prototype.find.call(lotSel.options, function (o) { return !o.disabled; }) || {}).value || '';
+    lotSel.dataset.selected = '';
+  }
+  function syncLot() {
+    if (!lotSel) return;
+    var o = lotOpt(), isNew = o && o.value === 'new', k = kind();
+    document.getElementById('newLot').hidden = !isNew;
+    document.getElementById('lot_number').required = isNew;
+    var hint = document.getElementById('lotHint'), useFirst = lotSel.dataset.useFirst;
+    hint.classList.remove('warn');
+    if (k === 'out' && useFirst && o && o.value !== useFirst) {
+      var first = lotSel.querySelector('option[value="' + useFirst + '"]');
+      hint.textContent = 'Lot ' + first.dataset.number + ' expires sooner. Use it first unless there is a reason not to.';
+      hint.classList.add('warn');
+    } else if (k === 'out' && o && o.value === useFirst) {
+      hint.textContent = 'Suggested: this lot expires first.';
+    } else if (k === 'count') {
+      hint.textContent = 'Count this lot on its own; enter what is physically left of it.';
+    } else {
+      hint.textContent = '';
+    }
+  }
+  // The balance the movement acts on: the chosen lot's, or the item's.
+  function base() { var o = lotOpt(); return o ? parseFloat(o.dataset.qty) || 0 : CURRENT; }
 
   function fillReasons() {
     var k = kind(), keep = reason.value || reason.dataset.selected;
@@ -217,35 +286,50 @@
     note.required = otherReq;
 
     var raw = (qty.value || '').replace(/,/g, '').trim(), v = parseFloat(raw), valid = raw !== '' && isFinite(v) && /^-?\d*\.?\d*$/.test(raw);
-    var after = CURRENT, delta = 0, problem = '';
-    if (!raw) { problem = ''; }
+    var now = base(), o = lotOpt(), where = o ? (o.value === 'new' ? 'the new lot' : 'lot ' + o.dataset.number) : 'stock';
+    var after = now, delta = 0, problem = '';
+    if (lotSel && !o) { problem = 'Choose a lot.'; }
+    else if (!raw) { problem = ''; }
     else if (!valid) { problem = 'Enter a number.'; }
-    else if (k === 'in')  { if (v <= 0) problem = 'Quantity must be greater than zero.'; delta = v; after = CURRENT + v; }
+    else if (k === 'in')  { if (v <= 0) problem = 'Quantity must be greater than zero.'; delta = v; after = now + v; }
     else if (k === 'out') { if (v <= 0) problem = 'Quantity must be greater than zero.';
-                            else if (v > CURRENT) problem = 'Only ' + fmt(CURRENT) + ' in stock.'; delta = v; after = CURRENT - v; }
-    else { if (v < 0) problem = 'A count cannot be negative.'; delta = v - CURRENT; after = v;
-           if (!problem && delta === 0) problem = 'Matches the recorded stock — nothing to adjust.'; }
+                            else if (v > now) problem = 'Only ' + fmt(now) + ' in ' + where + '.'; delta = v; after = now - v; }
+    else { if (v < 0) problem = 'A count cannot be negative.'; delta = v - now; after = v;
+           if (!problem && delta === 0) problem = 'Matches the recorded ' + where + ' — nothing to adjust.'; }
 
+    // Lot items preview the lot; the item total and reorder warning use the total.
+    var total = CURRENT + (k === 'out' ? -delta : delta);
+    document.getElementById('pvNowLbl').textContent = o ? (o.value === 'new' ? 'New lot' : 'Lot ' + o.dataset.number) : 'Current stock';
+    document.getElementById('pvNow').textContent = fmt(now);
+    document.getElementById('pvAfterLbl').textContent = o ? 'Lot after this' : 'After this movement';
     document.getElementById('pvDelta').textContent = k === 'count' && delta > 0 ? '+' + fmt(delta) : fmt(k === 'count' ? delta : delta);
     var afterEl = document.getElementById('pvAfter');
     afterEl.textContent = fmt(after);
-    afterEl.classList.toggle('low', !problem && after <= REORDER);
+    afterEl.classList.toggle('low', !problem && total <= REORDER);
     preview.classList.toggle('invalid', !!problem);
     msg.className = 'small mt-2 ' + (problem ? 'text-danger' : 'text-muted');
-    msg.textContent = problem || (raw && after <= REORDER ? (after <= 0 ? 'This will leave the item out of stock.' : 'This takes stock to or below the reorder level (' + fmt(REORDER) + ').') : '');
+    msg.textContent = problem || (raw && total <= REORDER ? (total <= 0 ? 'This will leave the item out of stock.' : 'This takes stock to or below the reorder level (' + fmt(REORDER) + ').')
+                                  : (raw && o ? 'Item total after this: ' + fmt(total) + '.' : ''));
     var block = !!problem || !raw;
     saveBtn.disabled = block;
     document.getElementById('saveAgain').disabled = block;
   }
 
   form.querySelectorAll('input[name="movement_type"]').forEach(function (r) {
-    r.addEventListener('change', function () { fillReasons(); update(); qty.focus(); });
+    r.addEventListener('change', function () { fillReasons(); fillLots(); syncLot(); update(); qty.focus(); });
   });
   qty.addEventListener('input', update);
   reason.addEventListener('change', update);
+  if (lotSel) lotSel.addEventListener('change', function () { syncLot(); update(); });
   document.getElementById('saveAgain').addEventListener('click', function () { document.getElementById('nextField').value = 'again'; });
   saveBtn.addEventListener('click', function () { document.getElementById('nextField').value = ''; });
   form.addEventListener('submit', function (e) {
+    var lotNo = document.getElementById('lot_number');
+    if (lotNo && lotNo.required && !lotNo.value.trim()) {
+      e.preventDefault(); lotNo.focus();
+      msg.className = 'small mt-2 text-danger'; msg.textContent = 'Enter the lot number of the stock you received.';
+      return;
+    }
     if (!reason.value || (note.required && !note.value.trim())) {
       e.preventDefault();
       (reason.value ? note : reason).focus();
@@ -254,6 +338,8 @@
     }
   });
   fillReasons();
+  fillLots();
+  syncLot();
   update();
 })();
 </script>

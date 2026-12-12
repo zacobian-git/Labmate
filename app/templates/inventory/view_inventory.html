@@ -18,6 +18,15 @@
 .delta-pos { color:#15803d; font-weight:600; }
 .delta-neg { color:#b91c1c; font-weight:600; }
 .ledger .reason { max-width:320px; white-space:normal; color:var(--lc-body); }
+
+.lots-table td, .lots-table th { vertical-align:middle; }
+.lots-table td.num, .lots-table th.num { text-align:right; font-variant-numeric:tabular-nums; }
+.lots-table .lot-no { font-weight:600; color:var(--lc-ink); }
+.lots-table tr.used-up td { color:var(--lc-muted); }
+.lot-chip { display:inline-flex; align-items:center; gap:.3rem; font-size:.78rem; font-weight:600; padding:.1rem .5rem;
+  border-radius:999px; background:var(--lc-subtle); border:1px solid var(--lc-border); color:var(--lc-body); white-space:nowrap; }
+.lot-chip:hover { border-color:var(--lc-brand); color:var(--lc-brand); }
+details.used-lots summary { cursor:pointer; font-size:.85rem; color:var(--lc-muted); padding:.6rem 1rem; }
 </style>
 {% endblock %}
 
@@ -31,6 +40,10 @@
 {%- set days_left = (item.expiry_date - today).days if item.expiry_date else none -%}
 {%- set can_move = can(P.STOCK_MOVE) -%}
 {%- set can_count = can(P.STOCK_APPROVE) -%}
+{%- set lots_in_stock = lots|selectattr('in_stock')|list -%}
+{%- set lots_used_up = lots|rejectattr('in_stock')|list -%}
+{%- set first_lot = lots_in_stock[0] if item.track_lots and lots_in_stock else none -%}
+{%- set lot_note = (' (lot ' ~ first_lot.lot_number ~ ')') if first_lot else '' -%}
 
 <nav aria-label="breadcrumb">
   <ol class="breadcrumb">
@@ -128,8 +141,8 @@
 {% set notices = [] %}
 {% if qty <= 0 %}{% set _ = notices.append(('danger', 'fa-circle-xmark', 'Out of stock', 'Reorder this item or record incoming stock.')) %}
 {% elif qty <= reorder %}{% set _ = notices.append(('warning', 'fa-arrow-trend-down', 'Below reorder level', 'Only ' ~ (item.quantity|qty) ~ ' left; the reorder level is ' ~ (item.min_stock_level|qty) ~ '.')) %}{% endif %}
-{% if days_left is not none and days_left < 0 %}{% set _ = notices.append(('danger', 'fa-calendar-xmark', 'Expired ' ~ (-days_left) ~ ' day' ~ ('s' if days_left != -1 else '') ~ ' ago', 'Dispose of it with a Stock out → “Expired — disposed” movement.')) %}
-{% elif days_left is not none and days_left <= 30 %}{% set _ = notices.append(('warning', 'fa-calendar-day', 'Expires in ' ~ days_left ~ ' day' ~ ('s' if days_left != 1 else ''), 'Expiry date ' ~ item.expiry_date.strftime('%d %b %Y') ~ '.')) %}
+{% if days_left is not none and days_left < 0 %}{% set _ = notices.append(('danger', 'fa-calendar-xmark', 'Expired ' ~ (-days_left) ~ ' day' ~ ('s' if days_left != -1 else '') ~ ' ago' ~ lot_note, 'Dispose of it with a Stock out → “Expired — disposed” movement.')) %}
+{% elif days_left is not none and days_left <= 30 %}{% set _ = notices.append(('warning', 'fa-calendar-day', 'Expires in ' ~ days_left ~ ' day' ~ ('s' if days_left != 1 else '') ~ lot_note, 'Expiry date ' ~ item.expiry_date.strftime('%d %b %Y') ~ '.')) %}
 {% elif stats.expires_before_use %}{% set _ = notices.append(('info', 'fa-circle-info', 'Likely to expire before it is used up', 'At the current usage rate stock lasts until ' ~ (stats.runout_date.strftime('%d %b %Y') if stats.runout_date else 'well past expiry') ~ ', but it expires on ' ~ item.expiry_date.strftime('%d %b %Y') ~ '.')) %}{% endif %}
 {% if (item.is_chemical or item.hazard_flags) and not item.msds_file_path %}{% set _ = notices.append(('warning', 'fa-file-shield', 'No safety data sheet', 'Chemical items should have an MSDS attached.')) %}{% endif %}
 {% if notices %}
@@ -143,6 +156,64 @@
 <div class="row g-3">
   <!-- ── Details ── -->
   <div class="col-lg-8">
+    {% if item.track_lots or lots %}
+    <div class="card mb-3" id="lots">
+      <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <h2 class="panel-title"><i class="fas fa-layer-group"></i>Lots
+          <span class="text-muted fw-normal small ms-1">{{ lots_in_stock|length }} in stock</span></h2>
+        {% if item.track_lots and can_move %}<a href="{{ url_for('inventory.stock_movement', item_id=item.id, type='in') }}" class="btn btn-sm btn-light"><i class="fas fa-plus"></i>Receive a lot</a>{% endif %}
+      </div>
+      {% if not item.track_lots %}
+      <div class="card-body pb-0"><div class="notice info mb-0"><i class="fas fa-circle-info"></i><div>Lot tracking is off for this item. These lots are kept because past movements used them.</div></div></div>
+      {% endif %}
+      {% if lots_in_stock %}
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 lots-table">
+          <thead><tr><th>Lot</th><th class="num">In stock</th><th>Expiry</th><th>Received</th><th class="text-center">CoA</th><th></th></tr></thead>
+          <tbody>
+            {% for lot in lots_in_stock %}
+            {% set lot_days = (lot.expiry_date - today).days if lot.expiry_date else none %}
+            <tr>
+              <td><a class="lot-no" href="{{ url_for('lots.view_lot', item_id=item.id, lot_id=lot.id) }}">{{ lot.lot_number }}</a>
+                {% if first_lot and lot.id == first_lot.id %}<span class="status-pill status-primary ms-1" title="Earliest expiry: use this lot first">Use first</span>{% endif %}</td>
+              <td class="num fw-semibold">{{ lot.quantity|qty }}</td>
+              <td class="text-nowrap">{% if lot.expiry_date %}{{ lot.expiry_date.strftime('%d %b %Y') }}
+                {% if lot_days < 0 %}<span class="status-pill status-danger ms-1">Expired</span>
+                {% elif lot_days <= expiry_window_days %}<span class="status-pill status-warning ms-1">{{ lot_days }}d left</span>{% endif %}
+                {% else %}<span class="text-muted">No expiry</span>{% endif %}</td>
+              <td class="text-nowrap">{{ lot.received_on.strftime('%d %b %Y') if lot.received_on else '—' }}</td>
+              <td class="text-center">{% if lot.coa_file_path %}<a href="{{ url_for('lots.lot_coa', item_id=item.id, lot_id=lot.id) }}" target="_blank" rel="noopener" title="Certificate of analysis" aria-label="Certificate of analysis for lot {{ lot.lot_number }}"><i class="fas fa-file-circle-check text-success"></i></a>{% else %}<span class="text-muted" title="No certificate attached">—</span>{% endif %}</td>
+              <td class="text-end text-nowrap">
+                {% if item.track_lots and can_move %}<a href="{{ url_for('inventory.stock_movement', item_id=item.id, type='out', lot=lot.id) }}" class="btn btn-sm btn-outline-secondary py-0">Use</a>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% elif item.track_lots %}
+      <div class="card-body text-muted small">No lots in stock. Record a <a href="{{ url_for('inventory.stock_movement', item_id=item.id, type='in') }}">stock in</a> with the lot number from the label.</div>
+      {% endif %}
+      {% if lots_used_up %}
+      <details class="used-lots border-top">
+        <summary>{{ lots_used_up|length }} used-up lot{{ 's' if lots_used_up|length != 1 }}</summary>
+        <div class="table-responsive"><table class="table mb-0 lots-table">
+          <tbody>
+            {% for lot in lots_used_up %}
+            <tr class="used-up">
+              <td><a href="{{ url_for('lots.view_lot', item_id=item.id, lot_id=lot.id) }}">{{ lot.lot_number }}</a></td>
+              <td>{{ ('Expiry ' ~ lot.expiry_date.strftime('%d %b %Y')) if lot.expiry_date else 'No expiry' }}</td>
+              <td>Received {{ lot.received_on.strftime('%d %b %Y') if lot.received_on else '—' }}</td>
+              <td class="text-end">{% if lot.coa_file_path %}<a href="{{ url_for('lots.lot_coa', item_id=item.id, lot_id=lot.id) }}" target="_blank" rel="noopener">CoA</a>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table></div>
+      </details>
+      {% endif %}
+    </div>
+    {% endif %}
+
     <div class="card mb-3">
       <div class="card-header d-flex align-items-center justify-content-between">
         <h2 class="panel-title"><i class="fas fa-circle-info"></i>Item details</h2>
@@ -164,6 +235,9 @@
               {% elif days_left <= expiry_window_days %}<span class="status-pill status-warning ms-1">{{ days_left }}d left</span>{% endif %}
             {% else %}<span class="muted">No expiry</span>{% endif %}</dd></div>
           <div><dt>Barcode</dt><dd>{% if item.barcode %}<span class="code">{{ item.barcode }}</span>{% else %}<span class="muted">Not set</span>{% endif %}</dd></div>
+          <div><dt>Lot tracking</dt><dd>{% if item.track_lots %}On · <a href="#lots">{{ lots_in_stock|length }} lot{{ 's' if lots_in_stock|length != 1 }} in stock</a>
+            {% elif lots_feature and can(P.INVENTORY_EDIT) %}<span class="muted">Off</span> · <a href="{{ url_for('inventory.edit_inventory', item_id=item.id) }}#lotSwitch">Turn on</a>
+            {% else %}<span class="muted">Off</span>{% if not lots_feature %} <span class="plan-badge">{{ feature_plan('lots') }}</span>{% endif %}{% endif %}</dd></div>
           <div><dt>Last received</dt><dd>{% if stats.last_in %}{{ stats.last_in.strftime('%d %b %Y') }}{% set ago = stats.last_in|timeago %}{% if 'ago' in ago or ago == 'just now' %} <span class="muted">· {{ ago }}</span>{% endif %}{% else %}<span class="muted">Never</span>{% endif %}</dd></div>
           <div><dt>Last used</dt><dd>{% if stats.last_out %}{{ stats.last_out.strftime('%d %b %Y') }}{% set ago = stats.last_out|timeago %}{% if 'ago' in ago or ago == 'just now' %} <span class="muted">· {{ ago }}</span>{% endif %}{% else %}<span class="muted">Never</span>{% endif %}</dd></div>
           <div><dt>Added</dt><dd>{{ item.created_at.strftime('%d %b %Y') if item.created_at else '—' }}</dd></div>
@@ -214,7 +288,11 @@
         <img id="qrImg" src="{{ url_for('inventory.inventory_qr', item_id=item.id) }}" alt="QR code linking to this item">
         <div class="code mt-2">{{ item.barcode or item.id }}</div>
         <p class="text-muted small mt-1 mb-3">Scan to open this page on any device.</p>
-        <button type="button" class="btn btn-sm btn-outline-primary" id="printLabelBtn2"><i class="fas fa-print"></i>Print label</button>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+          <button type="button" class="btn btn-sm btn-outline-primary" id="printLabelBtn2"><i class="fas fa-print"></i>Print label</button>
+          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('scan.labels', item=item.id, contents=1 if item.track_lots else None) }}">
+            <i class="fas fa-table-cells"></i>{{ 'Labels for item & lots' if item.track_lots else 'More sizes' }}{% if not has_feature('scanning') %}<span class="plan-badge">{{ feature_plan('scanning') }}</span>{% endif %}</a>
+        </div>
       </div>
     </div>
 
@@ -249,7 +327,7 @@
   {% if history %}
   <div class="table-responsive">
     <table class="table table-hover mb-0 ledger">
-      <thead><tr><th>Date</th><th>Movement</th><th class="num">Change</th><th class="num">Balance</th><th>By</th><th>Reason</th></tr></thead>
+      <thead><tr><th>Date</th><th>Movement</th>{% if lots %}<th>Lot</th>{% endif %}<th class="num">Change</th><th class="num">Balance</th><th>By</th><th>Reason</th></tr></thead>
       <tbody>
         {% set kinds = {'inbound': ('success', 'Stock in'), 'outbound': ('danger', 'Stock out'), 'adjustment': ('info', 'Adjustment')} %}
         {% for row in history %}
@@ -257,6 +335,7 @@
         <tr>
           <td class="text-nowrap">{{ m.created_at.strftime('%d %b %Y') }} <span class="text-muted small">{{ m.created_at.strftime('%H:%M') }}</span></td>
           <td><span class="status-pill status-{{ k[0] }}">{{ k[1] }}</span></td>
+          {% if lots %}<td>{% if m.lot %}<a class="lot-chip" href="{{ url_for('lots.view_lot', item_id=item.id, lot_id=m.lot.id) }}"><i class="fas fa-layer-group"></i>{{ m.lot.lot_number }}</a>{% else %}<span class="text-muted">—</span>{% endif %}</td>{% endif %}
           <td class="num {{ 'delta-pos' if row.delta > 0 else 'delta-neg' }}">{{ '+' if row.delta > 0 else '−' }}{{ row.delta|abs|qty }}</td>
           <td class="num fw-semibold">{{ row.after|qty }}</td>
           <td class="text-nowrap">{{ m.user.full_name if m.user else '—' }}</td>

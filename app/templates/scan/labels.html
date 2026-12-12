@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Print labels — LABCORE</title>
+<link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+:root { --w:70mm; --h:37mm; --pad:2.2mm; --t:10pt; --l:7.5pt; }
+body { background:#e2e8f0; font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.bar { position:sticky; top:0; z-index:5; background:#0f172a; color:#e2e8f0; padding:.6rem 1rem; }
+.bar .form-select, .bar .form-control { width:auto; }
+.bar label { font-size:.75rem; color:#94a3b8; display:block; margin-bottom:.1rem; }
+.bar .count { font-size:.85rem; color:#cbd5e1; }
+.paper { background:#fff; margin:1.25rem auto; box-shadow:0 6px 24px rgba(15,23,42,.15); }
+.paper.a4 { width:210mm; min-height:297mm; } .paper.letter { width:215.9mm; min-height:279.4mm; }
+.paper.roll { width:auto; min-height:0; background:none; box-shadow:none; display:flex; flex-direction:column; align-items:center; gap:4mm; }
+.sheet { display:flex; flex-wrap:wrap; align-content:flex-start; padding:var(--margin, 6mm); }
+.paper.roll .sheet { padding:0; flex-direction:column; gap:4mm; }
+/* a hair under nominal width so three 70 mm labels never wrap on a 210 mm page */
+.lbl { width:calc(var(--w) - .05mm); height:var(--h); padding:var(--pad); display:flex; gap:var(--pad); align-items:center;
+  overflow:hidden; break-inside:avoid; page-break-inside:avoid; background:#fff; color:#000; }
+.paper.roll .lbl { box-shadow:0 2px 10px rgba(15,23,42,.15); }
+.cut .lbl { outline:.2mm dashed #cbd5e1; outline-offset:-.1mm; }
+.lbl .qr { height:calc(var(--h) - 2 * var(--pad)); aspect-ratio:1; flex:0 0 auto; }
+.lbl .txt { min-width:0; flex:1; line-height:1.15; }
+.lbl .t { font-weight:700; font-size:var(--t); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  overflow:hidden; word-break:break-word; }
+.lbl .ln { font-size:var(--l); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lbl .k { font-size:calc(var(--l) * .85); text-transform:uppercase; letter-spacing:.04em; color:#475569; font-weight:700; }
+.lbl.blank { visibility:hidden; }
+.empty { max-width:520px; margin:4rem auto; background:#fff; border-radius:12px; padding:2rem; text-align:center; }
+@media print {
+  body { background:#fff; }
+  .bar, .no-print { display:none !important; }
+  .paper, .paper.a4, .paper.letter { margin:0; box-shadow:none; width:auto; min-height:0; }
+  .paper.roll .sheet { gap:0; }
+  .paper.roll .lbl { box-shadow:none; break-after:page; page-break-after:always; }
+  .lbl.blank { visibility:hidden; }
+}
+</style>
+<style id="pageRule"></style>
+</head>
+<body>
+{% if labels %}
+<div class="bar">
+  <div class="d-flex flex-wrap align-items-end gap-3">
+    {% if back %}<a href="{{ back }}" class="btn btn-sm btn-outline-light"><i class="fas fa-arrow-left me-1"></i>Back</a>{% endif %}
+    <div>
+      <label for="size">Label size</label>
+      <select class="form-select form-select-sm" id="size">
+        {% for key, s in sizes.items() %}<option value="{{ key }}" data-w="{{ s[1] }}" data-h="{{ s[2] }}" {{ 'selected' if key == size }}>{{ s[0] }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="layout">Printer</label>
+      <select class="form-select form-select-sm" id="layout">
+        <option value="a4">A4 sheet</option>
+        <option value="letter">US Letter sheet</option>
+        <option value="roll">Label printer (one per label)</option>
+      </select>
+    </div>
+    <div>
+      <label for="copies">Copies of each</label>
+      <input type="number" class="form-control form-control-sm" id="copies" min="1" max="20" value="1" style="width:5rem">
+    </div>
+    <div class="sheet-only">
+      <label for="skip">Skip used labels</label>
+      <input type="number" class="form-control form-control-sm" id="skip" min="0" max="200" value="0" style="width:5rem"
+             title="Start part-way down a sheet that has already been used">
+    </div>
+    <div class="form-check form-switch text-light sheet-only mb-1">
+      <input class="form-check-input" type="checkbox" id="cut" checked>
+      <label class="form-check-label" for="cut" style="color:#cbd5e1;font-size:.85rem;display:inline">Cut lines</label>
+    </div>
+    <div class="ms-auto d-flex align-items-center gap-3">
+      <span class="count" id="count"></span>
+      <button type="button" class="btn btn-primary btn-sm" id="printBtn"><i class="fas fa-print me-1"></i>Print</button>
+    </div>
+  </div>
+  {% if labels|length >= limit %}<div class="small mt-2 text-warning">Only the first {{ limit }} labels are shown.</div>{% endif %}
+</div>
+
+<div class="paper a4" id="paper"><div class="sheet cut" id="sheet"></div></div>
+
+<div hidden id="source">
+  {% for l in labels %}
+  <div class="lbl" title="{{ l.link }}">
+    <img class="qr" src="{{ l.qr }}" alt="">
+    <div class="txt">
+      <div class="k">{{ l.kind }}</div>
+      <div class="t">{{ l.title }}</div>
+      {% for line in l.lines %}<div class="ln">{{ line }}</div>{% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var size = $('size'), layout = $('layout'), copies = $('copies'), skip = $('skip'), cut = $('cut'),
+      paper = $('paper'), sheet = $('sheet'), rule = $('pageRule'),
+      originals = Array.prototype.slice.call($('source').children);
+  // Font sizes per label height (mm): small labels keep text readable but short.
+  var TYPE = { 19: ['6.5pt', '5pt', '1.2mm'], 25: ['8pt', '6pt', '1.6mm'], 37: ['10pt', '7.5pt', '2.2mm'], 50: ['13pt', '9.5pt', '3mm'] };
+  try {
+    var saved = JSON.parse(localStorage.getItem('lc.labels') || '{}');
+    if (saved.layout) layout.value = saved.layout;
+    if (saved.size && !{{ (request.values.get('size') is not none)|tojson }}) size.value = saved.size;
+  } catch (e) {}
+
+  function render() {
+    var opt = size.selectedOptions[0], w = +opt.dataset.w, h = +opt.dataset.h, t = TYPE[h] || TYPE[37],
+        mode = layout.value, n = Math.max(1, Math.min(20, +copies.value || 1)),
+        s = mode === 'roll' ? 0 : Math.max(0, Math.min(200, +skip.value || 0));
+    var root = document.documentElement.style;
+    root.setProperty('--w', w + 'mm'); root.setProperty('--h', h + 'mm');
+    root.setProperty('--t', t[0]); root.setProperty('--l', t[1]); root.setProperty('--pad', t[2]);
+    // A4 with 70 × 37 mm labels is the standard 3 × 8 sheet: no page margin.
+    var exact = mode === 'a4' && size.value === 'medium';
+    sheet.style.setProperty('--margin', exact ? '0' : '6mm');
+    paper.className = 'paper ' + mode;
+    sheet.classList.toggle('cut', cut.checked && mode !== 'roll');
+    document.querySelectorAll('.sheet-only').forEach(function (e) { e.hidden = mode === 'roll'; });
+    rule.textContent = mode === 'roll'
+      ? '@page { size: ' + w + 'mm ' + h + 'mm; margin: 0; }'
+      : '@page { size: ' + (mode === 'letter' ? 'letter' : 'A4') + '; margin: 0; }';
+    sheet.innerHTML = '';
+    for (var i = 0; i < s; i++) { var b = originals[0].cloneNode(false); b.className = 'lbl blank'; sheet.appendChild(b); }
+    originals.forEach(function (o) { for (var c = 0; c < n; c++) sheet.appendChild(o.cloneNode(true)); });
+    var total = originals.length * n;
+    $('count').textContent = total + ' label' + (total === 1 ? '' : 's');
+    try { localStorage.setItem('lc.labels', JSON.stringify({ size: size.value, layout: mode })); } catch (e) {}
+  }
+  [size, layout, copies, skip, cut].forEach(function (e) { e.addEventListener('input', render); e.addEventListener('change', render); });
+  $('printBtn').addEventListener('click', function () { window.print(); });
+  render();
+})();
+</script>
+{% else %}
+<div class="empty">
+  <i class="fas fa-qrcode fa-2x text-secondary mb-3"></i>
+  <h1 class="h5">Nothing to print yet</h1>
+  <p class="text-muted mb-4">Open an item, lot, sample, box, freezer or instrument and choose <strong>Print labels</strong>,
+    or select items on the inventory list.</p>
+  <a href="{{ back or url_for('scan.scan') }}" class="btn btn-primary"><i class="fas fa-arrow-left me-1"></i>Back</a>
+</div>
+{% endif %}
+</body>
+</html>

@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{%- set editing = sample is not none -%}
+{% block title %}{{ 'Edit ' ~ sample.name if editing else 'Add samples' }} — LABCORE{% endblock %}
+
+{% block content %}
+{%- set f = form -%}
+{%- macro val(name, default='') -%}{{ f.get(name, '') if f else default }}{%- endmacro -%}
+{%- macro err(name) -%}{% if errors.get(name) %}<div class="invalid-feedback d-block">{{ errors[name] }}</div>{% endif %}{%- endmacro -%}
+{{ ui.breadcrumb([('Samples', url_for('samples.index'))]
+                 + ([(sample.name, url_for('samples.view_sample', sample_id=sample.id)), ('Edit', None)] if editing else [('Add samples', None)])) }}
+<div class="page-header">
+  <div>
+    <h1>{{ 'Edit ' ~ sample.name if editing else 'Add samples' }}</h1>
+    <p class="page-subtitle">{% if editing %}Change the details. To move it, use “Move” on the sample page.{% else %}One tube, or a set of aliquots filled into the next free positions.{% endif %}</p>
+  </div>
+</div>
+
+<form method="POST" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card form-section h-100">
+        <div class="card-body">
+          <h2 class="panel-title">Sample</h2>
+          <div class="row g-3">
+            <div class="col-md-7">
+              <label class="form-label required" for="name">Name / label</label>
+              <input class="form-control{{ ' is-invalid' if errors.get('name') }}" id="name" name="name" maxlength="200" required autofocus
+                     value="{{ val('name', sample.name if editing else '') }}" placeholder="e.g. HEK293 p12, gDNA mouse 4">
+              {{ err('name') }}
+            </div>
+            <div class="col-md-5">
+              <label class="form-label" for="sample_type">Type</label>
+              {% set kind = val('sample_type', sample.sample_type if editing else 'dna') %}
+              <select class="form-select{{ ' is-invalid' if errors.get('sample_type') }}" id="sample_type" name="sample_type">
+                {% for key, t in sample_types.items() %}<option value="{{ key }}" {{ 'selected' if kind == key }}>{{ t[0] }}</option>{% endfor %}
+              </select>
+              {{ err('sample_type') }}
+            </div>
+            <div class="col-md-7">
+              <label class="form-label" for="source">Source</label>
+              <input class="form-control" id="source" name="source" maxlength="200" value="{{ val('source', (sample.source or '') if editing else '') }}"
+                     placeholder="Donor, cell line, strain, experiment…">
+            </div>
+            <div class="col-md-5">
+              <label class="form-label" for="collected_on">Collected / prepared on</label>
+              <input type="date" class="form-control{{ ' is-invalid' if errors.get('collected_on') }}" id="collected_on" name="collected_on"
+                     value="{{ val('collected_on', (sample.collected_on.isoformat() if sample.collected_on else '') if editing else '') }}">
+              {{ err('collected_on') }}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="amount">Amount</label>
+              <input class="form-control" id="amount" name="amount" maxlength="60" value="{{ val('amount', (sample.amount or '') if editing else '') }}" placeholder="e.g. 50 µL">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="concentration">Concentration</label>
+              <input class="form-control" id="concentration" name="concentration" maxlength="60" value="{{ val('concentration', (sample.concentration or '') if editing else '') }}" placeholder="e.g. 120 ng/µL">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="owner_id">Owner</label>
+              {% set owner = val('owner_id', (sample.owner_id|string if sample.owner_id else '') if editing else current_user.id|string) %}
+              <select class="form-select" id="owner_id" name="owner_id">
+                <option value="">No owner</option>
+                {% for m in members %}<option value="{{ m.id }}" {{ 'selected' if owner == m.id|string }}>{{ m.full_name or m.email }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="project_id">Project</label>
+              {% set proj = val('project_id', (sample.project_id|string if sample.project_id else '') if editing else '') %}
+              <select class="form-select" id="project_id" name="project_id">
+                <option value="">None</option>
+                {% for p in projects %}<option value="{{ p.id }}" {{ 'selected' if proj == p.id|string }}>{{ p.name }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="notes">Notes</label>
+              <textarea class="form-control" id="notes" name="notes" rows="2" maxlength="2000"
+                        placeholder="Buffer, passage, protocol, hazards…">{{ val('notes', (sample.notes or '') if editing else '') }}</textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {% if not editing %}
+    <div class="col-lg-5">
+      <div class="card form-section h-100">
+        <div class="card-body">
+          <h2 class="panel-title">Where it goes</h2>
+          {% set chosen_box = (preset_box|string) if preset_box else '' %}
+          <div class="mb-3">
+            <label class="form-label required" for="box_id">Box</label>
+            <select class="form-select{{ ' is-invalid' if errors.get('position') and not chosen_box }}" id="box_id" name="box_id" required>
+              <option value="">Choose a box…</option>
+              {% for unit_name, group in boxes|groupby('unit.name') %}
+              <optgroup label="{{ unit_name }}">
+                {% for b in group %}<option value="{{ b.id }}" {{ 'selected' if chosen_box == b.id|string }}>{{ (b.rack.name ~ ' › ') if b.rack }}{{ b.name }} ({{ b.rows }}×{{ b.cols }})</option>{% endfor %}
+              </optgroup>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label required" for="position">First position</label>
+              <input class="form-control text-uppercase{{ ' is-invalid' if errors.get('position') }}" id="position" name="position" maxlength="3"
+                     value="{{ preset_position }}" placeholder="A1" list="freePositions" autocomplete="off" required>
+              <datalist id="freePositions"></datalist>
+            </div>
+            <div class="col-6">
+              <label class="form-label" for="copies">Tubes / aliquots</label>
+              <input type="number" class="form-control{{ ' is-invalid' if errors.get('copies') }}" id="copies" name="copies" min="1" max="96"
+                     value="{{ val('copies', '1') or '1' }}">
+            </div>
+            <div class="col-12">
+              {{ err('position') }}{{ err('copies') }}
+              <div class="form-text" id="posHint">Several tubes are named “name-1”, “name-2”… and fill the next free positions in reading order (A1, A2 … B1).</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="d-flex justify-content-end gap-2 mt-3">
+    <a href="{{ url_for('samples.view_sample', sample_id=sample.id) if editing else (url_for('samples.view_box', box_id=preset_box) if preset_box else url_for('samples.index')) }}" class="btn btn-outline-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>{{ 'Save' if editing else 'Store samples' }}</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+{% if not editing %}
+<script>
+(function () {
+  var box = document.getElementById('box_id'), pos = document.getElementById('position'),
+      list = document.getElementById('freePositions'), hint = document.getElementById('posHint'),
+      base = hint.textContent, url = {{ url_for('samples.free_positions', box_id='00000000-0000-0000-0000-000000000000')|tojson }};
+  function load(keep) {
+    list.innerHTML = '';
+    if (!box.value) { hint.textContent = base; return; }
+    fetch(url.replace('00000000-0000-0000-0000-000000000000', box.value), {headers: {'Accept': 'application/json'}})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) return;
+        d.positions.forEach(function (p) { var o = document.createElement('option'); o.value = p; list.appendChild(o); });
+        if (!keep || !pos.value) pos.value = d.positions[0] || '';
+        hint.textContent = d.positions.length
+          ? d.positions.length + ' free position' + (d.positions.length === 1 ? '' : 's') + ' in ' + d.box + '. ' + base
+          : d.box + ' is full. Choose another box.';
+      });
+  }
+  box.addEventListener('change', function () { load(false); });
+  if (box.value) load(true);
+})();
+</script>
+{% endif %}
+{% endblock %}

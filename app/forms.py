@@ -68,6 +68,11 @@ class InventoryForm(FlaskForm):
     # ── QR Code / Tracking ──
     barcode          = StringField('Barcode / QR Code', validators=[Optional()])
 
+    # ── Lot tracking (Pro) ── lot_number names the lot that the opening or
+    # received quantity goes into; expiry_date is then that lot's expiry.
+    track_lots       = BooleanField('Track lots', default=False)
+    lot_number       = StringField('Lot number', validators=[Optional(), Length(max=80)])
+
     # ── Chemical Safety & MSDS ──
     is_chemical      = BooleanField('Is Chemical / Hazardous?', default=False)
     hazard_flags     = SelectField('Hazard Flags', choices=[
@@ -115,6 +120,10 @@ class StockMovementForm(FlaskForm):
     reason_code = StringField('Reason', validators=[DataRequired(message='Choose a reason.'),
                                                     Length(max=40)])
     note        = TextAreaField('Note', validators=[Optional(), Length(max=400)])
+    # Lot-tracked items: an existing lot, or (stock in) "new" plus its number and expiry.
+    lot_id      = StringField('Lot', validators=[Optional(), Length(max=40)])
+    lot_number  = StringField('Lot number', validators=[Optional(), Length(max=80)])
+    lot_expiry  = DateField('Lot expiry', format='%Y-%m-%d', validators=[Optional()])
     submit      = SubmitField('Record movement')
 
 

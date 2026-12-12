@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ sample.name }} — LABCORE{% endblock %}
+
+{% block extra_css %}
+<style>
+.type-dot { display:inline-block; width:.8rem; height:.8rem; border-radius:50%; vertical-align:-.05rem; margin-right:.35rem; }
+.timeline { list-style:none; margin:0; padding:0; }
+.timeline li { display:flex; gap:.75rem; padding:.65rem 0; border-bottom:1px solid var(--lc-hairline); }
+.timeline li:last-child { border-bottom:0; }
+.timeline .ico { flex:0 0 2rem; height:2rem; border-radius:50%; background:var(--lc-subtle); color:var(--lc-muted);
+  display:flex; align-items:center; justify-content:center; font-size:.8rem; }
+.timeline .what { font-weight:600; color:var(--lc-ink); }
+.timeline .meta { font-size:.78rem; color:var(--lc-muted); }
+.action-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:.5rem; }
+.action-grid .btn { justify-content:center; }
+</style>
+{% endblock %}
+
+{% block content %}
+{%- set can_edit = can(P.SAMPLE_EDIT) -%}
+{%- set st = status_labels.get(sample.status, (sample.status, 'neutral')) -%}
+{%- set crumbs = [('Samples', url_for('samples.index'))] -%}
+{%- if sample.box -%}{%- set crumbs = crumbs + [(sample.box.unit.name, url_for('samples.view_unit', unit_id=sample.box.unit_id)), (sample.box.name, url_for('samples.view_box', box_id=sample.box_id))] -%}{%- endif -%}
+{{ ui.breadcrumb(crumbs + [(sample.name, None)]) }}
+<div class="page-header">
+  <div>
+    <h1><span class="type-dot" style="background:{{ type_colour(sample.sample_type) }}"></span>{{ sample.name }}
+      <span class="status-pill status-{{ st[1] }} align-middle ms-1">{{ st[0] }}</span></h1>
+    <p class="page-subtitle">{{ type_label(sample.sample_type) }}{% if where %} · <i class="fas fa-location-dot"></i> {{ where }}{% endif %}</p>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('scan.labels', sample=sample.id, size='tube') }}" class="btn btn-light"><i class="fas fa-qrcode"></i>Print label{% if not has_feature('scanning') %}<span class="plan-badge">{{ feature_plan('scanning') }}</span>{% endif %}</a>
+  {% if can_edit %}
+    <a href="{{ url_for('samples.edit_sample', sample_id=sample.id) }}" class="btn btn-light"><i class="fas fa-pen"></i>Edit</a>
+    {% if can(P.SAMPLE_STORAGE) %}
+    <form method="POST" action="{{ url_for('samples.delete_sample', sample_id=sample.id) }}" class="m-0"
+          data-confirm-title="Delete {{ sample.name }}?" data-confirm="The record and its whole history are deleted. To keep the history, mark it used up or discarded instead." data-confirm-ok="Delete" data-confirm-tone="danger">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-light text-danger" title="Delete record" aria-label="Delete record"><i class="fas fa-trash"></i></button>
+    </form>
+    {% endif %}
+  {% endif %}
+  </div>
+</div>
+
+{% if sample.status == 'out' %}
+<div class="notice warning mb-3"><i class="fas fa-arrow-up-from-bracket"></i><div>Taken out of storage. Position <strong>{{ sample.position }}</strong> in {{ sample.box.name }} is kept for it.</div></div>
+{% elif not sample.is_active %}
+<div class="notice info mb-3"><i class="fas fa-circle-info"></i><div>This sample is {{ st[0]|lower }} and no longer holds a position. You can restore it to storage below.</div></div>
+{% endif %}
+{% if sample.thaw_count and sample.thaw_count >= 3 and sample.is_active %}
+<div class="notice warning mb-3"><i class="fas fa-temperature-arrow-up"></i><div>{{ sample.thaw_count }} freeze–thaw cycles so far. Consider making fresh aliquots.</div></div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card mb-3">
+      <div class="card-body">
+        <h2 class="panel-title">Details</h2>
+        <dl class="dl-grid mb-0">
+          <dt>Location</dt><dd>{% if sample.box %}<a href="{{ url_for('samples.view_box', box_id=sample.box_id) }}">{{ sample.box.path }}</a> · <strong>{{ sample.position }}</strong>{% else %}—{% endif %}</dd>
+          <dt>Type</dt><dd>{{ type_label(sample.sample_type) }}</dd>
+          <dt>Source</dt><dd>{{ sample.source or '—' }}</dd>
+          <dt>Collected</dt><dd>{{ sample.collected_on.strftime('%d %b %Y') if sample.collected_on else '—' }}</dd>
+          <dt>Amount</dt><dd>{{ sample.amount or '—' }}</dd>
+          <dt>Concentration</dt><dd>{{ sample.concentration or '—' }}</dd>
+          <dt>Freeze–thaw cycles</dt><dd>{{ sample.thaw_count or 0 }}</dd>
+          <dt>Owner</dt><dd>{{ (sample.owner.full_name or sample.owner.email) if sample.owner else '—' }}</dd>
+          <dt>Project</dt><dd>{{ sample.project.name if sample.project else '—' }}</dd>
+          {% if sample.notes %}<dt>Notes</dt><dd style="white-space:pre-line">{{ sample.notes }}</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <h2 class="panel-title">History</h2>
+        {% if sample.events %}
+        <ul class="timeline">
+          {% for e in sample.events %}{% set ev = event_labels.get(e.kind, (e.kind, 'fa-circle')) %}{% set who = e.user %}
+          <li>
+            <span class="ico"><i class="fas {{ ev[1] }}"></i></span>
+            <div>
+              <div class="what">{{ ev[0] }}</div>
+              {% if e.detail %}<div class="small">{{ e.detail }}</div>{% endif %}
+              <div class="meta">{{ (who.full_name or who.email) if who else 'Someone' }} · {{ e.created_at|timeago if e.created_at else 'just now' }}</div>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted small mb-0">No history yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if can_edit %}
+  <div class="col-lg-5">
+    {% if sample.is_active %}
+    <div class="card mb-3">
+      <div class="card-body">
+        <h2 class="panel-title">Record what happened</h2>
+        <form method="POST" action="{{ url_for('samples.sample_action', sample_id=sample.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="form-label small" for="note">Note (optional)</label>
+          <input class="form-control mb-3" id="note" name="note" maxlength="300" placeholder="e.g. 10 µL for qPCR run 14">
+          <div class="action-grid">
+            <button class="btn btn-outline-primary" name="action" value="thaw" type="submit"><i class="fas fa-temperature-arrow-up"></i>Thawed</button>
+            {% if sample.status == 'stored' %}
+            <button class="btn btn-outline-secondary" name="action" value="take_out" type="submit"><i class="fas fa-arrow-up-from-bracket"></i>Take out</button>
+            {% else %}
+            <button class="btn btn-outline-success" name="action" value="put_back" type="submit"><i class="fas fa-arrow-down"></i>Put back</button>
+            {% endif %}
+            <button class="btn btn-outline-secondary" name="action" value="used" type="submit"
+                    data-confirm-title="Mark {{ sample.name }} used up?" data-confirm="Its position {{ sample.position }} becomes free." data-confirm-ok="Used up" data-confirm-tone="warning"><i class="fas fa-flask-vial"></i>Used up</button>
+            <button class="btn btn-outline-danger" name="action" value="discarded" type="submit"
+                    data-confirm-title="Discard {{ sample.name }}?" data-confirm="Its position {{ sample.position }} becomes free. The record and history are kept." data-confirm-ok="Discard" data-confirm-tone="danger"><i class="fas fa-trash-can"></i>Discarded</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-body">
+        <h2 class="panel-title">{{ 'Move' if sample.is_active else 'Restore to storage' }}</h2>
+        {% if boxes %}
+        <form method="POST" action="{{ url_for('samples.move_sample', sample_id=sample.id) }}" id="moveForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-2">
+            <label class="form-label small" for="moveBox">Box</label>
+            <select class="form-select" id="moveBox" name="box_id" required>
+              <option value="">Choose a box…</option>
+              {% for unit_name, group in boxes|groupby('unit.name') %}
+              <optgroup label="{{ unit_name }}">
+                {% for b in group %}<option value="{{ b.id }}" {{ 'selected' if b.id == sample.box_id }}>{{ (b.rack.name ~ ' › ') if b.rack }}{{ b.name }}</option>{% endfor %}
+              </optgroup>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="d-flex gap-2 align-items-end">
+            <div class="flex-grow-1">
+              <label class="form-label small" for="movePos">Position</label>
+              <select class="form-select" id="movePos" name="position" required><option value="">—</option></select>
+            </div>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-right-left"></i>{{ 'Move' if sample.is_active else 'Restore' }}</button>
+          </div>
+        </form>
+        {% else %}
+        <p class="text-muted small mb-0">No boxes are set up.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if can(P.SAMPLE_EDIT) and boxes %}
+<script>
+(function () {
+  var box = document.getElementById('moveBox'), pos = document.getElementById('movePos'),
+      zero = '00000000-0000-0000-0000-000000000000',
+      url = {{ url_for('samples.free_positions', box_id='00000000-0000-0000-0000-000000000000', sample=sample.id)|tojson }},
+      current = {{ (sample.position or '')|tojson }}, currentBox = {{ (sample.box_id|string if sample.box_id else '')|tojson }};
+  function load() {
+    pos.innerHTML = '<option value="">—</option>';
+    if (!box.value) return;
+    fetch(url.replace(zero, box.value), {headers: {'Accept': 'application/json'}})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) return;
+        pos.innerHTML = '';
+        if (!d.positions.length) { pos.innerHTML = '<option value="">Box is full</option>'; return; }
+        d.positions.forEach(function (p) {
+          var o = document.createElement('option'); o.value = o.textContent = p;
+          if (box.value === currentBox && p === current) { o.textContent = p + ' (current)'; o.selected = true; }
+          pos.appendChild(o);
+        });
+      });
+  }
+  box.addEventListener('change', load);
+  if (box.value) load();
+})();
+</script>
+{% endif %}
+{% endblock %}

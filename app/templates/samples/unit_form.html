@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ 'Edit ' ~ unit.name if editing else 'Add freezer' }} — LABCORE{% endblock %}
+
+{% block content %}
+{%- set f = form -%}
+{%- macro val(name, default='') -%}{{ f.get(name) if f else default }}{%- endmacro -%}
+{%- macro err(name) -%}{% if errors.get(name) %}<div class="invalid-feedback d-block">{{ errors[name] }}</div>{% endif %}{%- endmacro -%}
+{{ ui.breadcrumb([('Samples', url_for('samples.index')), ((unit.name, url_for('samples.view_unit', unit_id=unit.id)) if editing else ('Add freezer', None))] + ([('Edit', None)] if editing else [])) }}
+<div class="page-header">
+  <div>
+    <h1>{{ 'Edit ' ~ unit.name if editing else 'Add a freezer or storage unit' }}</h1>
+    <p class="page-subtitle">A freezer, fridge, nitrogen tank or cabinet. Add its racks and boxes next.</p>
+  </div>
+</div>
+
+<div class="row"><div class="col-lg-7">
+<form method="POST" class="card form-section" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-7">
+        <label class="form-label required" for="name">Name</label>
+        <input class="form-control{{ ' is-invalid' if errors.get('name') }}" id="name" name="name" maxlength="200" required autofocus
+               value="{{ val('name', unit.name or '') }}" placeholder="e.g. Freezer A (−80)">
+        {{ err('name') }}
+      </div>
+      <div class="col-md-5">
+        <label class="form-label required" for="kind">Type</label>
+        {% set kind = val('kind', unit.kind or 'freezer_80') %}
+        <select class="form-select{{ ' is-invalid' if errors.get('kind') }}" id="kind" name="kind">
+          {% for key, label in unit_kinds.items() %}<option value="{{ key }}" {{ 'selected' if kind == key }}>{{ label }}</option>{% endfor %}
+        </select>
+        {{ err('kind') }}
+      </div>
+      <div class="col-md-5">
+        <label class="form-label" for="temperature">Set temperature</label>
+        <input class="form-control" id="temperature" name="temperature" maxlength="40" value="{{ val('temperature', unit.temperature or '') }}" placeholder="e.g. −80 °C">
+      </div>
+      <div class="col-md-7">
+        <label class="form-label" for="location_id">Room / location</label>
+        {% set loc = val('location_id', unit.location_id|string if unit.location_id else '') %}
+        <select class="form-select" id="location_id" name="location_id">
+          <option value="">Not set</option>
+          {% for l in locations %}<option value="{{ l.id }}" {{ 'selected' if loc == l.id|string }}>{{ l.path or l.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="notes">Notes</label>
+        <textarea class="form-control" id="notes" name="notes" rows="2" maxlength="2000" placeholder="Asset number, alarm contact, defrost schedule…">{{ val('notes', unit.notes or '') }}</textarea>
+      </div>
+    </div>
+  </div>
+  <div class="card-footer d-flex justify-content-end gap-2">
+    <a href="{{ url_for('samples.view_unit', unit_id=unit.id) if editing else url_for('samples.index') }}" class="btn btn-outline-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>{{ 'Save' if editing else 'Add freezer' }}</button>
+  </div>
+</form>
+</div></div>
+{% endblock %}

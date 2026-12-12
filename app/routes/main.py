@@ -73,15 +73,11 @@ def public_stats():
 @main_bp.route('/')
 def index():
     if not current_user.is_authenticated:
-        counts = _platform_counts()
         from app.billing.features import LEVEL_NAMES, features_by_level
         return render_template('landing.html',
                                landing_features=features_by_level(('module', 'limit')),
                                email_features=[f for lvl in features_by_level('email').values() for f in lvl],
-                               level_names=LEVEL_NAMES,
-                               total_users=counts['users'],
-                               total_orgs=counts['orgs'],
-                               total_items=counts['items'])
+                               level_names=LEVEL_NAMES)
 
     if not g.get('org'):
         # User is logged in but has no organization — show helpful message

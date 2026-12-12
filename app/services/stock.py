@@ -17,6 +17,15 @@ Movement kinds
 ``out``    stock consumed / disposed          → transaction type ``outbound``, +qty
 ``count``  physical count sets the balance    → transaction type ``adjustment``, signed delta
 ``adjust`` a signed correction (edits, import) → transaction type ``adjustment``, signed delta
+
+Lots
+----
+For an item with ``track_lots`` every movement names a lot, and the movement
+applies to that lot: ``out`` cannot take more than the lot holds and ``count``
+sets the lot's balance. The item's quantity moves by the same amount, so it
+always equals the sum of its lots, and its ``expiry_date`` is kept at the
+earliest expiry among lots that still hold stock (so expiry reports, alerts and
+the item page keep working unchanged).
 """
 from __future__ import annotations
 
@@ -28,9 +37,11 @@ from flask import current_app
 from sqlalchemy import case, func
 
 from app.extensions import db
-from app.models import InventoryItem, StockTransaction
+from app.models import InventoryItem, InventoryLot, StockTransaction
 
 MAX_QUANTITY = Decimal('1000000000')   # sanity ceiling for a single balance
+MAX_LOT_NUMBER = 80
+EXISTING_STOCK_LOT = 'Existing stock'
 
 # Reason codes shown in the movement form, grouped by movement kind.
 REASONS: dict[str, list[tuple[str, str]]] = {
@@ -101,51 +112,78 @@ def _lock(item: InventoryItem) -> InventoryItem:
             .one())
 
 
+def _lock_lot(lot: InventoryLot) -> InventoryLot:
+    return (db.session.query(InventoryLot)
+            .filter(InventoryLot.id == lot.id)
+            .with_for_update()
+            .populate_existing()
+            .one())
+
+
 def record_movement(item: InventoryItem, kind: str, quantity, *, user_id=None,
                     reason: str = '', lock: bool = True,
-                    allow_noop: bool = False) -> MovementResult:
+                    allow_noop: bool = False, lot: InventoryLot | None = None) -> MovementResult:
     """Apply a stock movement to ``item`` and add its ledger row to the session.
 
     ``quantity`` is the amount moved for ``in``/``out``, the counted balance
-    for ``count``, and the signed change for ``adjust``.  The caller commits.
+    for ``count``, and the signed change for ``adjust``.  For a lot-tracked
+    item ``lot`` is required and the movement applies to it (a ``count`` is a
+    count of that lot).  The caller commits.
     """
     if kind not in _KIND_TO_TYPE:
         raise StockError('Unknown movement type.')
     qty = to_decimal(quantity)
     if lock:
         item = _lock(item)
+    if lot is not None:
+        if not item.track_lots:
+            raise StockError('This item does not track lots.')
+        # One session, one identity map: the lot's item is this very object.
+        if lot.item is not item:
+            raise StockError('That lot belongs to a different item.')
+        # Lock saved lots; a new or just-edited lot is ours alone (re-reading would drop the edits).
+        if lock and lot.id is not None and not db.session.is_modified(lot):
+            lot = _lock_lot(lot)
+    elif item.track_lots:
+        raise StockError('Choose the lot this movement is for.')
+
     before = Decimal(str(item.quantity or 0))
+    # The balance the movement acts on: the lot's for tracked items, else the item's.
+    held = Decimal(str(lot.quantity or 0)) if lot is not None else before
+    where = f'lot {lot.lot_number}' if lot is not None else 'stock'
 
     if kind == 'in':
         if qty <= 0:
             raise StockError('Quantity must be greater than zero.')
-        after = before + qty
+        held_after = held + qty
     elif kind == 'out':
         if qty <= 0:
             raise StockError('Quantity must be greater than zero.')
-        if qty > before:
-            raise StockError(f'Only {_fmt(before)} in stock — you cannot remove {_fmt(qty)}.')
-        after = before - qty
+        if qty > held:
+            raise StockError(f'Only {_fmt(held)} in {where} — you cannot remove {_fmt(qty)}.')
+        held_after = held - qty
     elif kind == 'count':
         if qty < 0:
             raise StockError('A counted quantity cannot be negative.')
-        after = qty
+        held_after = qty
     else:  # adjust
-        after = before + qty
-        if after < 0:
+        held_after = held + qty
+        if held_after < 0:
             raise StockError('This change would make the stock negative.')
 
+    delta = held_after - held
+    after = before + delta
     if after > MAX_QUANTITY:
         raise StockError('That quantity is too large.')
 
-    delta = after - before
     if delta == 0 and not allow_noop:
         if kind == 'count':
-            raise StockError(f'The count matches the recorded stock ({_fmt(before)}); nothing to adjust.')
+            raise StockError(f'The count matches the recorded {where} ({_fmt(held)}); nothing to adjust.')
         raise StockError('Nothing to record.')
 
     movement = None
     if delta != 0:
+        now = datetime.now(timezone.utc)
         movement = StockTransaction(
             organization_id=item.organization_id,
             inventory_item_id=item.id,
@@ -157,13 +195,118 @@ def record_movement(item: InventoryItem, kind: str, quantity, *, user_id=None,
             approved=True,
             approved_by_id=user_id,
         )
+        if lot is not None:
+            movement.lot = lot
+            lot.quantity = held_after
+            lot.updated_at = now
         db.session.add(movement)
         item.quantity = after
-        item.updated_at = datetime.now(timezone.utc)
+        item.updated_at = now
+    if lot is not None:
+        sync_item_expiry(item)
 
     reorder = Decimal(str(item.min_stock_level if item.min_stock_level is not None else 5))
     crossed = before > reorder >= after
     return MovementResult(movement, before, after, crossed)
+
+
+# ── Lots ──────────────────────────────────────────────────────────────────────
+
+def clean_lot_number(value) -> str:
+    number = ' '.join(str(value or '').split())
+    if not number:
+        raise StockError('Enter the lot number.')
+    if len(number) > MAX_LOT_NUMBER:
+        raise StockError(f'A lot number can be at most {MAX_LOT_NUMBER} characters.')
+    return number
+
+
+def find_lot(item: InventoryItem, lot_number: str) -> InventoryLot | None:
+    """The item's lot with this number, ignoring case and spacing."""
+    wanted = clean_lot_number(lot_number).casefold()
+    for lot in InventoryLot.query.filter_by(inventory_item_id=item.id):
+        if ' '.join(lot.lot_number.split()).casefold() == wanted:
+            return lot
+    return None
+
+
+def open_lot(item: InventoryItem, lot_number, *, expiry_date=None, received_on=None,
+             user_id=None) -> InventoryLot:
+    """The item's lot with this number, created (empty) if it is new.
+
+    One lot number is one batch, so it cannot be given two expiry dates.
+    """
+    number = clean_lot_number(lot_number)
+    lot = find_lot(item, number) if item.id else None
+    if lot is not None:
+        if expiry_date and lot.expiry_date and expiry_date != lot.expiry_date:
+            raise StockError(f'Lot {lot.lot_number} is already recorded with expiry '
+                             f'{lot.expiry_date.strftime("%d %b %Y")}. Check the lot number or the date.')
+        if expiry_date and not lot.expiry_date:
+            lot.expiry_date = expiry_date
+        return lot
+    lot = InventoryLot(organization_id=item.organization_id, item=item, lot_number=number,
+                       quantity=Decimal('0'), expiry_date=expiry_date,
+                       received_on=received_on or date.today(), created_by=user_id)
+    db.session.add(lot)
+    return lot
+
+
+def lots_for_use(item: InventoryItem) -> list[InventoryLot]:
+    """Lots holding stock, in the order they should be used: earliest expiry
+    first (first expired, first out), lots without an expiry last, then oldest."""
+    lots = InventoryLot.query.filter(InventoryLot.inventory_item_id == item.id,
+                                     InventoryLot.quantity > 0).all()
+    return sorted(lots, key=lambda l: (l.expiry_date is None, l.expiry_date or date.max,
+                                       l.received_on or date.max,
+                                       l.created_at.timestamp() if l.created_at else float('inf')))
+
+
+def all_lots(item: InventoryItem) -> list[InventoryLot]:
+    """Every lot: those in stock in use order, then used-up ones, newest first."""
+    in_stock = lots_for_use(item)
+    empty = (InventoryLot.query.filter(InventoryLot.inventory_item_id == item.id,
+                                       InventoryLot.quantity <= 0)
+             .order_by(InventoryLot.updated_at.desc()).all())
+    return in_stock + empty
+
+
+def sync_item_expiry(item: InventoryItem) -> None:
+    """A tracked item's expiry is the earliest expiry among lots holding stock."""
+    item.expiry_date = (db.session.query(func.min(InventoryLot.expiry_date))
+                        .filter(InventoryLot.inventory_item_id == item.id, InventoryLot.quantity > 0)
+                        .scalar())
+
+
+def enable_lot_tracking(item: InventoryItem, lot_number=None, *, user_id=None) -> InventoryLot | None:
+    """Start tracking ``item`` by lot. Stock already on hand goes into one lot
+    (named ``lot_number``, or "Existing stock"), carrying the item's expiry date;
+    the item's total does not change, so no ledger row is written."""
+    item = _lock(item)
+    if item.track_lots:
+        return None
+    on_hand = Decimal(str(item.quantity or 0))
+    item.track_lots = True
+    lot = None
+    if on_hand > 0:
+        lot = open_lot(item, lot_number or EXISTING_STOCK_LOT, expiry_date=item.expiry_date, user_id=user_id)
+        lot.quantity = Decimal(str(lot.quantity or 0)) + on_hand
+        lot.notes = lot.notes or 'Stock on hand when lot tracking was turned on.'
+        sync_item_expiry(item)
+    item.updated_at = datetime.now(timezone.utc)
+    return lot
+
+
+def disable_lot_tracking(item: InventoryItem) -> None:
+    """Stop tracking by lot. The item keeps its total; the lots stay as a
+    record (and in the movement history) but no longer hold stock."""
+    item = _lock(item)
+    if not item.track_lots:
+        return
+    for lot in InventoryLot.query.filter(InventoryLot.inventory_item_id == item.id, InventoryLot.quantity != 0):
+        lot.quantity = Decimal('0')
+    item.track_lots = False
+    item.updated_at = datetime.now(timezone.utc)
 
 
 def signed_delta(m: StockTransaction) -> Decimal:
@@ -172,8 +315,9 @@ def signed_delta(m: StockTransaction) -> Decimal:
     return -q if m.type == 'outbound' else q
 
 
-def with_running_balance(item: InventoryItem, movements: list[StockTransaction]) -> list[dict]:
-    """Attach balance-after to each movement (newest first), walking back from today's stock."""
+def with_running_balance(item, movements: list[StockTransaction]) -> list[dict]:
+    """Attach balance-after to each movement (newest first), walking back from
+    today's stock. ``item`` may be an item, or a lot with that lot's movements."""
     balance = Decimal(str(item.quantity or 0))
     rows = []
     for m in movements:

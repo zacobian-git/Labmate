@@ -200,12 +200,70 @@
             cursor: pointer;
         }
 
+        /* Right slide-in drawer (phones & tablets) */
         .mobile-nav-drawer {
-            display: none;
-            max-width: 1280px;
-            margin: 0 auto;
-            width: 100%;
+            position: fixed;
+            top: 0; bottom: 0; right: 0;
+            z-index: 1001;
+            width: min(320px, 86vw);
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-card);
+            border-left: 1px solid var(--border-light);
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.18);
+            transform: translateX(100%);
+            visibility: hidden;
+            transition: transform 0.28s ease, visibility 0s linear 0.28s;
         }
+        .mobile-nav-drawer.open {
+            transform: none;
+            visibility: visible;
+            transition: transform 0.28s ease;
+        }
+        .mobile-nav-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.9rem 1.1rem;
+            border-bottom: 1px solid var(--border-light);
+        }
+        .mobile-nav-head .logo { font-size: 1.15rem; }
+        .mobile-nav-head .logo-img { height: 30px; }
+        .mobile-nav-close {
+            background: none;
+            border: none;
+            color: var(--text-main);
+            font-size: 1.35rem;
+            width: 40px; height: 40px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .mobile-nav-close:hover { background: rgba(0, 0, 0, 0.05); }
+        .mobile-nav-body {
+            flex: 1;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            padding: 1rem 1.1rem 1.5rem;
+        }
+        .mobile-nav-body .nav-link {
+            font-size: 1rem;
+            padding: 0.7rem 0.75rem;
+            border-radius: 10px;
+        }
+        .mobile-nav-body .nav-link:hover { background: rgba(0, 0, 0, 0.04); }
+        .mobile-nav-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            background: rgba(15, 23, 18, 0.45);
+            opacity: 0;
+            transition: opacity 0.28s ease;
+        }
+        .mobile-nav-backdrop.open { opacity: 1; }
+        body.nav-drawer-open { overflow: hidden; }
 
         /* ── Hero Section ──────────────────────────────────────────────────── */
         .hero-section {
@@ -316,85 +374,6 @@
         }
 
         /* ── Real-Time Users Counter Badge ───────────────────────────────────── */
-        .hero-live-users {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.85rem;
-            background: rgba(15, 23, 42, 0.75);
-            border: 1px solid rgba(59, 130, 246, 0.25);
-            padding: 0.5rem 1.1rem;
-            border-radius: 50px;
-            margin-bottom: 2.5rem;
-            backdrop-filter: blur(12px);
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
-            transition: all 0.25s ease;
-        }
-        .hero-live-users:hover {
-            border-color: rgba(59, 130, 246, 0.5);
-            background: rgba(30, 41, 59, 0.85);
-            transform: translateY(-1px);
-        }
-        .live-pulse-wrapper {
-            position: relative;
-            width: 10px;
-            height: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .live-dot-core {
-            width: 8px;
-            height: 8px;
-            background: #22c55e;
-            border-radius: 50%;
-            display: inline-block;
-        }
-        .live-dot-pulse {
-            position: absolute;
-            width: 18px;
-            height: 18px;
-            background: rgba(34, 197, 94, 0.4);
-            border-radius: 50%;
-            animation: pulseWave 2s infinite ease-out;
-        }
-        @keyframes pulseWave {
-            0% { transform: scale(0.5); opacity: 1; }
-            100% { transform: scale(1.8); opacity: 0; }
-        }
-        .user-avatar-group {
-            display: flex;
-            align-items: center;
-            margin-right: -4px;
-        }
-        .u-avatar {
-            width: 22px;
-            height: 22px;
-            border-radius: 50%;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.62rem;
-            color: #fff;
-            border: 1.5px solid #0f172a;
-            margin-left: -6px;
-        }
-        .u-avatar:first-child { margin-left: 0; }
-        .live-users-text {
-            font-size: 0.84rem;
-            color: var(--text-sub);
-            display: flex;
-            align-items: center;
-            gap: 0.35rem;
-            flex-wrap: wrap;
-        }
-        .live-count-number {
-            font-weight: 800;
-            color: #ffffff;
-            font-size: 0.95rem;
-            background: linear-gradient(135deg, #60a5fa, #38bdf8);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
 
         /* ── Hero Mockup Container ─────────────────────────────────────────── */
         .mockup-wrapper {
@@ -421,14 +400,6 @@
             gap: 0.5rem;
             border-bottom: 1px solid rgba(255, 255, 255, 0.06);
         }
-        .window-dot {
-            width: 11px;
-            height: 11px;
-            border-radius: 50%;
-        }
-        .dot-red { background: #ef4444; }
-        .dot-yellow { background: #f59e0b; }
-        .dot-green { background: #10b981; }
         .mockup-url-bar {
             margin-left: 1rem;
             flex: 1;
@@ -626,9 +597,6 @@
             border-color: rgba(99, 102, 241, 0.35);
             box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5), 0 0 25px rgba(59, 130, 246, 0.12);
         }
-        .bento-card.span-2 {
-            grid-column: span 2;
-        }
         .bento-icon-box {
             width: 48px;
             height: 48px;
@@ -639,11 +607,6 @@
             font-size: 1.25rem;
             margin-bottom: 1.5rem;
         }
-        .icon-blue { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); }
-        .icon-purple { background: rgba(139, 92, 246, 0.15); color: #a78bfa; border: 1px solid rgba(139, 92, 246, 0.3); }
-        .icon-cyan { background: rgba(6, 182, 212, 0.15); color: #22d3ee; border: 1px solid rgba(6, 182, 212, 0.3); }
-        .icon-emerald { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
-        .icon-amber { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
 
         .bento-title {
             font-size: 1.25rem;
@@ -655,38 +618,6 @@
             font-size: 0.93rem;
             color: var(--text-muted);
             line-height: 1.6;
-        }
-
-        /* ── Metrics / Stats Banner ────────────────────────────────────────── */
-        .metrics-section {
-            padding: 3rem 1.5rem;
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-        .metrics-card {
-            background: linear-gradient(135deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.85) 100%);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 24px;
-            padding: 3rem 2rem;
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 2rem;
-            text-align: center;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-        }
-        .metric-item h3 {
-            font-size: 2.5rem;
-            font-weight: 800;
-            color: #ffffff;
-            margin-bottom: 0.35rem;
-            background: linear-gradient(135deg, #ffffff 40%, #60a5fa 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-        .metric-item p {
-            color: var(--text-muted);
-            font-size: 0.88rem;
-            font-weight: 500;
         }
 
         /* ── High-Impact Bottom CTA ────────────────────────────────────────── */
@@ -778,35 +709,22 @@
                 display: none;
             }
             .mobile-menu-btn {
-                display: block;
-            }
-            .mobile-nav-drawer {
-                display: none;
-                flex-direction: column;
-                gap: 1rem;
-                padding: 1.25rem 0 0.5rem;
-                border-top: 1px solid rgba(255, 255, 255, 0.08);
-                margin-top: 1rem;
-            }
-            .mobile-nav-drawer.open {
-                display: flex;
-            }
-            .mobile-nav-drawer .nav-link {
-                font-size: 1rem;
-                padding: 0.4rem 0;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 40px; height: 40px;
+                margin-right: -0.5rem;
             }
             .mobile-nav-actions {
                 display: flex;
                 flex-direction: column;
                 gap: 0.75rem;
-                padding-top: 0.75rem;
-                border-top: 1px solid rgba(255, 255, 255, 0.08);
+                margin-top: 0.75rem;
+                padding-top: 1rem;
+                border-top: 1px solid var(--border-light);
             }
             .bento-grid {
                 grid-template-columns: 1fr;
-            }
-            .bento-card.span-2 {
-                grid-column: span 1;
             }
             .mockup-body {
                 grid-template-columns: 1fr;
@@ -820,11 +738,6 @@
             .mockup-cards-row {
                 grid-template-columns: 1fr;
             }
-            .metrics-card {
-                grid-template-columns: 1fr 1fr;
-                gap: 1.5rem;
-                padding: 2rem 1rem;
-            }
             .footer-container {
                 grid-template-columns: 1fr 1fr;
                 gap: 2rem;
@@ -834,9 +747,6 @@
         @media (max-width: 576px) {
             .hero-section {
                 padding-top: 7.5rem;
-            }
-            .metrics-card {
-                grid-template-columns: 1fr;
             }
             .footer-container {
                 grid-template-columns: 1fr;
@@ -952,29 +862,6 @@
             background: #ebece5;
             border-color: #b7c0b3;
         }
-        .hero-live-users {
-            gap: 0.4rem;
-            padding: 0;
-            margin: 0;
-            background: transparent;
-            border: 0;
-            border-radius: 0;
-            box-shadow: none;
-            backdrop-filter: none;
-        }
-        .hero-live-users:hover { background: transparent; transform: none; }
-        .live-count-number {
-            color: var(--text-main);
-            background: none;
-            -webkit-text-fill-color: currentColor;
-            font-size: 0.9rem;
-            font-weight: 700;
-        }
-        .live-users-text {
-            color: var(--text-muted);
-            font-size: 0.84rem;
-        }
-        .live-pulse-wrapper { display: none; }
         .mockup-wrapper {
             width: 100%;
             max-width: none;
@@ -1092,7 +979,7 @@
         }
         .section-desc { color: var(--text-muted); font-size: 0.98rem; }
         .bento-grid { gap: 1rem; }
-        .bento-card, .bento-card.span-2 {
+        .bento-card {
             grid-column: span 1;
             min-height: 230px;
             padding: 1.6rem;
@@ -1116,11 +1003,6 @@
             color: var(--primary);
             font-size: 1rem;
         }
-        .icon-blue, .icon-purple, .icon-cyan, .icon-emerald, .icon-amber {
-            background: #edf1e9;
-            border: 0;
-            color: var(--primary);
-        }
         .bento-title { color: var(--text-main); font-size: 1.08rem; }
         .bento-desc { color: var(--text-muted); font-size: 0.88rem; }
         .feature-tier { margin-bottom: 2.25rem; }
@@ -1141,24 +1023,6 @@
             background: #fff; border: 1px solid #e3e5de; border-radius: 7px; color: var(--text-muted); font-size: 0.86rem; line-height: 1.5; }
         .email-item strong { color: var(--text-main); }
         .features-cta { margin-top: 0.5rem; }
-        .metrics-section { max-width: 1200px; padding: 0 1.5rem 5rem; }
-        .metrics-card {
-            grid-template-columns: repeat(2, 1fr);
-            gap: 1rem;
-            padding: 1.6rem;
-            background: #eeefe9;
-            border: 1px solid #e0e3da;
-            border-radius: 7px;
-            box-shadow: none;
-            text-align: left;
-        }
-        .metric-item h3 {
-            color: var(--primary);
-            background: none;
-            -webkit-text-fill-color: currentColor;
-            font-size: 2rem;
-        }
-        .metric-item p { color: var(--text-muted); }
         .cta-section { max-width: 1200px; padding: 0 1.5rem 6rem; }
         .cta-box {
             padding: clamp(2.5rem, 6vw, 4rem);
@@ -1204,8 +1068,7 @@
             .trust-grid { gap: 0.75rem 1rem; }
             .trust-item { font-size: 0.78rem; }
             .features-section { padding: 4rem 1.1rem; }
-            .metrics-card { grid-template-columns: 1fr 1fr; text-align: left; }
-            .cta-section, .metrics-section { padding-left: 1.1rem; padding-right: 1.1rem; }
+            .cta-section { padding-left: 1.1rem; padding-right: 1.1rem; }
             .footer-container { grid-template-columns: 1fr 1fr; gap: 1.5rem; }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -1216,7 +1079,119 @@
                 transition-duration: 0.01ms !important;
             }
         }
+
+        /* ── Features: compact cards grouped in plan panels ──────────────── */
+        .feature-tier {
+            margin-bottom: 1.25rem;
+            padding: 1.15rem 1.15rem 1.25rem;
+            background: #fbfbf8;
+            border: 1px solid var(--border-light);
+            border-top: 3px solid var(--tier-accent, var(--primary));
+            border-radius: 10px;
+        }
+        .tier-panel-0 { --tier-accent: #315d43; --tier-soft: #edf1e9; }
+        .tier-panel-1 { --tier-accent: #24507a; --tier-soft: #e6eef6; }
+        .tier-panel-2 { --tier-accent: #a06b17; --tier-soft: #f3ead8; }
+        .tier-panel-3 { --tier-accent: #553a7a; --tier-soft: #ece6f3; }
+        .tier-panel-mail { --tier-accent: #202820; --tier-soft: #eceee8; }
+        .feature-tier-head { margin-bottom: 1rem; }
+        .feature-tier-text { flex: 1 1 260px; }
+        .feature-tier-count {
+            margin-left: auto;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+        .bento-grid.feature-grid {
+            grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+            gap: 0.7rem;
+        }
+        .bento-card.feature-card {
+            flex-direction: row;
+            align-items: flex-start;
+            gap: 0.8rem;
+            min-height: 0;
+            padding: 0.9rem 1rem;
+            border-radius: 8px;
+        }
+        .feature-card .bento-icon-box {
+            flex-shrink: 0;
+            width: 34px;
+            height: 34px;
+            margin: 0;
+            font-size: 0.9rem;
+            background: var(--tier-soft, #edf1e9);
+            color: var(--tier-accent, var(--primary));
+            transition: background-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+        }
+        .feature-card:hover .bento-icon-box {
+            background: var(--tier-accent, var(--primary));
+            color: #fff;
+            transform: rotate(-6deg) scale(1.06);
+        }
+        .feature-card:hover { border-color: var(--tier-accent, #c4cec0); }
+        .feature-card-body { min-width: 0; }
+        .feature-card .bento-title { font-size: 0.95rem; margin: 0.15rem 0 0.25rem; line-height: 1.3; }
+        .feature-card .bento-desc { font-size: 0.82rem; line-height: 1.5; margin: 0; }
+        .email-strip { grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 0.7rem; }
+        .email-item { padding: 0.9rem 1rem; border-radius: 8px; font-size: 0.82rem;
+            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease; }
+        .email-item:hover { transform: translateY(-2px); border-color: #c4cec0; box-shadow: 0 10px 24px rgba(34, 45, 35, 0.06); }
+        @media (max-width: 991.98px) {
+            .bento-grid.feature-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+        }
+        @media (max-width: 576px) {
+            .feature-tier { padding: 1rem 0.85rem; }
+            .bento-grid.feature-grid, .email-strip { grid-template-columns: 1fr; }
+            .feature-tier-count { margin-left: 0; }
+        }
+
+        /* ── Motion ───────────────────────────────────────────────────────── */
+        /* Scroll reveal (only when JS is on, see the <head> script). Uses
+           `translate`, not `transform`, so it never fights hover lifts. */
+        .js-reveal [data-reveal] {
+            opacity: 0;
+            translate: 0 22px;
+            transition: opacity 0.6s ease var(--reveal-delay, 0ms),
+                        translate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--reveal-delay, 0ms);
+        }
+        .js-reveal [data-reveal].is-visible { opacity: 1; translate: 0 0; }
+
+        /* Hero entrance */
+        @keyframes heroRise { from { opacity: 0; translate: 0 26px; } to { opacity: 1; translate: 0 0; } }
+        @keyframes heroSlideIn { from { opacity: 0; translate: 40px 0; } to { opacity: 1; translate: 0 0; } }
+        @keyframes mockFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+        @keyframes rowIn { from { opacity: 0; translate: -10px 0; } to { opacity: 1; translate: 0 0; } }
+        .hero-copy > * { animation: heroRise 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+        .hero-copy > *:nth-child(2) { animation-delay: 0.1s; }
+        .hero-copy > *:nth-child(3) { animation-delay: 0.2s; }
+        .hero-copy > *:nth-child(4) { animation-delay: 0.3s; }
+        .mockup-wrapper { animation: heroSlideIn 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s both; }
+        .mockup-window { animation: mockFloat 7s ease-in-out 1.3s infinite; }
+        .m-stat-card, .m-kanban-item { animation: rowIn 0.5s ease both; }
+        .m-stat-card:nth-child(1) { animation-delay: 0.7s; }
+        .m-stat-card:nth-child(2) { animation-delay: 0.8s; }
+        .m-stat-card:nth-child(3) { animation-delay: 0.9s; }
+        .m-stat-card:nth-child(4) { animation-delay: 1.0s; }
+        .m-kanban-item:nth-of-type(2) { animation-delay: 1.1s; }
+        .m-kanban-item:nth-of-type(3) { animation-delay: 1.2s; }
+        .m-kanban-item:nth-of-type(4) { animation-delay: 1.3s; }
+
+        /* Small interactions */
+        .btn-hero-primary i, .btn-nav-primary i { transition: transform 0.2s ease; }
+        .btn-hero-primary:hover i, .btn-nav-primary:hover i { transform: translateX(4px); }
+        .trust-item { transition: color 0.2s ease, transform 0.2s ease; }
+        .trust-item:hover { color: var(--text-main); transform: translateY(-2px); }
+        .trust-item i { transition: transform 0.3s ease; }
+        .trust-item:hover i { transform: scale(1.18); }
+
+        @media (prefers-reduced-motion: reduce) {
+            .js-reveal [data-reveal] { opacity: 1; translate: none; }
+            .mockup-window { animation: none; }
+        }
     </style>
+    <script>document.documentElement.classList.add('js-reveal');</script>
 </head>
 <body>
 
@@ -1239,7 +1214,6 @@
                 <li><a href="#features" class="nav-link">Features</a></li>
                 <li><a href="#modules" class="nav-link">Modules</a></li>
                 <li><a href="{{ url_for('main.pricing') }}" class="nav-link">Pricing</a></li>
-                <li><a href="#metrics" class="nav-link">Why LABCORE</a></li>
                 <li><a href="{{ url_for('vendor.landing') }}" class="nav-link">For suppliers</a></li>
             </ul>
 
@@ -1250,24 +1224,37 @@
                 </a>
             </div>
 
-            <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation">
+            <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Open navigation"
+                    aria-controls="mobileDrawer" aria-expanded="false">
                 <i class="fas fa-bars"></i>
             </button>
         </div>
+    </nav>
 
-        <!-- Mobile Drawer -->
-        <div class="mobile-nav-drawer" id="mobileDrawer">
+    <!-- Mobile drawer: kept outside <nav>, whose backdrop-filter would
+         otherwise trap this fixed panel inside the bar. -->
+    <div class="mobile-nav-backdrop" id="mobileBackdrop" hidden></div>
+    <aside class="mobile-nav-drawer" id="mobileDrawer" aria-label="Site navigation" aria-hidden="true" inert>
+        <div class="mobile-nav-head">
+            <span class="logo">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="" class="logo-img">
+                <span>LABCORE</span>
+            </span>
+            <button class="mobile-nav-close" id="mobileMenuClose" type="button" aria-label="Close navigation">
+                <i class="fas fa-xmark"></i>
+            </button>
+        </div>
+        <div class="mobile-nav-body">
             <a href="#features" class="nav-link">Features</a>
             <a href="#modules" class="nav-link">Modules</a>
             <a href="{{ url_for('main.pricing') }}" class="nav-link">Pricing</a>
-            <a href="#metrics" class="nav-link">Why LABCORE</a>
             <a href="{{ url_for('vendor.landing') }}" class="nav-link">For suppliers</a>
             <div class="mobile-nav-actions">
                 <a href="{{ url_for('auth.login') }}" class="btn-nav-login text-center">Sign In</a>
                 <a href="{{ url_for('register.register') }}" class="btn-nav-primary justify-content-center">Create workspace</a>
             </div>
         </div>
-    </nav>
+    </aside>
 
     <!-- Hero Section -->
     <section class="hero-section">
@@ -1293,11 +1280,6 @@
                 <a href="{{ url_for('main.pricing') }}" class="btn-hero-secondary">
                     <span>See pricing</span>
                 </a>
-            </div>
-
-            <div class="hero-live-users">
-                <span class="live-count-number" id="liveUsersCount" data-count="{{ total_users }}">{{ total_users }}</span>
-                <span class="live-users-text">registered users so far</span>
             </div>
         </div>
 
@@ -1389,8 +1371,8 @@
 
     <!-- Product areas -->
     <section class="trust-section">
-        <div class="trust-label">The practical parts of running a lab</div>
-        <div class="trust-grid">
+        <div class="trust-label" data-reveal>The practical parts of running a lab</div>
+        <div class="trust-grid" data-reveal-stagger>
             <div class="trust-item"><i class="fas fa-boxes-stacked"></i> Inventory</div>
             <div class="trust-item"><i class="fas fa-file-invoice"></i> Purchasing</div>
             <div class="trust-item"><i class="fas fa-screwdriver-wrench"></i> Equipment</div>
@@ -1400,7 +1382,7 @@
 
     <!-- Features: every module, grouped by the plan that unlocks it -->
     <section class="features-section" id="features">
-        <div class="section-header">
+        <div class="section-header" data-reveal>
             <div class="section-tag">Everything in one place</div>
             <h2 class="section-title">The details don’t get lost between teams.</h2>
             <p class="section-desc">Stock, requests, orders, equipment, projects and suppliers in one shared workspace. Start free and add what your lab grows into.</p>
@@ -1413,29 +1395,32 @@
             3: ('Enterprise', 'Adds compliance and fine-grained control.'),
         } %}
         {% for level, items in landing_features.items() if items %}
-        <div class="feature-tier">
-            <div class="feature-tier-head">
+        <div class="feature-tier tier-panel-{{ level }}">
+            <div class="feature-tier-head" data-reveal>
                 <span class="tier-pill tier-{{ level }}">{{ tier_intro[level][0] }}{{ '' if level in (0, 3) else '+' }}</span>
                 <span class="feature-tier-text">{{ tier_intro[level][1] }}</span>
+                <span class="feature-tier-count">{{ items|length }} feature{{ '' if items|length == 1 else 's' }}</span>
             </div>
-            <div class="bento-grid">
+            <div class="bento-grid feature-grid" data-reveal-stagger>
                 {% for f in items %}
                 <div class="bento-card feature-card">
                     <div class="bento-icon-box"><i class="fas {{ f.icon }}"></i></div>
-                    <h3 class="bento-title">{{ f.label }}</h3>
-                    <p class="bento-desc">{{ f.description }}</p>
+                    <div class="feature-card-body">
+                        <h3 class="bento-title">{{ f.label }}</h3>
+                        <p class="bento-desc">{{ f.description }}</p>
+                    </div>
                 </div>
                 {% endfor %}
             </div>
         </div>
         {% endfor %}
 
-        <div class="feature-tier">
-            <div class="feature-tier-head">
+        <div class="feature-tier tier-panel-mail">
+            <div class="feature-tier-head" data-reveal>
                 <span class="tier-pill tier-mail"><i class="fas fa-envelope"></i> Email</span>
                 <span class="feature-tier-text">Notifications that grow with your plan. In-app alerts are included on every plan.</span>
             </div>
-            <div class="email-strip">
+            <div class="email-strip" data-reveal-stagger>
                 <div class="email-item"><span class="tier-pill tier-0">Free</span><span>Account emails: sign-up, password reset, invitations and billing receipts</span></div>
                 {% for f in email_features %}
                 <div class="email-item"><span class="tier-pill tier-{{ f.level }}">{{ level_names[f.level] }}{{ '' if f.level == 3 else '+' }}</span><span><strong>{{ f.label }}.</strong> {{ f.description }}</span></div>
@@ -1443,28 +1428,14 @@
             </div>
         </div>
 
-        <div class="features-cta">
+        <div class="features-cta" data-reveal>
             <a href="{{ url_for('billing.pricing') }}#compare" class="btn-hero-secondary">Compare plans <i class="fas fa-arrow-right"></i></a>
-        </div>
-    </section>
-
-    <!-- Metrics Section -->
-    <section class="metrics-section" id="metrics">
-        <div class="metrics-card">
-            <div class="metric-item">
-                <h3 class="stat-counter"><span id="metricUserCount" data-target="{{ total_users }}">{{ total_users }}</span></h3>
-                <p>Registered Users</p>
-            </div>
-            <div class="metric-item">
-                <h3 class="stat-counter"><span id="metricOrgCount" data-target="{{ total_orgs }}">{{ total_orgs }}</span></h3>
-                <p>Organizations on LABCORE</p>
-            </div>
         </div>
     </section>
 
     <!-- Call to Action Banner -->
     <section class="cta-section" id="modules">
-        <div class="cta-box">
+        <div class="cta-box" data-reveal>
             <h2>Give your lab one less thing to chase.</h2>
             <p>Set up a workspace for your team and bring the everyday operational details together.</p>
             <div class="hero-cta-group" style="margin-bottom: 0;">
@@ -1495,7 +1466,6 @@
                 <ul>
                     <li><a href="#features">Features</a></li>
                     <li><a href="{{ url_for('main.pricing') }}">Pricing</a></li>
-                    <li><a href="#metrics">LABCORE by the numbers</a></li>
                     <li><a href="{{ url_for('auth.login') }}">Member Portal</a></li>
                     <li><a href="{{ url_for('vendor.landing') }}">For suppliers</a></li>
                 </ul>
@@ -1529,59 +1499,82 @@
 
     <!-- Interactive Scripts -->
     <script>
-        // Mobile Navigation Drawer Toggle
-        const menuBtn = document.getElementById('mobileMenuBtn');
-        const drawer = document.getElementById('mobileDrawer');
-        if (menuBtn && drawer) {
-            menuBtn.addEventListener('click', () => {
-                drawer.classList.toggle('open');
-                const icon = menuBtn.querySelector('i');
-                if (drawer.classList.contains('open')) {
-                    icon.classList.remove('fa-bars');
-                    icon.classList.add('fa-times');
-                } else {
-                    icon.classList.remove('fa-times');
-                    icon.classList.add('fa-bars');
-                }
-            });
-        }
+        // Mobile navigation: right slide-in drawer
+        (function () {
+            const menuBtn = document.getElementById('mobileMenuBtn');
+            const drawer = document.getElementById('mobileDrawer');
+            const backdrop = document.getElementById('mobileBackdrop');
+            const closeBtn = document.getElementById('mobileMenuClose');
+            if (!menuBtn || !drawer || !backdrop) return;
 
-        // Smooth Counter Animation
-        function animateCounter(el, targetVal, duration) {
-            if (!el) return;
-            let start = 0;
-            const end = parseInt(targetVal) || 0;
-            if (end === 0) { el.textContent = '0'; return; }
-            const startTime = performance.now();
-            function update(currentTime) {
-                const elapsed = currentTime - startTime;
-                const progress = Math.min(elapsed / duration, 1);
-                // Ease out quad
-                const ease = 1 - (1 - progress) * (1 - progress);
-                const current = Math.floor(ease * end);
-                el.textContent = current.toLocaleString();
-                if (progress < 1) {
-                    requestAnimationFrame(update);
-                } else {
-                    el.textContent = end.toLocaleString();
-                }
+            function openDrawer() {
+                backdrop.hidden = false;
+                drawer.removeAttribute('inert');
+                drawer.setAttribute('aria-hidden', 'false');
+                menuBtn.setAttribute('aria-expanded', 'true');
+                document.body.classList.add('nav-drawer-open');
+                requestAnimationFrame(() => {
+                    drawer.classList.add('open');
+                    backdrop.classList.add('open');
+                });
+                closeBtn.focus();
             }
-            requestAnimationFrame(update);
-        }
+            function closeDrawer(restoreFocus) {
+                if (!drawer.classList.contains('open')) return;
+                drawer.classList.remove('open');
+                backdrop.classList.remove('open');
+                drawer.setAttribute('inert', '');
+                drawer.setAttribute('aria-hidden', 'true');
+                menuBtn.setAttribute('aria-expanded', 'false');
+                document.body.classList.remove('nav-drawer-open');
+                setTimeout(() => { if (!drawer.classList.contains('open')) backdrop.hidden = true; }, 300);
+                if (restoreFocus) menuBtn.focus();
+            }
 
-        // Trigger counter animation on scroll
-        const counters = document.querySelectorAll('.stat-counter [data-target], .live-count-number');
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting && !entry.target.dataset.animated) {
-                    entry.target.dataset.animated = "true";
-                    const target = entry.target.getAttribute('data-target') || entry.target.getAttribute('data-count');
-                    animateCounter(entry.target, target, 1200);
-                }
+            menuBtn.addEventListener('click', openDrawer);
+            closeBtn.addEventListener('click', () => closeDrawer(true));
+            backdrop.addEventListener('click', () => closeDrawer(true));
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(true); });
+            // Close after picking a link (in-page anchors don't navigate away).
+            drawer.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => closeDrawer(false)));
+            // Desktop layout shows the inline links, so drop an open drawer.
+            window.matchMedia('(min-width: 992px)').addEventListener('change', (e) => { if (e.matches) closeDrawer(false); });
+        })();
+
+        // Scroll reveal: fade/slide elements in as they enter the viewport,
+        // staggering cards that share a grid.
+        (function () {
+            const targets = document.querySelectorAll('[data-reveal]');
+            if (!('IntersectionObserver' in window) ||
+                window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                targets.forEach(el => el.classList.add('is-visible'));
+                return;
+            }
+            document.querySelectorAll('[data-reveal-stagger]').forEach(group => {
+                Array.from(group.children).forEach((child, i) => {
+                    child.setAttribute('data-reveal', '');
+                    child.style.setProperty('--reveal-delay', (Math.min(i, 8) * 70) + 'ms');
+                });
             });
-        }, { threshold: 0.15 });
-
-        counters.forEach(c => observer.observe(c));
+            const io = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (!entry.isIntersecting) return;
+                    const el = entry.target;
+                    el.classList.add('is-visible');
+                    io.unobserve(el);
+                    // Once in place, drop the reveal hooks so the element's own
+                    // hover transitions apply again.
+                    el.addEventListener('transitionend', function done(e) {
+                        if (e.target !== el || e.propertyName !== 'opacity') return;
+                        el.removeEventListener('transitionend', done);
+                        el.removeAttribute('data-reveal');
+                        el.classList.remove('is-visible');
+                        el.style.removeProperty('--reveal-delay');
+                    });
+                });
+            }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+            document.querySelectorAll('[data-reveal]').forEach(el => io.observe(el));
+        })();
     </script>
 </body>
 </html>
