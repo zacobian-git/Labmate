@@ -91,6 +91,11 @@ class P:
     EQUIPMENT_BOOK   = "equipment:book"
     EQUIPMENT_MANAGE = "equipment:manage"
 
+    # Samples & freezer storage
+    SAMPLE_VIEW    = "sample:view"
+    SAMPLE_EDIT    = "sample:edit"       # add, edit, move, thaw, take out, use up samples
+    SAMPLE_STORAGE = "sample:storage"    # set up freezers, racks and boxes; delete samples
+
     # User management
     USER_VIEW   = "user:view"
     USER_CREATE = "user:create"
@@ -139,6 +144,9 @@ _EQ_FULL  = {P.EQUIPMENT_VIEW, P.EQUIPMENT_BOOK, P.EQUIPMENT_MANAGE}
 _EQ_BOOK  = {P.EQUIPMENT_VIEW, P.EQUIPMENT_BOOK}
 _EQ_VIEW  = {P.EQUIPMENT_VIEW}
 
+_SAMPLE_FULL  = {P.SAMPLE_VIEW, P.SAMPLE_EDIT, P.SAMPLE_STORAGE}
+_SAMPLE_STAFF = {P.SAMPLE_VIEW, P.SAMPLE_EDIT}
+
 _USER_FULL = {P.USER_VIEW, P.USER_CREATE, P.USER_EDIT, P.USER_DELETE}
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
@@ -148,14 +156,14 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": (
         _INV_FULL | _CAT_FULL | _STOCK_FULL |
         _PO_FULL  | _VENDOR_FULL | _BILL_FULL |
-        _REPORTS_ALL | _REQ_FULL | _EQ_FULL |
+        _REPORTS_ALL | _REQ_FULL | _EQ_FULL | _SAMPLE_FULL |
         _USER_FULL | {P.AUDIT_LOG_VIEW, P.SYSTEM_SETTINGS}
     ),
 
     "user": (
         _INV_STAFF | _CAT_STAFF | _STOCK_STAFF |
         _PO_STAFF  | _VENDOR_READONLY |
-        _REQ_STAFF | _EQ_BOOK |
+        _REQ_STAFF | _EQ_BOOK | _SAMPLE_STAFF |
         _REPORTS_INV
     ),
 }
@@ -562,6 +570,32 @@ PERMISSION_META: dict[str, dict[str, Any]] = {
         "depends_on": [P.EQUIPMENT_VIEW, P.EQUIPMENT_BOOK],
     },
 
+    # Samples & freezer storage
+    P.SAMPLE_VIEW: {
+        "label": "View Samples & Freezers",
+        "category": "Samples",
+        "type": "read",
+        "risk": "low",
+        "description": "Browse freezers, boxes and samples, where each tube is, and its history.",
+        "depends_on": [],
+    },
+    P.SAMPLE_EDIT: {
+        "label": "Add & Handle Samples",
+        "category": "Samples",
+        "type": "create",
+        "risk": "low",
+        "description": "Add samples, edit their details, move them, record thaws, take them out and mark them used up.",
+        "depends_on": [P.SAMPLE_VIEW],
+    },
+    P.SAMPLE_STORAGE: {
+        "label": "Manage Freezers & Boxes",
+        "category": "Samples",
+        "type": "admin",
+        "risk": "medium",
+        "description": "Set up freezers, racks and boxes, change their layout, and delete sample records.",
+        "depends_on": [P.SAMPLE_VIEW, P.SAMPLE_EDIT],
+    },
+
     # User management
     P.USER_VIEW: {
         "label": "View User Directory",
@@ -650,6 +684,9 @@ PERMISSION_GROUPS: dict[str, list[str]] = {
     ],
     "🔬 Equipment & Instruments": [
         P.EQUIPMENT_VIEW, P.EQUIPMENT_BOOK, P.EQUIPMENT_MANAGE,
+    ],
+    "🧊 Samples & Freezers": [
+        P.SAMPLE_VIEW, P.SAMPLE_EDIT, P.SAMPLE_STORAGE,
     ],
     "👥 User Management": [
         P.USER_VIEW, P.USER_CREATE, P.USER_EDIT, P.USER_DELETE,

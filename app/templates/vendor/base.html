@@ -86,10 +86,17 @@
         <a class="navbar-brand d-flex align-items-center gap-2 me-3" href="{{ url_for('vendor.dashboard') if vendor_user else url_for('vendor.landing') }}">
             <img src="{{ url_for('static', filename='img/logo.png') }}" alt=""><span>LABCORE</span><span class="vp-brand-tag">Suppliers</span>
         </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#vpNav" aria-controls="vpNav" aria-expanded="false" aria-label="Menu">
+        <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#vpNav" aria-controls="vpNav" aria-label="Open menu">
             <span class="navbar-toggler-icon"></span>
         </button>
-        <div class="collapse navbar-collapse" id="vpNav">
+        <div class="offcanvas offcanvas-end lc-offcanvas" tabindex="-1" id="vpNav" aria-labelledby="vpNavLabel">
+          <div class="offcanvas-header">
+            <span class="navbar-brand d-flex align-items-center gap-2 m-0" id="vpNavLabel">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt=""><span>LABCORE</span><span class="vp-brand-tag">Suppliers</span>
+            </span>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close menu"></button>
+          </div>
+          <div class="offcanvas-body">
             {% if vendor_user %}
             <ul class="navbar-nav me-auto gap-xl-1 mt-2 mt-xl-0">
                 {% macro nav(endpoint, label, icon, badge=0, match=None) -%}
@@ -129,6 +136,7 @@
                 <li class="nav-item"><a class="btn btn-sm btn-primary fw-semibold" href="{{ url_for('vendor.register') }}">Register</a></li>
             </ul>
             {% endif %}
+          </div>
         </div>
     </div>
 </nav>

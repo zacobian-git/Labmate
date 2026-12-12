@@ -45,12 +45,32 @@
                 <span>LABCORE</span>
             </a>
 
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
-                    aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            {% if current_user.is_authenticated and g_org %}
+            <a class="nav-link nav-icon-btn nav-scan-mobile d-xl-none ms-auto me-2" href="{{ url_for('scan.scan') }}"
+               aria-label="Scan a label" title="Scan a label{{ '' if has_feature('scanning') else ' (' ~ feature_plan('scanning') ~ ' plan)' }}"><i class="fas fa-qrcode"></i></a>
+            {% endif %}
+            <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#navbarNav"
+                    aria-controls="navbarNav" aria-label="Open navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
 
-            <div class="collapse navbar-collapse" id="navbarNav">
+            <div class="offcanvas offcanvas-end lc-offcanvas" tabindex="-1" id="navbarNav" aria-labelledby="navbarNavLabel">
+                <div class="offcanvas-header">
+                    <span class="navbar-brand d-flex align-items-center gap-2 m-0" id="navbarNavLabel">
+                        {% if g_settings and g_settings.logo_url %}
+                            {% if g_settings.logo_url.startswith('http') %}
+                                <img src="{{ g_settings.logo_url }}" alt="">
+                            {% else %}
+                                <img src="{{ url_for('static', filename='uploads/logos/' + g_settings.organization_logo) }}" alt="">
+                            {% endif %}
+                        {% else %}
+                            <img src="{{ url_for('static', filename='img/logo.png') }}" alt="">
+                        {% endif %}
+                        <span>LABCORE</span>
+                    </span>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close navigation"></button>
+                </div>
+                <div class="offcanvas-body">
                 {% if current_user.is_authenticated and g_org %}
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item">
@@ -167,6 +187,14 @@
                     </li>
                     {% endif %}
 
+                    {% if can(P.SAMPLE_VIEW) %}
+                    <li class="nav-item">
+                        <a class="nav-link{{ active_if(bp == 'samples') }}" href="{{ url_for('samples.index') }}">
+                            <i class="fas fa-vials fa-fw"></i>Samples{% if not has_feature('samples') %}<span class="plan-badge">{{ feature_plan('samples') }}</span>{% endif %}
+                        </a>
+                    </li>
+                    {% endif %}
+
                     {% if can(P.REPORT_FINANCIAL) or can(P.REPORT_INVENTORY) or can(P.REPORT_USAGE) or can(P.AUDIT_LOG_VIEW) %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle{{ active_if(ep in ('purchasing.financial_dashboard', 'inventory.inventory_report', 'inventory.usage_report', 'admin.audit_logs')) }}"
@@ -203,6 +231,10 @@
                             <i class="fas fa-building" aria-hidden="true"></i>
                             <span class="org-chip-name">{{ g_org.name }}</span>
                         </span>
+                    </li>
+                    <li class="nav-item d-none d-xl-block">
+                        <a class="nav-link nav-icon-btn{{ ' active' if bp == 'scan' }}" href="{{ url_for('scan.scan') }}"
+                           aria-label="Scan a label" title="Scan a label{{ '' if has_feature('scanning') else ' (' ~ feature_plan('scanning') ~ ' plan)' }}"><i class="fas fa-qrcode"></i></a>
                     </li>
                     <li class="nav-item dropdown">
                         <a class="nav-link nav-icon-btn" href="#" id="notificationDropdown" role="button"
@@ -286,6 +318,7 @@
                     <li class="nav-item ms-xl-1"><a class="btn btn-sm btn-primary" href="{{ url_for('register.register') }}">Get started</a></li>
                     {% endif %}
                 </ul>
+                </div>
             </div>
         </div>
     </nav>

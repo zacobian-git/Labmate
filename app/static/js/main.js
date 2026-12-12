@@ -223,6 +223,18 @@
             document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) { new bootstrap.Tooltip(el); });
             document.querySelectorAll('[data-bs-toggle="popover"]').forEach(function (el) { new bootstrap.Popover(el); });
 
+            // Side-drawer nav: at 1200px+ the navbar shows inline, so close an
+            // open drawer when the window grows past that (drops the backdrop
+            // and the body scroll lock it left behind).
+            var wide = window.matchMedia('(min-width: 1200px)');
+            wide.addEventListener('change', function (e) {
+                if (!e.matches) return;
+                document.querySelectorAll('.lc-navbar .offcanvas.show').forEach(function (el) {
+                    var oc = bootstrap.Offcanvas.getInstance(el);
+                    if (oc) oc.hide();
+                });
+            });
+
             // Only success/info flashes fade away; errors stay until dismissed.
             document.querySelectorAll('.flash-stack [data-autodismiss]').forEach(function (el) {
                 setTimeout(function () { bootstrap.Alert.getOrCreateInstance(el).close(); }, 6000);

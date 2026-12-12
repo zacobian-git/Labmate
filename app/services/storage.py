@@ -70,6 +70,7 @@ class StorageService:
         'avatars': 'avatars',
         'logos': 'logos',
         'msds': 'msds',
+        'coa': 'msds',                        # certificates of analysis, beside the safety sheets
         'bills': 'bills',
         'supplier_invoices': 'bills',
         'vendor_documents': 'bills',          # private; streamed through the server only
@@ -80,13 +81,14 @@ class StorageService:
         'avatars': {'path_prefix': '{id}'},
         'logos': {'path_prefix': '{id}'},
         'msds': {'path_prefix': '{id}'},
+        'coa': {'path_prefix': '{id}'},
         'bills': {'path_prefix': '{id}'},
         'supplier_invoices': {'path_prefix': '{id}'},
         'vendor_documents': {'path_prefix': '{id}'},
         'task_attachments': {'path_prefix': '{id}'},
     }
 
-    PRIVATE = {'supplier_invoices', 'vendor_documents'}
+    PRIVATE = {'supplier_invoices', 'vendor_documents', 'coa'}
 
     @staticmethod
     def upload_problem(file: FileStorage, bucket_type: str) -> Optional[str]:

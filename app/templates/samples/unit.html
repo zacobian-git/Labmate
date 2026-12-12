@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ unit.name }} — LABCORE{% endblock %}
+
+{% block extra_css %}
+<style>
+.rack { border:1px solid var(--lc-border); border-radius:var(--lc-radius-lg); background:#fff; margin-bottom:1rem; }
+.rack-head { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.7rem 1rem;
+  border-bottom:1px solid var(--lc-hairline); background:var(--lc-subtle); border-radius:var(--lc-radius-lg) var(--lc-radius-lg) 0 0; }
+.rack-head h2 { font-size:.95rem; font-weight:700; margin:0; color:var(--lc-ink); }
+.box-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:.6rem; padding:.9rem 1rem; }
+.box-tile { display:block; padding:.7rem .8rem; border:1px solid var(--lc-border); border-radius:var(--lc-radius);
+  color:inherit; text-decoration:none; transition:border-color .15s, transform .15s, box-shadow .15s; }
+.box-tile:hover { border-color:var(--lc-brand); transform:translateY(-2px); box-shadow:0 6px 16px rgba(15,23,42,.07); color:inherit; }
+.box-tile .b-name { font-weight:600; color:var(--lc-ink); display:flex; align-items:center; gap:.4rem; }
+.box-tile .b-sub { font-size:.76rem; color:var(--lc-muted); margin:.15rem 0 .45rem; }
+.fill { height:6px; border-radius:99px; background:var(--lc-subtle); overflow:hidden; }
+.fill > span { display:block; height:100%; background:var(--lc-brand); border-radius:99px; }
+.fill.high > span { background:#d97706; } .fill.full > span { background:#dc2626; }
+.size-presets .btn { font-size:.78rem; }
+</style>
+{% endblock %}
+
+{% macro box_tile(b) -%}
+{% set used = fills.get(b.id, 0) %}{% set pct = (used / b.capacity * 100) if b.capacity else 0 %}
+<a class="box-tile" href="{{ url_for('samples.view_box', box_id=b.id) }}">
+  <div class="b-name"><i class="fas fa-table-cells text-muted"></i>{{ b.name }}</div>
+  <div class="b-sub">{{ b.rows }} × {{ b.cols }} · {{ b.capacity - used }} free</div>
+  <div class="fill {{ 'full' if pct >= 100 else ('high' if pct >= 85) }}"><span style="width:{{ pct|round(1) }}%"></span></div>
+</a>
+{%- endmacro %}
+
+{% block content %}
+{%- set can_storage = can(P.SAMPLE_STORAGE) -%}
+{%- set total_cap = unit.boxes|sum(attribute='capacity') -%}
+{%- set total_used = fills.values()|sum -%}
+{{ ui.breadcrumb([('Samples', url_for('samples.index')), (unit.name, None)]) }}
+<div class="page-header">
+  <div>
+    <h1><i class="fas fa-snowflake text-muted me-2"></i>{{ unit.name }}</h1>
+    <p class="page-subtitle">{{ unit_kinds.get(unit.kind, 'Storage') }}{% if unit.temperature %} · {{ unit.temperature }}{% endif %}{% if unit.location %} · {{ unit.location.path or unit.location.name }}{% endif %}
+      · {{ total_used }} of {{ total_cap }} positions used</p>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('scan.labels', unit=unit.id, contents=1) }}" class="btn btn-light" title="Labels for the freezer and its boxes"><i class="fas fa-qrcode"></i>Print labels{% if not has_feature('scanning') %}<span class="plan-badge">{{ feature_plan('scanning') }}</span>{% endif %}</a>
+  {% if can_storage %}
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#boxModal"><i class="fas fa-plus"></i>Add box</button>
+    <div class="dropdown">
+      <button class="btn btn-light" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions"><i class="fas fa-ellipsis"></i></button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="{{ url_for('samples.unit_form', unit_id=unit.id) }}"><i class="fas fa-pen fa-fw"></i>Edit freezer</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><form method="POST" action="{{ url_for('samples.delete_unit', unit_id=unit.id) }}" class="m-0"
+                  data-confirm-title="Delete {{ unit.name }}?" data-confirm="Its racks and empty boxes are deleted too. A freezer that still holds samples cannot be deleted." data-confirm-ok="Delete" data-confirm-tone="danger">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="dropdown-item text-danger"><i class="fas fa-trash fa-fw text-danger"></i>Delete freezer</button></form></li>
+      </ul>
+    </div>
+  {% endif %}
+  </div>
+</div>
+
+{% if unit.notes %}<div class="notice info mb-3"><i class="fas fa-note-sticky"></i><div>{{ unit.notes }}</div></div>{% endif %}
+
+{% for rack in unit.racks %}
+<section class="rack">
+  <div class="rack-head">
+    <h2><i class="fas fa-layer-group text-muted me-1"></i>{{ rack.name }} <span class="text-muted fw-normal small">· {{ rack.boxes|length }} box{{ 'es' if rack.boxes|length != 1 }}</span></h2>
+    {% if can_storage %}
+    <div class="d-flex gap-1">
+      <form method="POST" action="{{ url_for('samples.edit_rack', rack_id=rack.id) }}" class="d-flex gap-1" data-rename hidden>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input class="form-control form-control-sm" name="name" value="{{ rack.name }}" maxlength="120" aria-label="Rack name" required>
+        <button class="btn btn-sm btn-primary" type="submit">Save</button>
+      </form>
+      <button type="button" class="btn-icon" title="Rename" aria-label="Rename {{ rack.name }}" data-rename-toggle><i class="fas fa-pen"></i></button>
+      <form method="POST" action="{{ url_for('samples.delete_rack', rack_id=rack.id) }}" class="m-0"
+            data-confirm-title="Remove {{ rack.name }}?" data-confirm="Its boxes and samples stay in the freezer, listed under “Not in a rack”." data-confirm-ok="Remove rack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn-icon" title="Remove rack" aria-label="Remove {{ rack.name }}"><i class="fas fa-trash"></i></button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% if rack.boxes %}
+  <div class="box-grid">{% for b in rack.boxes %}{{ box_tile(b) }}{% endfor %}</div>
+  {% else %}
+  <div class="small text-muted px-3 py-3">No boxes in this rack yet.</div>
+  {% endif %}
+</section>
+{% endfor %}
+
+{% if loose_boxes or not unit.racks %}
+<section class="rack">
+  <div class="rack-head"><h2><i class="fas fa-box-open text-muted me-1"></i>{{ 'Not in a rack' if unit.racks else 'Boxes' }}</h2></div>
+  {% if loose_boxes %}
+  <div class="box-grid">{% for b in loose_boxes %}{{ box_tile(b) }}{% endfor %}</div>
+  {% else %}
+  <div class="px-3 py-3">{{ ui.empty('No boxes yet', 'Add a box (for example a 9 × 9 cryobox) to start storing samples in it.', 'fa-table-cells') }}</div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if can_storage %}
+<div class="card">
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('samples.add_rack', unit_id=unit.id) }}" class="d-flex flex-wrap align-items-end gap-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="flex-grow-1" style="max-width:320px">
+        <label class="form-label" for="rackName">Add a rack or shelf</label>
+        <input class="form-control" id="rackName" name="name" maxlength="120" placeholder="e.g. Rack 3, Top shelf" required>
+      </div>
+      <button type="submit" class="btn btn-outline-primary"><i class="fas fa-plus"></i>Add rack</button>
+    </form>
+  </div>
+</div>
+
+<div class="modal fade" id="boxModal" tabindex="-1" aria-labelledby="boxModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="POST" action="{{ url_for('samples.add_box', unit_id=unit.id) }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="boxModalTitle"><i class="fas fa-table-cells text-primary me-2"></i>New box in {{ unit.name }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label required" for="boxName">Name</label>
+          <input class="form-control" id="boxName" name="name" maxlength="120" required placeholder="e.g. Box 7 — cDNA">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="boxRack">Rack / shelf</label>
+          <select class="form-select" id="boxRack" name="rack_id">
+            <option value="">Not in a rack</option>
+            {% for r in unit.racks %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <label class="form-label required">Grid size</label>
+        <div class="size-presets d-flex flex-wrap gap-1 mb-2">
+          {% for r, c, label in [(9, 9, '9 × 9 cryobox'), (10, 10, '10 × 10'), (8, 12, '96-well (8 × 12)'), (5, 5, '5 × 5')] %}
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-size="{{ r }},{{ c }}">{{ label }}</button>
+          {% endfor %}
+        </div>
+        <div class="row g-2">
+          <div class="col-6"><label class="form-label small" for="boxRows">Rows (A, B, …)</label>
+            <input type="number" class="form-control" id="boxRows" name="rows" min="1" max="26" value="9" required></div>
+          <div class="col-6"><label class="form-label small" for="boxCols">Columns (1, 2, …)</label>
+            <input type="number" class="form-control" id="boxCols" name="cols" min="1" max="26" value="9" required></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i>Add box</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  document.querySelectorAll('[data-size]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var rc = b.dataset.size.split(',');
+      document.getElementById('boxRows').value = rc[0];
+      document.getElementById('boxCols').value = rc[1];
+    });
+  });
+  document.querySelectorAll('[data-rename-toggle]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var f = b.parentElement.querySelector('[data-rename]');
+      f.hidden = !f.hidden;
+      if (!f.hidden) f.querySelector('input[name="name"]').focus();
+    });
+  });
+})();
+</script>
+{% endblock %}

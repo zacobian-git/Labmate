@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ box.name }} — LABCORE{% endblock %}
+
+{% block extra_css %}
+<style>
+.box-wrap { overflow-x:auto; padding-bottom:.25rem; }
+.box-grid { display:grid; gap:4px; width:max-content; margin:0 auto; }
+.box-grid .lbl { display:flex; align-items:center; justify-content:center; font-size:.72rem; font-weight:700; color:var(--lc-muted); }
+.cell { width:var(--cell, 52px); height:var(--cell, 52px); border-radius:50%; display:flex; align-items:center; justify-content:center;
+  text-decoration:none; font-size:.62rem; line-height:1.1; text-align:center; overflow:hidden; padding:3px;
+  transition:transform .12s, box-shadow .12s; position:relative; }
+.cell.empty { border:1.5px dashed var(--lc-border); color:var(--lc-muted); background:#fff; }
+.cell.empty:hover { border-color:var(--lc-brand); color:var(--lc-brand); background:var(--lc-subtle); }
+.cell.empty span { opacity:0; } .cell.empty:hover span, .cell.empty:focus span { opacity:1; }
+.cell.full { background:var(--c); color:#fff; font-weight:600; box-shadow:inset 0 -3px 0 rgba(0,0,0,.15); }
+.cell.full:hover, .cell.full:focus { transform:scale(1.08); box-shadow:0 4px 12px rgba(15,23,42,.25); color:#fff; z-index:1; }
+.cell.out { background:repeating-linear-gradient(45deg, var(--c), var(--c) 5px, #fff 5px, #fff 8px); color:var(--lc-ink); border:2px solid var(--c); }
+.cell.out:hover, .cell.out:focus { color:var(--lc-ink); }
+.cell .nm { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-all; }
+.box-legend { display:flex; flex-wrap:wrap; gap:.4rem .9rem; font-size:.8rem; color:var(--lc-muted); }
+.box-legend .dot { width:.8rem; height:.8rem; border-radius:50%; display:inline-block; margin-right:.3rem; vertical-align:-.1rem; }
+@media (max-width:575.98px) { .box-grid { --cell:34px; } .cell { font-size:.5rem; } }
+</style>
+{% endblock %}
+
+{% block content %}
+{%- set can_edit = can(P.SAMPLE_EDIT) -%}
+{%- set can_storage = can(P.SAMPLE_STORAGE) -%}
+{%- set used = taken|length -%}
+{%- set types_here = taken.values()|map(attribute='sample_type')|unique|list -%}
+{{ ui.breadcrumb([('Samples', url_for('samples.index')), (box.unit.name, url_for('samples.view_unit', unit_id=box.unit_id))]
+                 + ([(box.rack.name, None)] if box.rack else []) + [(box.name, None)]) }}
+<div class="page-header">
+  <div>
+    <h1><i class="fas fa-table-cells text-muted me-2"></i>{{ box.name }}</h1>
+    <p class="page-subtitle">{{ box.path }} · {{ box.rows }} × {{ box.cols }} · {{ used }} of {{ box.capacity }} positions used</p>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('scan.labels', box=box.id, contents=1) }}" class="btn btn-light" title="Labels for the box and every sample in it"><i class="fas fa-qrcode"></i>Print labels{% if not has_feature('scanning') %}<span class="plan-badge">{{ feature_plan('scanning') }}</span>{% endif %}</a>
+    {% if can_edit and used < box.capacity %}
+    <a href="{{ url_for('samples.new_sample', box=box.id) }}" class="btn btn-primary"><i class="fas fa-plus"></i>Add samples</a>
+    {% endif %}
+    {% if can_storage %}
+    <button type="button" class="btn btn-light" data-bs-toggle="modal" data-bs-target="#editBoxModal"><i class="fas fa-pen"></i>Edit box</button>
+    {% if not used %}
+    <form method="POST" action="{{ url_for('samples.delete_box', box_id=box.id) }}" class="m-0"
+          data-confirm-title="Delete {{ box.name }}?" data-confirm="The empty box is removed from {{ box.unit.name }}." data-confirm-ok="Delete" data-confirm-tone="danger">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-light text-danger" aria-label="Delete box" title="Delete box"><i class="fas fa-trash"></i></button>
+    </form>
+    {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+{% if box.notes %}<div class="notice info mb-3"><i class="fas fa-note-sticky"></i><div>{{ box.notes }}</div></div>{% endif %}
+
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="box-wrap">
+      <div class="box-grid" style="grid-template-columns:1.4rem repeat({{ box.cols }}, auto)" role="grid" aria-label="Positions in {{ box.name }}">
+        <div></div>
+        {% for c in range(1, box.cols + 1) %}<div class="lbl">{{ c }}</div>{% endfor %}
+        {% for r in range(1, box.rows + 1) %}
+          <div class="lbl">{{ position_label(r, 1)[0] }}</div>
+          {% for c in range(1, box.cols + 1) %}
+            {%- set pos = position_label(r, c) -%}
+            {%- set s = taken.get((r, c)) -%}
+            {% if s %}
+            <a class="cell full{{ ' out' if s.status == 'out' }}" style="--c:{{ type_colour(s.sample_type) }}"
+               href="{{ url_for('samples.view_sample', sample_id=s.id) }}"
+               title="{{ pos }} · {{ s.name }} · {{ type_label(s.sample_type) }}{{ ' · taken out' if s.status == 'out' }}{{ ' · ' ~ s.thaw_count ~ ' thaws' if s.thaw_count }}"
+               data-pos="{{ pos }}"><span class="nm">{{ s.name }}</span></a>
+            {% elif can_edit %}
+            <a class="cell empty" href="{{ url_for('samples.new_sample', box=box.id, pos=pos) }}" title="{{ pos }} · empty — add a sample here"
+               aria-label="Add a sample at {{ pos }}" data-pos="{{ pos }}"><span>{{ pos }}</span></a>
+            {% else %}
+            <span class="cell empty" title="{{ pos }} · empty" data-pos="{{ pos }}"><span>{{ pos }}</span></span>
+            {% endif %}
+          {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+    <div class="box-legend mt-3 justify-content-center">
+      {% for t in types_here|sort %}<span><span class="dot" style="background:{{ type_colour(t) }}"></span>{{ type_label(t) }}</span>{% endfor %}
+      {% if taken.values()|selectattr('status', 'equalto', 'out')|list %}<span><span class="dot" style="background:repeating-linear-gradient(45deg,#64748b,#64748b 3px,#fff 3px,#fff 5px);border:1px solid #64748b"></span>Taken out</span>{% endif %}
+      <span><span class="dot" style="border:1.5px dashed var(--lc-border)"></span>Empty{% if can_edit %} — click to add{% endif %}</span>
+    </div>
+  </div>
+</div>
+
+{% if taken %}
+<div class="card">
+  <div class="card-header"><h2 class="panel-title mb-0">In this box</h2></div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead><tr><th>Position</th><th>Sample</th><th>Type</th><th>Owner</th><th>Status</th><th class="text-end">Thaws</th></tr></thead>
+      <tbody>
+      {% for key in taken|sort %}{% set s = taken[key] %}
+        <tr>
+          <td class="fw-semibold">{{ s.position }}</td>
+          <td><a href="{{ url_for('samples.view_sample', sample_id=s.id) }}">{{ s.name }}</a></td>
+          <td><span class="dot me-1" style="display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:{{ type_colour(s.sample_type) }}"></span>{{ type_label(s.sample_type) }}</td>
+          <td>{{ (s.owner.full_name or s.owner.email) if s.owner else '—' }}</td>
+          <td>{% set st = status_labels.get(s.status, (s.status, 'neutral')) %}<span class="status-pill status-{{ st[1] }}">{{ st[0] }}</span></td>
+          <td class="text-end">{{ s.thaw_count or 0 }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+{{ ui.empty('This box is empty', ('Click any position above to store a sample there.' if can_edit else 'No samples are stored here yet.'), 'fa-vials') }}
+{% endif %}
+
+{% if can_storage %}
+<div class="modal fade" id="editBoxModal" tabindex="-1" aria-labelledby="editBoxTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="POST" action="{{ url_for('samples.edit_box', box_id=box.id) }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="editBoxTitle">Edit {{ box.name }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label required" for="ebName">Name</label>
+          <input class="form-control" id="ebName" name="name" maxlength="120" required value="{{ box.name }}">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="ebRack">Rack / shelf</label>
+          <select class="form-select" id="ebRack" name="rack_id">
+            <option value="">Not in a rack</option>
+            {% for r in box.unit.racks %}<option value="{{ r.id }}" {{ 'selected' if r.id == box.rack_id }}>{{ r.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6"><label class="form-label small" for="ebRows">Rows</label>
+            <input type="number" class="form-control" id="ebRows" name="rows" min="1" max="26" value="{{ box.rows }}" required></div>
+          <div class="col-6"><label class="form-label small" for="ebCols">Columns</label>
+            <input type="number" class="form-control" id="ebCols" name="cols" min="1" max="26" value="{{ box.cols }}" required></div>
+          {% if used %}<div class="col-12 form-text">The grid can only shrink if no sample sits outside the new size.</div>{% endif %}
+        </div>
+        <div>
+          <label class="form-label" for="ebNotes">Notes</label>
+          <textarea class="form-control" id="ebNotes" name="notes" rows="2" maxlength="2000">{{ box.notes or '' }}</textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

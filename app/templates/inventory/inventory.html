@@ -8,6 +8,12 @@
     <p class="page-subtitle">Every chemical, reagent and consumable your lab holds, with stock levels, locations and expiry.</p>
   </div>
   <div class="page-actions">
+    {% if inventory_items %}
+    <form method="POST" action="{{ url_for('scan.labels') }}" target="_blank" class="m-0" id="labelsForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-secondary" title="QR labels for the items shown below"><i class="fas fa-qrcode"></i>Print labels{% if not has_feature('scanning') %}<span class="plan-badge">{{ feature_plan('scanning') }}</span>{% endif %}</button>
+    </form>
+    {% endif %}
     {% if can(P.CATEGORY_VIEW) %}<a href="{{ url_for('inventory.categories') }}" class="btn btn-outline-secondary"><i class="fas fa-tags"></i>Categories</a>{% endif %}
     {% if can(P.INVENTORY_IMPORT) or can(P.INVENTORY_EXPORT) %}
     <div class="btn-group">
@@ -100,8 +106,9 @@
         {% for item in inventory_items %}
         {% set loc = (item.location.path or item.location.name) if item.location else '' %}
         <tr class="inv-row {{ 'is-flagged-danger' if item.is_out_stock or item.is_expired else ('is-flagged-warning' if item.is_low_stock else ('is-flagged-info' if item.is_expiring)) }}"
-            data-search="{{ [item.name, item.catalog_number, item.company, item.supplier.name if item.supplier, loc, item.barcode]|select|join(' ')|lower }}"
+            data-search="{{ ([item.name, item.catalog_number, item.company, item.supplier.name if item.supplier, loc, item.barcode] + item.lots|map(attribute='lot_number')|list)|select|join(' ')|lower }}"
             data-category="{{ item.category_id or '' }}"
+            data-id="{{ item.id }}"
             data-name="{{ item.name|lower }}"
             data-qty="{{ item.quantity|qty }}"
             data-value="{{ ((item.quantity or 0) * (item.unit_price or 0))|float }}"
@@ -115,6 +122,7 @@
                 {%- if item.catalog_number and (item.company or item.pack_size) %} · {% endif -%}
                 {{ [item.company, item.pack_size]|select|join(' · ') }}
                 {%- if item.is_chemical and item.hazard_flags %} <i class="fas fa-triangle-exclamation text-danger ms-1" title="Hazardous: {{ item.hazard_flags }}"></i>{% endif %}
+                {%- if item.track_lots %} <i class="fas fa-layer-group text-muted ms-1" title="Tracked by lot ({{ item.lots|selectattr('in_stock')|list|length }} in stock)"></i>{% endif %}
               </span>
             </div>
           </td>
@@ -244,6 +252,18 @@
     search.value = ''; category.value = ''; status = 'all'; apply(); search.focus();
   });
   apply();
+
+  // "Print labels": the items currently shown, in their current order.
+  var labelsForm = document.getElementById('labelsForm');
+  if (labelsForm) labelsForm.addEventListener('submit', function () {
+    labelsForm.querySelectorAll('input[name="item"]').forEach(function (i) { i.remove(); });
+    Array.prototype.forEach.call(tbody.rows, function (row) {
+      if (row.hidden || !row.dataset.id) return;
+      var i = document.createElement('input');
+      i.type = 'hidden'; i.name = 'item'; i.value = row.dataset.id;
+      labelsForm.appendChild(i);
+    });
+  });
 })();
 </script>
 {% endblock %}

@@ -346,6 +346,10 @@ class InventoryItem(OrgScoped, db.Model):
     # ── Barcode Tracking ──
     barcode         = db.Column(db.Text, index=True)
 
+    # ── Lot tracking ── when on, stock lives in InventoryLot rows: quantity is
+    # the sum of the lots and expiry_date the earliest expiry still in stock.
+    track_lots      = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
+
     # ── Chemical Safety & MSDS ──
     is_chemical     = db.Column(db.Boolean, default=False)
     hazard_flags    = db.Column(db.Text)
@@ -408,6 +412,37 @@ class InventoryItem(OrgScoped, db.Model):
         return f'<InventoryItem {self.name}>'
 
 
+# ── InventoryLot ──────────────────────────────────────────────────────────────
+
+class InventoryLot(OrgScoped, db.Model):
+    """One lot (batch) of a lot-tracked item. Quantities only change through
+    app.services.stock.record_movement, which keeps the item total in step."""
+    __tablename__ = 'inventory_lots'
+    __table_args__ = (db.UniqueConstraint('inventory_item_id', 'lot_number', name='uq_inventory_lots_item_lot'),)
+
+    id                = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    inventory_item_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('inventory_items.id', ondelete='CASCADE'),
+                                  nullable=False)
+    lot_number        = db.Column(db.Text, nullable=False)
+    quantity          = db.Column(db.Numeric, nullable=False, default=0)
+    expiry_date       = db.Column(db.Date)
+    received_on       = db.Column(db.Date)
+    coa_file_path     = db.Column(db.Text)          # certificate of analysis
+    notes             = db.Column(db.Text)
+    created_by        = db.Column(PG_UUID(as_uuid=True))
+    created_at        = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    updated_at        = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    item = db.relationship('InventoryItem', backref=db.backref('lots', lazy=True, cascade='all, delete-orphan'))
+
+    @property
+    def in_stock(self) -> bool:
+        return (self.quantity or 0) > 0
+
+    def __repr__(self):
+        return f'<InventoryLot {self.lot_number}>'
+
+
 # ── StockTransaction (was StockMovement) ──────────────────────────────────────
 
 class StockTransaction(OrgScoped, db.Model):
@@ -422,6 +457,9 @@ class StockTransaction(OrgScoped, db.Model):
     approved          = db.Column(db.Boolean, default=False)
     approved_by_id    = db.Column(PG_UUID(as_uuid=True))
     created_at        = db.Column(db.DateTime(timezone=True), server_default=db.func.now(), index=True)
+    lot_id            = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('inventory_lots.id', ondelete='SET NULL'))
+
+    lot = db.relationship('InventoryLot', lazy=True)
 
     # ── Backward-compat property aliases ──
     @property
@@ -1008,6 +1046,128 @@ class Project(OrgScoped, db.Model):
 
     def __repr__(self):
         return f'<Project {self.name}>'
+
+
+# ── Sample & freezer storage ──────────────────────────────────────────────────
+# storage unit (freezer) → rack (optional) → box (rows × cols grid) → sample.
+
+class StorageUnit(OrgScoped, db.Model):
+    __tablename__ = 'storage_units'
+
+    id          = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    name        = db.Column(db.Text, nullable=False)
+    kind        = db.Column(db.Text, nullable=False, default='freezer_80')
+    temperature = db.Column(db.Text)
+    location_id = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('locations.id', ondelete='SET NULL'))
+    notes       = db.Column(db.Text)
+    created_at  = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    location = db.relationship('Location', lazy=True)
+    racks = db.relationship('SampleRack', backref='unit', lazy=True, cascade='all, delete-orphan',
+                            order_by='SampleRack.sort_order')
+    boxes = db.relationship('SampleBox', backref='unit', lazy=True, cascade='all, delete-orphan',
+                            order_by='SampleBox.name')
+
+
+class SampleRack(OrgScoped, db.Model):
+    __tablename__ = 'sample_racks'
+
+    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    unit_id    = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('storage_units.id', ondelete='CASCADE'),
+                           nullable=False, index=True)
+    name       = db.Column(db.Text, nullable=False)
+    sort_order = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    boxes = db.relationship('SampleBox', backref='rack', lazy=True, order_by='SampleBox.name')
+
+
+class SampleBox(OrgScoped, db.Model):
+    __tablename__ = 'sample_boxes'
+    __table_args__ = (db.CheckConstraint('rows BETWEEN 1 AND 26', name='ck_sample_boxes_rows'),
+                      db.CheckConstraint('cols BETWEEN 1 AND 26', name='ck_sample_boxes_cols'))
+
+    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    unit_id    = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('storage_units.id', ondelete='CASCADE'),
+                           nullable=False, index=True)
+    rack_id    = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('sample_racks.id', ondelete='SET NULL'), index=True)
+    name       = db.Column(db.Text, nullable=False)
+    rows       = db.Column(db.Integer, nullable=False, default=9)
+    cols       = db.Column(db.Integer, nullable=False, default=9)
+    notes      = db.Column(db.Text)
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    samples = db.relationship('Sample', backref='box', lazy=True)
+
+    @property
+    def capacity(self) -> int:
+        return (self.rows or 0) * (self.cols or 0)
+
+    @property
+    def path(self) -> str:
+        """'Freezer A › Rack 2 › Box 7'"""
+        parts = [self.unit.name if self.unit else None, self.rack.name if self.rack else None, self.name]
+        return ' › '.join(p for p in parts if p)
+
+
+class Sample(OrgScoped, db.Model):
+    """One tube or vial. While stored (or taken out for a while) it holds one
+    box position; used-up and discarded samples free their position."""
+    __tablename__ = 'samples'
+    __table_args__ = (
+        db.Index('uq_samples_box_position', 'box_id', 'pos_row', 'pos_col', unique=True,
+                 postgresql_where=db.text('box_id IS NOT NULL'), sqlite_where=db.text('box_id IS NOT NULL')),
+    )
+
+    id            = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    name          = db.Column(db.Text, nullable=False)
+    sample_type   = db.Column(db.Text, nullable=False, default='other')
+    status        = db.Column(db.Text, nullable=False, default='stored')   # stored | out | used | discarded
+    box_id        = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('sample_boxes.id', ondelete='RESTRICT'))
+    pos_row       = db.Column(db.Integer)       # 1-based; shown as a letter
+    pos_col       = db.Column(db.Integer)       # 1-based
+    source        = db.Column(db.Text)          # origin: donor, cell line, strain, experiment …
+    collected_on  = db.Column(db.Date)
+    owner_id      = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('profiles.id', ondelete='SET NULL'))
+    project_id    = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('projects.id', ondelete='SET NULL'), index=True)
+    amount        = db.Column(db.Text)          # e.g. "50 µL"
+    concentration = db.Column(db.Text)          # e.g. "120 ng/µL"
+    thaw_count    = db.Column(db.Integer, nullable=False, default=0)
+    notes         = db.Column(db.Text)
+    created_by    = db.Column(PG_UUID(as_uuid=True))
+    created_at    = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    updated_at    = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    owner   = db.relationship('Profile', foreign_keys=[owner_id], lazy=True)
+    project = db.relationship('Project', lazy=True)
+    events  = db.relationship('SampleEvent', backref='sample', lazy=True, cascade='all, delete-orphan',
+                              order_by='SampleEvent.created_at.desc()')
+
+    @property
+    def position(self) -> str | None:
+        """'B7' for row 2, column 7."""
+        if self.pos_row is None or self.pos_col is None:
+            return None
+        return f'{chr(64 + self.pos_row)}{self.pos_col}'
+
+    @property
+    def is_active(self) -> bool:
+        return self.status in ('stored', 'out')
+
+
+class SampleEvent(OrgScoped, db.Model):
+    __tablename__ = 'sample_events'
+
+    id         = db.Column(PG_UUID(as_uuid=True), primary_key=True, default=_uuid.uuid4)
+    sample_id  = db.Column(PG_UUID(as_uuid=True), db.ForeignKey('samples.id', ondelete='CASCADE'), nullable=False)
+    kind       = db.Column(db.Text, nullable=False)
+    detail     = db.Column(db.Text)
+    user_id    = db.Column(PG_UUID(as_uuid=True))
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+
+    @property
+    def user(self):
+        return db.session.get(Profile, self.user_id) if self.user_id else None
 
 
 # ── Equipment Maintenance & Booking System ────────────────────────────────────

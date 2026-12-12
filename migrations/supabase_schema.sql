@@ -1055,6 +1055,7 @@ ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS hazard_flags TEXT;
 ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS storage_reqs TEXT;
 ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS msds_file_path TEXT;
 ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS notes TEXT;
+ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS track_lots BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES organizations (id);
 ALTER TABLE inventory_items ALTER COLUMN id SET DEFAULT gen_random_uuid();
 
@@ -1462,6 +1463,26 @@ ALTER TABLE purchase_order_items ADD COLUMN IF NOT EXISTS total_price NUMERIC;
 ALTER TABLE purchase_order_items ADD COLUMN IF NOT EXISTS notes TEXT;
 ALTER TABLE purchase_order_items ALTER COLUMN id SET DEFAULT gen_random_uuid();
 
+-- ── inventory_lots ────────────────────────────────────────────────────────
+-- Lots (batches) of lot-tracked items; see migrations/20261214_inventory_lots.sql.
+CREATE TABLE IF NOT EXISTS inventory_lots (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations (id),
+    inventory_item_id UUID NOT NULL REFERENCES inventory_items (id) ON DELETE CASCADE,
+    lot_number TEXT NOT NULL,
+    quantity NUMERIC NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+    expiry_date DATE,
+    received_on DATE,
+    coa_file_path TEXT,
+    notes TEXT,
+    created_by UUID,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+    CONSTRAINT uq_inventory_lots_item_lot UNIQUE (inventory_item_id, lot_number)
+);
+CREATE INDEX IF NOT EXISTS ix_inventory_lots_organization_id ON inventory_lots (organization_id);
+CREATE INDEX IF NOT EXISTS ix_inventory_lots_item_expiry ON inventory_lots (inventory_item_id, expiry_date);
+
 -- ── stock_transactions ────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS stock_transactions (
     id UUID NOT NULL,
@@ -1487,7 +1508,87 @@ ALTER TABLE stock_transactions ADD COLUMN IF NOT EXISTS approved BOOLEAN;
 ALTER TABLE stock_transactions ADD COLUMN IF NOT EXISTS approved_by_id UUID;
 ALTER TABLE stock_transactions ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT now();
 ALTER TABLE stock_transactions ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES organizations (id);
+ALTER TABLE stock_transactions ADD COLUMN IF NOT EXISTS lot_id UUID REFERENCES inventory_lots (id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS ix_stock_transactions_lot_id ON stock_transactions (lot_id) WHERE lot_id IS NOT NULL;
 ALTER TABLE stock_transactions ALTER COLUMN id SET DEFAULT gen_random_uuid();
+
+-- ── sample storage ──────────────────────────────────────────────────────
+-- Freezers → racks → boxes → samples; see migrations/20261215_sample_storage.sql.
+-- The User role gets sample:view / sample:edit from the app's default seeding.
+CREATE TABLE IF NOT EXISTS storage_units (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id),
+    name            TEXT NOT NULL,
+    kind            TEXT NOT NULL DEFAULT 'freezer_80',
+    temperature     TEXT,
+    location_id     UUID REFERENCES locations(id) ON DELETE SET NULL,
+    notes           TEXT,
+    created_at      TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS ix_storage_units_organization_id ON storage_units (organization_id);
+
+CREATE TABLE IF NOT EXISTS sample_racks (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id),
+    unit_id         UUID NOT NULL REFERENCES storage_units(id) ON DELETE CASCADE,
+    name            TEXT NOT NULL,
+    sort_order      INTEGER NOT NULL DEFAULT 0,
+    created_at      TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS ix_sample_racks_unit_id ON sample_racks (unit_id);
+
+CREATE TABLE IF NOT EXISTS sample_boxes (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id),
+    unit_id         UUID NOT NULL REFERENCES storage_units(id) ON DELETE CASCADE,
+    rack_id         UUID REFERENCES sample_racks(id) ON DELETE SET NULL,
+    name            TEXT NOT NULL,
+    rows            INTEGER NOT NULL DEFAULT 9 CHECK (rows BETWEEN 1 AND 26),
+    cols            INTEGER NOT NULL DEFAULT 9 CHECK (cols BETWEEN 1 AND 26),
+    notes           TEXT,
+    created_at      TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS ix_sample_boxes_unit_id ON sample_boxes (unit_id);
+CREATE INDEX IF NOT EXISTS ix_sample_boxes_rack_id ON sample_boxes (rack_id);
+
+CREATE TABLE IF NOT EXISTS samples (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id),
+    name            TEXT NOT NULL,
+    sample_type     TEXT NOT NULL DEFAULT 'other',
+    status          TEXT NOT NULL DEFAULT 'stored',
+    box_id          UUID REFERENCES sample_boxes(id) ON DELETE RESTRICT,
+    pos_row         INTEGER,
+    pos_col         INTEGER,
+    source          TEXT,
+    collected_on    DATE,
+    owner_id        UUID REFERENCES profiles(id) ON DELETE SET NULL,
+    project_id      UUID REFERENCES projects(id) ON DELETE SET NULL,
+    amount          TEXT,
+    concentration   TEXT,
+    thaw_count      INTEGER NOT NULL DEFAULT 0,
+    notes           TEXT,
+    created_by      UUID,
+    created_at      TIMESTAMPTZ DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT ck_samples_position CHECK ((box_id IS NULL) = (pos_row IS NULL) AND (box_id IS NULL) = (pos_col IS NULL))
+);
+CREATE INDEX IF NOT EXISTS ix_samples_organization_id ON samples (organization_id);
+CREATE INDEX IF NOT EXISTS ix_samples_project_id ON samples (project_id);
+-- One sample per box position.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_samples_box_position
+    ON samples (box_id, pos_row, pos_col) WHERE box_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS sample_events (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id),
+    sample_id       UUID NOT NULL REFERENCES samples(id) ON DELETE CASCADE,
+    kind            TEXT NOT NULL,
+    detail          TEXT,
+    user_id         UUID,
+    created_at      TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS ix_sample_events_sample_id ON sample_events (sample_id, created_at);
 
 -- ── supplier_delivery_updates ─────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS supplier_delivery_updates (
@@ -1803,5 +1904,11 @@ ALTER TABLE purchase_order_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE stock_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE supplier_delivery_updates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE supplier_invoices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE inventory_lots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE storage_units ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sample_racks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sample_boxes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE samples ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sample_events ENABLE ROW LEVEL SECURITY;
 
 COMMIT;

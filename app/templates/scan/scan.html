@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}Scan — LABCORE{% endblock %}
+
+{% block extra_css %}
+<style>
+.scan-wrap { max-width:640px; margin:0 auto; }
+.viewport { position:relative; aspect-ratio:4/3; background:#0f172a; border-radius:var(--lc-radius-lg); overflow:hidden; }
+.viewport video { width:100%; height:100%; object-fit:cover; display:block; }
+.viewport .frame { position:absolute; inset:16% 18%; border-radius:14px; box-shadow:0 0 0 999px rgba(15,23,42,.45);
+  border:2px solid rgba(255,255,255,.85); pointer-events:none; transition:border-color .15s; }
+.viewport.hit .frame { border-color:#22c55e; }
+.viewport .scanline { position:absolute; left:18%; right:18%; top:16%; height:2px; background:rgba(56,189,248,.9);
+  box-shadow:0 0 12px rgba(56,189,248,.9); animation:scanline 2.2s ease-in-out infinite alternate; pointer-events:none; }
+@keyframes scanline { to { top:84%; } }
+.viewport .idle { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:.75rem; color:#cbd5e1; text-align:center; padding:1.5rem; }
+.viewport .idle i.big { font-size:2.6rem; color:#94a3b8; }
+.viewport .cam-tools { position:absolute; right:.6rem; bottom:.6rem; display:flex; gap:.4rem; }
+.viewport .cam-tools .btn { background:rgba(15,23,42,.7); color:#fff; border:0; }
+@media (prefers-reduced-motion:reduce) { .viewport .scanline { animation:none; display:none; } }
+.result { display:flex; gap:.85rem; align-items:flex-start; padding:.85rem 1rem; border:1px solid var(--lc-border);
+  border-radius:var(--lc-radius); background:#fff; margin-bottom:.6rem; animation:resultIn .2s ease-out; }
+@keyframes resultIn { from { opacity:0; transform:translateY(6px); } }
+.result .ico { flex:0 0 2.4rem; height:2.4rem; border-radius:10px; background:var(--lc-subtle); color:var(--lc-brand);
+  display:flex; align-items:center; justify-content:center; }
+.result .kind { font-size:.7rem; text-transform:uppercase; letter-spacing:.04em; color:var(--lc-muted); font-weight:700; }
+.result .ttl { font-weight:600; color:var(--lc-ink); text-decoration:none; }
+.result .sub { font-size:.82rem; color:var(--lc-muted); }
+.result .acts { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.5rem; }
+.scan-code { font-family:var(--bs-font-monospace); font-size:.8rem; word-break:break-all; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="scan-wrap">
+  <div class="page-header">
+    <div>
+      <h1><i class="fas fa-qrcode text-muted me-2"></i>Scan</h1>
+      <p class="page-subtitle">Point your camera at a LABCORE label or a supplier barcode, or type a code.</p>
+    </div>
+    <div class="page-actions">
+      <a href="{{ url_for('scan.labels') }}" class="btn btn-light"><i class="fas fa-print"></i>Print labels</a>
+    </div>
+  </div>
+
+  <div class="viewport mb-3" id="viewport">
+    <video id="video" playsinline muted hidden></video>
+    <div class="frame" hidden></div>
+    <div class="scanline" hidden></div>
+    <div class="idle" id="idle">
+      <i class="fas fa-camera big"></i>
+      <div id="idleText">Use your phone's camera to scan labels and barcodes.</div>
+      <button type="button" class="btn btn-primary" id="startBtn"><i class="fas fa-video"></i>Start camera</button>
+    </div>
+    <div class="cam-tools" hidden id="camTools">
+      <button type="button" class="btn btn-sm" id="torchBtn" hidden aria-label="Torch" title="Torch"><i class="fas fa-lightbulb"></i></button>
+      <button type="button" class="btn btn-sm" id="flipBtn" aria-label="Switch camera" title="Switch camera"><i class="fas fa-camera-rotate"></i></button>
+      <button type="button" class="btn btn-sm" id="stopBtn" aria-label="Stop camera" title="Stop camera"><i class="fas fa-stop"></i></button>
+    </div>
+  </div>
+
+  <form id="codeForm" class="d-flex gap-2 mb-2" autocomplete="off">
+    <div class="search-field flex-grow-1">
+      <i class="fas fa-barcode"></i>
+      <input class="form-control" id="codeInput" name="code" maxlength="500" aria-label="Code"
+             placeholder="Type a code, lot or sample name — or use a barcode reader">
+    </div>
+    <button class="btn btn-outline-primary" type="submit">Find</button>
+  </form>
+  <div class="form-check form-switch small mb-3">
+    <input class="form-check-input" type="checkbox" id="autoOpen">
+    <label class="form-check-label" for="autoOpen">Open the page straight away when exactly one thing matches</label>
+  </div>
+
+  <div id="results" aria-live="polite"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var ZXING_SRC = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js',
+      ZXING_SRI = 'sha384-BzBxP10ZE72aitqj5UMmUsbKFliP/DZqA8Wq+BNNhlIJDGoEd1tpkMYXOg9+n6sB',
+      LOOKUP = {{ url_for('scan.lookup')|tojson }};
+  var video = document.getElementById('video'), vp = document.getElementById('viewport'),
+      idle = document.getElementById('idle'), idleText = document.getElementById('idleText'),
+      startBtn = document.getElementById('startBtn'), tools = document.getElementById('camTools'),
+      torchBtn = document.getElementById('torchBtn'), results = document.getElementById('results'),
+      input = document.getElementById('codeInput'), autoOpen = document.getElementById('autoOpen');
+  var stream = null, decode = null, timer = null, facing = 'environment', torchOn = false,
+      lastCode = '', lastAt = 0, busy = false, canvas = document.createElement('canvas'),
+      ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  try { autoOpen.checked = localStorage.getItem('lc.scan.autoOpen') === '1'; } catch (e) {}
+  autoOpen.addEventListener('change', function () {
+    try { localStorage.setItem('lc.scan.autoOpen', autoOpen.checked ? '1' : '0'); } catch (e) {}
+  });
+  if (!window.matchMedia('(pointer:coarse)').matches) input.focus();   // desktop: ready for a USB reader
+
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    idleText.textContent = window.isSecureContext
+      ? 'This browser cannot use the camera. Type the code below instead.'
+      : 'The camera only works over a secure (https) connection. Type the code below instead.';
+    startBtn.hidden = true;
+  }
+
+  // ── Decoders: the browser's own if it has one, ZXing otherwise ──────────
+  function loadZxing() {
+    return new Promise(function (resolve, reject) {
+      if (window.ZXing) return resolve();
+      var s = document.createElement('script');
+      s.src = ZXING_SRC; s.integrity = ZXING_SRI; s.crossOrigin = 'anonymous';
+      s.onload = resolve; s.onerror = function () { reject(new Error('Could not load the scanner.')); };
+      document.head.appendChild(s);
+    });
+  }
+  function makeDecoder() {
+    var wanted = ['qr_code', 'data_matrix', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39'];
+    if ('BarcodeDetector' in window) {
+      return BarcodeDetector.getSupportedFormats().then(function (have) {
+        var formats = wanted.filter(function (f) { return have.indexOf(f) !== -1; });
+        if (formats.indexOf('qr_code') === -1) throw new Error('no qr');
+        var det = new BarcodeDetector({ formats: formats });
+        return function (src) {
+          return det.detect(src).then(function (codes) { return codes.length ? codes[0].rawValue : null; });
+        };
+      }).catch(zxingDecoder);
+    }
+    return zxingDecoder();
+  }
+  function zxingDecoder() {
+    return loadZxing().then(function () {
+      var Z = window.ZXing, reader = new Z.MultiFormatReader(), hints = new Map(), F = Z.BarcodeFormat;
+      hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [F.QR_CODE, F.DATA_MATRIX, F.EAN_13, F.EAN_8, F.UPC_A,
+                                                    F.UPC_E, F.CODE_128, F.CODE_39]);
+      hints.set(Z.DecodeHintType.TRY_HARDER, true);
+      reader.setHints(hints);
+      return function (src) {
+        try {
+          var lum = new Z.HTMLCanvasElementLuminanceSource(src);
+          var res = reader.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(lum)));
+          return Promise.resolve(res ? res.getText() : null);
+        } catch (e) { return Promise.resolve(null); }   // nothing in this frame
+        finally { reader.reset(); }
+      };
+    });
+  }
+
+  // ── Camera ───────────────────────────────────────────────────────────────
+  function start() {
+    startBtn.disabled = true;
+    idleText.textContent = 'Starting the camera…';
+    var ready = decode ? Promise.resolve(decode) : makeDecoder();
+    Promise.all([ready, navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })])
+      .then(function (r) {
+        decode = r[0]; stream = r[1];
+        video.srcObject = stream;
+        video.hidden = false; idle.hidden = true; tools.hidden = false;
+        vp.querySelector('.frame').hidden = false; vp.querySelector('.scanline').hidden = false;
+        var track = stream.getVideoTracks()[0], caps = track.getCapabilities ? track.getCapabilities() : {};
+        torchBtn.hidden = !caps.torch; torchOn = false;
+        return video.play();
+      })
+      .then(tick)
+      .catch(function (err) {
+        stop();
+        idleText.textContent = err && err.name === 'NotAllowedError'
+          ? 'Camera access was blocked. Allow it in your browser settings, or type the code below.'
+          : (err && err.name === 'NotFoundError' ? 'No camera was found. Type the code below instead.'
+                                                 : 'The camera could not start. Type the code below instead.');
+      })
+      .finally(function () { startBtn.disabled = false; });
+  }
+  function stop() {
+    clearTimeout(timer); timer = null;
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+    stream = null;
+    video.hidden = true; idle.hidden = false; tools.hidden = true;
+    vp.querySelector('.frame').hidden = true; vp.querySelector('.scanline').hidden = true;
+    idleText.textContent = 'Camera stopped.';
+  }
+  function tick() {
+    if (!stream) return;
+    if (video.readyState >= 2 && !busy && !document.hidden) {
+      // Decode the middle of the picture (where the frame is), scaled down.
+      var w = video.videoWidth, h = video.videoHeight, cw = w * .7, ch = h * .7, scale = Math.min(1, 720 / cw);
+      canvas.width = Math.round(cw * scale); canvas.height = Math.round(ch * scale);
+      ctx.drawImage(video, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, canvas.width, canvas.height);
+      busy = true;
+      decode(canvas).then(function (text) {
+        busy = false;
+        if (text) found(text.trim());
+      }, function () { busy = false; });
+    }
+    timer = setTimeout(tick, 120);
+  }
+  function found(text) {
+    var now = Date.now();
+    if (!text || (text === lastCode && now - lastAt < 2500)) return;   // same label still in view
+    lastCode = text; lastAt = now;
+    vp.classList.add('hit'); setTimeout(function () { vp.classList.remove('hit'); }, 400);
+    if (navigator.vibrate) navigator.vibrate(60);
+    look(text);
+  }
+
+  startBtn.addEventListener('click', start);
+  document.getElementById('stopBtn').addEventListener('click', stop);
+  document.getElementById('flipBtn').addEventListener('click', function () {
+    facing = facing === 'environment' ? 'user' : 'environment';
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; clearTimeout(timer); start(); }
+  });
+  torchBtn.addEventListener('click', function () {
+    if (!stream) return;
+    torchOn = !torchOn;
+    stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: torchOn }] }).catch(function () {});
+  });
+  window.addEventListener('pagehide', function () { if (stream) stop(); });
+
+  // ── Lookup ───────────────────────────────────────────────────────────────
+  document.getElementById('codeForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = input.value.trim();
+    if (v) { look(v); input.select(); }
+  });
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function look(code) {
+    fetch(LOOKUP + '?code=' + encodeURIComponent(code), { headers: { 'Accept': 'application/json' } })
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        if (d.redirect) { window.location.href = d.redirect; return; }
+        if (d.exact && d.matches.length === 1 && autoOpen.checked) {
+          window.location.href = d.matches[0].url; return;
+        }
+        show(code, d);
+      })
+      .catch(function () { show(code, { matches: [], error: true }); });
+  }
+  function show(code, d) {
+    var box = el('div', 'mb-3');
+    var head = el('div', 'small text-muted mb-1');
+    head.append('Scanned ', el('span', 'scan-code', code));
+    box.appendChild(head);
+    if (!d.matches.length) {
+      var msg = d.error ? 'Could not look that up. Check your connection and try again.'
+        : d.foreign ? 'That is a link to another website, not a LABCORE label.'
+        : 'Nothing in your lab matches this code.';
+      var n = el('div', 'notice ' + (d.error ? 'danger' : 'warning'));
+      n.append(el('i', 'fas fa-circle-question'), el('div', null, msg));
+      box.appendChild(n);
+    }
+    d.matches.forEach(function (m) {
+      var card = el('div', 'result');
+      var ico = el('span', 'ico'); ico.appendChild(el('i', 'fas ' + m.icon));
+      var body = el('div', 'flex-grow-1 min-w-0');
+      var a = el('a', 'ttl', m.title); a.href = m.url;
+      body.append(el('div', 'kind', m.kind), a);
+      if (m.sub) body.appendChild(el('div', 'sub', m.sub));
+      var acts = el('div', 'acts');
+      var open = el('a', 'btn btn-sm btn-primary'); open.href = m.url;
+      open.append(el('i', 'fas fa-arrow-right'), 'Open');
+      acts.appendChild(open);
+      m.actions.forEach(function (x) {
+        var b = el('a', 'btn btn-sm btn-outline-secondary'); b.href = x.url;
+        b.append(el('i', 'fas ' + x.icon), x.label);
+        acts.appendChild(b);
+      });
+      body.appendChild(acts);
+      card.append(ico, body);
+      box.appendChild(card);
+    });
+    results.prepend(box);
+    while (results.children.length > 6) results.lastChild.remove();
+  }
+})();
+</script>
+{% endblock %}

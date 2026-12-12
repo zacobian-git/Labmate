@@ -480,16 +480,33 @@ a.card:hover, .card-link-hover:hover { border-color: #c7d2fe; box-shadow: var(--
 /* ── Responsive ──────────────────────────────────────────────────────────── */
 /* The main nav has seven menus plus org chip, bell and avatar: it only fits
    on one line from 1200px, so phones and tablets (incl. landscape iPad) get
-   the collapsed menu. Keep this breakpoint in step with navbar-expand-xl. */
+   a drawer that slides in from the right. Keep this breakpoint in step with
+   navbar-expand-xl. */
+/* The sticky navbar is its own stacking context (z 1030), so the drawer
+   inside it would sit under Bootstrap's body-level backdrop (z 1040).
+   Lift the whole bar above the backdrop (and the z 1080 impersonation
+   banner) while the drawer is open. */
+.lc-navbar:has(.offcanvas.show, .offcanvas.showing, .offcanvas.hiding) { z-index: 1085; }
 @media (max-width: 1199.98px) {
-  .lc-navbar .navbar-collapse {
-    padding: .75rem 0 .5rem;
-    margin-top: .5rem;
-    border-top: 1px solid rgba(255, 255, 255, .08);
-    max-height: calc(100vh - 64px); max-height: calc(100dvh - 64px);
-    overflow-y: auto; overscroll-behavior: contain;
+  .lc-navbar .lc-offcanvas {
+    --bs-offcanvas-width: min(320px, 86vw);
+    --bs-offcanvas-bg: var(--lc-nav);
+    --bs-offcanvas-color: #cbd5e1;
+    border-left: 1px solid rgba(255, 255, 255, .08);
   }
-  .lc-navbar .nav-link { font-size: .95rem; padding: .6rem .75rem !important; }
+  .lc-navbar .lc-offcanvas .offcanvas-header {
+    padding: .85rem 1rem;
+    border-bottom: 1px solid rgba(255, 255, 255, .08);
+  }
+  .lc-navbar .lc-offcanvas .offcanvas-body {
+    padding: .75rem .75rem 1.25rem;
+    overscroll-behavior: contain;
+  }
+  .lc-navbar .nav-link { display: flex; font-size: .95rem; padding: .6rem .75rem !important; }
+  .lc-navbar .navbar-nav:not(:empty) + .navbar-nav {
+    margin-top: .5rem; padding-top: .5rem;
+    border-top: 1px solid rgba(255, 255, 255, .08);
+  }
   .lc-navbar .dropdown-menu {
     background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .08);
     box-shadow: none; animation: none; margin: .1rem 0 .4rem .75rem;

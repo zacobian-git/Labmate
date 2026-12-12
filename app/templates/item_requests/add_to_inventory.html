@@ -41,7 +41,10 @@
           {{ field(form.catalog_number, 'col-md-4') }}
           {{ field(form.quantity, 'col-6 col-md-4', True, step='any', min='0', help='Requested: ' ~ (r.quantity|qty)) }}
           {{ field(form.unit_price, 'col-6 col-md-4', prefix=currency_symbol, step='0.01', min='0') }}
-          {{ field(form.expiry_date, 'col-md-4', type='date') }}
+          {% if tracked %}
+          {{ field(form.lot_number, 'col-md-4', True, placeholder='As printed on the label', help='This item is tracked by lot.') }}
+          {% endif %}
+          {{ field(form.expiry_date, 'col-md-4', type='date', help=('This lot’s expiry.' if tracked else None)) }}
         </div></div>
       </section>
       {% if not existing %}

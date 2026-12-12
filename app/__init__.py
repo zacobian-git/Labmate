@@ -116,7 +116,9 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
             h['X-Frame-Options']          = 'DENY'
         h['X-XSS-Protection']             = '0'
         h['Referrer-Policy']              = 'strict-origin-when-cross-origin'
-        h['Permissions-Policy']           = 'geolocation=(), microphone=(), camera=()'
+        # The scan page alone may use the camera.
+        camera = '(self)' if request.endpoint == 'scan.scan' else '()'
+        h['Permissions-Policy']           = f'geolocation=(), microphone=(), camera={camera}'
         h['Content-Security-Policy']      = csp
         if request.is_secure:
             h['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
@@ -171,6 +173,12 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     app.register_blueprint(main_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(inventory_bp)
+    from app.routes.lots import lots_bp
+    app.register_blueprint(lots_bp)
+    from app.routes.samples import samples_bp
+    app.register_blueprint(samples_bp)
+    from app.routes.scan import scan_bp
+    app.register_blueprint(scan_bp)
     app.register_blueprint(purchasing_bp)
     app.register_blueprint(requests_bp)
     app.register_blueprint(register_bp)

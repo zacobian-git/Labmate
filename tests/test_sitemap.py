@@ -111,8 +111,10 @@ class TestSitemapEndpoints(unittest.TestCase):
         html = response.data.decode('utf-8')
         self.assertIn('/sitemap', html)
         self.assertIn('Site Map', html)
-        self.assertIn('id="liveUsersCount" data-count="0">0</span>', html)
-        self.assertNotIn('data-count="12"', html)
+        # The landing page no longer shows user / organisation counts.
+        self.assertNotIn('liveUsersCount', html)
+        self.assertNotIn('Registered Users', html)
+        self.assertNotIn('Organizations on LABCORE', html)
         self.assertNotIn('Trusted by 3+', html)
 
     def test_public_stats_report_database_counts_only(self):
