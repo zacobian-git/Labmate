@@ -107,6 +107,11 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
             "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; "
             "frame-ancestors 'none';"
         )
+        if app.config.get('GA_MEASUREMENT_ID'):
+            ga = ' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com'
+            csp = (csp.replace("https://checkout.razorpay.com; ", "https://checkout.razorpay.com" + ga + "; ", 1)
+                      .replace("img-src 'self' data: blob:", "img-src 'self' data: blob:" + ga, 1)
+                      .replace("connect-src 'self'", "connect-src 'self'" + ga, 1))
         h = response.headers
         h['X-Content-Type-Options']       = 'nosniff'
         if request.endpoint == 'inventory.msds_preview':
