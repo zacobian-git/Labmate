@@ -1,4 +1,5 @@
 import os
+import re
 from datetime import timedelta
 
 from dotenv import load_dotenv
@@ -22,6 +23,12 @@ def _positive_int_env(name: str, default: int) -> int:
     except (TypeError, ValueError):
         return default
     return value if value > 0 else default
+
+
+def _ga_measurement_id() -> str:
+    """Google Analytics 4 measurement id (G-XXXXXXX); anything else turns analytics off."""
+    value = os.getenv("GA_MEASUREMENT_ID", "").strip().upper()
+    return value if re.fullmatch(r"G-[A-Z0-9]{4,20}", value) else ""
 
 
 class Config:
@@ -55,6 +62,8 @@ class Config:
     # email links here (not to a *.vercel.app host or localhost from a background job).
     APP_BASE_URL = os.getenv("APP_BASE_URL", "").rstrip("/")
     CRON_SECRET = os.getenv("CRON_SECRET", "")
+    # Google Analytics 4, loaded on public pages for signed-out visitors only. Empty = off.
+    GA_MEASUREMENT_ID = _ga_measurement_id()
     CRON_BATCH_LIMIT = _positive_int_env("CRON_BATCH_LIMIT", 50)   # subscriptions per daily pass          # Vercel Cron bearer token (/internal/cron/daily)
     # Off unless explicitly enabled: schema changes go through reviewed SQL
     # migrations in migrations/, never through startup bootstrap.

@@ -7,6 +7,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f4ef">
   <title>{% block title %}Supplier portal{% endblock %} | LABCORE Suppliers</title>
+  {% set og_title = "LABCORE Suppliers: list your lab supplies for research labs" %}
+  {% set og_description = "List your products and receive requests from labs that use LABCORE." %}
+  {% include "_public_head.html" %}
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
