@@ -62,6 +62,8 @@ class Config:
     # email links here (not to a *.vercel.app host or localhost from a background job).
     APP_BASE_URL = os.getenv("APP_BASE_URL", "").rstrip("/")
     CRON_SECRET = os.getenv("CRON_SECRET", "")
+    # Our other products, linked from the landing page's Tools menu. Empty = shown as "Coming soon".
+    CELLVAULT_URL = os.getenv("CELLVAULT_URL", "https://cellvault.labcore.co.in").strip().rstrip("/")
     # Google Analytics 4, loaded on public pages for signed-out visitors only. Empty = off.
     GA_MEASUREMENT_ID = _ga_measurement_id()
     CRON_BATCH_LIMIT = _positive_int_env("CRON_BATCH_LIMIT", 50)   # subscriptions per daily pass          # Vercel Cron bearer token (/internal/cron/daily)
