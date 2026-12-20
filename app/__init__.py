@@ -73,7 +73,7 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     def before_request_hooks():
         """Attach user, organisation, and start-timer to Flask g."""
         g._req_start = time.monotonic()
-        if request.endpoint in ('static', 'favicon'):
+        if request.endpoint in ('static', 'favicon', 'pwa.manifest', 'pwa.service_worker'):
             # Static files need no user, org or settings: skipping these saves
             # 3-4 database round trips per CSS/JS/image request.
             return None
@@ -208,6 +208,8 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
     app.register_blueprint(vendor_bp)
     app.register_blueprint(vendor_admin_bp)
     app.cli.add_command(vendors_cli)
+    from app.routes.pwa import pwa_bp
+    app.register_blueprint(pwa_bp)
 
     # ── Template filters ──────────────────────────────────────────────────────
     @app.template_filter('nl2br')

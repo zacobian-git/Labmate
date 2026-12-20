@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Phone app — LABCORE{% endblock %}
+
+{% block extra_css %}
+<style>
+.pwa-wrap { max-width: 720px; }
+.pwa-wrap [hidden] { display: none !important; }   /* .btn and .pwa-state set display, which would beat the attribute */
+.pwa-hero { display: flex; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+.pwa-hero img { width: 64px; height: 64px; border-radius: 14px; flex: none; }
+.pwa-state { display: inline-flex; align-items: center; gap: .5rem; padding: .4rem .7rem; border-radius: 8px; margin-bottom: .75rem;
+             color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; font-size: .92rem; }
+.pwa-steps { margin: .5rem 0 0; padding-left: 1.2rem; }
+.pwa-steps li { margin-bottom: .4rem; }
+.pwa-note { font-size: .86rem; color: var(--lc-muted); margin: .9rem 0 0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pwa-wrap">
+  <div class="page-header">
+    <div>
+      {{ ui.breadcrumb([('Dashboard', url_for('main.index')), ('Phone app', None)]) }}
+      <h1>LABCORE on your phone</h1>
+      <p class="page-subtitle">Install LABCORE like an app: an icon on your home screen that opens full screen.</p>
+    </div>
+  </div>
+
+  <section class="card mb-4" aria-labelledby="installTitle">
+    <div class="card-body">
+      <h2 class="h5 mb-3" id="installTitle"><i class="fas fa-mobile-screen-button me-2" aria-hidden="true"></i>Install the app</h2>
+      <div class="pwa-hero">
+        <img src="{{ url_for('static', filename='pwa/icon-192.png') }}" alt="">
+        <div><strong>LABCORE</strong><br><span class="text-muted">Free, no app store needed. Updates arrive by themselves.</span></div>
+      </div>
+
+      <div id="installed" class="pwa-state" hidden><i class="fas fa-circle-check" aria-hidden="true"></i> You are using the installed app.</div>
+      <div id="installReady" hidden>
+        <button type="button" class="btn btn-primary" id="installBtn"><i class="fas fa-download me-1" aria-hidden="true"></i> Install LABCORE</button>
+      </div>
+      <div id="installIos" hidden>
+        <p class="mb-1"><strong>On iPhone or iPad (Safari):</strong></p>
+        <ol class="pwa-steps">
+          <li>Tap the <strong>Share</strong> button <i class="fas fa-arrow-up-from-bracket" aria-hidden="true"></i> at the bottom of the screen.</li>
+          <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+          <li>Tap <strong>Add</strong>. Open LABCORE from the new icon and sign in once.</li>
+        </ol>
+      </div>
+      <div id="installOther" hidden>
+        <ol class="pwa-steps">
+          <li><strong>Android (Chrome):</strong> open the <strong>⋮</strong> menu and tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+          <li><strong>Computer (Chrome or Edge):</strong> click the install icon at the right end of the address bar.</li>
+          <li><strong>iPhone:</strong> open this page in Safari, tap Share, then <strong>Add to Home Screen</strong>.</li>
+        </ol>
+      </div>
+      <p class="pwa-note">The app shows the same LABCORE as this website, always up to date. For your lab's privacy no records are stored on the phone, so it needs an internet connection.</p>
+    </div>
+  </section>
+
+  <section class="card mb-4" aria-labelledby="tipsTitle">
+    <div class="card-body">
+      <h2 class="h5 mb-3" id="tipsTitle"><i class="fas fa-lightbulb me-2" aria-hidden="true"></i>Handy in the lab</h2>
+      <ul class="pwa-steps">
+        <li><a href="{{ url_for('scan.scan') }}">Scan a label</a>: point the camera at a QR code to open that item, lot or sample.</li>
+        <li>On Android, press and hold the app icon for a shortcut straight to Scan.</li>
+        <li>On a shared lab phone, sign out from your profile menu when you are done.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function show() {
+    $('installed').hidden = !standalone;
+    $('installReady').hidden = standalone || !window.lcInstallPrompt;
+    $('installIos').hidden = standalone || !ios;
+    $('installOther').hidden = standalone || ios || !!window.lcInstallPrompt;
+  }
+  document.addEventListener('lc:installable', show);
+  window.addEventListener('appinstalled', () => {
+    window.lcInstallPrompt = null;
+    $('installReady').hidden = true; $('installOther').hidden = true; $('installed').hidden = false;
+    $('installed').innerHTML = '<i class="fas fa-circle-check" aria-hidden="true"></i> Installed. Open LABCORE from your home screen.';
+  });
+  $('installBtn').addEventListener('click', async () => {
+    const prompt = window.lcInstallPrompt;
+    if (!prompt) return;
+    prompt.prompt();
+    await prompt.userChoice.catch(() => null);
+    window.lcInstallPrompt = null;
+    show();
+  });
+  show();
+})();
+</script>
+{% endblock %}

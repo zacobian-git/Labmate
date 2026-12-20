@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1220">
+<title>You are offline · LABCORE</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0b1220;
+         font-family: Inter, 'Segoe UI', Arial, sans-serif; color: #e5edf7; }
+  main { max-width: 420px; padding: 32px; text-align: center; }
+  img { width: 72px; height: 72px; border-radius: 16px; margin-bottom: 18px; }
+  h1 { font-weight: 700; font-size: 1.6rem; margin: 0 0 8px; }
+  p { color: #aab6c8; line-height: 1.5; margin: 0 0 20px; }
+  button { font: inherit; font-weight: 600; padding: 10px 20px; border-radius: 8px; border: 0; background: #2563eb; color: #fff; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #22d3ee; outline-offset: 2px; }
+  small { display: block; margin-top: 18px; color: #8593a8; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/static/pwa/icon-192.png" alt="">
+  <h1>You are offline</h1>
+  <p>LABCORE needs an internet connection to show your lab's inventory, orders and equipment. Check your Wi-Fi or mobile data and try again.</p>
+  <button type="button" id="retry">Try again</button>
+  <small>For your lab's privacy, no records are stored on this phone.</small>
+</main>
+<script src="/static/pwa/offline.js"></script>
+</body>
+</html>

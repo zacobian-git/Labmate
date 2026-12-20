@@ -8,6 +8,7 @@
     <meta name="theme-color" content="#0b1220">
     <title>{% block title %}LABCORE{% endblock %}</title>
     {% include "_public_head.html" %}
+    {% include "_pwa_head.html" %}
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
     <link rel="shortcut icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
 
@@ -305,6 +306,7 @@
                             {% endif %}
 
                             <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item{{ active_if(ep == 'pwa.app_page') }}" href="{{ url_for('pwa.app_page') }}"><i class="fas fa-mobile-screen-button fa-fw"></i>Phone app</a></li>
                             <li><a class="dropdown-item" href="{{ url_for('main.help_support') }}"><i class="fas fa-circle-question fa-fw"></i>Help &amp; support</a></li>
                             <li><a class="dropdown-item" href="{{ url_for('main.feedback', **{'from': request.path}) }}"><i class="fas fa-comment-dots fa-fw"></i>Send feedback</a></li>
                             <li><a class="dropdown-item" href="{{ url_for('main.about') }}"><i class="fas fa-circle-info fa-fw"></i>About LABCORE</a></li>

@@ -1,0 +1,20 @@
+{#- Makes LABCORE installable as a phone app (PWA). Included in every page's <head>. -#}
+<link rel="manifest" href="{{ url_for('pwa.manifest') }}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LABCORE">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='pwa/apple-touch-icon.png') }}">
+<script>
+  /* Keep the browser's install offer for the "Install LABCORE" button on the Phone app page */
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    window.lcInstallPrompt = e;
+    document.dispatchEvent(new Event('lc:installable'));
+  });
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+    });
+  }
+</script>
