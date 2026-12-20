@@ -124,7 +124,10 @@ def create_app(config_name_or_dict: str | dict | None = None) -> Flask:
         # The scan page alone may use the camera.
         camera = '(self)' if request.endpoint == 'scan.scan' else '()'
         h['Permissions-Policy']           = f'geolocation=(), microphone=(), camera={camera}'
-        h['Content-Security-Policy']      = csp
+        if request.endpoint != 'pwa.service_worker':
+            # A service worker's own fetches are checked against the CSP of its script; the worker only
+            # handles same-origin requests, and pages keep their CSP as before.
+            h['Content-Security-Policy']  = csp
         if request.is_secure:
             h['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
         # Versioned static files (?v=<content hash>) never change at that URL, so

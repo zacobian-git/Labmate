@@ -2,16 +2,15 @@
  *
  * - Pages always come from the network. Lab data is never stored on the phone, which matters on shared
  *   lab phones. Without a connection the user gets the offline page instead of the browser's error page.
- * - CSS, scripts, icons and fonts are cached as they load, so a dropped connection still looks right.
+ * - LABCORE's own CSS, scripts and icons are cached as they load. Requests to other sites are not touched.
  *
  * Bump VERSION when this file's caching rules change; old caches are then removed.
  */
-const VERSION = 'lc-2026-12-20';
+const VERSION = 'lc-2026-12-20b';
 const SHELL = 'shell-' + VERSION;
 const ASSETS = 'assets-' + VERSION;
 const OFFLINE_URL = '/static/pwa/offline.html';
 const PRECACHE = [OFFLINE_URL, '/static/pwa/offline.js', '/static/pwa/icon-192.png'];
-const ASSET_HOSTS = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'code.jquery.com'];
 // Personal files: never cached
 const PRIVATE_STATIC = ['/static/uploads/', '/static/profile_pics/'];
 
@@ -28,16 +27,17 @@ self.addEventListener('activate', event => {
 });
 
 function isAsset(url) {
-  if (url.origin === self.location.origin) {
-    return url.pathname.startsWith('/static/') && !PRIVATE_STATIC.some(p => url.pathname.startsWith(p));
-  }
-  return ASSET_HOSTS.includes(url.hostname);
+  return url.pathname.startsWith('/static/') && !PRIVATE_STATIC.some(p => url.pathname.startsWith(p));
 }
 
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  // Other sites (Bootstrap, Font Awesome, fonts, Razorpay) are left to the browser. A fetch from this worker
+  // would be checked against LABCORE's Content-Security-Policy connect-src, which does not list those CDNs,
+  // so the page would lose its styles.
+  if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));

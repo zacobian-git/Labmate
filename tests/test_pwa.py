@@ -114,10 +114,21 @@ class PwaTests(unittest.TestCase):
                 self.assertEqual(self.client.get(path).status_code, 200, path)       # the app shell still loads
 
     def test_csp_allows_the_worker_and_manifest(self):
-        csp = self.client.get('/sw.js').headers['Content-Security-Policy']
+        csp = self.client.get('/').headers['Content-Security-Policy']
         self.assertIn("default-src 'self'", csp)                # worker-src and manifest-src fall back to it
         self.assertNotIn('worker-src', csp)
         self.assertNotIn('manifest-src', csp)
+
+    def test_worker_leaves_other_sites_to_the_browser(self):
+        # A worker fetch of Bootstrap or Font Awesome would be blocked by the CSP's connect-src and break every page
+        with open(os.path.join(STATIC, 'pwa', 'sw.js'), encoding='utf-8') as fh:
+            sw = fh.read()
+        guard = "if (url.origin !== self.location.origin) return;"
+        self.assertIn(guard, sw)
+        self.assertLess(sw.index(guard), sw.index("request.mode === 'navigate'"))
+        for host in ('cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.g'):
+            self.assertNotIn(host, sw)
+        self.assertNotIn('Content-Security-Policy', self.client.get('/sw.js').headers)
 
 
 if __name__ == '__main__':
