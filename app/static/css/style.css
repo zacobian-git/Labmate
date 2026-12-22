@@ -291,7 +291,10 @@ a.card:hover, .card-link-hover:hover { border-color: #c7d2fe; box-shadow: var(--
 .table-striped > tbody > tr:nth-of-type(odd) > * { --bs-table-accent-bg: #fbfcfe; }
 .table a { font-weight: 500; text-decoration: none; }
 .table a:hover { text-decoration: underline; }
-.table-responsive { border-radius: var(--lc-radius); }
+/* position: relative makes the scroller the containing block of absolutely
+   positioned children (Bootstrap's .visually-hidden header labels), so they are
+   clipped with the table instead of widening the whole page on phones. */
+.table-responsive { border-radius: var(--lc-radius); position: relative; }
 
 /* ── Forms ───────────────────────────────────────────────────────────────── */
 .form-control, .form-select {
